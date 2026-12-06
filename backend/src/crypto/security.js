@@ -14,16 +14,32 @@ export function hashSecret(plainText) {
 }
 
 export function verifySecret(plainText, storedHash) {
-  if (typeof storedHash !== "string" || !storedHash.startsWith("scrypt$")) {
+  if (typeof plainText !== "string" || typeof storedHash !== "string") {
+    return false;
+  }
+  if (!storedHash.startsWith("scrypt$")) {
     return false;
   }
   const parts = storedHash.split("$");
   if (parts.length !== 3) return false;
   const [, salt, expectedHex] = parts;
-  const expectedBuf = Buffer.from(expectedHex, "hex");
-  const candidateBuf = crypto.scryptSync(plainText, salt, expectedBuf.length);
-  if (candidateBuf.length !== expectedBuf.length) return false;
-  return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+  if (
+    !salt ||
+    !expectedHex ||
+    expectedHex.length % 2 !== 0 ||
+    !/^[0-9a-f]+$/i.test(expectedHex)
+  ) {
+    return false;
+  }
+  try {
+    const expectedBuf = Buffer.from(expectedHex, "hex");
+    if (expectedBuf.length === 0) return false;
+    const candidateBuf = crypto.scryptSync(plainText, salt, expectedBuf.length);
+    if (candidateBuf.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+  } catch {
+    return false;
+  }
 }
 
 export function generateOpaqueToken(prefix = "rcp_") {

@@ -3,7 +3,12 @@
 -- live markets/results, announcements, notifications, FCM tokens, support tickets,
 -- and wallet/bid/passbook/deposit/withdrawal screen persistence.
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+DO $$
+BEGIN
+    CREATE EXTENSION IF NOT EXISTS pgcrypto;
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END $$;
 
 -- 1. Members / Users + Payout & MPIN Security State
 CREATE TABLE IF NOT EXISTS users (
@@ -56,24 +61,76 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);
 
 -- Idempotent column guards for databases upgraded from earlier schema revisions
+ALTER TABLE users ADD COLUMN IF NOT EXISTS member_id VARCHAR(32);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR(120);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(64);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(160);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(32);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_digits VARCHAR(20);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code VARCHAR(32);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tier VARCHAR(32) NOT NULL DEFAULT 'ROYAL_GOLD';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS member_since VARCHAR(32) NOT NULL DEFAULT '2026';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(24) NOT NULL DEFAULT 'Active';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS status_label VARCHAR(64) NOT NULL DEFAULT 'Active Membership';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS security_score INTEGER NOT NULL DEFAULT 85;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_phone_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_balance NUMERIC(14, 2) NOT NULL DEFAULT 0.00;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS upi_id_or_phone VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS account_holder_name VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account_number VARCHAR(64) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ifsc_code VARCHAR(32) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS app_language VARCHAR(40) NOT NULL DEFAULT 'हिन्दी';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_hash TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_failed_attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_locked_out BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS login_locked_until TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
+UPDATE users
+SET phone_digits = COALESCE(NULLIF(phone_digits, ''), REGEXP_REPLACE(COALESCE(phone, ''), '\D', '', 'g')),
+    tier = COALESCE(NULLIF(tier, ''), 'ROYAL_GOLD'),
+    member_since = COALESCE(NULLIF(member_since, ''), '2026'),
+    status = COALESCE(NULLIF(status, ''), 'Active'),
+    status_label = COALESCE(NULLIF(status_label, ''), 'Active Membership'),
+    security_score = COALESCE(security_score, 85),
+    is_email_verified = COALESCE(is_email_verified, FALSE),
+    is_phone_verified = COALESCE(is_phone_verified, FALSE),
+    wallet_balance = COALESCE(wallet_balance, 0.00),
+    mpin_failed_attempts = COALESCE(mpin_failed_attempts, 0),
+    mpin_locked_out = COALESCE(mpin_locked_out, FALSE),
+    failed_login_attempts = COALESCE(failed_login_attempts, 0),
+    last_active_at = COALESCE(last_active_at, NOW()),
+    updated_at = COALESCE(updated_at, NOW())
+WHERE phone_digits IS NULL
+   OR tier IS NULL
+   OR member_since IS NULL
+   OR status IS NULL
+   OR status_label IS NULL
+   OR security_score IS NULL
+   OR is_email_verified IS NULL
+   OR is_phone_verified IS NULL
+   OR wallet_balance IS NULL
+   OR mpin_failed_attempts IS NULL
+   OR mpin_locked_out IS NULL
+   OR failed_login_attempts IS NULL
+   OR last_active_at IS NULL
+   OR updated_at IS NULL;
+
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS access_token_hash VARCHAR(64);
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS refresh_token_hash VARCHAR(64);
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS access_expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '15 minutes');
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS refresh_expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days');
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ;
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_sessions_access_hash ON user_sessions(access_token_hash) WHERE access_token_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_sessions_refresh_hash ON user_sessions(refresh_token_hash) WHERE refresh_token_hash IS NOT NULL;
 
 -- 3. Member Account Settings (synced via POST /session.php action=update_settings)
 CREATE TABLE IF NOT EXISTS user_settings (

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { generateId } from "../crypto/security.js";
 
 function formatTimestampLabel(date = new Date()) {
@@ -53,16 +54,23 @@ export function createPostgresStore(pool) {
       const clean = String(rawIdentifier ?? "").trim();
       const digits = clean.replace(/\D/g, "");
       const last10 = digits.length > 10 ? digits.slice(-10) : digits;
+      const hasPhoneDigits = digits.length >= 7;
 
       const { rows } = await pool.query(
         `SELECT *
          FROM users
          WHERE LOWER(COALESCE(email, '')) = LOWER($1)
             OR LOWER(COALESCE(username, '')) = LOWER($1)
-            OR phone = $1
-            OR ($2 <> '' AND (phone_digits = $2 OR phone_digits = $3 OR RIGHT(phone_digits, 10) = $3))
+            OR COALESCE(phone, '') = $1
+            OR (
+              $4::boolean AND (
+                COALESCE(phone_digits, '') = $2
+                OR COALESCE(phone_digits, '') = $3
+                OR RIGHT(COALESCE(NULLIF(phone_digits, ''), REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g')), 10) = $3
+              )
+            )
          LIMIT 1`,
-        [clean, digits, last10]
+        [clean, digits, last10, hasPhoneDigits]
       );
       return rows[0] ?? null;
     },
@@ -79,9 +87,14 @@ export function createPostgresStore(pool) {
          FROM users
          WHERE ($4::uuid IS NULL OR id <> $4)
            AND (
-             ($1 <> '' AND (phone_digits = $1 OR RIGHT(phone_digits, 10) = $5))
-             OR ($2 <> '' AND LOWER(username) = LOWER($2))
-             OR ($3 <> '' AND LOWER(email) = LOWER($3))
+             (
+               $1 <> '' AND (
+                 COALESCE(phone_digits, '') = $1
+                 OR RIGHT(COALESCE(NULLIF(phone_digits, ''), REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g')), 10) = $5
+               )
+             )
+             OR ($2 <> '' AND LOWER(COALESCE(username, '')) = LOWER($2))
+             OR ($3 <> '' AND LOWER(COALESCE(email, '')) = LOWER($3))
            )
          LIMIT 1`,
         [phoneDigits, username || "", email || "", excludeUserId, last10]
@@ -103,14 +116,16 @@ export function createPostgresStore(pool) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        const id = crypto.randomUUID();
         const memberSince = String(new Date().getFullYear());
         const { rows } = await client.query(
           `INSERT INTO users (
-             member_id, full_name, username, email, phone, phone_digits,
+             id, member_id, full_name, username, email, phone, phone_digits,
              referral_code, password_hash, member_since, is_email_verified, is_phone_verified
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, $10)
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, FALSE, $11)
            RETURNING *`,
           [
+            id,
             memberId,
             fullName,
             username || null,
@@ -124,7 +139,10 @@ export function createPostgresStore(pool) {
           ]
         );
         const user = rows[0];
-        await client.query(`INSERT INTO user_settings (user_id) VALUES ($1)`, [user.id]);
+        await client.query(
+          `INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
+          [user.id]
+        );
         await client.query("COMMIT");
         return user;
       } catch (err) {
@@ -142,9 +160,9 @@ export function createPostgresStore(pool) {
     async recordLoginFailure(userId, maxAttempts, lockMinutes) {
       const { rows } = await pool.query(
         `UPDATE users
-         SET failed_login_attempts = failed_login_attempts + 1,
+         SET failed_login_attempts = COALESCE(failed_login_attempts, 0) + 1,
              login_locked_until = CASE
-               WHEN failed_login_attempts + 1 >= $2 THEN NOW() + ($3 || ' minutes')::interval
+               WHEN COALESCE(failed_login_attempts, 0) + 1 >= $2 THEN NOW() + ($3 || ' minutes')::interval
                ELSE login_locked_until
              END,
              updated_at = NOW()
@@ -152,7 +170,7 @@ export function createPostgresStore(pool) {
          RETURNING failed_login_attempts, login_locked_until`,
         [userId, maxAttempts, String(lockMinutes)]
       );
-      return rows[0];
+      return rows[0] ?? { failed_login_attempts: 0, login_locked_until: null };
     },
 
     async clearLoginFailuresOnSuccess(userId) {
@@ -168,16 +186,17 @@ export function createPostgresStore(pool) {
          RETURNING *`,
         [userId]
       );
-      return rows[0];
+      return rows[0] ?? null;
     },
 
     async createUserSession({ userId, accessTokenHash, refreshTokenHash, accessExpiresAt, refreshExpiresAt }) {
+      const id = crypto.randomUUID();
       const { rows } = await pool.query(
         `INSERT INTO user_sessions (
-           user_id, access_token_hash, refresh_token_hash, access_expires_at, refresh_expires_at
-         ) VALUES ($1, $2, $3, $4, $5)
+           id, user_id, access_token_hash, refresh_token_hash, access_expires_at, refresh_expires_at
+         ) VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [userId, accessTokenHash, refreshTokenHash, accessExpiresAt, refreshExpiresAt]
+        [id, userId, accessTokenHash, refreshTokenHash, accessExpiresAt, refreshExpiresAt]
       );
       return rows[0];
     },
@@ -273,15 +292,15 @@ export function createPostgresStore(pool) {
         await client.query("BEGIN");
         const { rows } = await client.query(
           `UPDATE users
-           SET mpin_failed_attempts = mpin_failed_attempts + 1,
-               mpin_locked_out = (mpin_failed_attempts + 1 >= $2),
-               mpin_hash = CASE WHEN mpin_failed_attempts + 1 >= $2 THEN NULL ELSE mpin_hash END,
+           SET mpin_failed_attempts = COALESCE(mpin_failed_attempts, 0) + 1,
+               mpin_locked_out = (COALESCE(mpin_failed_attempts, 0) + 1 >= $2),
+               mpin_hash = CASE WHEN COALESCE(mpin_failed_attempts, 0) + 1 >= $2 THEN NULL ELSE mpin_hash END,
                updated_at = NOW()
            WHERE id = $1
            RETURNING mpin_failed_attempts, mpin_locked_out`,
           [userId, maxAttempts]
         );
-        const state = rows[0];
+        const state = rows[0] ?? { mpin_failed_attempts: 0, mpin_locked_out: false };
         if (state.mpin_locked_out) {
           await client.query(
             `UPDATE user_sessions SET revoked_at = NOW(), updated_at = NOW()

@@ -153,7 +153,7 @@ export function createApp({ store, config, otpDispatcher }) {
     "/login.php",
     asyncHandler(async (req, res) => {
       const loginId = String(
-        req.body?.login_id ?? req.body?.phone ?? req.body?.username ?? ""
+        req.body?.login_id ?? req.body?.email ?? req.body?.phone ?? req.body?.username ?? ""
       ).trim();
       const password = String(req.body?.password ?? "");
 
@@ -195,7 +195,7 @@ export function createApp({ store, config, otpDispatcher }) {
           MAX_LOGIN_ATTEMPTS,
           LOGIN_LOCK_MINUTES
         );
-        if (failureState.failed_login_attempts >= MAX_LOGIN_ATTEMPTS) {
+        if ((failureState?.failed_login_attempts ?? 0) >= MAX_LOGIN_ATTEMPTS) {
           return res.status(423).json({
             success: false,
             message: "Account temporarily locked for 15 minutes after repeated failed attempts."
@@ -207,7 +207,7 @@ export function createApp({ store, config, otpDispatcher }) {
         });
       }
 
-      const cleanUser = await store.clearLoginFailuresOnSuccess(user.id);
+      const cleanUser = (await store.clearLoginFailuresOnSuccess(user.id)) ?? user;
       const { accessToken, refreshToken } = await issueMemberSession(cleanUser.id);
 
       return res.status(200).json({
@@ -271,22 +271,33 @@ export function createApp({ store, config, otpDispatcher }) {
       if (duplicate) {
         return res.status(409).json({
           success: false,
-          message: "An account with this phone number, username, or email already exists."
+          message: "An account with this phone number, username, or email already exists. Please login instead."
         });
       }
 
       const passwordHash = hashSecret(password);
-      const user = await store.createUser({
-        memberId: generateMemberId(),
-        fullName,
-        username,
-        email,
-        phone,
-        phoneDigits: digits,
-        referralCode,
-        passwordHash,
-        isPhoneVerified: false
-      });
+      let user;
+      try {
+        user = await store.createUser({
+          memberId: generateMemberId(),
+          fullName,
+          username,
+          email,
+          phone,
+          phoneDigits: digits,
+          referralCode,
+          passwordHash,
+          isPhoneVerified: false
+        });
+      } catch (err) {
+        if (err?.code === "23505") {
+          return res.status(409).json({
+            success: false,
+            message: "An account with this phone number, username, or email already exists. Please login instead."
+          });
+        }
+        throw err;
+      }
 
       try {
         if (config.signupRequireOtp) {
@@ -1065,17 +1076,22 @@ export function createApp({ store, config, otpDispatcher }) {
   );
 
   app.use((err, req, res, _next) => {
+    const errorCode = err?.code
+      ? String(err.code)
+      : err?.name
+        ? String(err.name)
+        : "INTERNAL_ERROR";
     console.error("[backend-error]", {
       method: req.method,
       path: req.path,
-      code: err?.code ?? null,
+      code: errorCode,
       detail: err?.detail ?? null,
       message: err?.message ?? String(err)
     });
     res.status(500).json({
       success: false,
       message: "Internal server error.",
-      ...(err?.code ? { error_code: String(err.code) } : {})
+      error_code: errorCode
     });
   });
 

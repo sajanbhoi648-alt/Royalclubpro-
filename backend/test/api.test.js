@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, test } from "node:test";
 import { loadConfig } from "../src/config.js";
-import { generateId, hashSecret, normalizeContactKey } from "../src/crypto/security.js";
+import { generateId, hashSecret, normalizeContactKey, verifySecret } from "../src/crypto/security.js";
 import { createApp } from "../src/http/createApp.js";
 import { createOtpDispatcher } from "../src/services/otpProvider.js";
 
@@ -777,3 +777,17 @@ test("full member signup, direct login.php, session.php, MPIN 5-strike lock, OTP
   });
   assert.equal(newLogin.status, 200);
 });
+
+test("verifySecret safely rejects null, legacy, empty, or malformed stored hashes without throwing", async () => {
+  const validHash = hashSecret("Secret123!");
+  assert.equal(verifySecret("Secret123!", validHash), true);
+  assert.equal(verifySecret("Wrong123!", validHash), false);
+  assert.equal(verifySecret("Secret123!", null), false);
+  assert.equal(verifySecret("Secret123!", undefined), false);
+  assert.equal(verifySecret("Secret123!", ""), false);
+  assert.equal(verifySecret("Secret123!", "$2b$10$legacybcrypt"), false);
+  assert.equal(verifySecret("Secret123!", "scrypt$saltonly$"), false);
+  assert.equal(verifySecret("Secret123!", "scrypt$salt$not-hex!"), false);
+  assert.equal(verifySecret("Secret123!", "scrypt$salt$abc"), false);
+});
+
