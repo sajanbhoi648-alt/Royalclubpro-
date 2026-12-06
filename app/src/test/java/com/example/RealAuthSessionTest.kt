@@ -1,17 +1,22 @@
 package com.example
 
+import com.example.data.firebase.safeFirebaseAuth
+import com.example.data.firebase.safeFirebaseUser
 import com.example.data.local.InMemorySessionVault
 import com.example.data.local.MpinSecurityHasher
 import com.example.data.local.MpinVerifyOutcome
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.remote.RenflairResponseParser
 import com.example.data.remote.RoyalClubApiConfig
+import com.example.data.remote.SignupRequestDto
 import com.example.data.repository.HttpErrorMapper
 import com.example.domain.model.ApiError
 import com.example.domain.model.AuthInputValidator
 import com.example.domain.model.MemberProfile
 import com.example.domain.model.MembershipTier
 import com.example.domain.model.UserRole
+import com.example.ui.screens.auth.SplashTarget
+import com.example.ui.screens.auth.resolveSplashTarget
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,8 +49,8 @@ class RealAuthSessionTest {
     }
 
     @Test
-    fun apiConfigDefaultsDirectlyToRenflairBackend() {
-        assertEquals("https://renflair.in/", RoyalClubApiConfig.BASE_URL)
+    fun apiConfigDefaultsDirectlyToRenderBackend() {
+        assertEquals("https://royal-club-pro1.onrender.com/", RoyalClubApiConfig.BASE_URL)
         assertTrue(RoyalClubApiConfig.isConfigured)
     }
 
@@ -200,6 +205,124 @@ class RealAuthSessionTest {
         )
         assertTrue(invalidCreds is ApiError.Unauthorized)
         assertEquals("Invalid phone or password", (invalidCreds as ApiError.Unauthorized).message)
+
+        val server500 = HttpErrorMapper.mapHttpFailure(
+            code = 500,
+            rawErrorBody = """{"success":false,"message":"Internal server error."}""",
+            fallbackMessage = "Server Error",
+            endpoint = "POST /signup.php",
+            requestId = "90749650-6c22-4fcb"
+        )
+        assertTrue(server500 is ApiError.ServerError)
+        val msg500 = (server500 as ApiError.ServerError).message
+        assertTrue(msg500.contains("Internal server error."))
+        assertTrue(msg500.contains("POST /signup.php"))
+        assertTrue(msg500.contains("HTTP 500"))
+        assertTrue(msg500.contains("90749650-6c22-4fcb"))
+
+        val html500 = HttpErrorMapper.mapHttpFailure(
+            code = 502,
+            rawErrorBody = "<html><body><h1>502 Bad Gateway</h1></body></html>",
+            fallbackMessage = "Bad Gateway",
+            endpoint = "POST /signup.php"
+        )
+        assertTrue(html500 is ApiError.ServerError)
+        assertTrue((html500 as ApiError.ServerError).message.contains("502 Bad Gateway"))
+    }
+
+    @Test
+    fun signupNormalizationAndMoshiPayloadOmitBlankOptionalFieldsCleanly() {
+        assertEquals("+919876543210", AuthInputValidator.normalizePhoneForApi(" +91 98765-43210 "))
+        assertEquals("9172264511", AuthInputValidator.normalizePhoneForApi(" 91722 64511 "))
+        assertEquals("Sitaram Bhavandhole", AuthInputValidator.normalizeFullName("  Sitaram   Bhavandhole "))
+        assertNull(AuthInputValidator.normalizeOptionalUsername("   "))
+        assertEquals("sitaram", AuthInputValidator.normalizeOptionalUsername(" sitaram "))
+        assertNull(AuthInputValidator.normalizeOptionalEmail(" "))
+        assertEquals("user@example.com", AuthInputValidator.normalizeOptionalEmail("  User@Example.COM "))
+
+        val adapter = NetworkClientFactory.moshi.adapter(SignupRequestDto::class.java)
+
+        val blankOptionalJson = adapter.toJson(
+            SignupRequestDto(
+                fullName = "Sitaram",
+                phone = "9172264511",
+                username = null,
+                email = null,
+                password = "Password123",
+                referralCode = null
+            )
+        )
+        assertFalse(blankOptionalJson.contains("\"username\""))
+        assertFalse(blankOptionalJson.contains("\"email\""))
+        assertFalse(blankOptionalJson.contains("\"referral_code\""))
+        assertTrue(blankOptionalJson.contains("\"full_name\":\"Sitaram\""))
+        assertTrue(blankOptionalJson.contains("\"phone\":\"9172264511\""))
+
+        val filledOptionalJson = adapter.toJson(
+            SignupRequestDto(
+                fullName = "Sitaram",
+                phone = "+919172264511",
+                username = "sitaram",
+                email = "sitaram@example.com",
+                password = "Password123",
+                referralCode = "VIP100"
+            )
+        )
+        assertTrue(filledOptionalJson.contains("\"username\":\"sitaram\""))
+        assertTrue(filledOptionalJson.contains("\"email\":\"sitaram@example.com\""))
+        assertTrue(filledOptionalJson.contains("\"referral_code\":\"VIP100\""))
+    }
+
+    @Test
+    fun startupHelpersDoNotThrowWithoutFirebaseAndResolveSplashDeterministically() {
+        assertNull(safeFirebaseAuth(null))
+        assertNull(safeFirebaseUser(null))
+
+        assertEquals(
+            SplashTarget.LOGIN,
+            resolveSplashTarget(
+                isSessionChecking = true,
+                isAuthenticated = true,
+                pendingQuickUnlock = false,
+                preferBiometricUnlock = false
+            )
+        )
+        assertEquals(
+            SplashTarget.DASHBOARD,
+            resolveSplashTarget(
+                isSessionChecking = false,
+                isAuthenticated = true,
+                pendingQuickUnlock = false,
+                preferBiometricUnlock = false
+            )
+        )
+        assertEquals(
+            SplashTarget.MPIN_UNLOCK,
+            resolveSplashTarget(
+                isSessionChecking = false,
+                isAuthenticated = false,
+                pendingQuickUnlock = true,
+                preferBiometricUnlock = false
+            )
+        )
+        assertEquals(
+            SplashTarget.BIOMETRIC_UNLOCK,
+            resolveSplashTarget(
+                isSessionChecking = false,
+                isAuthenticated = false,
+                pendingQuickUnlock = true,
+                preferBiometricUnlock = true
+            )
+        )
+        assertEquals(
+            SplashTarget.LOGIN,
+            resolveSplashTarget(
+                isSessionChecking = false,
+                isAuthenticated = false,
+                pendingQuickUnlock = false,
+                preferBiometricUnlock = false
+            )
+        )
     }
 }
 

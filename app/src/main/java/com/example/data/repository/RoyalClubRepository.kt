@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.util.Log
 import com.example.data.network.NetworkMonitor
 import com.example.data.remote.AdminAnnouncementRequestDto
 import com.example.data.remote.AdminLoginRequestDto
@@ -23,6 +24,7 @@ import com.example.domain.model.AdminUserRecord
 import com.example.domain.model.AnnouncementItem
 import com.example.domain.model.ApiError
 import com.example.domain.model.ApiResult
+import com.example.domain.model.AuthInputValidator
 import com.example.domain.model.AuthSession
 import com.example.domain.model.FaqItem
 import com.example.domain.model.MarketScheduleItem
@@ -89,22 +91,53 @@ interface RoyalClubRepository {
 
 object HttpErrorMapper {
     private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val htmlTagRegex = Regex("<[^>]+>")
+    private val whitespaceRegex = Regex("\\s+")
 
     fun extractServerMessage(rawErrorBody: String?): String? {
-        if (rawErrorBody.isNullOrBlank()) return null
+        val trimmed = rawErrorBody?.trim()
+        if (trimmed.isNullOrEmpty()) return null
         return try {
-            val obj = lenientJson.parseToJsonElement(rawErrorBody).jsonObject
-            listOf("message", "msg", "error", "detail")
+            val obj = lenientJson.parseToJsonElement(trimmed).jsonObject
+            val primary = listOf("message", "msg", "error", "detail", "reason")
                 .firstNotNullOfOrNull { key ->
-                    obj[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    obj[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
                 }
+            val extra = listOf("detail", "hint", "error_description", "error_code", "code")
+                .firstNotNullOfOrNull { key ->
+                    obj[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf {
+                        it.isNotEmpty() && !it.equals(primary, ignoreCase = true)
+                    }
+                }
+            when {
+                primary != null && extra != null -> "$primary ($extra)"
+                primary != null -> primary
+                extra != null -> extra
+                else -> null
+            }
         } catch (_: Exception) {
-            null
+            val plain = trimmed
+                .replace(htmlTagRegex, " ")
+                .replace(whitespaceRegex, " ")
+                .trim()
+            plain.takeIf { it.isNotEmpty() }?.take(220)
         }
     }
 
-    fun mapHttpFailure(code: Int, rawErrorBody: String?, fallbackMessage: String): ApiError {
+    fun mapHttpFailure(
+        code: Int,
+        rawErrorBody: String?,
+        fallbackMessage: String,
+        endpoint: String? = null,
+        requestId: String? = null
+    ): ApiError {
         val serverMsg = extractServerMessage(rawErrorBody)?.trim()
+        val rawSnippet = rawErrorBody
+            ?.replace(whitespaceRegex, " ")
+            ?.trim()
+            ?.take(220)
+            ?.takeIf { it.isNotEmpty() }
+
         return when (code) {
             400, 422 -> ApiError.ValidationError(
                 serverMsg ?: "Invalid details submitted. Please review and try again."
@@ -125,10 +158,23 @@ object HttpErrorMapper {
                 429,
                 serverMsg ?: "Too many requests. Please wait before trying again."
             )
-            else -> ApiError.ServerError(
-                code,
-                serverMsg ?: fallbackMessage.ifBlank { "Server request failed ($code)." }
-            )
+            else -> {
+                val baseMsg = serverMsg ?: fallbackMessage.ifBlank { "Server request failed ($code)." }
+                val diagnosticParts = buildList {
+                    if (!endpoint.isNullOrBlank()) add(endpoint)
+                    add("HTTP $code")
+                    if (!requestId.isNullOrBlank()) add("ID: $requestId")
+                    if (rawSnippet != null && !rawSnippet.equals(baseMsg, ignoreCase = true)) {
+                        add("Body: $rawSnippet")
+                    }
+                }
+                val finalMessage = if (code >= 500 && (!endpoint.isNullOrBlank() || !requestId.isNullOrBlank() || rawSnippet != null)) {
+                    "$baseMsg\n[${diagnosticParts.joinToString(" • ")}]"
+                } else {
+                    baseMsg
+                }
+                ApiError.ServerError(code, finalMessage)
+            }
         }
     }
 }
@@ -138,7 +184,31 @@ class BackendRoyalClubRepository(
     private val apiProvider: () -> RoyalClubApiService? = { NetworkClientFactory.createApiService() }
 ) : RoyalClubRepository {
 
+    companion object {
+        private const val LOG_TAG = "RoyalClubApi"
+    }
+
     var simulateOffline: Boolean = false
+
+    private fun safeLogDebug(message: String) {
+        try {
+            Log.d(LOG_TAG, message)
+        } catch (_: Throwable) {
+            // Ignored on pure JVM unit tests without Android Looper/Log stub
+        }
+    }
+
+    private fun safeLogError(message: String, throwable: Throwable? = null) {
+        try {
+            if (throwable != null) {
+                Log.e(LOG_TAG, message, throwable)
+            } else {
+                Log.e(LOG_TAG, message)
+            }
+        } catch (_: Throwable) {
+            // Ignored on pure JVM unit tests without Android Looper/Log stub
+        }
+    }
 
     private suspend fun <T> executeBackendCall(
         isProtectedEndpoint: Boolean = true,
@@ -156,11 +226,18 @@ class BackendRoyalClubRepository(
 
         return try {
             val response = call(api)
+            val rawRequest = response.raw().request
+            val endpointLabel = "${rawRequest.method} ${rawRequest.url.encodedPath}"
+            val requestId = response.headers()["rndr-id"]
+                ?: response.headers()["x-request-id"]
+                ?: response.headers()["cf-ray"]
+
             if (response.isSuccessful) {
                 val body = response.body()
                 if (body != null) {
                     ApiResult.Success(body)
                 } else {
+                    safeLogError("HTTP ${response.code()} on $endpointLabel returned empty body")
                     ApiResult.Error(ApiError.ServerError(response.code(), "Empty server response."))
                 }
             } else {
@@ -169,7 +246,16 @@ class BackendRoyalClubRepository(
                 } catch (_: Exception) {
                     null
                 }
-                val mapped = HttpErrorMapper.mapHttpFailure(response.code(), rawErr, response.message())
+                safeLogError(
+                    "HTTP ${response.code()} on $endpointLabel | reqId=${requestId ?: "none"} | body=${rawErr ?: "<empty>"}"
+                )
+                val mapped = HttpErrorMapper.mapHttpFailure(
+                    code = response.code(),
+                    rawErrorBody = rawErr,
+                    fallbackMessage = response.message(),
+                    endpoint = endpointLabel,
+                    requestId = requestId
+                )
                 if (response.code() == 401 && isProtectedEndpoint) {
                     NetworkClientFactory.notifySessionExpired(
                         (mapped as? ApiError.Unauthorized)?.message ?: "Session expired. Please sign in again."
@@ -177,11 +263,14 @@ class BackendRoyalClubRepository(
                 }
                 ApiResult.Error(mapped)
             }
-        } catch (_: SocketTimeoutException) {
+        } catch (e: SocketTimeoutException) {
+            safeLogError("Request timed out", e)
             ApiResult.Error(ApiError.ServerError(504, "Server request timed out. Please check your connection and retry."))
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            safeLogError("Network I/O failure", e)
             ApiResult.Error(ApiError.NetworkOffline)
         } catch (e: Exception) {
+            safeLogError("Unexpected network failure", e)
             ApiResult.Error(ApiError.ServerError(500, e.localizedMessage ?: "Unexpected network error."))
         }
     }
@@ -241,16 +330,22 @@ class BackendRoyalClubRepository(
         password: String,
         referralCode: String?
     ): ApiResult<AuthSession> {
-        val cleanPhone = phone.trim()
-        val cleanUsername = username.trim()
-        val cleanEmail = email.trim()
+        val cleanName = AuthInputValidator.normalizeFullName(fullName)
+        val cleanPhone = AuthInputValidator.normalizePhoneForApi(phone)
+        val cleanUsername = AuthInputValidator.normalizeOptionalUsername(username)
+        val cleanEmail = AuthInputValidator.normalizeOptionalEmail(email)
+        val cleanReferral = AuthInputValidator.normalizeOptionalReferralCode(referralCode)
+
         val request = SignupRequestDto(
-            fullName = fullName.trim(),
+            fullName = cleanName,
             phone = cleanPhone,
             username = cleanUsername,
             email = cleanEmail,
             password = password,
-            referralCode = referralCode?.trim()?.ifBlank { null }
+            referralCode = cleanReferral
+        )
+        safeLogDebug(
+            "POST signup.php | name_len=${cleanName.length}, phone=$cleanPhone, username=${cleanUsername ?: "<omitted>"}, email=${cleanEmail ?: "<omitted>"}, referral=${cleanReferral ?: "<omitted>"}"
         )
         return when (
             val res = executeRawBackendCall(isProtectedEndpoint = false) {
@@ -260,7 +355,7 @@ class BackendRoyalClubRepository(
             is ApiResult.Success -> {
                 val session = RenflairResponseParser.parseAuthSession(
                     res.data,
-                    fallbackLoginId = cleanUsername.ifBlank { cleanPhone }
+                    fallbackLoginId = cleanUsername ?: cleanPhone
                 )
                 when {
                     session != null && session.accessToken.isNotBlank() && !session.requiresOtp -> {
@@ -274,6 +369,7 @@ class BackendRoyalClubRepository(
                         ApiResult.Success(session)
                     }
                     else -> {
+                        safeLogError("POST signup.php 2xx unparseable auth payload: ${res.data.take(300)}")
                         val serverMsg = RenflairResponseParser.extractMessage(res.data)
                             ?: "Unable to create account with the provided details."
                         ApiResult.Error(ApiError.ValidationError(serverMsg))

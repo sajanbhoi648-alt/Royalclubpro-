@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -13,6 +14,7 @@ import com.example.domain.model.AdminProfile
 import com.example.domain.model.MemberProfile
 import com.example.domain.model.MembershipTier
 import com.example.domain.model.UserRole
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -482,7 +484,13 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
 
     override suspend fun clearAll() {
         mutex.withLock {
-            context.royalSecureSessionDataStore.edit { it.clear() }
+            try {
+                context.royalSecureSessionDataStore.edit { it.clear() }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w(TAG, "Secure session clearAll failed: ${t.message}")
+            }
         }
     }
 
@@ -495,21 +503,30 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
     }
 
     private suspend fun readSessionLocked(): StoredSessionRecord {
-        val encrypted = context.royalSecureSessionDataStore.data.first()[Keys.ENCRYPTED_SESSION]
-            ?: return StoredSessionRecord()
         return try {
+            val encrypted = context.royalSecureSessionDataStore.data.first()[Keys.ENCRYPTED_SESSION]
+                ?: return StoredSessionRecord()
             val plain = decrypt(encrypted)
             json.decodeFromString<StoredSessionRecord>(plain)
-        } catch (_: Exception) {
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.w(TAG, "Secure session read failed, returning empty session: ${t.message}")
             StoredSessionRecord()
         }
     }
 
     private suspend fun writeSessionLocked(record: StoredSessionRecord) {
-        val plain = json.encodeToString(record)
-        val encrypted = encrypt(plain)
-        context.royalSecureSessionDataStore.edit { prefs ->
-            prefs[Keys.ENCRYPTED_SESSION] = encrypted
+        try {
+            val plain = json.encodeToString(record)
+            val encrypted = encrypt(plain)
+            context.royalSecureSessionDataStore.edit { prefs ->
+                prefs[Keys.ENCRYPTED_SESSION] = encrypted
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.w(TAG, "Secure session write failed: ${t.message}")
         }
     }
 
@@ -556,6 +573,7 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
     }
 
     private companion object {
+        const val TAG = "SecureSessionVault"
         const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         const val KEY_ALIAS = "royal_club_pro_session_aes_gcm_key"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

@@ -10,17 +10,22 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 
 private const val FIREBASE_ACCESS_TAG = "FirebaseAccess"
 
+private fun logFirebaseWarning(message: String) {
+    runCatching { Log.w(FIREBASE_ACCESS_TAG, message) }
+}
+
 fun ensureFirebaseInitialized(context: Context): FirebaseApp? {
-    val appContext = context.applicationContext
+    val appContext = context.applicationContext ?: context
     return try {
         FirebaseApp.getApps(appContext).firstOrNull()
             ?: FirebaseApp.initializeApp(appContext)
-    } catch (e: Exception) {
-        Log.w(FIREBASE_ACCESS_TAG, "FirebaseApp initialization unavailable: ${e.message}")
+    } catch (t: Throwable) {
+        logFirebaseWarning("FirebaseApp initialization unavailable: ${t.message}")
         null
     }
 }
@@ -31,18 +36,32 @@ fun safeFirebaseAuth(context: Context? = null): FirebaseAuth? {
     }
     return try {
         Firebase.auth
-    } catch (e: IllegalStateException) {
-        Log.w(FIREBASE_ACCESS_TAG, "FirebaseAuth unavailable: ${e.message}")
+    } catch (t: Throwable) {
+        logFirebaseWarning("FirebaseAuth unavailable: ${t.message}")
         null
     }
 }
 
-fun safeFirebaseUser(context: Context? = null): FirebaseUser? =
-    safeFirebaseAuth(context)?.currentUser
+fun safeFirebaseUser(context: Context? = null): FirebaseUser? {
+    return try {
+        safeFirebaseAuth(context)?.currentUser
+    } catch (t: Throwable) {
+        logFirebaseWarning("FirebaseUser unavailable: ${t.message}")
+        null
+    }
+}
 
 fun safeAuthStateFlow(context: Context): Flow<FirebaseUser?> {
-    val auth = safeFirebaseAuth(context) ?: return flowOf(null)
-    return auth.authStateFlow()
+    return try {
+        val auth = safeFirebaseAuth(context) ?: return flowOf(null)
+        auth.authStateFlow().catch { t ->
+            logFirebaseWarning("Auth state stream error: ${t.message}")
+            emit(null)
+        }
+    } catch (t: Throwable) {
+        logFirebaseWarning("Unable to observe FirebaseAuth state: ${t.message}")
+        flowOf(null)
+    }
 }
 
 fun safeFirebaseFirestore(context: Context): FirebaseFirestore? {
@@ -54,8 +73,8 @@ fun safeFirebaseFirestore(context: Context): FirebaseFirestore? {
         } else {
             FirebaseFirestore.getInstance(app)
         }
-    } catch (e: Exception) {
-        Log.w(FIREBASE_ACCESS_TAG, "FirebaseFirestore unavailable: ${e.message}")
+    } catch (t: Throwable) {
+        logFirebaseWarning("FirebaseFirestore unavailable: ${t.message}")
         null
     }
 }

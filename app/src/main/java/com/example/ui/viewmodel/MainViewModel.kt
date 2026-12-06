@@ -1,17 +1,21 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.fcm.FcmSyncBridge
 import com.example.data.fcm.NotificationChannelHelper
 import com.example.data.firebase.FirebaseFirestoreRepository
+import com.example.data.firebase.safeFirebaseAuth
+import com.example.data.firebase.safeFirebaseUser
 import com.example.data.firebase.unwrapFirestoreMessage
 import com.example.data.local.AndroidKeystoreSessionVault
 import com.example.data.local.MpinSecurityHasher
 import com.example.data.local.MpinVerifyOutcome
 import com.example.data.local.SessionPreferencesStore
 import com.example.data.local.SessionVault
+import com.example.data.local.StoredSessionRecord
 import com.example.data.network.NetworkMonitor
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.remote.RoyalClubApiConfig
@@ -43,9 +47,7 @@ import com.example.domain.model.TicketPriority
 import com.example.domain.model.TicketStatus
 import com.example.domain.model.UserRole
 import com.example.domain.model.WithdrawalRecord
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -60,6 +62,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -168,6 +171,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preferences = prefs,
             memberProfile = internal.memberProfile?.copy(localAvatarUri = prefs.localAvatarUri)
         )
+    }.catch { t ->
+        Log.w(VIEWMODEL_TAG, "uiState combine error: ${t.message}")
+        emit(_state.value.copy(isSessionChecking = false))
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -182,7 +188,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         NetworkClientFactory.setTokensUpdatedListener { accessToken, refreshToken ->
             viewModelScope.launch {
-                sessionVault.updateMemberTokens(accessToken, refreshToken)
+                runCatching { sessionVault.updateMemberTokens(accessToken, refreshToken) }
             }
         }
 
@@ -200,144 +206,176 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             FcmSyncBridge.latestToken.collect { token ->
-                preferencesStore.updateFcmToken(token)
-                if (RoyalClubApiConfig.isConfigured && NetworkClientFactory.hasActiveToken()) {
-                    val topics = buildSelectedTopics(uiState.value.preferences)
-                    repository.syncFcmToken(token, topics)
+                try {
+                    preferencesStore.updateFcmToken(token)
+                    if (RoyalClubApiConfig.isConfigured && NetworkClientFactory.hasActiveToken()) {
+                        val topics = buildSelectedTopics(uiState.value.preferences)
+                        repository.syncFcmToken(token, topics)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(VIEWMODEL_TAG, "FCM token sync error: ${t.message}")
                 }
             }
         }
 
         viewModelScope.launch {
             FcmSyncBridge.incomingNotifications.collect { incoming ->
-                if (_state.value.isAuthenticated) {
-                    _state.update { current ->
-                        current.copy(notifications = listOf(incoming) + current.notifications)
+                try {
+                    if (_state.value.isAuthenticated) {
+                        _state.update { current ->
+                            current.copy(notifications = listOf(incoming) + current.notifications)
+                        }
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(VIEWMODEL_TAG, "FCM notification receive error: ${t.message}")
                 }
             }
         }
     }
 
     private suspend fun restorePersistedSession() {
-        val stored = sessionVault.readSession()
-        val prefs = preferencesStore.preferencesFlow.first()
-
-        // Restore admin token if backend configured
-        if (RoyalClubApiConfig.isConfigured && !stored.adminToken.isNullOrBlank()) {
-            NetworkClientFactory.setAdminToken(stored.adminToken)
-            _state.update {
-                it.copy(
-                    isAdminAuthenticated = true,
-                    adminProfile = stored.adminProfile?.toDomain()
-                )
+        try {
+            val stored = try {
+                sessionVault.readSession()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w(VIEWMODEL_TAG, "Failed to read encrypted session: ${t.message}")
+                StoredSessionRecord()
             }
-            refreshAdminConsoleData()
-        } else if (!stored.adminToken.isNullOrBlank()) {
-            sessionVault.clearAdminSession()
-            NetworkClientFactory.clearAdminToken()
-        }
 
-        // Restore member session strictly from verified backend tokens or Firebase Auth
-        val firebaseUser = Firebase.auth.currentUser
-        if (RoyalClubApiConfig.isConfigured && (!stored.accessToken.isNullOrBlank() || !stored.refreshToken.isNullOrBlank())) {
-            NetworkClientFactory.setAuthToken(stored.accessToken, stored.refreshToken)
-            when (val profileRes = repository.fetchProfile()) {
-                is ApiResult.Success -> {
-                    val uid = profileRes.data.memberId
-                    val hasLock = (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
+            val prefs = try {
+                preferencesStore.preferencesFlow.first()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w(VIEWMODEL_TAG, "Failed to read preferences: ${t.message}")
+                AccountPreferences()
+            }
+
+            // Restore admin token if backend configured
+            if (RoyalClubApiConfig.isConfigured && !stored.adminToken.isNullOrBlank()) {
+                NetworkClientFactory.setAdminToken(stored.adminToken)
+                _state.update {
+                    it.copy(
+                        isAdminAuthenticated = true,
+                        adminProfile = stored.adminProfile?.toDomain()
+                    )
+                }
+                refreshAdminConsoleData()
+            } else if (!stored.adminToken.isNullOrBlank()) {
+                sessionVault.clearAdminSession()
+                NetworkClientFactory.clearAdminToken()
+            }
+
+            // Restore member session strictly from verified backend tokens or Firebase Auth
+            val firebaseUser = safeFirebaseUser(getApplication())
+            if (RoyalClubApiConfig.isConfigured && (!stored.accessToken.isNullOrBlank() || !stored.refreshToken.isNullOrBlank())) {
+                NetworkClientFactory.setAuthToken(stored.accessToken, stored.refreshToken)
+                val profileRes = withTimeoutOrNull(STARTUP_SESSION_PROBE_TIMEOUT_MS) {
+                    repository.fetchProfile()
+                }
+                when (profileRes) {
+                    is ApiResult.Success -> {
+                        val hasLock = (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
+                        _state.update {
+                            it.copy(
+                                isSessionChecking = false,
+                                isAuthenticated = !hasLock,
+                                hasPersistedUnlockSession = true,
+                                pendingQuickUnlock = hasLock,
+                                memberProfile = profileRes.data,
+                                mpinFailedAttempts = stored.mpinFailedAttempts,
+                                mpinLockedOut = stored.mpinLockedOut,
+                                lastSyncedLabel = "Session Restored"
+                            )
+                        }
+                        if (!hasLock) {
+                            refreshDashboardData()
+                        }
+                    }
+                    is ApiResult.Error -> {
+                        if (profileRes.error is ApiError.Unauthorized) {
+                            sessionVault.clearMemberSessionOnly()
+                            NetworkClientFactory.clearAuthToken()
+                            preferencesStore.clearSession()
+                            _state.update {
+                                it.copy(
+                                    isSessionChecking = false,
+                                    isAuthenticated = false,
+                                    hasPersistedUnlockSession = false,
+                                    pendingQuickUnlock = false,
+                                    activeError = profileRes.error
+                                )
+                            }
+                        } else {
+                            applyCachedBackendSnapshot(stored, prefs)
+                        }
+                    }
+                    null, is ApiResult.Loading -> {
+                        // Startup network probe timed out (e.g. cold start); use cached snapshot if valid
+                        applyCachedBackendSnapshot(stored, prefs, triggerBackgroundRefresh = true)
+                    }
+                }
+            } else if (firebaseUser != null) {
+                if (stored.mpinLockedOut) {
+                    runCatching { safeFirebaseAuth(getApplication())?.signOut() }
+                    sessionVault.clearMemberSessionOnly()
+                    preferencesStore.clearSession()
                     _state.update {
                         it.copy(
                             isSessionChecking = false,
-                            isAuthenticated = !hasLock,
-                            hasPersistedUnlockSession = true,
-                            pendingQuickUnlock = hasLock,
-                            memberProfile = profileRes.data,
-                            mpinFailedAttempts = stored.mpinFailedAttempts,
-                            mpinLockedOut = stored.mpinLockedOut,
-                            lastSyncedLabel = "Session Restored"
+                            isAuthenticated = false,
+                            hasPersistedUnlockSession = false,
+                            pendingQuickUnlock = false,
+                            mpinLockedOut = true,
+                            activeError = ApiError.Unauthorized("MPIN was locked after failed attempts. Sign in with Google again.")
                         )
                     }
-                    if (!hasLock) {
-                        refreshDashboardData()
-                    }
+                    return
                 }
-                is ApiResult.Error -> {
-                    if (profileRes.error is ApiError.Unauthorized) {
-                        sessionVault.clearMemberSessionOnly()
-                        NetworkClientFactory.clearAuthToken()
-                        preferencesStore.clearSession()
-                        _state.update {
-                            it.copy(
-                                isSessionChecking = false,
-                                isAuthenticated = false,
-                                hasPersistedUnlockSession = false,
-                                pendingQuickUnlock = false,
-                                activeError = profileRes.error
-                            )
-                        }
-                    } else {
-                        // Offline or transient error with an existing encrypted session snapshot
-                        val cachedMember = stored.member?.toDomain()
-                        val hasValidSnapshot = cachedMember != null && !stored.accessToken.isNullOrBlank()
-                        val hasLock = hasValidSnapshot && (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
-                        _state.update {
-                            it.copy(
-                                isSessionChecking = false,
-                                isAuthenticated = hasValidSnapshot && !hasLock,
-                                hasPersistedUnlockSession = hasValidSnapshot,
-                                pendingQuickUnlock = hasLock,
-                                memberProfile = cachedMember,
-                                mpinFailedAttempts = stored.mpinFailedAttempts,
-                                mpinLockedOut = stored.mpinLockedOut
-                            )
-                        }
+                val requiresQuickUnlock = prefs.mpinConfigured || prefs.biometricEnabled
+                if (requiresQuickUnlock) {
+                    _state.update {
+                        it.copy(
+                            isSessionChecking = false,
+                            isAuthenticated = false,
+                            hasPersistedUnlockSession = true,
+                            pendingQuickUnlock = true,
+                            firebaseUserId = firebaseUser.uid,
+                            memberProfile = stored.member?.toDomain() ?: buildFirebaseFallbackProfile(firebaseUser),
+                            mpinFailedAttempts = stored.mpinFailedAttempts,
+                            mpinLockedOut = stored.mpinLockedOut
+                        )
                     }
+                } else {
+                    _state.update { it.copy(isSessionChecking = false) }
+                    onGoogleFirebaseAuthenticated(firebaseUser)
                 }
-                is ApiResult.Loading -> Unit
-            }
-        } else if (firebaseUser != null) {
-            if (stored.mpinLockedOut) {
-                Firebase.auth.signOut()
+            } else {
+                // Unauthenticated on startup: purge any dangling MPIN/biometric flags or tokens
                 sessionVault.clearMemberSessionOnly()
-                preferencesStore.clearSession()
+                NetworkClientFactory.clearAuthToken()
+                if (prefs.mpinConfigured || prefs.biometricEnabled) {
+                    preferencesStore.clearSession()
+                }
                 _state.update {
                     it.copy(
                         isSessionChecking = false,
                         isAuthenticated = false,
                         hasPersistedUnlockSession = false,
-                        pendingQuickUnlock = false,
-                        mpinLockedOut = true,
-                        activeError = ApiError.Unauthorized("MPIN was locked after failed attempts. Sign in with Google again.")
+                        pendingQuickUnlock = false
                     )
                 }
-                return
             }
-            val requiresQuickUnlock = prefs.mpinConfigured || prefs.biometricEnabled
-            if (requiresQuickUnlock) {
-                _state.update {
-                    it.copy(
-                        isSessionChecking = false,
-                        isAuthenticated = false,
-                        hasPersistedUnlockSession = true,
-                        pendingQuickUnlock = true,
-                        firebaseUserId = firebaseUser.uid,
-                        memberProfile = stored.member?.toDomain() ?: buildFirebaseFallbackProfile(firebaseUser),
-                        mpinFailedAttempts = stored.mpinFailedAttempts,
-                        mpinLockedOut = stored.mpinLockedOut
-                    )
-                }
-            } else {
-                _state.update { it.copy(isSessionChecking = false) }
-                onGoogleFirebaseAuthenticated(firebaseUser)
-            }
-        } else {
-            // Unauthenticated on startup: purge any dangling MPIN/biometric flags or tokens
-            sessionVault.clearMemberSessionOnly()
-            NetworkClientFactory.clearAuthToken()
-            if (prefs.mpinConfigured || prefs.biometricEnabled) {
-                preferencesStore.clearSession()
-            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.e(VIEWMODEL_TAG, "Startup session check failed safely: ${t.message}", t)
             _state.update {
                 it.copy(
                     isSessionChecking = false,
@@ -346,6 +384,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     pendingQuickUnlock = false
                 )
             }
+        } finally {
+            if (_state.value.isSessionChecking) {
+                _state.update { it.copy(isSessionChecking = false) }
+            }
+        }
+    }
+
+    private fun applyCachedBackendSnapshot(
+        stored: StoredSessionRecord,
+        prefs: AccountPreferences,
+        triggerBackgroundRefresh: Boolean = false
+    ) {
+        val cachedMember = stored.member?.toDomain()
+        val hasValidSnapshot = cachedMember != null && !stored.accessToken.isNullOrBlank()
+        val hasLock = hasValidSnapshot && (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
+        _state.update {
+            it.copy(
+                isSessionChecking = false,
+                isAuthenticated = hasValidSnapshot && !hasLock,
+                hasPersistedUnlockSession = hasValidSnapshot,
+                pendingQuickUnlock = hasLock,
+                memberProfile = cachedMember,
+                mpinFailedAttempts = stored.mpinFailedAttempts,
+                mpinLockedOut = stored.mpinLockedOut,
+                lastSyncedLabel = if (hasValidSnapshot) "Syncing live session..." else it.lastSyncedLabel
+            )
+        }
+        if (triggerBackgroundRefresh && hasValidSnapshot && !hasLock) {
+            refreshDashboardData()
         }
     }
 
@@ -546,7 +613,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .filterIsInstance<FirebaseFirestoreException>()
             .firstOrNull()
         if (firestoreError == null && error is CancellationException) throw error
-        if (Firebase.auth.currentUser == null) return
+        if (safeFirebaseUser(getApplication()) == null) return
         val root = firestoreError ?: error
         _state.update {
             it.copy(activeError = ApiError.ServerError(500, root.unwrapFirestoreMessage(fallback)))
@@ -698,18 +765,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val cleanEmail = email.trim()
-        val cleanUsername = username.trim()
+        val cleanName = AuthInputValidator.normalizeFullName(fullName)
+        val cleanPhone = AuthInputValidator.normalizePhoneForApi(phone)
+        val cleanEmail = AuthInputValidator.normalizeOptionalEmail(email).orEmpty()
+        val cleanUsername = AuthInputValidator.normalizeOptionalUsername(username).orEmpty()
+        val cleanReferral = AuthInputValidator.normalizeOptionalReferralCode(referralCode)
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, activeError = null) }
             when (
                 val res = repository.signup(
-                    fullName = fullName.trim(),
+                    fullName = cleanName,
                     username = cleanUsername,
                     email = cleanEmail,
-                    phone = phone.trim(),
+                    phone = cleanPhone,
                     password = password,
-                    referralCode = referralCode.trim().ifBlank { null }
+                    referralCode = cleanReferral
                 )
             ) {
                 is ApiResult.Success -> {
@@ -749,15 +819,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 member = session.member
                             )
                         }
-                        startOtpCooldown(phone.trim())
+                        startOtpCooldown(cleanPhone)
                         _state.update {
                             it.copy(
                                 isLoading = false,
                                 memberProfile = session.member,
-                                transientMessage = "Account registered. Verify the OTP sent to ${phone.trim()}."
+                                transientMessage = "Account registered. Verify the OTP sent to $cleanPhone."
                             )
                         }
-                        onOtpRequired(phone.trim())
+                        onOtpRequired(cleanPhone)
                     }
                 }
                 is ApiResult.Error -> {
@@ -944,7 +1014,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, activeError = null) }
             val stored = sessionVault.readSession()
-            val firebaseUser = Firebase.auth.currentUser
+            val firebaseUser = safeFirebaseUser(getApplication())
             val resolvedUserId = firebaseUser?.uid
                 ?: _state.value.memberProfile?.memberId
                 ?: stored.sessionUserId
@@ -1140,7 +1210,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun forceLockoutOnMpinExhaustion() {
         stopFirestoreListenersBeforeSignOut()
-        Firebase.auth.signOut()
+        runCatching { safeFirebaseAuth(getApplication())?.signOut() }
         NetworkClientFactory.clearAuthToken()
         sessionVault.clearMemberSessionOnly()
         preferencesStore.clearSession()
@@ -1162,7 +1232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, activeError = null) }
             val stored = sessionVault.readSession()
-            val firebaseUser = Firebase.auth.currentUser
+            val firebaseUser = safeFirebaseUser(getApplication())
             if (stored.mpinLockedOut || _state.value.mpinLockedOut) {
                 _state.update {
                     it.copy(
@@ -1311,7 +1381,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             _state.update { current ->
                 current.copy(
@@ -1373,7 +1443,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             viewModelScope.launch { firestoreRepo.markNotificationRead(activeFirebaseUid, id) }
         }
@@ -1390,7 +1460,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 transientMessage = "All notifications marked as read."
             )
         }
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             viewModelScope.launch {
                 unreadIds.forEach { firestoreRepo.markNotificationRead(activeFirebaseUid, it) }
@@ -1421,7 +1491,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             val ticket = SupportTicket(
                 id = "TKT-${System.currentTimeMillis().toString().takeLast(6)}",
@@ -1670,7 +1740,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAppLanguage(language: String) {
         viewModelScope.launch {
             preferencesStore.setAppLanguage(language)
-            val activeFirebaseUid = Firebase.auth.currentUser?.uid
+            val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
             if (activeFirebaseUid != null) {
                 firestoreRepo.updateAppLanguage(activeFirebaseUid, language)
             }
@@ -1752,7 +1822,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 transientMessage = "${bids.size} bid(s) placed on ${market.marketName} • ₹${totalCost.toInt()}"
             )
         }
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             viewModelScope.launch {
                 firestoreRepo.recordBidsAndPassbook(activeFirebaseUid, runningBalance, newBids, newPassbook)
@@ -1814,7 +1884,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 transientMessage = "Repeated ${latest.marketName} (${latest.numberValue}) • ₹${latest.amount.toInt()}"
             )
         }
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             viewModelScope.launch {
                 firestoreRepo.recordBidsAndPassbook(activeFirebaseUid, after, listOf(repeated), listOf(ledger))
@@ -1872,7 +1942,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 transientMessage = "₹${amount.toInt()} added via $method."
             )
         }
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             viewModelScope.launch {
                 firestoreRepo.recordDeposit(activeFirebaseUid, after, dep, ledger)
@@ -1911,7 +1981,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 transientMessage = "Payout details saved securely."
             )
         }
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             viewModelScope.launch {
                 firestoreRepo.updatePayoutDetails(activeFirebaseUid, details)
@@ -1978,7 +2048,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 transientMessage = "Withdrawal request $wdrId submitted for ₹${amount.toInt()}."
             )
         }
-        val activeFirebaseUid = Firebase.auth.currentUser?.uid
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
             viewModelScope.launch {
                 firestoreRepo.recordWithdrawal(activeFirebaseUid, after, record, ledger)
@@ -2095,5 +2165,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         networkMonitor.unregister()
+    }
+
+    private companion object {
+        const val VIEWMODEL_TAG = "MainViewModel"
+        const val STARTUP_SESSION_PROBE_TIMEOUT_MS = 2_500L
     }
 }

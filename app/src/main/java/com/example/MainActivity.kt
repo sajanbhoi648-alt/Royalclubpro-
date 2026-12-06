@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,12 +18,25 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
@@ -34,7 +48,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,15 +57,19 @@ import androidx.compose.runtime.setValue
 import androidx.credentials.CredentialManager
 import com.example.data.firebase.ensureFirebaseInitialized
 import com.example.data.firebase.safeAuthStateFlow
+import com.example.data.firebase.safeFirebaseAuth
 import com.example.data.firebase.safeFirebaseUser
 import com.example.data.firebase.signOutGoogleAndFirebase
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -64,8 +82,12 @@ import androidx.navigation.toRoute
 import com.example.domain.model.ApiError
 import com.example.ui.components.OfflineErrorScreen
 import com.example.ui.components.ProModalDialog
+import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalBottomNavBar
+import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalNavigationRail
+import com.example.ui.components.RoyalOutlinedButton
+import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalVipDrawerContent
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.admin.AdminLoginScreen
@@ -100,9 +122,13 @@ import com.example.ui.screens.profile.ProfileScreen
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.support.CustomerSupportScreen
 import com.example.ui.screens.support.FaqScreen
+import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MainBackground
+import com.example.ui.theme.MainText
+import com.example.ui.theme.RoseContainer
+import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalClubProTheme
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
@@ -110,25 +136,189 @@ import com.example.ui.theme.TickerPeach
 import com.example.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
+private const val MAIN_ACTIVITY_TAG = "RoyalClubMainActivity"
+
+private sealed interface StartupBootState {
+    data class Ready(val viewModel: MainViewModel) : StartupBootState
+    data class Failed(val errorMessage: String) : StartupBootState
+}
+
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        ensureFirebaseInitialized(applicationContext)
-        val startNotifications = intent?.getStringExtra("navigate_to") == "notifications"
+        runCatching { enableEdgeToEdge() }
+            .onFailure { Log.w(MAIN_ACTIVITY_TAG, "enableEdgeToEdge warning: ${it.message}") }
+
+        val startNotifications = runCatching {
+            intent?.getStringExtra("navigate_to") == "notifications"
+        }.getOrDefault(false)
+
         setContent {
             RoyalClubProTheme {
                 val appContext = LocalContext.current.applicationContext
-                val firebaseUser by remember(appContext) {
-                    safeAuthStateFlow(appContext)
-                }.collectAsStateWithLifecycle(initialValue = safeFirebaseUser(appContext))
-                val authScopeKey = firebaseUser?.uid ?: "guest"
-                val scopedViewModel: MainViewModel = viewModel(key = authScopeKey)
-                key(authScopeKey) {
-                    RoyalClubProApp(
-                        startAtNotifications = startNotifications,
-                        firebaseUid = firebaseUser?.uid,
-                        viewModel = scopedViewModel
+                var retryAttempt by remember { mutableIntStateOf(0) }
+                var safeFallbackLoginMode by rememberSaveable { mutableStateOf(false) }
+
+                val bootState = remember(retryAttempt) {
+                    initializeStartupDependencies(appContext)
+                }
+
+                when (bootState) {
+                    is StartupBootState.Ready -> {
+                        val firebaseUser by remember(appContext) {
+                            safeAuthStateFlow(appContext)
+                        }.collectAsStateWithLifecycle(initialValue = safeFirebaseUser(appContext))
+
+                        RoyalClubProApp(
+                            startAtNotifications = startNotifications,
+                            firebaseUid = firebaseUser?.uid,
+                            viewModel = bootState.viewModel
+                        )
+                    }
+                    is StartupBootState.Failed -> {
+                        if (safeFallbackLoginMode) {
+                            LoginScreen(
+                                isLoading = false,
+                                activeError = ApiError.ValidationError(
+                                    "Safe Mode: ${bootState.errorMessage}. Tap Retry Startup or go back to retry."
+                                ),
+                                onDismissError = { safeFallbackLoginMode = false },
+                                onSignIn = { _, _ -> safeFallbackLoginMode = false },
+                                onGoogleAuthError = { _ -> },
+                                onNavigateSignup = { safeFallbackLoginMode = false },
+                                onNavigatePhoneLogin = { safeFallbackLoginMode = false },
+                                onNavigateForgotPassword = { safeFallbackLoginMode = false },
+                                onNavigateMpin = { safeFallbackLoginMode = false },
+                                onNavigateBiometric = { safeFallbackLoginMode = false },
+                                onNavigateAdminPanel = { safeFallbackLoginMode = false }
+                            )
+                        } else {
+                            RoyalClubStartupFallbackScreen(
+                                diagnosticReason = bootState.errorMessage,
+                                onRetryStartup = {
+                                    safeFallbackLoginMode = false
+                                    retryAttempt += 1
+                                },
+                                onContinueToSafeLogin = {
+                                    safeFallbackLoginMode = true
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun initializeStartupDependencies(appContext: android.content.Context): StartupBootState {
+        return try {
+            ensureFirebaseInitialized(appContext)
+            val mainViewModel = ViewModelProvider(this)[MainViewModel::class.java]
+            StartupBootState.Ready(mainViewModel)
+        } catch (t: Throwable) {
+            Log.e(MAIN_ACTIVITY_TAG, "Startup initialization failed, rendering fallback UI", t)
+            val detail = t.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: t::class.java.simpleName
+            StartupBootState.Failed(detail)
+        }
+    }
+}
+
+@Composable
+fun RoyalClubStartupFallbackScreen(
+    diagnosticReason: String,
+    onRetryStartup: () -> Unit,
+    onContinueToSafeLogin: () -> Unit
+) {
+    Surface(
+        color = MainBackground,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("startup_fallback_screen")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Column(
+                modifier = Modifier.widthIn(max = 480.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                RcpLogoBadge(size = 76.dp)
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "ROYAL CLUB PRO",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = CinzelFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = DarkPurple,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(18.dp))
+                RoyalCard(contentPadding = PaddingValues(20.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            color = RoseContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WarningAmber,
+                                    contentDescription = "Startup warning",
+                                    tint = RoseError
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Safe Startup Recovery",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MainText
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Some background services failed to initialize during launch. You can retry startup safely without losing your account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SecondaryText
+                    )
+                    if (diagnosticReason.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            color = TickerPeach,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = diagnosticReason,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DarkPurple,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    RoyalPrimaryButton(
+                        text = "Retry Startup",
+                        icon = Icons.Rounded.Refresh,
+                        onClick = onRetryStartup,
+                        modifier = Modifier.testTag("startup_retry_button")
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    RoyalOutlinedButton(
+                        text = "Open Login Preview",
+                        onClick = onContinueToSafeLogin,
+                        modifier = Modifier.testTag("startup_safe_login_button")
                     )
                 }
             }
@@ -149,7 +339,9 @@ fun RoyalClubProApp(
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val context = LocalContext.current
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
     var showAppUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var showInviteDrawerDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -284,18 +476,29 @@ fun RoyalClubProApp(
 
     fun handleSignOut() {
         coroutineScope.launch { drawerState.close() }
-        signOutGoogleAndFirebase(
-            credentialManager = credentialManager,
-            scope = coroutineScope,
-            onCleanupBeforeSignOut = { viewModel.stopFirestoreListenersBeforeSignOut() },
-            onSignOutComplete = {
-                viewModel.signOut()
-                navController.navigate(AppRoute.LoginRoute) {
-                    popUpTo(0) { inclusive = true }
-                    launchSingleTop = true
-                }
+        val cm = credentialManager
+        if (cm == null) {
+            viewModel.stopFirestoreListenersBeforeSignOut()
+            runCatching { safeFirebaseAuth(context.applicationContext)?.signOut() }
+            viewModel.signOut()
+            navController.navigate(AppRoute.LoginRoute) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
             }
-        )
+        } else {
+            signOutGoogleAndFirebase(
+                credentialManager = cm,
+                scope = coroutineScope,
+                onCleanupBeforeSignOut = { viewModel.stopFirestoreListenersBeforeSignOut() },
+                onSignOutComplete = {
+                    viewModel.signOut()
+                    navController.navigate(AppRoute.LoginRoute) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -404,6 +607,7 @@ fun RoyalClubProApp(
                                         if (startAtNotifications) {
                                             navController.navigate(AppRoute.NotificationsRoute) {
                                                 popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                                launchSingleTop = true
                                             }
                                         } else {
                                             navigateToDashboardClearingAuth()
@@ -412,16 +616,19 @@ fun RoyalClubProApp(
                                     onNavigateMpinUnlock = {
                                         navController.navigate(AppRoute.MpinRoute(isSetupMode = false)) {
                                             popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                            launchSingleTop = true
                                         }
                                     },
                                     onNavigateBiometricUnlock = {
                                         navController.navigate(AppRoute.BiometricRoute) {
                                             popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                            launchSingleTop = true
                                         }
                                     },
                                     onNavigateLogin = {
                                         navController.navigate(AppRoute.LoginRoute) {
                                             popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                            launchSingleTop = true
                                         }
                                     }
                                 )

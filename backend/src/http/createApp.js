@@ -288,51 +288,62 @@ export function createApp({ store, config, otpDispatcher }) {
         isPhoneVerified: false
       });
 
-      if (config.signupRequireOtp) {
-        if (!otpDispatcher.isConfigured()) {
-          return res.status(503).json({
-            success: false,
-            message: "Signup OTP is enabled, but SMS OTP provider is not configured on the server."
+      try {
+        if (config.signupRequireOtp) {
+          if (!otpDispatcher.isConfigured()) {
+            const err = new Error("Signup OTP is enabled, but SMS OTP provider is not configured on the server.");
+            err.statusCode = 503;
+            throw err;
+          }
+          const otp = generateOtpCode();
+          const salt = generateSaltHex();
+          const expiresAt = new Date(Date.now() + config.otpTtlMinutes * 60_000);
+          const challenge = await store.createOtpChallenge({
+            contactKey: normalizeContactKey(phone),
+            flowType: "SIGNUP",
+            otpHash: hashOtp(otp, salt),
+            otpSalt: salt,
+            expiresAt,
+            maxAttempts: MAX_OTP_ATTEMPTS
+          });
+          try {
+            await otpDispatcher.sendOtp({ recipient: phone, otp, flowType: "SIGNUP" });
+          } catch (err) {
+            await store.deleteOtpChallenge(challenge.id);
+            const dispatchErr = new Error(err.message);
+            dispatchErr.statusCode = err.statusCode ?? 502;
+            throw dispatchErr;
+          }
+          return res.status(201).json({
+            success: true,
+            requires_otp: true,
+            token: "",
+            refresh_token: "",
+            user: formatMemberJson(user),
+            message: `Account registered. Verify the OTP sent to ${phone}.`
           });
         }
-        const otp = generateOtpCode();
-        const salt = generateSaltHex();
-        const expiresAt = new Date(Date.now() + config.otpTtlMinutes * 60_000);
-        const challenge = await store.createOtpChallenge({
-          contactKey: normalizeContactKey(phone),
-          flowType: "SIGNUP",
-          otpHash: hashOtp(otp, salt),
-          otpSalt: salt,
-          expiresAt,
-          maxAttempts: MAX_OTP_ATTEMPTS
-        });
-        try {
-          await otpDispatcher.sendOtp({ recipient: phone, otp, flowType: "SIGNUP" });
-        } catch (err) {
-          await store.deleteOtpChallenge(challenge.id);
-          return res.status(err.statusCode ?? 502).json({
-            success: false,
-            message: err.message
-          });
-        }
+
+        const { accessToken, refreshToken } = await issueMemberSession(user.id);
         return res.status(201).json({
           success: true,
-          requires_otp: true,
-          token: "",
-          refresh_token: "",
-          user: formatMemberJson(user),
-          message: `Account registered. Verify the OTP sent to ${phone}.`
+          requires_otp: false,
+          token: accessToken,
+          refresh_token: refreshToken,
+          user: formatMemberJson(user)
         });
+      } catch (postCreateErr) {
+        if (typeof store.deleteUserById === "function") {
+          await store.deleteUserById(user.id).catch(() => {});
+        }
+        if (postCreateErr.statusCode) {
+          return res.status(postCreateErr.statusCode).json({
+            success: false,
+            message: postCreateErr.message
+          });
+        }
+        throw postCreateErr;
       }
-
-      const { accessToken, refreshToken } = await issueMemberSession(user.id);
-      return res.status(201).json({
-        success: true,
-        requires_otp: false,
-        token: accessToken,
-        refresh_token: refreshToken,
-        user: formatMemberJson(user)
-      });
     })
   );
 
@@ -1053,11 +1064,18 @@ export function createApp({ store, config, otpDispatcher }) {
     })
   );
 
-  app.use((err, _req, res, _next) => {
-    console.error("[backend-error]", err);
+  app.use((err, req, res, _next) => {
+    console.error("[backend-error]", {
+      method: req.method,
+      path: req.path,
+      code: err?.code ?? null,
+      detail: err?.detail ?? null,
+      message: err?.message ?? String(err)
+    });
     res.status(500).json({
       success: false,
-      message: "Internal server error."
+      message: "Internal server error.",
+      ...(err?.code ? { error_code: String(err.code) } : {})
     });
   });
 

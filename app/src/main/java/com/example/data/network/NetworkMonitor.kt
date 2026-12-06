@@ -5,14 +5,20 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class NetworkMonitor(context: Context) {
 
-    private val connectivityManager =
-        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val connectivityManager: ConnectivityManager? = try {
+        (context.applicationContext ?: context)
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    } catch (t: Throwable) {
+        Log.w(TAG, "ConnectivityManager unavailable: ${t.message}")
+        null
+    }
 
     private val _isOnline = MutableStateFlow(checkCurrentConnectivity())
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
@@ -30,18 +36,26 @@ class NetworkMonitor(context: Context) {
             network: Network,
             networkCapabilities: NetworkCapabilities
         ) {
-            val validated = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val validated = try {
+                networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            } catch (_: Throwable) {
+                true
+            }
             _isOnline.value = validated
         }
     }
 
     init {
         try {
-            val request = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-            connectivityManager.registerNetworkCallback(request, callback)
-        } catch (_: Exception) {
+            val cm = connectivityManager
+            if (cm != null) {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                cm.registerNetworkCallback(request, callback)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to register network callback: ${t.message}")
             _isOnline.value = checkCurrentConnectivity()
         }
     }
@@ -53,15 +67,25 @@ class NetworkMonitor(context: Context) {
     }
 
     private fun checkCurrentConnectivity(): Boolean {
-        val activeNetwork = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val cm = connectivityManager ?: return true
+        return try {
+            val activeNetwork = cm.activeNetwork ?: return false
+            val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return false
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Connectivity check failed: ${t.message}")
+            true
+        }
     }
 
     fun unregister() {
         try {
-            connectivityManager.unregisterNetworkCallback(callback)
-        } catch (_: Exception) {
+            connectivityManager?.unregisterNetworkCallback(callback)
+        } catch (_: Throwable) {
         }
+    }
+
+    private companion object {
+        const val TAG = "NetworkMonitor"
     }
 }

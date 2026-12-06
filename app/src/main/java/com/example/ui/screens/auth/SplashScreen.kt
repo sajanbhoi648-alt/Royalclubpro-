@@ -31,7 +31,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,6 +61,27 @@ import com.example.ui.theme.MagentaAccent
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.RoyalGold
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal enum class SplashTarget {
+    DASHBOARD,
+    BIOMETRIC_UNLOCK,
+    MPIN_UNLOCK,
+    LOGIN
+}
+
+internal fun resolveSplashTarget(
+    isSessionChecking: Boolean,
+    isAuthenticated: Boolean,
+    pendingQuickUnlock: Boolean,
+    preferBiometricUnlock: Boolean
+): SplashTarget = when {
+    !isSessionChecking && isAuthenticated -> SplashTarget.DASHBOARD
+    !isSessionChecking && pendingQuickUnlock && preferBiometricUnlock -> SplashTarget.BIOMETRIC_UNLOCK
+    !isSessionChecking && pendingQuickUnlock -> SplashTarget.MPIN_UNLOCK
+    else -> SplashTarget.LOGIN
+}
 
 @Composable
 fun SplashScreen(
@@ -82,20 +108,41 @@ fun SplashScreen(
         label = "ring_scale"
     )
 
+    val latestSessionChecking by rememberUpdatedState(isSessionChecking)
+    val latestAuthenticated by rememberUpdatedState(isAuthenticated)
+    val latestPendingQuickUnlock by rememberUpdatedState(pendingQuickUnlock)
+    val latestPreferBiometric by rememberUpdatedState(preferBiometricUnlock)
+    var hasNavigated by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         logoScale.animateTo(1f, animationSpec = spring(dampingRatio = 0.65f, stiffness = 260f))
-        contentAlpha.animateTo(1f, animationSpec = tween(450))
+        contentAlpha.animateTo(1f, animationSpec = tween(420))
     }
 
-    LaunchedEffect(isSessionChecking, isAuthenticated, pendingQuickUnlock, preferBiometricUnlock) {
-        if (!isSessionChecking) {
-            delay(850L)
-            when {
-                isAuthenticated -> onNavigateDashboard()
-                pendingQuickUnlock && preferBiometricUnlock -> onNavigateBiometricUnlock()
-                pendingQuickUnlock -> onNavigateMpinUnlock()
-                else -> onNavigateLogin()
+    LaunchedEffect(Unit) {
+        if (hasNavigated) return@LaunchedEffect
+        // Short branded intro dwell; avoids restarting timers when flows emit
+        delay(650L)
+        if (latestSessionChecking) {
+            withTimeoutOrNull(2500L) {
+                snapshotFlow { latestSessionChecking }.first { !it }
             }
+        }
+        if (hasNavigated) return@LaunchedEffect
+        hasNavigated = true
+
+        when (
+            resolveSplashTarget(
+                isSessionChecking = latestSessionChecking,
+                isAuthenticated = latestAuthenticated,
+                pendingQuickUnlock = latestPendingQuickUnlock,
+                preferBiometricUnlock = latestPreferBiometric
+            )
+        ) {
+            SplashTarget.DASHBOARD -> onNavigateDashboard()
+            SplashTarget.BIOMETRIC_UNLOCK -> onNavigateBiometricUnlock()
+            SplashTarget.MPIN_UNLOCK -> onNavigateMpinUnlock()
+            SplashTarget.LOGIN -> onNavigateLogin()
         }
     }
 

@@ -37,7 +37,7 @@ object NetworkClientFactory {
     private val _sessionExpiredEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val sessionExpiredEvents: SharedFlow<String> = _sessionExpiredEvents.asSharedFlow()
 
-    private val moshi: Moshi by lazy {
+    internal val moshi: Moshi by lazy {
         Moshi.Builder()
             .addLast(KotlinJsonAdapterFactory())
             .build()
@@ -128,7 +128,7 @@ object NetworkClientFactory {
         if (baseUrl.isBlank()) return null
 
         val logging = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.HEADERS else HttpLoggingInterceptor.Level.NONE
             redactHeader("Authorization")
             redactHeader("Cookie")
         }

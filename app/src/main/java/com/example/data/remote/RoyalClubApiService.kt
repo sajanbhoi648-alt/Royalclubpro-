@@ -23,8 +23,8 @@ data class EmailLoginRequestDto(
 data class SignupRequestDto(
     @Json(name = "full_name") val fullName: String,
     @Json(name = "phone") val phone: String,
-    @Json(name = "username") val username: String = "",
-    @Json(name = "email") val email: String = "",
+    @Json(name = "username") val username: String? = null,
+    @Json(name = "email") val email: String? = null,
     @Json(name = "password") val password: String,
     @Json(name = "referral_code") val referralCode: String? = null
 )

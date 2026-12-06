@@ -9,7 +9,7 @@ import com.example.BuildConfig
  * (e.g., "https://api.royalclubpro.com/v1/") to enable live REST auth and data sync.
  */
 object RoyalClubApiConfig {
-    const val DEFAULT_BASE_URL = "https://renflair.in/"
+    const val DEFAULT_BASE_URL = "https://royal-club-pro1.onrender.com/"
 
     val BASE_URL: String
         get() = normalizeBaseUrl(BuildConfig.ROYAL_CLUB_API_BASE_URL).ifBlank { DEFAULT_BASE_URL }

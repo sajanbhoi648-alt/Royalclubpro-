@@ -135,6 +135,10 @@ export function createPostgresStore(pool) {
       }
     },
 
+    async deleteUserById(userId) {
+      await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
+    },
+
     async recordLoginFailure(userId, maxAttempts, lockMinutes) {
       const { rows } = await pool.query(
         `UPDATE users

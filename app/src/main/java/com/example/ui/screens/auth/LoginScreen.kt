@@ -112,7 +112,7 @@ fun LoginScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val credentialManager = androidx.compose.runtime.remember(context) {
-        CredentialManager.create(context)
+        runCatching { CredentialManager.create(context) }.getOrNull()
     }
 
     Box(
@@ -185,6 +185,10 @@ fun LoginScreen(
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = {
+                            if (credentialManager == null) {
+                                onGoogleAuthError("Google Sign-In is unavailable on this device.")
+                                return@Button
+                            }
                             googleLoading = true
                             onGoogleSignInClicked(
                                 context = context,
