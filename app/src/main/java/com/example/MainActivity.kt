@@ -42,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -85,6 +84,7 @@ import com.example.domain.model.ApiError
 import com.example.ui.components.OfflineErrorScreen
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RcpLogoBadge
+import com.example.ui.components.RoyalAnimatedSnackbarHost
 import com.example.ui.components.RoyalBottomNavBar
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalNavigationRail
@@ -186,7 +186,6 @@ class MainActivity : FragmentActivity() {
                                 ),
                                 onDismissError = { safeFallbackLoginMode = false },
                                 onSignIn = { _, _ -> safeFallbackLoginMode = false },
-                                onGoogleAuthError = { _ -> },
                                 onNavigateSignup = { safeFallbackLoginMode = false },
                                 onNavigatePhoneLogin = { safeFallbackLoginMode = false },
                                 onNavigateForgotPassword = { safeFallbackLoginMode = false },
@@ -546,7 +545,7 @@ fun RoyalClubProApp(
         ) {
             Scaffold(
                 containerColor = MainBackground,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                snackbarHost = { RoyalAnimatedSnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
                     if (showNavigationChrome && !useNavigationRail) {
                         RoyalBottomNavBar(
@@ -657,13 +656,6 @@ fun RoyalClubProApp(
                                         viewModel.signInWithEmail(identifier, password) {
                                             navigateToDashboardClearingAuth()
                                         }
-                                    },
-                                    onGoogleAuthSuccess = { user ->
-                                        viewModel.onGoogleFirebaseAuthenticated(user, forceUnlock = true)
-                                        navigateToDashboardClearingAuth()
-                                    },
-                                    onGoogleAuthError = { msg ->
-                                        viewModel.reportGoogleAuthError(msg)
                                     },
                                     onNavigateSignup = {
                                         viewModel.clearError()

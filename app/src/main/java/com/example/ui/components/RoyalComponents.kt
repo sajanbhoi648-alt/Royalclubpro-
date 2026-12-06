@@ -84,6 +84,8 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -136,7 +138,9 @@ import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalButtonGradient
+import com.example.ui.theme.RoyalButtonTextStyle
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalNumericStyle
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.TickerPeach
@@ -232,7 +236,7 @@ fun RoyalVipStickyBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .height(60.dp)
+                    .height(56.dp)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -313,21 +317,37 @@ fun RoyalVipStickyBar(
 
                 if (walletDisplay != null) {
                     Spacer(Modifier.width(6.dp))
+                    val walletInteraction = remember { MutableInteractionSource() }
+                    val walletPressed by walletInteraction.collectIsPressedAsState()
+                    val walletScale by animateFloatAsState(
+                        targetValue = if (walletPressed && onWalletClick != null) 0.95f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "wallet_badge_scale"
+                    )
                     Surface(
                         shape = CircleShape,
                         color = CardBackground,
                         border = BorderStroke(1.dp, WarmOutline),
                         shadowElevation = 2.dp,
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = walletScale
+                                scaleY = walletScale
+                            }
                             .clip(CircleShape)
                             .then(
-                                if (onWalletClick != null) Modifier.clickable(onClick = onWalletClick)
-                                else Modifier
+                                if (onWalletClick != null) {
+                                    Modifier.clickable(
+                                        interactionSource = walletInteraction,
+                                        indication = null,
+                                        onClick = onWalletClick
+                                    )
+                                } else Modifier
                             )
                             .testTag("header_wallet_badge")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -339,11 +359,9 @@ fun RoyalVipStickyBar(
                             )
                             Text(
                                 text = walletDisplay,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Bold,
+                                style = RoyalNumericStyle.copy(
                                     fontSize = 11.5.sp,
-                                    fontFeatureSettings = "tnum"
+                                    lineHeight = 14.sp
                                 ),
                                 color = MainText,
                                 maxLines = 1
@@ -354,7 +372,21 @@ fun RoyalVipStickyBar(
 
                 if (onNotificationClick != null) {
                     Spacer(Modifier.width(6.dp))
-                    Box(modifier = Modifier.size(40.dp)) {
+                    val bellInteraction = remember { MutableInteractionSource() }
+                    val bellPressed by bellInteraction.collectIsPressedAsState()
+                    val bellScale by animateFloatAsState(
+                        targetValue = if (bellPressed) 0.92f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "bell_scale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = bellScale
+                                scaleY = bellScale
+                            }
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = CardBackground,
@@ -363,7 +395,11 @@ fun RoyalVipStickyBar(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
-                                .clickable(onClick = onNotificationClick)
+                                .clickable(
+                                    interactionSource = bellInteraction,
+                                    indication = null,
+                                    onClick = onNotificationClick
+                                )
                                 .testTag("header_notification_button")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -375,14 +411,21 @@ fun RoyalVipStickyBar(
                                 )
                             }
                         }
-                        if (unreadCount > 0) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = unreadCount > 0,
+                            enter = fadeIn(tween(180)) + scaleIn(
+                                initialScale = 0.5f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)
+                            ),
+                            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.5f),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-1).dp, y = 1.dp)
+                        ) {
                             RoyalPulseDot(
                                 color = RoyalGold,
                                 ringColor = BrightGold,
-                                dotSize = 9.dp,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = (-1).dp, y = 1.dp)
+                                dotSize = 9.dp
                             )
                         }
                     }
@@ -566,10 +609,7 @@ fun RoyalPrimaryButton(
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp
-                ),
+                style = RoyalButtonTextStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -773,12 +813,24 @@ fun RoyalOutlinedButton(
     borderColor: Color = PrimaryPurple,
     contentColor: Color = PrimaryPurple
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "outlined_btn_scale"
+    )
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .height(50.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         shape = RoundedCornerShape(26.dp),
         border = BorderStroke(1.2.dp, if (enabled) borderColor else WarmOutline),
         colors = ButtonDefaults.outlinedButtonColors(
@@ -1022,6 +1074,76 @@ fun ProModalDialog(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RoyalAnimatedSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier
+) {
+    SnackbarHost(
+        hostState = hostState,
+        modifier = modifier
+    ) { data ->
+        var toastVisible by remember(data) { mutableStateOf(false) }
+        LaunchedEffect(data) { toastVisible = true }
+        AnimatedVisibility(
+            visible = toastVisible,
+            enter = fadeIn(tween(220)) +
+                slideInVertically(
+                    initialOffsetY = { it / 2 },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) +
+                scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)
+                ),
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.94f)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = CardBackground,
+                border = BorderStroke(1.2.dp, RoyalGold),
+                shadowElevation = 10.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(RoyalButtonGradient),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = null,
+                            tint = BrightGold,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Text(
+                        text = data.visuals.message,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MainText,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }

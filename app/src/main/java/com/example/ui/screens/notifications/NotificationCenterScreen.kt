@@ -4,11 +4,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
@@ -16,6 +19,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +43,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ManageAccounts
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -59,7 +64,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -344,6 +351,18 @@ private fun NotificationCard(
     onClick: () -> Unit
 ) {
     var expanded by remember(item.id) { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (pressed) 0.98f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "notification_card_scale"
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "notification_chevron_rotation"
+    )
     val (icon, iconBg, iconTint) = when (item.category) {
         NotificationCategory.SECURITY -> Triple(Icons.Outlined.Security, RoseContainer, RoseError)
         NotificationCategory.ANNOUNCEMENT -> Triple(Icons.Outlined.Campaign, GoldContainer, DarkPurple)
@@ -364,14 +383,22 @@ private fun NotificationCard(
     RoyalCard(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioLowBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 )
             )
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .testTag("notification_card_${item.id}"),
         containerColor = animatedBg,
         borderColor = animatedBorder,
@@ -411,20 +438,35 @@ private fun NotificationCard(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!item.isRead) {
-                            RoyalPulseDot(
-                                color = RoyalGold,
-                                ringColor = BrightGold,
-                                dotSize = 8.dp
-                            )
-                            Spacer(Modifier.width(6.dp))
+                        AnimatedVisibility(
+                            visible = !item.isRead,
+                            enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.6f),
+                            exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.6f)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RoyalPulseDot(
+                                    color = RoyalGold,
+                                    ringColor = BrightGold,
+                                    dotSize = 8.dp
+                                )
+                                Spacer(Modifier.width(5.dp))
+                            }
                         }
-                        Text(
-                            text = if (item.isRead) "Read" else "Unread",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (item.isRead) SecondaryText else PrimaryPurple,
-                            fontWeight = if (item.isRead) FontWeight.Normal else FontWeight.Bold
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (item.isRead) SoftBackground else GoldContainer,
+                            border = BorderStroke(1.dp, if (item.isRead) WarmOutline else GoldOutline)
+                        ) {
+                            Text(
+                                text = if (item.isRead) "Read" else "Unread",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.5.sp,
+                                    fontWeight = if (item.isRead) FontWeight.Medium else FontWeight.ExtraBold
+                                ),
+                                color = if (item.isRead) SecondaryText else DarkPurple,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -434,7 +476,7 @@ private fun NotificationCard(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = CinzelFontFamily,
-                        fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.Bold
+                        fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.ExtraBold
                     ),
                     color = MainText
                 )
@@ -446,20 +488,39 @@ private fun NotificationCard(
                     maxLines = if (expanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(9.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "${item.dateLabel}  •  ${item.timeLabel}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = SecondaryText
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = SoftBackground,
+                        border = BorderStroke(1.dp, WarmOutline)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = SecondaryText,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "${item.dateLabel}  •  ${item.timeLabel}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontSize = 9.5.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = SecondaryText
+                            )
+                        }
+                    }
                     if (item.description.length > 72) {
                         Surface(
                             shape = CircleShape,
@@ -469,7 +530,7 @@ private fun NotificationCard(
                                 .clickable { expanded = !expanded }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -482,10 +543,12 @@ private fun NotificationCard(
                                     color = PrimaryPurple
                                 )
                                 Icon(
-                                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
                                     contentDescription = if (expanded) "Collapse" else "Expand",
                                     tint = PrimaryPurple,
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .rotate(chevronRotation)
                                 )
                             }
                         }

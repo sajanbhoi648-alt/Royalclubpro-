@@ -250,7 +250,7 @@ fun BiometricScreen(
                             !hasPersistedUnlockSession -> Triple(
                                 AmberContainer,
                                 AmberWarning,
-                                "Sign in with Google, Password, or Phone OTP first"
+                                "Sign in with Password or Phone OTP first"
                             )
                             capabilityCode == BiometricManager.BIOMETRIC_SUCCESS -> Triple(
                                 EmeraldContainer,

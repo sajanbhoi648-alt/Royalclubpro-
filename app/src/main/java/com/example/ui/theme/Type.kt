@@ -32,27 +32,44 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.ExtraBold)
 )
 
+val RoyalBalanceStyle = TextStyle(
+    fontFamily = JetBrainsMonoFontFamily,
+    fontWeight = FontWeight.ExtraBold,
+    fontSize = 24.sp,
+    lineHeight = 30.sp,
+    letterSpacing = 0.25.sp,
+    fontFeatureSettings = "tnum"
+)
+
 val RoyalNumericStyle = TextStyle(
     fontFamily = JetBrainsMonoFontFamily,
-    fontWeight = FontWeight.Bold,
+    fontWeight = FontWeight.ExtraBold,
     fontSize = 14.sp,
     lineHeight = 18.sp,
-    letterSpacing = 0.4.sp,
+    letterSpacing = 0.35.sp,
     fontFeatureSettings = "tnum"
 )
 
 val RoyalMarketTitleStyle = TextStyle(
     fontFamily = CinzelFontFamily,
-    fontWeight = FontWeight.Bold,
+    fontWeight = FontWeight.ExtraBold,
+    fontSize = 13.sp,
+    lineHeight = 17.sp,
+    letterSpacing = 0.45.sp
+)
+
+val RoyalButtonTextStyle = TextStyle(
+    fontFamily = PlusJakartaFontFamily,
+    fontWeight = FontWeight.ExtraBold,
     fontSize = 13.5.sp,
     lineHeight = 18.sp,
-    letterSpacing = 0.35.sp
+    letterSpacing = 0.6.sp
 )
 
 val RoyalTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = CinzelFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 34.sp,
         lineHeight = 42.sp,
         letterSpacing = 1.1.sp
@@ -73,45 +90,49 @@ val RoyalTypography = Typography(
     ),
     headlineLarge = TextStyle(
         fontFamily = CinzelFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 23.sp,
         lineHeight = 30.sp,
-        letterSpacing = 0.55.sp
+        letterSpacing = 0.6.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 20.sp,
         lineHeight = 27.sp,
-        letterSpacing = (-0.1).sp
+        letterSpacing = (-0.15).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 17.5.sp,
-        lineHeight = 23.sp
+        lineHeight = 23.sp,
+        letterSpacing = (-0.1).sp
     ),
     titleLarge = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 18.sp,
-        lineHeight = 24.sp
+        lineHeight = 24.sp,
+        letterSpacing = 0.1.sp
     ),
     titleMedium = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 15.5.sp,
-        lineHeight = 21.sp
+        lineHeight = 21.sp,
+        letterSpacing = 0.1.sp
     ),
     titleSmall = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.5.sp,
-        lineHeight = 18.sp
+        lineHeight = 18.sp,
+        letterSpacing = 0.15.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.5.sp,
         lineHeight = 23.sp
     ),
@@ -129,23 +150,23 @@ val RoyalTypography = Typography(
     ),
     labelLarge = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.35.sp
     ),
     labelMedium = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.3.sp
     ),
     labelSmall = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.45.sp
+        letterSpacing = 0.4.sp
     )
 )

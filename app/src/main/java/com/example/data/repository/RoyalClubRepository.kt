@@ -936,8 +936,8 @@ object RoyalClubPreviewCatalog {
         FaqItem(
             id = "faq-1",
             category = "Account",
-            question = "How do I switch between Email/Password, Google Sign-In, Phone OTP, and MPIN login?",
-            answer = "From the Login screen, sign in with your Login ID & Password, Phone OTP, or Google Sign-In. Once signed in, you can configure a 4-digit MPIN and Fingerprint unlock inside Profile or Settings."
+            question = "How do I switch between Password, Phone OTP, and MPIN login?",
+            answer = "From the Login screen, sign in with your Login ID & Password or Phone OTP. Once signed in, you can configure a 4-digit MPIN and Fingerprint unlock inside Profile or Settings."
         ),
         FaqItem(
             id = "faq-2",

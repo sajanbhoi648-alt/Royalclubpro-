@@ -333,7 +333,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             hasPersistedUnlockSession = false,
                             pendingQuickUnlock = false,
                             mpinLockedOut = true,
-                            activeError = ApiError.Unauthorized("MPIN was locked after failed attempts. Sign in with Google again.")
+                            activeError = ApiError.Unauthorized("MPIN was locked after failed attempts. Sign in with Password or Phone OTP.")
                         )
                     }
                     return
@@ -1080,7 +1080,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             isLoading = false,
                             mpinLockedOut = true,
                             activeError = ApiError.Unauthorized(
-                                "MPIN is locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Sign in with Password, Phone OTP, or Google."
+                                "MPIN is locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Sign in with Password or Phone OTP."
                             )
                         )
                     }
@@ -1222,7 +1222,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mpinFailedAttempts = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
                 mpinLockedOut = true,
                 activeError = ApiError.Unauthorized(
-                    "MPIN locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Please sign in with Password, Phone OTP, or Google."
+                    "MPIN locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Please sign in with Password or Phone OTP."
                 )
             )
         }
@@ -1275,7 +1275,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         isLoading = false,
                         hasPersistedUnlockSession = false,
                         activeError = ApiError.Unauthorized(
-                            "No active session is linked on this device. Sign in with Google, Password, or Phone OTP first."
+                            "No active session is linked on this device. Sign in with Password or Phone OTP first."
                         )
                     )
                 }

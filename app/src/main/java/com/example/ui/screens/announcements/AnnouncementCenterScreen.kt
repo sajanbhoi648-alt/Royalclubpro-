@@ -3,6 +3,7 @@ package com.example.ui.screens.announcements
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,6 +13,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +38,9 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -57,8 +60,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -368,6 +373,18 @@ fun AnnouncementCenterScreen(
                             var cardVisible by remember(ann.id) { mutableStateOf(false) }
                             LaunchedEffect(ann.id) { cardVisible = true }
                             var expanded by remember(ann.id) { mutableStateOf(false) }
+                            val cardInteraction = remember(ann.id) { MutableInteractionSource() }
+                            val cardPressed by cardInteraction.collectIsPressedAsState()
+                            val cardScale by animateFloatAsState(
+                                targetValue = if (cardPressed) 0.98f else 1f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "ann_card_scale"
+                            )
+                            val chevronRotation by animateFloatAsState(
+                                targetValue = if (expanded) 180f else 0f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "ann_chevron_rotation"
+                            )
 
                             AnimatedVisibility(
                                 visible = cardVisible,
@@ -390,14 +407,22 @@ fun AnnouncementCenterScreen(
                                 RoyalCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .graphicsLayer {
+                                            scaleX = cardScale
+                                            scaleY = cardScale
+                                        }
                                         .animateContentSize(
                                             animationSpec = spring(
                                                 dampingRatio = Spring.DampingRatioLowBouncy,
                                                 stiffness = Spring.StiffnessMediumLow
                                             )
                                         )
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .clickable { selectedAnnouncement = ann }
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable(
+                                            interactionSource = cardInteraction,
+                                            indication = null,
+                                            onClick = { selectedAnnouncement = ann }
+                                        )
                                         .testTag("announcement_card_${ann.id}"),
                                     containerColor = if (ann.isPinned) SoftBackground else CardBackground,
                                     borderColor = if (ann.isPinned) RoyalGold else WarmOutline
@@ -442,14 +467,33 @@ fun AnnouncementCenterScreen(
                                                 }
                                             }
                                         }
-                                        Text(
-                                            text = ann.timestamp,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = SecondaryText
-                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = CardBackground,
+                                            border = BorderStroke(1.dp, WarmOutline)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Schedule,
+                                                    contentDescription = null,
+                                                    tint = SecondaryText,
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                                Text(
+                                                    text = ann.timestamp,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontSize = 9.5.sp,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
+                                                    color = SecondaryText
+                                                )
+                                            }
+                                        }
                                     }
 
                                     Spacer(Modifier.height(8.dp))
@@ -503,7 +547,7 @@ fun AnnouncementCenterScreen(
                                                     .clickable { expanded = !expanded }
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                                 ) {
@@ -516,10 +560,12 @@ fun AnnouncementCenterScreen(
                                                         color = PrimaryPurple
                                                     )
                                                     Icon(
-                                                        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                                        imageVector = Icons.Rounded.KeyboardArrowDown,
                                                         contentDescription = null,
                                                         tint = PrimaryPurple,
-                                                        modifier = Modifier.size(13.dp)
+                                                        modifier = Modifier
+                                                            .size(14.dp)
+                                                            .rotate(chevronRotation)
                                                     )
                                                 }
                                             }

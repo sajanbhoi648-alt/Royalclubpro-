@@ -116,6 +116,7 @@ import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalMarketTitleStyle
+import com.example.ui.theme.RoyalNumericStyle
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.TickerPeach
@@ -210,8 +211,8 @@ fun DashboardScreen(
                 modifier = Modifier
                     .widthIn(max = 820.dp)
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 ApiErrorBanner(
                     error = uiState.activeError,
@@ -282,7 +283,7 @@ fun DashboardScreen(
                 .widthIn(max = 820.dp)
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                .padding(start = 10.dp, end = 10.dp, bottom = 6.dp),
             shape = RoundedCornerShape(18.dp),
             color = SoftBackground,
             border = BorderStroke(1.dp, GoldOutline),
@@ -298,8 +299,8 @@ fun DashboardScreen(
                                 colors = listOf(SoftBackground.copy(alpha = 0.65f), CardBackground)
                             )
                         )
-                        .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 7.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -416,7 +417,7 @@ fun DashboardScreen(
                         border = BorderStroke(1.dp, WarmOutline),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(34.dp)
+                            .height(31.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -536,8 +537,8 @@ fun DashboardScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("live_markets_scroll_list"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (filteredMarkets.isEmpty()) {
@@ -709,8 +710,8 @@ private fun CompactHeroMarketPulseCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(RoyalButtonGradient)
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -779,7 +780,7 @@ private fun CompactHeroMarketPulseCard(
                     color = RoyalGold,
                     modifier = Modifier
                         .weight(1.15f)
-                        .height(34.dp)
+                        .height(31.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onAddFunds)
                         .testTag("home_add_funds_button")
@@ -814,7 +815,7 @@ private fun CompactHeroMarketPulseCard(
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .weight(1f)
-                        .height(34.dp)
+                        .height(31.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onWithdraw)
                         .testTag("home_withdrawal_button")
@@ -838,7 +839,7 @@ private fun CompactHeroMarketPulseCard(
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .weight(0.85f)
-                        .height(34.dp)
+                        .height(31.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onRates)
                         .testTag("home_rates_button")
@@ -879,11 +880,26 @@ private fun QuickActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "quick_pill_scale"
+    )
     Surface(
         modifier = modifier
-            .height(34.dp)
+            .height(31.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(10.dp),
         color = CardBackground,
         border = BorderStroke(1.dp, WarmOutline),
@@ -938,7 +954,7 @@ private fun CompactLatestResultsStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1086,17 +1102,17 @@ private fun CompactVipMarketRowCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Left: Compact Chart Shortcut Button
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(9.dp),
                 color = PurpleContainer,
                 border = BorderStroke(1.dp, PrimaryPurple.copy(alpha = 0.16f)),
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .clickable(onClick = onOpenChart)
                     .testTag("market_chart_button_${market.id}")
             ) {
@@ -1105,17 +1121,17 @@ private fun CompactVipMarketRowCard(
                         imageVector = Icons.Outlined.BarChart,
                         contentDescription = "View Chart for ${market.marketName}",
                         tint = PrimaryPurple,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(7.dp))
 
             // Middle: Title + Status + Timing on top line, Compact Live Result Pill below
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1124,7 +1140,7 @@ private fun CompactVipMarketRowCard(
                 ) {
                     Text(
                         text = market.marketName,
-                        style = RoyalMarketTitleStyle.copy(fontSize = 12.5.sp),
+                        style = RoyalMarketTitleStyle.copy(fontSize = 12.sp),
                         color = MainText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1166,11 +1182,10 @@ private fun CompactVipMarketRowCard(
 
                     Text(
                         text = "${market.openTime}-${market.closeTime}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
+                        style = RoyalNumericStyle.copy(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum"
+                            lineHeight = 12.sp
                         ),
                         color = SecondaryText,
                         maxLines = 1,
@@ -1190,21 +1205,21 @@ private fun CompactVipMarketRowCard(
                 )
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(7.dp))
 
             // Right: Clear Solid Royal "PLAY" Button
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.7f)),
                 shadowElevation = 2.dp,
                 modifier = Modifier
-                    .height(40.dp)
+                    .height(35.dp)
                     .graphicsLayer {
                         scaleX = playScale
                         scaleY = playScale
                     }
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(RoyalButtonGradient)
                     .clickable(
                         interactionSource = playInteraction,
