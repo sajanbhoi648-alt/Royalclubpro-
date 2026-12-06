@@ -1,13 +1,31 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,12 +88,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -348,14 +372,13 @@ fun RoyalVipStickyBar(
                             }
                         }
                         if (unreadCount > 0) {
-                            Box(
+                            RoyalPulseDot(
+                                color = RoyalGold,
+                                ringColor = BrightGold,
+                                dotSize = 9.dp,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .offset(x = (-2).dp, y = 2.dp)
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(RoyalGold)
-                                    .border(1.dp, CardBackground, CircleShape)
+                                    .offset(x = (-1).dp, y = 1.dp)
                             )
                         }
                     }
@@ -414,6 +437,57 @@ fun RoyalCard(
 }
 
 @Composable
+fun RoyalPulseDot(
+    color: Color,
+    ringColor: Color = color,
+    dotSize: Dp = 7.dp,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "royal_pulse_dot")
+    val ringScale by transition.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.85f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse_scale"
+    )
+    val ringAlpha by transition.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse_alpha"
+    )
+    Box(
+        modifier = modifier.size(dotSize * 1.9f),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(dotSize)
+                .graphicsLayer {
+                    scaleX = ringScale
+                    scaleY = ringScale
+                    alpha = ringAlpha
+                }
+                .clip(CircleShape)
+                .background(ringColor)
+        )
+        Box(
+            modifier = Modifier
+                .size(dotSize)
+                .clip(CircleShape)
+                .background(color)
+                .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+        )
+    }
+}
+
+@Composable
 fun RoyalPrimaryButton(
     text: String,
     onClick: () -> Unit,
@@ -424,12 +498,24 @@ fun RoyalPrimaryButton(
     containerColor: Color = PrimaryPurple,
     contentColor: Color = Color.White
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled && !isLoading) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "primary_btn_scale"
+    )
     Button(
         onClick = onClick,
         enabled = enabled && !isLoading,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .height(50.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -437,7 +523,7 @@ fun RoyalPrimaryButton(
             disabledContainerColor = containerColor.copy(alpha = 0.45f),
             disabledContentColor = contentColor.copy(alpha = 0.7f)
         ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
     ) {
         if (isLoading) {
             CircularProgressIndicator(
@@ -470,18 +556,30 @@ fun RoyalGoldButton(
     enabled: Boolean = true,
     icon: ImageVector? = null
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "gold_btn_scale"
+    )
     Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .height(50.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = RoyalGold,
             contentColor = DarkPurple
         ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp))
@@ -603,107 +701,130 @@ fun ProModalDialog(
     onConfirm: () -> Unit,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 440.dp)
-                .testTag("pro_modal_dialog"),
-            shape = RoundedCornerShape(20.dp),
-            color = CardBackground,
-            shadowElevation = 12.dp,
-            border = BorderStroke(1.dp, WarmOutline)
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(200)) +
+                scaleIn(
+                    initialScale = 0.88f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) +
+                slideInVertically(
+                    initialOffsetY = { it / 12 },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ),
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(listOf(PrimaryPurple, DarkPurple))
-                        )
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Surface(shape = CircleShape, color = BrightGold) {
-                        Text(
-                            text = badge.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp
-                            ),
-                            color = DarkPurple,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .testTag("pro_modal_close_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close Dialog",
-                            tint = Color.White
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = CinzelFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MainText
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SecondaryText
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-                    content()
-                    Spacer(Modifier.height(18.dp))
-
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp)
+                    .testTag("pro_modal_dialog"),
+                shape = RoundedCornerShape(22.dp),
+                color = CardBackground,
+                shadowElevation = 16.dp,
+                border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.45f))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(listOf(PrimaryPurple, DarkPurple))
+                            )
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        if (showCancel) {
-                            OutlinedButton(
-                                onClick = onDismiss,
+                        Surface(shape = CircleShape, color = BrightGold) {
+                            Text(
+                                text = badge.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                ),
+                                color = DarkPurple,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .testTag("pro_modal_close_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close Dialog",
+                                tint = Color.White
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = CinzelFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MainText
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SecondaryText
+                        )
+
+                        Spacer(Modifier.height(14.dp))
+                        content()
+                        Spacer(Modifier.height(18.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (showCancel) {
+                                OutlinedButton(
+                                    onClick = onDismiss,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                        .testTag("pro_modal_cancel_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, WarmOutline)
+                                ) {
+                                    Text(cancelText, color = SecondaryText, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Button(
+                                onClick = onConfirm,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(46.dp)
-                                    .testTag("pro_modal_cancel_button"),
+                                    .testTag("pro_modal_confirm_button"),
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, WarmOutline)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PrimaryPurple,
+                                    contentColor = Color.White
+                                )
                             ) {
-                                Text(cancelText, color = SecondaryText, fontWeight = FontWeight.SemiBold)
+                                Text(confirmText, fontWeight = FontWeight.Bold)
                             }
-                        }
-                        Button(
-                            onClick = onConfirm,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .testTag("pro_modal_confirm_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PrimaryPurple,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(confirmText, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -721,8 +842,10 @@ fun ApiErrorBanner(
 ) {
     AnimatedVisibility(
         visible = error != null,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween(220)) + expandVertically(
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
+        ),
+        exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
         modifier = modifier
     ) {
         if (error != null) {
@@ -1000,6 +1123,21 @@ fun RoyalBottomNavBar(
                     if (item.isCenterHome) {
                         Spacer(modifier = Modifier.weight(1f))
                     } else {
+                        val tint by animateColorAsState(
+                            targetValue = if (selected) PrimaryPurple else SecondaryText,
+                            animationSpec = tween(200),
+                            label = "nav_tint"
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.12f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "nav_icon_scale"
+                        )
+                        val pillWidth by animateDpAsState(
+                            targetValue = if (selected) 24.dp else 0.dp,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
+                            label = "nav_pill_width"
+                        )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
@@ -1007,25 +1145,38 @@ fun RoyalBottomNavBar(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { if (!selected) onNavigate(item.route) }
-                                .padding(vertical = 8.dp, horizontal = 2.dp)
+                                .padding(vertical = 6.dp, horizontal = 2.dp)
                                 .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
                         ) {
                             Icon(
                                 imageVector = if (selected) item.activeIcon else item.inactiveIcon,
                                 contentDescription = item.label,
-                                tint = if (selected) PrimaryPurple else SecondaryText,
-                                modifier = Modifier.size(22.dp)
+                                tint = tint,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 11.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (selected) PrimaryPurple else SecondaryText,
+                                color = tint,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .height(2.5.dp)
+                                    .width(pillWidth)
+                                    .clip(CircleShape)
+                                    .background(PrimaryPurple)
                             )
                         }
                     }
@@ -1035,12 +1186,21 @@ fun RoyalBottomNavBar(
 
         // Raised center floating circular purple Home button (56.dp)
         val homeSelected = currentRoute == AppRoute.DashboardRoute
+        val homeScale by animateFloatAsState(
+            targetValue = if (homeSelected) 1.05f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            label = "home_fab_scale"
+        )
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .size(56.dp)
+                .graphicsLayer {
+                    scaleX = homeScale
+                    scaleY = homeScale
+                }
                 .shadow(
-                    elevation = 10.dp,
+                    elevation = if (homeSelected) 12.dp else 8.dp,
                     shape = CircleShape,
                     ambientColor = PrimaryPurple,
                     spotColor = PrimaryPurple
@@ -1163,7 +1323,8 @@ fun ResultStatusBadge(
 @Composable
 fun LiveResultPillBox(
     summary: LiveMarketResultSummary,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val isPending = summary.status == ResultDeclarationStatus.PENDING
     val borderColor = when (summary.status) {
@@ -1178,7 +1339,7 @@ fun LiveResultPillBox(
     }
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(if (compact) 8.dp else 10.dp),
         color = boxBg,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier.fillMaxWidth()
@@ -1186,20 +1347,24 @@ fun LiveResultPillBox(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                .padding(
+                    horizontal = if (compact) 8.dp else 10.dp,
+                    vertical = if (compact) 4.dp else 7.dp
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
             ) {
                 Text(
                     text = summary.openPanna,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.5.sp
+                        fontSize = if (compact) 12.sp else 13.5.sp,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = if (isPending) SecondaryText else PrimaryPurple
                 )
@@ -1209,7 +1374,7 @@ fun LiveResultPillBox(
                     color = SecondaryText
                 )
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(5.dp),
                     color = if (isPending) CardBackground else PrimaryPurple
                 ) {
                     Text(
@@ -1217,10 +1382,14 @@ fun LiveResultPillBox(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.5.sp
+                            fontSize = if (compact) 11.5.sp else 12.5.sp,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = if (isPending) SecondaryText else BrightGold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(
+                            horizontal = if (compact) 6.dp else 7.dp,
+                            vertical = if (compact) 1.dp else 2.dp
+                        )
                     )
                 }
                 Text(
@@ -1233,7 +1402,8 @@ fun LiveResultPillBox(
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.5.sp
+                        fontSize = if (compact) 12.sp else 13.5.sp,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = if (summary.status == ResultDeclarationStatus.DECLARED) PrimaryPurple else SecondaryText
                 )

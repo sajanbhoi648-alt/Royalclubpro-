@@ -4,31 +4,32 @@ import androidx.compose.ui.graphics.Color
 
 // ROYAL CLUB PRO VIP Mobile-First Design System Tokens
 val MainBackground = Color(0xFFFAF6EE)       // Warm Cream / Ivory Canvas
-val HeaderPeach = Color(0xFFFAF6EE)          // Sticky App Bar Canvas
-val TickerPeach = Color(0xFFFEF7E6)          // Soft Cream/Gold Tint Strip
+val HeaderPeach = Color(0xFFFDF9F0)          // Sticky App Bar Ivory-Peach Canvas
+val TickerPeach = Color(0xFFFEF6E2)          // Warm Champagne Gold Tint Strip
 val CardBackground = Color(0xFFFFFFFF)       // Pure White Card Surface
-val SoftBackground = Color(0xFFFDFBF7)       // Subtle Ivory Input / Nested Surface
+val SoftBackground = Color(0xFFF6F1E7)       // Subtle Warm Parchment Nested Surface
 
-val PrimaryPurple = Color(0xFF4A1D96)        // Royal Indigo/Purple
-val DarkPurple = Color(0xFF311068)           // Deep Royal Violet
+val PrimaryPurple = Color(0xFF4A1D96)        // Royal Imperial Purple
+val DarkPurple = Color(0xFF280B57)           // Deep Royal Violet-Obsidian
 val MagentaAccent = Color(0xFF6D28D9)        // Vivid Royal Violet Gradient Stop
 val RoyalGold = Color(0xFFF59E0B)            // Warm Gold / Amber Primary Accent
-val BrightGold = Color(0xFFFBBF24)           // Bright Amber Highlight
-val BlackBadge = Color(0xFF1E1338)           // Deep Indigo Badge
+val BrightGold = Color(0xFFFCD34D)           // Luminous Champagne Gold Highlight
+val BlackBadge = Color(0xFF1A1033)           // Deep Indigo Badge
 
-val MainText = Color(0xFF1F1635)             // Crisp Deep Plum-Ink Text
-val SecondaryText = Color(0xFF6D647D)        // Warm Muted Slate-Plum
+val MainText = Color(0xFF1C1330)             // Crisp Deep Plum-Ink Text
+val SecondaryText = Color(0xFF645B75)        // Warm Muted Slate-Plum
 
 // Card Borders & Shadows
-val WarmOutline = Color(0xFFE8DFD1)          // 1dp Card Border (#E8DFD1)
-val WarmDivider = Color(0xFFEFE8DC)          // Subtle Card Divider
-val VipShadowTint = Color(0x0D2D1B4E)        // rgba(45, 27, 78, 0.05)
+val WarmOutline = Color(0xFFE5DAC9)          // 1dp Crisp Royal Ivory Border
+val WarmDivider = Color(0xFFEEE6D8)          // Subtle Card Divider
+val GoldOutline = Color(0xFFE6C27A)          // Warm Royal Gold Border
+val VipShadowTint = Color(0x14280B57)        // Soft Imperial Violet Elevation Tint
 
 // Supporting Semantic & Action Tokens
 val GoldContainer = Color(0xFFFEF3C7)
 val OnGoldContainer = Color(0xFF78350F)
-val PurpleContainer = Color(0xFFF3EFFE)      // Soft Lavender Icon Box
-val OnPurpleContainer = Color(0xFF311068)
+val PurpleContainer = Color(0xFFF2ECFE)      // Soft Lavender Icon Box
+val OnPurpleContainer = Color(0xFF280B57)
 val EmeraldSuccess = Color(0xFF15803D)       // LIVE / OPEN Text & Dot
 val EmeraldContainer = Color(0xFFDCFCE7)     // LIVE / OPEN Mint Pill
 val RoseError = Color(0xFFB91C1C)            // CLOSED / DEBIT Text

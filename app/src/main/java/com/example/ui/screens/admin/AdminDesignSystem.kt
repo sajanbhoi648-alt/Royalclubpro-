@@ -1,5 +1,14 @@
 package com.example.ui.screens.admin
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +51,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -471,53 +485,70 @@ fun AdminModalDialog(
     onConfirm: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 460.dp),
-            shape = RoundedCornerShape(10.dp),
-            color = Color.White,
-            shadowElevation = 10.dp
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(200)) +
+                scaleIn(
+                    initialScale = 0.88f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) +
+                slideInVertically(initialOffsetY = { it / 14 }),
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f)
         ) {
-            Column(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(22.dp)
+                    .widthIn(max = 460.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White,
+                shadowElevation = 12.dp
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(22.dp)
                 ) {
-                    Text(
-                        text = title,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AdminColors.TextPrimary
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
-                            tint = AdminColors.TextMuted
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AdminColors.TextPrimary
                         )
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = AdminColors.TextMuted
+                            )
+                        }
                     }
-                }
-                if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = subtitle, fontSize = 12.5.sp, color = AdminColors.TextMuted)
-                }
-                Spacer(Modifier.height(16.dp))
-                content()
-                Spacer(Modifier.height(18.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AdminOutlineButton(text = cancelText, onClick = onDismiss, modifier = Modifier.weight(1f))
-                    AdminPrimaryButton(text = confirmText, onClick = onConfirm, modifier = Modifier.weight(1f))
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(text = subtitle, fontSize = 12.5.sp, color = AdminColors.TextMuted)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    content()
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AdminOutlineButton(text = cancelText, onClick = onDismiss, modifier = Modifier.weight(1f))
+                        AdminPrimaryButton(text = confirmText, onClick = onConfirm, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }

@@ -1,5 +1,12 @@
 package com.example.ui.screens.announcements
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,7 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +36,8 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -39,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +64,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.model.AnnouncementItem
 import com.example.domain.model.ResultDeclarationStatus
@@ -62,6 +74,7 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPulseDot
 import com.example.ui.components.RoyalTextField
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.BrightGold
@@ -69,6 +82,7 @@ import com.example.ui.theme.CardBackground
 import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
+import com.example.ui.theme.GoldOutline
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
@@ -91,6 +105,8 @@ fun AnnouncementCenterScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedBadge by rememberSaveable { mutableStateOf("ALL") }
     var selectedAnnouncement by remember { mutableStateOf<AnnouncementItem?>(null) }
+    var heroEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { heroEntered = true }
 
     val badges = remember(uiState.announcements) {
         listOf("ALL") + uiState.announcements.map { it.badge.uppercase() }.distinct()
@@ -153,80 +169,101 @@ fun AnnouncementCenterScreen(
                         val declaredCount = uiState.markets.count {
                             it.liveResultSummary().status != ResultDeclarationStatus.PENDING
                         }
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.6f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(onClick = onOpenMarketResults)
-                                .testTag("notice_board_market_results_card")
+                        AnimatedVisibility(
+                            visible = heroEntered,
+                            enter = fadeIn(tween(240)) + slideInVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                initialOffsetY = { -16 }
+                            )
                         ) {
-                            Row(
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.65f)),
+                                shadowElevation = 3.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(onClick = onOpenMarketResults)
+                                    .testTag("notice_board_market_results_card")
                             ) {
                                 Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color.White.copy(alpha = 0.14f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.BarChart,
-                                            contentDescription = "Market Results Board",
-                                            tint = BrightGold,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "DAILY MARKET RESULTS",
-                                            style = MaterialTheme.typography.titleSmall.copy(
-                                                fontFamily = CinzelFontFamily,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = Color.White
-                                        )
-                                        Text(
-                                            text = "$declaredCount live declarations updated today",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = BrightGold
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = RoyalGold
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        Text(
-                                            text = "View Results",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = DarkPurple
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            tint = DarkPurple,
-                                            modifier = Modifier.size(14.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color.White.copy(alpha = 0.14f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.BarChart,
+                                                contentDescription = "Market Results Board",
+                                                tint = BrightGold,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "DAILY MARKET RESULTS",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = CinzelFontFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = Color.White
+                                                )
+                                                RoyalPulseDot(
+                                                    color = BrightGold,
+                                                    dotSize = 6.dp
+                                                )
+                                            }
+                                            Text(
+                                                text = "$declaredCount live declarations updated today",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = BrightGold
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = RoyalGold
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "View Results",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = DarkPurple
+                                            )
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = DarkPurple,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -325,85 +362,168 @@ fun AnnouncementCenterScreen(
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(filtered, key = { it.id }) { ann ->
-                            RoyalCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { selectedAnnouncement = ann }
-                                    .testTag("announcement_card_${ann.id}"),
-                                borderColor = if (ann.isPinned) RoyalGold else WarmOutline
+                        itemsIndexed(filtered, key = { _, it -> it.id }) { index, ann ->
+                            var cardVisible by remember(ann.id) { mutableStateOf(false) }
+                            LaunchedEffect(ann.id) { cardVisible = true }
+                            var expanded by remember(ann.id) { mutableStateOf(false) }
+
+                            AnimatedVisibility(
+                                visible = cardVisible,
+                                enter = fadeIn(tween(220, delayMillis = (index * 30).coerceAtMost(180))) +
+                                    slideInVertically(
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioLowBouncy,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        ),
+                                        initialOffsetY = { 24 }
+                                    ),
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(220),
+                                    placementSpec = spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                )
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                RoyalCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateContentSize(
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                                stiffness = Spring.StiffnessMediumLow
+                                            )
+                                        )
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .clickable { selectedAnnouncement = ann }
+                                        .testTag("announcement_card_${ann.id}"),
+                                    containerColor = if (ann.isPinned) SoftBackground else CardBackground,
+                                    borderColor = if (ann.isPinned) RoyalGold else WarmOutline
                                 ) {
                                     Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = GoldContainer
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Text(
-                                                text = ann.badge.uppercase(),
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = DarkPurple,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = GoldContainer,
+                                                border = BorderStroke(1.dp, GoldOutline)
+                                            ) {
+                                                Text(
+                                                    text = ann.badge.uppercase(),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = DarkPurple,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
+                                            if (ann.isPinned) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    RoyalPulseDot(
+                                                        color = RoyalGold,
+                                                        ringColor = BrightGold,
+                                                        dotSize = 6.dp
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.PushPin,
+                                                        contentDescription = "Pinned",
+                                                        tint = PrimaryPurple,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                            }
                                         }
-                                        if (ann.isPinned) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.PushPin,
-                                                contentDescription = "Pinned",
-                                                tint = PrimaryPurple,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = ann.timestamp,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = SecondaryText
-                                    )
-                                }
-
-                                Spacer(Modifier.height(8.dp))
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(PurpleContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Campaign,
-                                            contentDescription = null,
-                                            tint = PrimaryPurple,
-                                            modifier = Modifier.size(20.dp)
+                                        Text(
+                                            text = ann.timestamp,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = SecondaryText
                                         )
                                     }
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        text = ann.title,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = CinzelFontFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = MainText
-                                    )
-                                }
 
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = ann.summary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SecondaryText
-                                )
+                                    Spacer(Modifier.height(8.dp))
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(PurpleContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Campaign,
+                                                contentDescription = null,
+                                                tint = PrimaryPurple,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = ann.title,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = CinzelFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MainText
+                                        )
+                                    }
+
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = if (expanded && ann.fullContent.isNotBlank()) ann.fullContent else ann.summary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SecondaryText,
+                                        maxLines = if (expanded) Int.MAX_VALUE else 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+
+                                    if (ann.fullContent.isNotBlank() && ann.fullContent != ann.summary) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End
+                                        ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = PurpleContainer,
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable { expanded = !expanded }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (expanded) "Show Less" else "Read More",
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        ),
+                                                        color = PrimaryPurple
+                                                    )
+                                                    Icon(
+                                                        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                                        contentDescription = null,
+                                                        tint = PrimaryPurple,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                         item { Spacer(Modifier.height(16.dp)) }

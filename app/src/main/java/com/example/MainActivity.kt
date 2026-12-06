@@ -11,9 +11,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -574,27 +576,39 @@ fun RoyalClubProApp(
                             startDestination = AppRoute.SplashRoute,
                             enterTransition = {
                                 slideIntoContainer(
-                                    AnimatedContentTransitionScope.SlideDirection.Start,
-                                    tween(250)
-                                ) + fadeIn(tween(200))
+                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                    initialOffset = { (it * 0.18f).toInt() }
+                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.97f,
+                                        animationSpec = tween(280, easing = FastOutSlowInEasing)
+                                    )
                             },
                             exitTransition = {
                                 slideOutOfContainer(
-                                    AnimatedContentTransitionScope.SlideDirection.Start,
-                                    tween(250)
-                                ) + fadeOut(tween(170))
+                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                    targetOffset = { (it * 0.12f).toInt() }
+                                ) + fadeOut(tween(180))
                             },
                             popEnterTransition = {
                                 slideIntoContainer(
-                                    AnimatedContentTransitionScope.SlideDirection.End,
-                                    tween(250)
-                                ) + fadeIn(tween(200))
+                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                    initialOffset = { (it * 0.18f).toInt() }
+                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.97f,
+                                        animationSpec = tween(280, easing = FastOutSlowInEasing)
+                                    )
                             },
                             popExitTransition = {
                                 slideOutOfContainer(
-                                    AnimatedContentTransitionScope.SlideDirection.End,
-                                    tween(250)
-                                ) + fadeOut(tween(170))
+                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                    targetOffset = { (it * 0.12f).toInt() }
+                                ) + fadeOut(tween(180))
                             }
                         ) {
                             composable<AppRoute.SplashRoute> {

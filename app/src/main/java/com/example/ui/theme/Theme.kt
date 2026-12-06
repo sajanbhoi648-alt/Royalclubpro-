@@ -27,6 +27,11 @@ private val RoyalLightColorScheme = lightColorScheme(
     onSurface = MainText,
     surfaceVariant = SoftBackground,
     onSurfaceVariant = SecondaryText,
+    surfaceContainerLowest = CardBackground,
+    surfaceContainerLow = HeaderPeach,
+    surfaceContainer = SoftBackground,
+    surfaceContainerHigh = TickerPeach,
+    surfaceContainerHighest = PurpleContainer,
     outline = WarmOutline,
     outlineVariant = WarmDivider,
     error = RoseError,
@@ -39,7 +44,7 @@ val RoyalShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 

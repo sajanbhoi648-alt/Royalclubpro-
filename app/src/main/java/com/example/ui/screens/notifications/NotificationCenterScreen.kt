@@ -1,5 +1,16 @@
 package com.example.ui.screens.notifications
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,16 +30,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -39,6 +51,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,19 +64,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalCard
-import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPulseDot
 import com.example.ui.components.RoyalTopBar
+import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
+import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
+import com.example.ui.theme.GoldOutline
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
@@ -74,6 +92,7 @@ import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
+import com.example.ui.theme.TickerPeach
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.NotificationFilter
 import com.example.ui.viewmodel.RoyalClubUiState
@@ -134,12 +153,71 @@ fun NotificationCenterScreen(
                     .widthIn(max = 760.dp)
                     .fillMaxSize()
             ) {
+                // Animated Unread Summary Banner
+                AnimatedVisibility(
+                    visible = uiState.unreadNotificationCount > 0,
+                    enter = expandVertically(tween(240)) + fadeIn(tween(220)),
+                    exit = shrinkVertically(tween(200)) + fadeOut(tween(180))
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = TickerPeach,
+                        border = BorderStroke(1.dp, GoldOutline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                RoyalPulseDot(
+                                    color = RoyalGold,
+                                    ringColor = BrightGold,
+                                    dotSize = 9.dp
+                                )
+                                Text(
+                                    text = "${uiState.unreadNotificationCount} unread alert${if (uiState.unreadNotificationCount > 1) "s" else ""}",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = DarkPurple
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = PrimaryPurple,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onMarkAllRead)
+                            ) {
+                                Text(
+                                    text = "Mark All Read",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp
+                                    ),
+                                    color = CardBackground,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Filter chips
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NotificationFilter.entries.forEach { filter ->
@@ -176,7 +254,7 @@ fun NotificationCenterScreen(
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
 
                 if (items.isEmpty()) {
                     EmptyNotificationsView(
@@ -190,14 +268,37 @@ fun NotificationCenterScreen(
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(items, key = { it.id }) { notification ->
-                            NotificationCard(
-                                item = notification,
-                                onClick = {
-                                    onMarkRead(notification.id)
-                                    selectedNotification = notification.copy(isRead = true)
-                                }
-                            )
+                        itemsIndexed(items, key = { _, it -> it.id }) { index, notification ->
+                            var cardVisible by remember(notification.id) { mutableStateOf(false) }
+                            LaunchedEffect(notification.id) {
+                                cardVisible = true
+                            }
+                            AnimatedVisibility(
+                                visible = cardVisible,
+                                enter = fadeIn(tween(220, delayMillis = (index * 30).coerceAtMost(180))) +
+                                    slideInVertically(
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioLowBouncy,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        ),
+                                        initialOffsetY = { 24 }
+                                    ),
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(220),
+                                    placementSpec = spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                )
+                            ) {
+                                NotificationCard(
+                                    item = notification,
+                                    onClick = {
+                                        onMarkRead(notification.id)
+                                        selectedNotification = notification.copy(isRead = true)
+                                    }
+                                )
+                            }
                         }
                         item { Spacer(Modifier.height(16.dp)) }
                     }
@@ -238,21 +339,39 @@ private fun NotificationCard(
     item: NotificationItem,
     onClick: () -> Unit
 ) {
+    var expanded by remember(item.id) { mutableStateOf(false) }
     val (icon, iconBg, iconTint) = when (item.category) {
         NotificationCategory.SECURITY -> Triple(Icons.Outlined.Security, RoseContainer, RoseError)
         NotificationCategory.ANNOUNCEMENT -> Triple(Icons.Outlined.Campaign, GoldContainer, DarkPurple)
         NotificationCategory.ACCOUNT -> Triple(Icons.Outlined.ManageAccounts, PurpleContainer, PrimaryPurple)
     }
 
+    val animatedBg by animateColorAsState(
+        targetValue = if (item.isRead) CardBackground else SoftBackground,
+        animationSpec = tween(260),
+        label = "notification_card_bg"
+    )
+    val animatedBorder by animateColorAsState(
+        targetValue = if (item.isRead) WarmOutline else GoldOutline,
+        animationSpec = tween(260),
+        label = "notification_card_border"
+    )
+
     RoyalCard(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .testTag("notification_card_${item.id}"),
-        containerColor = if (item.isRead) CardBackground else SoftBackground,
-        borderColor = if (item.isRead) WarmOutline else PrimaryPurple.copy(alpha = 0.4f),
-        contentPadding = PaddingValues(16.dp)
+        containerColor = animatedBg,
+        borderColor = animatedBorder,
+        contentPadding = PaddingValues(15.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -289,11 +408,10 @@ private fun NotificationCard(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (!item.isRead) {
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(RoyalGold)
+                            RoyalPulseDot(
+                                color = RoyalGold,
+                                ringColor = BrightGold,
+                                dotSize = 8.dp
                             )
                             Spacer(Modifier.width(6.dp))
                         }
@@ -311,6 +429,7 @@ private fun NotificationCard(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = CinzelFontFamily,
                         fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.Bold
                     ),
                     color = MainText
@@ -319,16 +438,55 @@ private fun NotificationCard(
                 Text(
                     text = item.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = SecondaryText
+                    color = SecondaryText,
+                    maxLines = if (expanded) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "${item.dateLabel}  •  ${item.timeLabel}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily
-                    ),
-                    color = SecondaryText
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${item.dateLabel}  •  ${item.timeLabel}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = SecondaryText
+                    )
+                    if (item.description.length > 72) {
+                        Surface(
+                            shape = CircleShape,
+                            color = PurpleContainer,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { expanded = !expanded }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = if (expanded) "Less" else "Expand",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = PrimaryPurple
+                                )
+                                Icon(
+                                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = if (expanded) "Collapse" else "Expand",
+                                    tint = PrimaryPurple,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
