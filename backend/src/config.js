@@ -1,0 +1,51 @@
+import "dotenv/config";
+
+function parsePositiveInt(raw, fallback) {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+export function loadConfig(overrides = {}) {
+  const nodeEnv = overrides.nodeEnv ?? process.env.NODE_ENV ?? "development";
+  const databaseSslRaw = overrides.databaseSsl ?? process.env.DATABASE_SSL;
+  const databaseSsl =
+    databaseSslRaw !== undefined
+      ? databaseSslRaw === "true"
+      : nodeEnv === "production";
+
+  return {
+    port: parsePositiveInt(overrides.port ?? process.env.PORT, 10000),
+    nodeEnv,
+    databaseUrl: overrides.databaseUrl ?? process.env.DATABASE_URL ?? "",
+    databaseSsl,
+    accessTokenTtlSeconds: parsePositiveInt(
+      overrides.accessTokenTtlSeconds ?? process.env.ACCESS_TOKEN_TTL_SECONDS,
+      900
+    ),
+    refreshTokenTtlDays: parsePositiveInt(
+      overrides.refreshTokenTtlDays ?? process.env.REFRESH_TOKEN_TTL_DAYS,
+      30
+    ),
+    adminTokenTtlHours: parsePositiveInt(
+      overrides.adminTokenTtlHours ?? process.env.ADMIN_TOKEN_TTL_HOURS,
+      12
+    ),
+    otpTtlMinutes: parsePositiveInt(
+      overrides.otpTtlMinutes ?? process.env.OTP_TTL_MINUTES,
+      10
+    ),
+    otpResendCooldownSeconds: parsePositiveInt(
+      overrides.otpResendCooldownSeconds ?? process.env.OTP_RESEND_COOLDOWN_SECONDS,
+      60
+    ),
+    signupRequireOtp:
+      (overrides.signupRequireOtp ?? process.env.SIGNUP_REQUIRE_OTP) === "true",
+    otpProvider: (overrides.otpProvider ?? process.env.OTP_PROVIDER ?? "none").toLowerCase(),
+    otpSmsWebhookUrl: overrides.otpSmsWebhookUrl ?? process.env.OTP_SMS_WEBHOOK_URL ?? "",
+    otpSmsWebhookSecret: overrides.otpSmsWebhookSecret ?? process.env.OTP_SMS_WEBHOOK_SECRET ?? "",
+    twilioAccountSid: overrides.twilioAccountSid ?? process.env.TWILIO_ACCOUNT_SID ?? "",
+    twilioAuthToken: overrides.twilioAuthToken ?? process.env.TWILIO_AUTH_TOKEN ?? "",
+    twilioFromNumber: overrides.twilioFromNumber ?? process.env.TWILIO_FROM_NUMBER ?? "",
+    fast2smsApiKey: overrides.fast2smsApiKey ?? process.env.FAST2SMS_API_KEY ?? ""
+  };
+}

@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated ROYAL CLUB PRO member profile, wallet balance, payout details, and UI preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "memberId": {
+          "type": "string",
+          "description": "Display member identifier (e.g. RCP-8842-VIP)."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Member full display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Member email address."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Member phone number."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["ROYAL_PLATINUM", "ROYAL_GOLD", "ROYAL_SILVER"],
+          "description": "Membership tier."
+        },
+        "walletBalance": {
+          "type": "number",
+          "description": "Current wallet balance in INR."
+        },
+        "upiIdOrPhone": {
+          "type": "string",
+          "description": "Saved UPI ID or mobile number for payouts."
+        },
+        "accountHolderName": {
+          "type": "string",
+          "description": "Bank account holder name."
+        },
+        "bankAccountNumber": {
+          "type": "string",
+          "description": "Saved bank account number."
+        },
+        "ifscCode": {
+          "type": "string",
+          "description": "Bank IFSC code."
+        },
+        "appLanguage": {
+          "type": "string",
+          "description": "Preferred UI display language."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the account was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the account was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "memberId",
+        "fullName",
+        "email",
+        "phone",
+        "tier",
+        "walletBalance",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserBid": {
+      "title": "UserBid",
+      "description": "A placed bid record belonging to an authenticated member.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "marketName": {
+          "type": "string",
+          "description": "Selected market name."
+        },
+        "sessionLabel": {
+          "type": "string",
+          "description": "Market session label (OPEN, CLOSE, FULL)."
+        },
+        "referenceValue": {
+          "type": "string",
+          "description": "Primary number/panna reference."
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Display timestamp string."
+        },
+        "statusLabel": {
+          "type": "string",
+          "enum": ["PLACED", "WON", "LOST", "SETTLED"],
+          "description": "Current bid status."
+        },
+        "gameType": {
+          "type": "string",
+          "description": "Game mode and sub-type label."
+        },
+        "numberValue": {
+          "type": "string",
+          "description": "Selected digit, jodi, panna, or sangam value."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Bid stake amount."
+        },
+        "multiplier": {
+          "type": "integer",
+          "description": "Payout multiplier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at update."
+        }
+      },
+      "required": [
+        "userId",
+        "marketName",
+        "sessionLabel",
+        "referenceValue",
+        "dateLabel",
+        "statusLabel",
+        "gameType",
+        "numberValue",
+        "amount",
+        "multiplier",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PassbookEntry": {
+      "title": "PassbookEntry",
+      "description": "Immutable wallet passbook ledger record for deposits, withdrawals, and bids.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "dateTimeLabel": { "type": "string" },
+        "categoryLabel": { "type": "string", "enum": ["CREDIT", "DEBIT"] },
+        "transactionType": { "type": "string" },
+        "gameType": { "type": "string" },
+        "session": { "type": "string" },
+        "numberValue": { "type": "string" },
+        "debit": { "type": "boolean" },
+        "amount": { "type": "number" },
+        "balanceBefore": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "referenceCode",
+        "dateTimeLabel",
+        "categoryLabel",
+        "transactionType",
+        "gameType",
+        "session",
+        "numberValue",
+        "debit",
+        "amount",
+        "balanceBefore",
+        "balanceAfter",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DepositEntry": {
+      "title": "DepositEntry",
+      "description": "Wallet top-up record for an authenticated member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "method": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["CREDITED", "PENDING", "FAILED"] },
+        "timestampLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "method", "amount", "status", "timestampLabel", "createdAt", "updatedAt"]
+    },
+    "WithdrawalEntry": {
+      "title": "WithdrawalEntry",
+      "description": "Withdrawal payout request belonging to an authenticated member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "destination": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "COMPLETED", "REJECTED"] },
+        "timestampLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "destination", "amount", "status", "timestampLabel", "createdAt", "updatedAt"]
+    },
+    "SupportTicketDoc": {
+      "title": "SupportTicketDoc",
+      "description": "Customer support request created by a member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string", "enum": ["ACCOUNT_ACCESS", "SECURITY_MPIN", "NOTIFICATIONS", "MEMBERSHIP", "TECHNICAL"] },
+        "priority": { "type": "string", "enum": ["NORMAL", "HIGH", "URGENT"] },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_REVIEW", "RESOLVED"] },
+        "createdAtLabel": { "type": "string" },
+        "adminReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "subject",
+        "category",
+        "priority",
+        "message",
+        "status",
+        "createdAtLabel",
+        "adminReply",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationDoc": {
+      "title": "NotificationDoc",
+      "description": "User-scoped notification inbox entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["ANNOUNCEMENT", "SECURITY", "ACCOUNT"] },
+        "dateLabel": { "type": "string" },
+        "timeLabel": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "description",
+        "category",
+        "dateLabel",
+        "timeLabel",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarketScheduleDoc": {
+      "title": "MarketScheduleDoc",
+      "description": "Public market schedule, timings, and published results (admin-managed).",
+      "type": "object",
+      "properties": {
+        "marketName": { "type": "string" },
+        "openTime": { "type": "string" },
+        "closeTime": { "type": "string" },
+        "resultDisplay": { "type": "string" },
+        "openStatus": { "type": "boolean" },
+        "chartRows": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["marketName", "openTime", "closeTime", "resultDisplay", "openStatus", "createdAt", "updatedAt"]
+    },
+    "AnnouncementDoc": {
+      "title": "AnnouncementDoc",
+      "description": "Public official notice board announcement (admin-managed).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "fullContent": { "type": "string" },
+        "badge": { "type": "string" },
+        "timestampLabel": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "summary", "fullContent", "badge", "timestampLabel", "pinned", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private member account profile, wallet balance, and payout configuration."
+    },
+    "/users/{userId}/bids/{bidId}": {
+      "schema": { "$ref": "#/entities/UserBid" },
+      "description": "Member-owned bid history records."
+    },
+    "/users/{userId}/passbook/{entryId}": {
+      "schema": { "$ref": "#/entities/PassbookEntry" },
+      "description": "Member-owned wallet passbook ledger."
+    },
+    "/users/{userId}/deposits/{depositId}": {
+      "schema": { "$ref": "#/entities/DepositEntry" },
+      "description": "Member-owned wallet deposit records."
+    },
+    "/users/{userId}/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalEntry" },
+      "description": "Member-owned withdrawal requests."
+    },
+    "/users/{userId}/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicketDoc" },
+      "description": "Member-owned customer support tickets."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationDoc" },
+      "description": "Member-owned notification inbox entries."
+    },
+    "/markets/{marketId}": {
+      "schema": { "$ref": "#/entities/MarketScheduleDoc" },
+      "description": "Shared market board schedules and published results."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AnnouncementDoc" },
+      "description": "Shared notice board announcements."
+    }
+  }
+}

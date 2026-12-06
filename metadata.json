@@ -1,0 +1,6 @@
+{
+  "name": "ROYAL CLUB PRO",
+  "description": "Royal Club Pro luxury membership portal with secure authentication, dashboard, notifications, and concierge support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

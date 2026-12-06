@@ -1,0 +1,431 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'sitarambhagavandhole@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberId is string && data.memberId.size() >= 3 && data.memberId.size() <= 64 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.phone is string && data.phone.size() <= 32 &&
+             data.tier in ['ROYAL_PLATINUM', 'ROYAL_GOLD', 'ROYAL_SILVER'] &&
+             data.walletBalance is number && data.walletBalance >= 0 && data.walletBalance <= 100000000 &&
+             (!('upiIdOrPhone' in data) || (data.upiIdOrPhone is string && data.upiIdOrPhone.size() <= 120)) &&
+             (!('accountHolderName' in data) || (data.accountHolderName is string && data.accountHolderName.size() <= 120)) &&
+             (!('bankAccountNumber' in data) || (data.bankAccountNumber is string && data.bankAccountNumber.size() <= 64)) &&
+             (!('ifscCode' in data) || (data.ifscCode is string && data.ifscCode.size() <= 32)) &&
+             (!('appLanguage' in data) || (data.appLanguage is string && data.appLanguage.size() <= 40)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserBid(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.marketName is string && data.marketName.size() >= 1 && data.marketName.size() <= 80 &&
+             data.sessionLabel is string && data.sessionLabel.size() >= 1 && data.sessionLabel.size() <= 32 &&
+             data.referenceValue is string && data.referenceValue.size() >= 1 && data.referenceValue.size() <= 40 &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 64 &&
+             data.statusLabel in ['PLACED', 'WON', 'LOST', 'SETTLED'] &&
+             data.gameType is string && data.gameType.size() >= 1 && data.gameType.size() <= 80 &&
+             data.numberValue is string && data.numberValue.size() >= 1 && data.numberValue.size() <= 40 &&
+             data.amount is number && data.amount >= 1 && data.amount <= 1000000 &&
+             data.multiplier is int && data.multiplier >= 1 && data.multiplier <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPassbookEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.referenceCode is string && data.referenceCode.size() >= 1 && data.referenceCode.size() <= 64 &&
+             data.dateTimeLabel is string && data.dateTimeLabel.size() >= 1 && data.dateTimeLabel.size() <= 64 &&
+             data.categoryLabel in ['CREDIT', 'DEBIT'] &&
+             data.transactionType is string && data.transactionType.size() >= 1 && data.transactionType.size() <= 48 &&
+             data.gameType is string && data.gameType.size() >= 1 && data.gameType.size() <= 80 &&
+             data.session is string && data.session.size() >= 1 && data.session.size() <= 32 &&
+             data.numberValue is string && data.numberValue.size() >= 1 && data.numberValue.size() <= 40 &&
+             data.debit is bool &&
+             data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+             data.balanceBefore is number && data.balanceBefore >= 0 &&
+             data.balanceAfter is number && data.balanceAfter >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDepositEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.method is string && data.method.size() >= 1 && data.method.size() <= 64 &&
+             data.amount is number && data.amount >= 10 && data.amount <= 10000000 &&
+             data.status in ['CREDITED', 'PENDING', 'FAILED'] &&
+             data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 64 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWithdrawalEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.destination is string && data.destination.size() >= 3 && data.destination.size() <= 120 &&
+             data.amount is number && data.amount >= 100 && data.amount <= 10000000 &&
+             data.status in ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED'] &&
+             data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 64 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160 &&
+             data.category in ['ACCOUNT_ACCESS', 'SECURITY_MPIN', 'NOTIFICATIONS', 'MEMBERSHIP', 'TECHNICAL'] &&
+             data.priority in ['NORMAL', 'HIGH', 'URGENT'] &&
+             data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+             data.status in ['OPEN', 'IN_REVIEW', 'RESOLVED'] &&
+             data.createdAtLabel is string && data.createdAtLabel.size() >= 1 && data.createdAtLabel.size() <= 64 &&
+             data.adminReply is string && data.adminReply.size() <= 2000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotificationDoc(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+             data.category in ['ANNOUNCEMENT', 'SECURITY', 'ACCOUNT'] &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 64 &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 64 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMarketSchedule(data) {
+      return data.marketName is string && data.marketName.size() >= 1 && data.marketName.size() <= 80 &&
+             data.openTime is string && data.openTime.size() >= 1 && data.openTime.size() <= 32 &&
+             data.closeTime is string && data.closeTime.size() >= 1 && data.closeTime.size() <= 32 &&
+             data.resultDisplay is string && data.resultDisplay.size() >= 1 && data.resultDisplay.size() <= 40 &&
+             data.openStatus is bool &&
+             (!('chartRows' in data) || (
+               data.chartRows is list &&
+               data.chartRows.size() <= 50 &&
+               (data.chartRows.size() == 0 || data.chartRows[0] is string)
+             )) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.fullContent is string && data.fullContent.size() >= 1 && data.fullContent.size() <= 3000 &&
+             data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 40 &&
+             data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 64 &&
+             data.pinned is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'memberId', 'fullName', 'email', 'phone',
+                         'tier', 'walletBalance', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'memberId', 'fullName', 'email', 'phone',
+                         'tier', 'walletBalance', 'upiIdOrPhone', 'accountHolderName',
+                         'bankAccountNumber', 'ifscCode', 'appLanguage',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (isOwner(userId) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'fullName', 'email', 'phone', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'walletBalance', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'upiIdOrPhone', 'accountHolderName', 'bankAccountNumber', 'ifscCode', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'appLanguage', 'updatedAt'
+                           ])
+                         ))
+                       );
+
+      allow delete: if false;
+
+      match /bids/{bidId} {
+        allow get: if isValidId(userId) && isValidId(bidId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(bidId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().statusLabel == 'PLACED' &&
+                         incoming().keys().hasAll([
+                           'userId', 'marketName', 'sessionLabel', 'referenceValue',
+                           'dateLabel', 'statusLabel', 'gameType', 'numberValue',
+                           'amount', 'multiplier', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'marketName', 'sessionLabel', 'referenceValue',
+                           'dateLabel', 'statusLabel', 'gameType', 'numberValue',
+                           'amount', 'multiplier', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUserBid(incoming());
+
+        allow update: if isValidId(userId) && isValidId(bidId) &&
+                         isAdmin() &&
+                         isValidUserBid(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['statusLabel', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /passbook/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(entryId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'referenceCode', 'dateTimeLabel',
+                           'categoryLabel', 'transactionType', 'gameType', 'session',
+                           'numberValue', 'debit', 'amount', 'balanceBefore', 'balanceAfter',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'referenceCode', 'dateTimeLabel',
+                           'categoryLabel', 'transactionType', 'gameType', 'session',
+                           'numberValue', 'debit', 'amount', 'balanceBefore', 'balanceAfter',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPassbookEntry(incoming());
+
+        allow update, delete: if false;
+      }
+
+      match /deposits/{depositId} {
+        allow get: if isValidId(userId) && isValidId(depositId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(depositId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'method', 'amount', 'status', 'timestampLabel',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'method', 'amount', 'status', 'timestampLabel',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDepositEntry(incoming());
+
+        allow update: if isValidId(userId) && isValidId(depositId) &&
+                         isAdmin() &&
+                         isValidDepositEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /withdrawals/{withdrawalId} {
+        allow get: if isValidId(userId) && isValidId(withdrawalId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(withdrawalId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll([
+                           'userId', 'destination', 'amount', 'status', 'timestampLabel',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'destination', 'amount', 'status', 'timestampLabel',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWithdrawalEntry(incoming());
+
+        allow update: if isValidId(userId) && isValidId(withdrawalId) &&
+                         isAdmin() &&
+                         isValidWithdrawalEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /supportTickets/{ticketId} {
+        allow get: if isValidId(userId) && isValidId(ticketId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(ticketId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().status == 'OPEN' &&
+                         incoming().adminReply == '' &&
+                         incoming().keys().hasAll([
+                           'userId', 'subject', 'category', 'priority', 'message',
+                           'status', 'createdAtLabel', 'adminReply', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'subject', 'category', 'priority', 'message',
+                           'status', 'createdAtLabel', 'adminReply', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSupportTicket(incoming());
+
+        allow update: if isValidId(userId) && isValidId(ticketId) &&
+                         isAdmin() &&
+                         existing().status != 'RESOLVED' &&
+                         isValidSupportTicket(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'description', 'category',
+                           'dateLabel', 'timeLabel', 'read', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'description', 'category',
+                           'dateLabel', 'timeLabel', 'read', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidNotificationDoc(incoming());
+
+        allow update: if isValidId(userId) && isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidNotificationDoc(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    match /markets/{marketId} {
+      allow get: if isValidId(marketId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(marketId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll([
+                         'marketName', 'openTime', 'closeTime', 'resultDisplay',
+                         'openStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'marketName', 'openTime', 'closeTime', 'resultDisplay',
+                         'openStatus', 'chartRows', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMarketSchedule(incoming());
+
+      allow update: if isValidId(marketId) &&
+                       isAdmin() &&
+                       isValidMarketSchedule(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'resultDisplay', 'openStatus', 'chartRows', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(announcementId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll([
+                         'title', 'summary', 'fullContent', 'badge',
+                         'timestampLabel', 'pinned', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'summary', 'fullContent', 'badge',
+                         'timestampLabel', 'pinned', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAnnouncement(incoming());
+
+      allow update: if isValidId(announcementId) &&
+                       isAdmin() &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'summary', 'fullContent', 'badge', 'pinned', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+  }
+}

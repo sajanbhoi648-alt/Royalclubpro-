@@ -1,0 +1,1036 @@
+package com.example.data.repository
+
+import com.example.data.network.NetworkMonitor
+import com.example.data.remote.AdminAnnouncementRequestDto
+import com.example.data.remote.AdminLoginRequestDto
+import com.example.data.remote.AdminMarketUpdateDto
+import com.example.data.remote.AdminNotificationBroadcastDto
+import com.example.data.remote.AdminUserStatusUpdateDto
+import com.example.data.remote.EmailLoginRequestDto
+import com.example.data.remote.FcmTokenSyncDto
+import com.example.data.remote.NetworkClientFactory
+import com.example.data.remote.OtpAuthRequestDto
+import com.example.data.remote.RenflairResponseParser
+import com.example.data.remote.RoyalClubApiService
+import com.example.data.remote.SessionActionRequestDto
+import com.example.data.remote.SignupRequestDto
+import com.example.data.remote.SupportTicketRequestDto
+import com.example.domain.model.AccountPreferences
+import com.example.domain.model.AdminAuditEntry
+import com.example.domain.model.AdminAuthSession
+import com.example.domain.model.AdminProfile
+import com.example.domain.model.AdminUserRecord
+import com.example.domain.model.AnnouncementItem
+import com.example.domain.model.ApiError
+import com.example.domain.model.ApiResult
+import com.example.domain.model.AuthSession
+import com.example.domain.model.FaqItem
+import com.example.domain.model.MarketScheduleItem
+import com.example.domain.model.MemberProfile
+import com.example.domain.model.NotificationCategory
+import com.example.domain.model.NotificationItem
+import com.example.domain.model.SupportCategory
+import com.example.domain.model.SupportTicket
+import com.example.domain.model.TicketPriority
+import com.example.domain.model.TicketStatus
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.ResponseBody
+import retrofit2.Response
+import java.io.IOException
+import java.net.SocketTimeoutException
+
+interface RoyalClubRepository {
+    suspend fun loginWithEmail(identifier: String, password: String): ApiResult<AuthSession>
+    suspend fun signup(
+        fullName: String,
+        username: String,
+        email: String,
+        phone: String,
+        password: String,
+        referralCode: String?
+    ): ApiResult<AuthSession>
+
+    suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String>
+    suspend fun verifyOtp(contact: String, otpCode: String, flowType: String): ApiResult<AuthSession>
+    suspend fun requestPasswordReset(contact: String): ApiResult<String>
+    suspend fun resetPassword(contact: String, otpCode: String, newPassword: String): ApiResult<String>
+    suspend fun refreshSession(refreshToken: String): ApiResult<AuthSession>
+    suspend fun logout(refreshToken: String?): ApiResult<Unit>
+    suspend fun verifyMpin(mpin: String): ApiResult<AuthSession>
+    suspend fun updateMpin(mpin: String): ApiResult<String>
+    suspend fun fetchProfile(): ApiResult<MemberProfile>
+    suspend fun updateProfile(fullName: String, email: String, phone: String): ApiResult<MemberProfile>
+    suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit>
+    suspend fun fetchAnnouncements(): ApiResult<List<AnnouncementItem>>
+    suspend fun fetchMarkets(): ApiResult<List<MarketScheduleItem>>
+    suspend fun fetchNotifications(): ApiResult<List<NotificationItem>>
+    suspend fun markNotificationRead(id: String): ApiResult<Unit>
+    suspend fun syncFcmToken(token: String, topics: List<String>): ApiResult<Unit>
+    suspend fun submitSupportTicket(
+        subject: String,
+        category: SupportCategory,
+        priority: TicketPriority,
+        message: String
+    ): ApiResult<SupportTicket>
+
+    suspend fun fetchSupportTickets(): ApiResult<List<SupportTicket>>
+    suspend fun adminLogin(adminEmail: String, password: String): ApiResult<AdminAuthSession>
+    suspend fun adminLogout(): ApiResult<Unit>
+    suspend fun adminFetchUsers(): ApiResult<List<AdminUserRecord>>
+    suspend fun adminUpdateUserStatus(userId: String, status: String): ApiResult<AdminUserRecord>
+    suspend fun adminUpdateMarket(marketId: String, resultDisplay: String, isOpen: Boolean): ApiResult<MarketScheduleItem>
+    suspend fun adminCreateAnnouncement(title: String, summary: String, badge: String): ApiResult<AnnouncementItem>
+    suspend fun adminBroadcastNotification(title: String, body: String, category: NotificationCategory): ApiResult<String>
+    suspend fun adminFetchAuditLogs(): ApiResult<List<AdminAuditEntry>>
+}
+
+object HttpErrorMapper {
+    private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    fun extractServerMessage(rawErrorBody: String?): String? {
+        if (rawErrorBody.isNullOrBlank()) return null
+        return try {
+            val obj = lenientJson.parseToJsonElement(rawErrorBody).jsonObject
+            listOf("message", "msg", "error", "detail")
+                .firstNotNullOfOrNull { key ->
+                    obj[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun mapHttpFailure(code: Int, rawErrorBody: String?, fallbackMessage: String): ApiError {
+        val serverMsg = extractServerMessage(rawErrorBody)?.trim()
+        return when (code) {
+            400, 422 -> ApiError.ValidationError(
+                serverMsg ?: "Invalid details submitted. Please review and try again."
+            )
+            401 -> ApiError.Unauthorized(
+                serverMsg ?: "Invalid credentials or expired session."
+            )
+            403 -> ApiError.Forbidden(
+                serverMsg ?: "Access denied. Required permissions are missing."
+            )
+            409 -> ApiError.ValidationError(
+                serverMsg ?: "An account with this phone number, username, or email already exists."
+            )
+            423 -> ApiError.Unauthorized(
+                serverMsg ?: "Account temporarily locked due to repeated failed attempts."
+            )
+            429 -> ApiError.ServerError(
+                429,
+                serverMsg ?: "Too many requests. Please wait before trying again."
+            )
+            else -> ApiError.ServerError(
+                code,
+                serverMsg ?: fallbackMessage.ifBlank { "Server request failed ($code)." }
+            )
+        }
+    }
+}
+
+class BackendRoyalClubRepository(
+    private val networkMonitor: NetworkMonitor,
+    private val apiProvider: () -> RoyalClubApiService? = { NetworkClientFactory.createApiService() }
+) : RoyalClubRepository {
+
+    var simulateOffline: Boolean = false
+
+    private suspend fun <T> executeBackendCall(
+        isProtectedEndpoint: Boolean = true,
+        call: suspend (RoyalClubApiService) -> Response<T>
+    ): ApiResult<T> {
+        if (simulateOffline || !networkMonitor.refreshConnectivity()) {
+            return ApiResult.Error(ApiError.NetworkOffline)
+        }
+        val api = apiProvider()
+            ?: return ApiResult.Error(
+                ApiError.BackendNotConfigured(
+                    "Authentication server URL (ROYAL_CLUB_API_BASE_URL) is not configured."
+                )
+            )
+
+        return try {
+            val response = call(api)
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null) {
+                    ApiResult.Success(body)
+                } else {
+                    ApiResult.Error(ApiError.ServerError(response.code(), "Empty server response."))
+                }
+            } else {
+                val rawErr = try {
+                    response.errorBody()?.string()
+                } catch (_: Exception) {
+                    null
+                }
+                val mapped = HttpErrorMapper.mapHttpFailure(response.code(), rawErr, response.message())
+                if (response.code() == 401 && isProtectedEndpoint) {
+                    NetworkClientFactory.notifySessionExpired(
+                        (mapped as? ApiError.Unauthorized)?.message ?: "Session expired. Please sign in again."
+                    )
+                }
+                ApiResult.Error(mapped)
+            }
+        } catch (_: SocketTimeoutException) {
+            ApiResult.Error(ApiError.ServerError(504, "Server request timed out. Please check your connection and retry."))
+        } catch (_: IOException) {
+            ApiResult.Error(ApiError.NetworkOffline)
+        } catch (e: Exception) {
+            ApiResult.Error(ApiError.ServerError(500, e.localizedMessage ?: "Unexpected network error."))
+        }
+    }
+
+    private suspend fun executeRawBackendCall(
+        isProtectedEndpoint: Boolean = true,
+        call: suspend (RoyalClubApiService) -> Response<ResponseBody>
+    ): ApiResult<String> {
+        return when (val res = executeBackendCall(isProtectedEndpoint = isProtectedEndpoint, call = call)) {
+            is ApiResult.Success -> {
+                val raw = try {
+                    res.data.string()
+                } catch (_: Exception) {
+                    ""
+                }
+                ApiResult.Success(raw)
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun loginWithEmail(identifier: String, password: String): ApiResult<AuthSession> {
+        val cleanId = identifier.trim()
+        val request = EmailLoginRequestDto(
+            loginId = cleanId,
+            password = password,
+            phone = cleanId,
+            username = cleanId
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.loginWithEmail(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val session = RenflairResponseParser.parseAuthSession(res.data, fallbackLoginId = cleanId)
+                if (session != null && session.accessToken.isNotBlank()) {
+                    NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
+                    ApiResult.Success(session)
+                } else {
+                    val serverMsg = RenflairResponseParser.extractMessage(res.data)
+                        ?: "Authentication failed. Check your Login ID and password."
+                    ApiResult.Error(ApiError.Unauthorized(serverMsg))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun signup(
+        fullName: String,
+        username: String,
+        email: String,
+        phone: String,
+        password: String,
+        referralCode: String?
+    ): ApiResult<AuthSession> {
+        val cleanPhone = phone.trim()
+        val cleanUsername = username.trim()
+        val cleanEmail = email.trim()
+        val request = SignupRequestDto(
+            fullName = fullName.trim(),
+            phone = cleanPhone,
+            username = cleanUsername,
+            email = cleanEmail,
+            password = password,
+            referralCode = referralCode?.trim()?.ifBlank { null }
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.signup(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val session = RenflairResponseParser.parseAuthSession(
+                    res.data,
+                    fallbackLoginId = cleanUsername.ifBlank { cleanPhone }
+                )
+                when {
+                    session != null && session.accessToken.isNotBlank() && !session.requiresOtp -> {
+                        NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
+                        ApiResult.Success(session)
+                    }
+                    session != null && session.requiresOtp -> {
+                        if (session.accessToken.isNotBlank()) {
+                            NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
+                        }
+                        ApiResult.Success(session)
+                    }
+                    else -> {
+                        val serverMsg = RenflairResponseParser.extractMessage(res.data)
+                            ?: "Unable to create account with the provided details."
+                        ApiResult.Error(ApiError.ValidationError(serverMsg))
+                    }
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String> {
+        val cleanPhone = phoneNumber.trim()
+        val fullContact = if (countryCode.isBlank()) cleanPhone else "$countryCode$cleanPhone"
+        val request = OtpAuthRequestDto(
+            action = "request_otp",
+            countryCode = countryCode.ifBlank { null },
+            phone = cleanPhone,
+            contact = fullContact,
+            flowType = "PHONE_LOGIN"
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.otpAuthAction(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = RenflairResponseParser.parseMessageOutcome(
+                    res.data,
+                    "Verification OTP sent to $fullContact."
+                )
+                if (outcome.isSuccess) {
+                    ApiResult.Success(outcome.message ?: "Verification OTP sent.")
+                } else {
+                    ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Failed to request OTP."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun verifyOtp(contact: String, otpCode: String, flowType: String): ApiResult<AuthSession> {
+        val cleanContact = contact.trim()
+        val request = OtpAuthRequestDto(
+            action = "verify_otp",
+            phone = cleanContact,
+            contact = cleanContact,
+            otp = otpCode.trim(),
+            flowType = flowType
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.otpAuthAction(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val session = RenflairResponseParser.parseAuthSession(res.data, fallbackLoginId = cleanContact)
+                if (session != null && session.accessToken.isNotBlank()) {
+                    NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
+                    ApiResult.Success(session)
+                } else {
+                    val serverMsg = RenflairResponseParser.extractMessage(res.data)
+                        ?: "Invalid or expired OTP code."
+                    ApiResult.Error(ApiError.Unauthorized(serverMsg))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun requestPasswordReset(contact: String): ApiResult<String> {
+        val cleanContact = contact.trim()
+        val request = OtpAuthRequestDto(
+            action = "forgot_password",
+            contact = cleanContact,
+            phone = cleanContact,
+            flowType = "RESET_PASSWORD"
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.otpAuthAction(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = RenflairResponseParser.parseMessageOutcome(
+                    res.data,
+                    "Reset verification code sent to $cleanContact."
+                )
+                if (outcome.isSuccess) {
+                    ApiResult.Success(outcome.message ?: "Reset verification code sent.")
+                } else {
+                    ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Unable to send reset code."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun resetPassword(
+        contact: String,
+        otpCode: String,
+        newPassword: String
+    ): ApiResult<String> {
+        val cleanContact = contact.trim()
+        val request = OtpAuthRequestDto(
+            action = "reset_password",
+            contact = cleanContact,
+            phone = cleanContact,
+            otp = otpCode.trim(),
+            newPassword = newPassword,
+            flowType = "RESET_PASSWORD"
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.otpAuthAction(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = RenflairResponseParser.parseMessageOutcome(
+                    res.data,
+                    "Password reset complete. Sign in with your new password."
+                )
+                if (outcome.isSuccess) {
+                    ApiResult.Success(outcome.message ?: "Password updated.")
+                } else {
+                    ApiResult.Error(ApiError.Unauthorized(outcome.message ?: "Password reset failed."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun refreshSession(refreshToken: String): ApiResult<AuthSession> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.postSessionAction(
+                    SessionActionRequestDto(action = "refresh", refreshToken = refreshToken)
+                )
+            }
+        ) {
+            is ApiResult.Success -> {
+                val session = RenflairResponseParser.parseAuthSession(res.data)
+                if (session != null && session.accessToken.isNotBlank()) {
+                    NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
+                    ApiResult.Success(session)
+                } else {
+                    ApiResult.Error(ApiError.Unauthorized("Session refresh rejected by server."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun logout(refreshToken: String?): ApiResult<Unit> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.postSessionAction(
+                    SessionActionRequestDto(action = "logout", refreshToken = refreshToken)
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun verifyMpin(mpin: String): ApiResult<AuthSession> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.postSessionAction(
+                    body = SessionActionRequestDto(action = "verify_mpin", mpin = mpin),
+                    actionTag = "verify_mpin"
+                )
+            }
+        ) {
+            is ApiResult.Success -> {
+                val session = RenflairResponseParser.parseAuthSession(res.data)
+                if (session != null && session.accessToken.isNotBlank()) {
+                    NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
+                    ApiResult.Success(session)
+                } else {
+                    val profilePair = RenflairResponseParser.parseSessionProfile(res.data)
+                    if (profilePair != null && !RenflairResponseParser.isExplicitFailure(res.data)) {
+                        val existingToken = NetworkClientFactory.resolveBearerTokenForPath("/session.php").orEmpty()
+                        if (existingToken.isNotBlank()) {
+                            ApiResult.Success(
+                                AuthSession(
+                                    accessToken = existingToken,
+                                    refreshToken = NetworkClientFactory.currentRefreshToken().orEmpty(),
+                                    member = profilePair.first,
+                                    walletBalance = profilePair.second
+                                )
+                            )
+                        } else {
+                            ApiResult.Error(ApiError.Unauthorized("Active session token required."))
+                        }
+                    } else {
+                        val msg = RenflairResponseParser.extractMessage(res.data) ?: "Invalid MPIN."
+                        ApiResult.Error(ApiError.Unauthorized(msg))
+                    }
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun updateMpin(mpin: String): ApiResult<String> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = true) {
+                it.postSessionAction(SessionActionRequestDto(action = "set_mpin", mpin = mpin))
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = RenflairResponseParser.parseMessageOutcome(res.data, "4-digit MPIN saved.")
+                if (outcome.isSuccess) {
+                    ApiResult.Success(outcome.message ?: "4-digit MPIN saved.")
+                } else {
+                    ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Failed to save MPIN."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchProfile(): ApiResult<MemberProfile> {
+        return when (val res = executeRawBackendCall(isProtectedEndpoint = true) { it.getSessionProfile() }) {
+            is ApiResult.Success -> {
+                val parsed = RenflairResponseParser.parseSessionProfile(res.data)
+                if (parsed != null) {
+                    ApiResult.Success(parsed.first)
+                } else {
+                    val msg = RenflairResponseParser.extractMessage(res.data)
+                        ?: "Session expired or unauthorized."
+                    ApiResult.Error(ApiError.Unauthorized(msg))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun updateProfile(fullName: String, email: String, phone: String): ApiResult<MemberProfile> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = true) {
+                it.postSessionAction(
+                    SessionActionRequestDto(
+                        action = "update_profile",
+                        fullName = fullName,
+                        email = email,
+                        phone = phone
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> {
+                val parsed = RenflairResponseParser.parseSessionProfile(res.data)
+                if (parsed != null) {
+                    ApiResult.Success(parsed.first)
+                } else {
+                    val msg = RenflairResponseParser.extractMessage(res.data) ?: "Unable to update profile."
+                    ApiResult.Error(ApiError.ValidationError(msg))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = true) {
+                it.postSessionAction(
+                    SessionActionRequestDto(
+                        action = "update_settings",
+                        biometricEnabled = preferences.biometricEnabled,
+                        announcementsPushEnabled = preferences.announcementsPushEnabled,
+                        securityAlertsPushEnabled = preferences.securityAlertsPushEnabled,
+                        compactDashboardMode = preferences.compactDashboardMode
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = RenflairResponseParser.parseMessageOutcome(res.data, "Settings saved.")
+                if (outcome.isSuccess) ApiResult.Success(Unit)
+                else ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Settings sync failed."))
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchAnnouncements(): ApiResult<List<AnnouncementItem>> {
+        return when (val res = executeBackendCall { it.getAnnouncements() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                res.data.map { dto ->
+                    AnnouncementItem(
+                        id = dto.id,
+                        title = dto.title,
+                        summary = dto.summary,
+                        fullContent = dto.fullContent,
+                        badge = dto.badge,
+                        timestamp = dto.timestamp,
+                        isPinned = dto.isPinned
+                    )
+                }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchNotifications(): ApiResult<List<NotificationItem>> {
+        return when (val res = executeBackendCall { it.getNotifications() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                res.data.map { dto ->
+                    NotificationItem(
+                        id = dto.id,
+                        title = dto.title,
+                        description = dto.description,
+                        category = when (dto.category.uppercase()) {
+                            "SECURITY" -> NotificationCategory.SECURITY
+                            "ACCOUNT" -> NotificationCategory.ACCOUNT
+                            else -> NotificationCategory.ANNOUNCEMENT
+                        },
+                        dateLabel = dto.dateLabel,
+                        timeLabel = dto.timeLabel,
+                        isRead = dto.isRead
+                    )
+                }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun markNotificationRead(id: String): ApiResult<Unit> {
+        return when (val res = executeBackendCall { it.markNotificationRead(id) }) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun syncFcmToken(token: String, topics: List<String>): ApiResult<Unit> {
+        return when (val res = executeBackendCall { it.syncFcmToken(FcmTokenSyncDto(token, "android", topics)) }) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun submitSupportTicket(
+        subject: String,
+        category: SupportCategory,
+        priority: TicketPriority,
+        message: String
+    ): ApiResult<SupportTicket> {
+        return when (
+            val res = executeBackendCall {
+                it.submitSupportTicket(
+                    SupportTicketRequestDto(
+                        subject = subject,
+                        category = category.name,
+                        priority = priority.name,
+                        message = message
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                SupportTicket(
+                    id = res.data.id,
+                    subject = res.data.subject,
+                    category = SupportCategory.entries.firstOrNull { it.name == res.data.category }
+                        ?: SupportCategory.ACCOUNT_ACCESS,
+                    priority = TicketPriority.entries.firstOrNull { it.name == res.data.priority }
+                        ?: TicketPriority.NORMAL,
+                    message = res.data.message,
+                    status = TicketStatus.entries.firstOrNull { it.name == res.data.status }
+                        ?: TicketStatus.OPEN,
+                    createdAt = res.data.createdAt
+                )
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchSupportTickets(): ApiResult<List<SupportTicket>> {
+        return when (val res = executeBackendCall { it.getSupportTickets() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                res.data.map { dto ->
+                    SupportTicket(
+                        id = dto.id,
+                        subject = dto.subject,
+                        category = SupportCategory.entries.firstOrNull { it.name == dto.category }
+                            ?: SupportCategory.ACCOUNT_ACCESS,
+                        priority = TicketPriority.entries.firstOrNull { it.name == dto.priority }
+                            ?: TicketPriority.NORMAL,
+                        message = dto.message,
+                        status = TicketStatus.entries.firstOrNull { it.name == dto.status }
+                            ?: TicketStatus.OPEN,
+                        createdAt = dto.createdAt
+                    )
+                }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchMarkets(): ApiResult<List<MarketScheduleItem>> {
+        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.getMarkets() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                res.data.map { dto ->
+                    MarketScheduleItem(
+                        id = dto.id,
+                        marketName = dto.marketName,
+                        openTime = dto.openTime,
+                        closeTime = dto.closeTime,
+                        resultDisplay = dto.resultDisplay,
+                        isOpen = dto.isOpen,
+                        chartRows = dto.chartRows.mapNotNull { pair ->
+                            if (pair.size >= 2) pair[0] to pair[1] else null
+                        }
+                    )
+                }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminLogin(adminEmail: String, password: String): ApiResult<AdminAuthSession> {
+        return when (
+            val res = executeBackendCall(isProtectedEndpoint = false) {
+                it.adminLogin(AdminLoginRequestDto(adminEmail, password))
+            }
+        ) {
+            is ApiResult.Success -> {
+                NetworkClientFactory.setAdminToken(res.data.accessToken)
+                val a = res.data.admin
+                ApiResult.Success(
+                    AdminAuthSession(
+                        accessToken = res.data.accessToken,
+                        admin = AdminProfile(
+                            adminId = a.adminId,
+                            fullName = a.fullName,
+                            email = a.email,
+                            roleLabel = a.roleLabel,
+                            lastLoginAt = a.lastLoginAt
+                        )
+                    )
+                )
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminLogout(): ApiResult<Unit> {
+        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.adminLogout() }) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchUsers(): ApiResult<List<AdminUserRecord>> {
+        return when (val res = executeBackendCall { it.adminGetUsers() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                res.data.map {
+                    AdminUserRecord(it.id, it.fullName, it.phone, it.tier, it.status, it.lastActive)
+                }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminUpdateUserStatus(userId: String, status: String): ApiResult<AdminUserRecord> {
+        return when (val res = executeBackendCall { it.adminUpdateUserStatus(userId, AdminUserStatusUpdateDto(status)) }) {
+            is ApiResult.Success -> {
+                val u = res.data
+                ApiResult.Success(AdminUserRecord(u.id, u.fullName, u.phone, u.tier, u.status, u.lastActive))
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminUpdateMarket(marketId: String, resultDisplay: String, isOpen: Boolean): ApiResult<MarketScheduleItem> {
+        return when (val res = executeBackendCall { it.adminUpdateMarket(marketId, AdminMarketUpdateDto(resultDisplay, isOpen)) }) {
+            is ApiResult.Success -> {
+                val dto = res.data
+                ApiResult.Success(
+                    MarketScheduleItem(
+                        id = dto.id,
+                        marketName = dto.marketName,
+                        openTime = dto.openTime,
+                        closeTime = dto.closeTime,
+                        resultDisplay = dto.resultDisplay,
+                        isOpen = dto.isOpen,
+                        chartRows = dto.chartRows.mapNotNull { pair ->
+                            if (pair.size >= 2) pair[0] to pair[1] else null
+                        }
+                    )
+                )
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminCreateAnnouncement(title: String, summary: String, badge: String): ApiResult<AnnouncementItem> {
+        return when (val res = executeBackendCall { it.adminCreateAnnouncement(AdminAnnouncementRequestDto(title, summary, badge)) }) {
+            is ApiResult.Success -> {
+                val dto = res.data
+                ApiResult.Success(
+                    AnnouncementItem(dto.id, dto.title, dto.summary, dto.fullContent, dto.badge, dto.timestamp, dto.isPinned)
+                )
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminBroadcastNotification(title: String, body: String, category: NotificationCategory): ApiResult<String> {
+        return when (val res = executeBackendCall {
+            it.adminBroadcastNotification(AdminNotificationBroadcastDto(title, body, category.name))
+        }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.message)
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchAuditLogs(): ApiResult<List<AdminAuditEntry>> {
+        return when (val res = executeBackendCall { it.adminGetAuditLogs() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                res.data.map { AdminAuditEntry(it.id, it.actor, it.action, it.target, it.timestamp) }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+}
+
+/**
+ * Public informational market schedule and help FAQ directory (contains zero user/admin/auth fixtures).
+ */
+object RoyalClubPreviewCatalog {
+
+    val staticFaqs = listOf(
+        FaqItem(
+            id = "faq-1",
+            category = "Account",
+            question = "How do I switch between Email/Password, Google Sign-In, Phone OTP, and MPIN login?",
+            answer = "From the Login screen, sign in with your Login ID & Password, Phone OTP, or Google Sign-In. Once signed in, you can configure a 4-digit MPIN and Fingerprint unlock inside Profile or Settings."
+        ),
+        FaqItem(
+            id = "faq-2",
+            category = "Security",
+            question = "How does Fingerprint Authentication work on ROYAL CLUB PRO?",
+            answer = "ROYAL CLUB PRO uses Android's native BiometricPrompt API bound to your encrypted authenticated session. Enable or disable biometric unlock anytime inside Settings."
+        ),
+        FaqItem(
+            id = "faq-3",
+            category = "Notifications",
+            question = "Why am I asked for Notification permission on first launch?",
+            answer = "Android 13+ requires explicit permission to show push notifications. Granting it ensures you receive critical account-security alerts and official club announcements."
+        ),
+        FaqItem(
+            id = "faq-4",
+            category = "Membership",
+            question = "How can I reach official WhatsApp or Telegram concierge support?",
+            answer = "Direct verified links to our WhatsApp and Telegram concierge desks are available on both the Home Dashboard and the Customer Support screen, alongside in-app ticket submission."
+        ),
+        FaqItem(
+            id = "faq-5",
+            category = "Security",
+            question = "What happens if I forget my MPIN or password?",
+            answer = "Tap Forgot Password on the Login screen to request a verification code for your registered phone number and set a new password, or sign out and sign back in with your credentials."
+        )
+    )
+
+    private fun recentDateLabel(daysAgo: Int): String {
+        val cal = java.util.Calendar.getInstance()
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -daysAgo)
+        return java.text.SimpleDateFormat("MMM dd", java.util.Locale.US).format(cal.time)
+    }
+
+    val resultDateLabels: List<String> by lazy {
+        listOf(
+            recentDateLabel(0),
+            recentDateLabel(1),
+            recentDateLabel(2),
+            recentDateLabel(3)
+        )
+    }
+
+    val previewMarkets: List<MarketScheduleItem> by lazy {
+        val d0 = resultDateLabels[0]
+        val d1 = resultDateLabels[1]
+        val d2 = resultDateLabels[2]
+        val d3 = resultDateLabels[3]
+
+        listOf(
+            MarketScheduleItem(
+                id = "mkt-1",
+                marketName = "ANMOL MORNING",
+                openTime = "10:20 AM",
+                closeTime = "12:00 PM",
+                resultDisplay = "128 - 49 - 359",
+                isOpen = false,
+                declaredAt = "$d0 • 12:05 PM",
+                chartRows = listOf(d0 to "128 - 49 - 359", d1 to "248 - 46 - 150", d2 to "139 - 38 - 459", d3 to "560 - 12 - 390")
+            ),
+            MarketScheduleItem(
+                id = "mkt-2",
+                marketName = "MADHUR MORNING",
+                openTime = "11:30 AM",
+                closeTime = "12:30 PM",
+                resultDisplay = "137 - 15 - 249",
+                isOpen = false,
+                declaredAt = "$d0 • 12:34 PM",
+                chartRows = listOf(d0 to "137 - 15 - 249", d1 to "236 - 12 - 480", d2 to "450 - 93 - 670", d3 to "148 - 31 - 588")
+            ),
+            MarketScheduleItem(
+                id = "mkt-3",
+                marketName = "SRIDEVI",
+                openTime = "11:35 AM",
+                closeTime = "12:35 PM",
+                resultDisplay = "359 - 78 - 170",
+                isOpen = false,
+                declaredAt = "$d0 • 12:38 PM",
+                chartRows = listOf(d0 to "359 - 78 - 170", d1 to "450 - 93 - 670", d2 to "278 - 70 - 550", d3 to "129 - 24 - 680")
+            ),
+            MarketScheduleItem(
+                id = "mkt-4",
+                marketName = "TIME BAZAAR",
+                openTime = "01:00 PM",
+                closeTime = "03:00 PM",
+                resultDisplay = "480 - 2* - ---",
+                isOpen = true,
+                declaredAt = "Open declared • 01:08 PM",
+                chartRows = listOf(d0 to "480 - 2* - ---", d1 to "480 - 24 - 130", d2 to "257 - 49 - 360", d3 to "349 - 67 - 160")
+            ),
+            MarketScheduleItem(
+                id = "mkt-5",
+                marketName = "MADHUR DAY",
+                openTime = "01:30 PM",
+                closeTime = "02:30 PM",
+                resultDisplay = "248 - 4* - ---",
+                isOpen = true,
+                declaredAt = "Open declared • 01:36 PM",
+                chartRows = listOf(d0 to "248 - 4* - ---", d1 to "128 - 14 - 347", d2 to "290 - 11 - 560", d3 to "468 - 82 - 147")
+            ),
+            MarketScheduleItem(
+                id = "mkt-6",
+                marketName = "MILAN DAY",
+                openTime = "03:00 PM",
+                closeTime = "05:00 PM",
+                resultDisplay = "478 - 91 - 380",
+                isOpen = true,
+                declaredAt = "$d0 • 05:04 PM",
+                chartRows = listOf(d0 to "478 - 91 - 380", d1 to "340 - 74 - 167", d2 to "139 - 35 - 780", d3 to "269 - 78 - 350")
+            ),
+            MarketScheduleItem(
+                id = "mkt-7",
+                marketName = "RAJDHANI DAY",
+                openTime = "03:10 PM",
+                closeTime = "05:10 PM",
+                resultDisplay = "239 - 4* - ---",
+                isOpen = true,
+                declaredAt = "Open declared • 03:18 PM",
+                chartRows = listOf(d0 to "239 - 4* - ---", d1 to "239 - 48 - 189", d2 to "678 - 10 - 280", d3 to "145 - 03 - 670")
+            ),
+            MarketScheduleItem(
+                id = "mkt-8",
+                marketName = "KALYAN",
+                openTime = "04:10 PM",
+                closeTime = "06:10 PM",
+                resultDisplay = "357 - 58 - 260",
+                isOpen = true,
+                declaredAt = "$d0 • 06:14 PM",
+                chartRows = listOf(d0 to "357 - 58 - 260", d1 to "128 - 17 - 449", d2 to "230 - 50 - 550", d3 to "149 - 49 - 270")
+            ),
+            MarketScheduleItem(
+                id = "mkt-9",
+                marketName = "SRIDEVI NIGHT",
+                openTime = "07:00 PM",
+                closeTime = "08:00 PM",
+                resultDisplay = "569 - 04 - 130",
+                isOpen = true,
+                declaredAt = "$d0 • 08:04 PM",
+                chartRows = listOf(d0 to "569 - 04 - 130", d1 to "245 - 12 - 570", d2 to "339 - 57 - 250", d3 to "125 - 81 - 380")
+            ),
+            MarketScheduleItem(
+                id = "mkt-10",
+                marketName = "MADHUR NIGHT",
+                openTime = "08:30 PM",
+                closeTime = "10:30 PM",
+                resultDisplay = "149 - 47 - 340",
+                isOpen = true,
+                declaredAt = "$d0 • 10:35 PM",
+                chartRows = listOf(d0 to "149 - 47 - 340", d1 to "112 - 48 - 260", d2 to "238 - 39 - 450", d3 to "367 - 60 - 550")
+            ),
+            MarketScheduleItem(
+                id = "mkt-11",
+                marketName = "MILAN NIGHT",
+                openTime = "09:00 PM",
+                closeTime = "11:00 PM",
+                resultDisplay = "389 - 05 - 140",
+                isOpen = true,
+                declaredAt = "$d0 • 11:06 PM",
+                chartRows = listOf(d0 to "389 - 05 - 140", d1 to "467 - 73 - 670", d2 to "127 - 08 - 350", d3 to "249 - 54 - 770")
+            ),
+            MarketScheduleItem(
+                id = "mkt-12",
+                marketName = "KALYAN NIGHT",
+                openTime = "09:20 PM",
+                closeTime = "11:25 PM",
+                resultDisplay = "--- - -- - ---",
+                isOpen = true,
+                declaredAt = "",
+                chartRows = listOf(d0 to "--- - -- - ---", d1 to "279 - 83 - 157", d2 to "248 - 41 - 560", d3 to "135 - 92 - 480")
+            ),
+            MarketScheduleItem(
+                id = "mkt-13",
+                marketName = "RAJDHANI NIGHT",
+                openTime = "09:30 PM",
+                closeTime = "11:45 PM",
+                resultDisplay = "--- - -- - ---",
+                isOpen = false,
+                declaredAt = "",
+                chartRows = listOf(d0 to "--- - -- - ---", d1 to "158 - 40 - 280", d2 to "245 - 19 - 360", d3 to "178 - 63 - 490")
+            ),
+            MarketScheduleItem(
+                id = "mkt-14",
+                marketName = "MAIN BAZAR",
+                openTime = "09:45 PM",
+                closeTime = "12:05 AM",
+                resultDisplay = "--- - -- - ---",
+                isOpen = false,
+                declaredAt = "",
+                chartRows = listOf(d0 to "--- - -- - ---", d1 to "689 - 35 - 177", d2 to "147 - 26 - 240", d3 to "368 - 79 - 180")
+            )
+        )
+    }
+}

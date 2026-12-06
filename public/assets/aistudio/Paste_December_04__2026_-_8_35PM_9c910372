@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoyalClub Admin Panel</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-surface: #ffffff;
+      --bg-muted: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --bg-active: #eef2ff;
+      --primary: #3b5bdb;
+      --primary-hover: #2f4bc7;
+      --text-main: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --sidebar-w: 255px;
+
+      /* Pastel tints for KPI & Ank 0-9 cards */
+      --tint-blue: #eaf2ff;
+      --tint-mint: #e8f8f2;
+      --tint-rose: #fdecef;
+      --tint-amber: #fff7e6;
+      --tint-lavender: #f3e8ff;
+      --tint-cyan: #e6f7fa;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg-page);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==================== LOGIN VIEW ==================== */
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--bg-page);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px 24px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .login-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 91, 219, 0.14);
+    }
+
+    .login-meta {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: -6px;
+      margin-bottom: 16px;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .link-btn:hover {
+      text-decoration: underline;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      padding: 10px 16px;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .alert-box {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .alert-error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+
+    .alert-info {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
+    /* ==================== DASHBOARD SHELL ==================== */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      z-index: 30;
+    }
+
+    .sidebar-backdrop.open {
+      display: block;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 40;
+      transition: transform 0.2s ease, width 0.2s ease;
+    }
+
+    .sidebar-header {
+      height: 56px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text-main);
+    }
+
+    .brand-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--tint-blue);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .nav-list {
+      padding: 10px 10px 24px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .nav-item-btn,
+    .nav-group-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      margin-bottom: 2px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .nav-item-btn:hover,
+    .nav-group-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .nav-item-btn.active {
+      background: var(--bg-active);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-sublist {
+      padding-left: 28px;
+      margin-bottom: 4px;
+    }
+
+    .nav-sub-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      padding: 7px 10px;
+      margin-bottom: 2px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .nav-sub-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .nav-sub-btn.active {
+      background: var(--bg-active);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 56px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .page-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .admin-chip {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      background: var(--bg-muted);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .content-container {
+      padding: 16px;
+      max-width: 1380px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ==================== KPI & BIDS SECTION ==================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (min-width: 768px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-label {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .kpi-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .panel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+    }
+
+    .bids-heading {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 14px;
+    }
+
+    .filter-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 768px) {
+      .filter-row {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .ank-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .ank-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .ank-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+    }
+
+    .ank-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ank-metric-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+    }
+
+    .ank-metric-val {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .ank-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--primary);
+      padding-top: 6px;
+      border-top: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    /* ==================== MOBILE DRAWER BEHAVIOR ==================== */
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <section id="loginView" class="login-screen">
+    <div class="login-card">
+      <h1 class="login-title">Login</h1>
+      <div id="loginAlert" class="alert-box alert-error hidden"></div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginIdentifier">Phone/Username</label>
+          <input
+            type="text"
+            id="loginIdentifier"
+            class="form-control"
+            placeholder="Enter phone or username"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input
+            type="password"
+            id="loginPassword"
+            class="form-control"
+            placeholder="Enter password"
+            required
+          />
+        </div>
+
+        <div class="login-meta">
+          <button type="button" id="forgotPasswordBtn" class="link-btn">Forgot Password?</button>
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">Login</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== ADMIN DASHBOARD SHELL ==================== -->
+  <div id="dashboardView" class="app-shell hidden">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-badge">RC</span>
+          <span>RoyalClub Admin</span>
+        </div>
+        <button type="button" id="closeSidebarBtn" class="icon-btn" title="Close Menu">✕</button>
+      </div>
+      <nav id="sidebarNav" class="nav-list"></nav>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="toggleSidebarBtn" class="icon-btn" title="Toggle Menu">☰</button>
+          <h2 id="currentPageTitle" class="page-title">Dashboard</h2>
+        </div>
+        <div class="topbar-right">
+          <span id="adminBadge" class="admin-chip">Admin</span>
+          <button type="button" id="logoutBtn" class="icon-btn" title="Logout">⎋</button>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="statusBanner" class="alert-box alert-info hidden"></div>
+
+        <!-- Dashboard Tab Content -->
+        <section id="tabDashboard">
+          <div id="kpiGrid" class="kpi-grid"></div>
+
+          <div class="panel-card">
+            <h3 id="bidsHeading" class="bids-heading">Today Bids on Single Ank of Date 01 Dec, 2026</h3>
+
+            <div class="filter-row">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="marketTimeSelect">Market Time</label>
+                <select id="marketTimeSelect" class="form-control">
+                  <option value="">Select Market Time</option>
+                  <option value="Morning">Morning (10:00 AM)</option>
+                  <option value="Day">Day (01:30 PM)</option>
+                  <option value="Evening">Evening (05:00 PM)</option>
+                  <option value="Night">Night (09:00 PM)</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="sessionSelect">Session</label>
+                <select id="sessionSelect" class="form-control">
+                  <option value="Open">Open</option>
+                  <option value="Close">Close</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" id="getBidsBtn" class="btn btn-primary">Get</button>
+
+            <div id="ankGrid" class="ank-grid"></div>
+          </div>
+        </section>
+
+        <!-- Secondary Sections Placeholder -->
+        <section id="tabGeneric" class="panel-card hidden">
+          <h3 id="genericHeading" class="bids-heading">Section</h3>
+          <p id="genericDesc" style="color: var(--text-secondary); font-size: 14px; line-height: 1.5;"></p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // Replace with your live Render backend URL when connected
+    const API_BASE_URL = window.ADMIN_API_BASE_URL || "";
+
+    const TINT_CLASSES = [
+      "var(--tint-blue)",
+      "var(--tint-mint)",
+      "var(--tint-rose)",
+      "var(--tint-amber)",
+      "var(--tint-lavender)",
+      "var(--tint-cyan)"
+    ];
+
+    const NAV_ITEMS = [
+      { id: "dashboard", label: "Dashboard", icon: "⊞" },
+      { id: "slider-images", label: "Slider Images", icon: "🖼" },
+      { id: "profile", label: "Profile", icon: "👤" },
+      { id: "users", label: "Users", icon: "👥" },
+      {
+        id: "app-data",
+        label: "App Data",
+        icon: "⚙",
+        children: [{ id: "service-settings", label: "Service Settings" }]
+      },
+      { id: "gifts", label: "Gifts", icon: "🎁" },
+      {
+        id: "markets",
+        label: "Markets",
+        icon: "📈",
+        children: [
+          { id: "markets-list", label: "Markets" },
+          { id: "markets-bids", label: "Bids" },
+          { id: "markets-declare", label: "Declare Result" },
+          { id: "markets-prediction", label: "Prediction" },
+          { id: "markets-win-history", label: "Win History" }
+        ]
+      },
+      {
+        id: "starline",
+        label: "Star Line Markets",
+        icon: "★",
+        children: [
+          { id: "starline-markets", label: "Markets" },
+          { id: "starline-bids", label: "Bids" },
+          { id: "starline-declare", label: "Declare Result" },
+          { id: "starline-prediction", label: "Prediction" },
+          { id: "starline-win-history", label: "Win History" }
+        ]
+      },
+      { id: "game-types", label: "Game Types", icon: "🎮" },
+      { id: "transactions", label: "Transactions", icon: "💳" },
+      { id: "notifications", label: "Notifications", icon: "🔔" },
+      { id: "sub-admins", label: "Sub Admins", icon: "🛡" },
+      { id: "withdraw-history", label: "Withdraw History", icon: "↗" },
+      { id: "deposit-history", label: "Deposit History", icon: "↙" },
+      { id: "change-password", label: "Change Password", icon: "🔑" }
+    ];
+
+    const DEMO_KPIS = [
+      { label: "Total Markets", value: "21", sub: "Active markets", icon: "📊", tint: 0 },
+      { label: "Total Users", value: "539", sub: "1 Users Today", icon: "👥", tint: 1 },
+      { label: "Today Bid Amount", value: "8450", sub: "Current session bids", icon: "🎯", tint: 2 },
+      { label: "Today Win Amount", value: "2480", sub: "Settled payouts", icon: "🏆", tint: 3 },
+      { label: "Today Deposit", value: "4560", sub: "106610 Total Deposit", icon: "💰", tint: 1 },
+      { label: "Today Withdraw", value: "0", sub: "317200 Total Withdraw", icon: "🏦", tint: 2 },
+      { label: "Total Wallet Balance", value: "158054.91", sub: "Across all users", icon: "👛", tint: 0 },
+      { label: "Total Manually added Wallet", value: "202117", sub: "Admin adjustments", icon: "➕", tint: 3 }
+    ];
+
+    let activeRoute = "dashboard";
+    const openGroups = new Set(["markets", "starline"]);
+
+    // ==================== AUTH & VIEW TOGGLING ====================
+    function getToken() {
+      return localStorage.getItem("admin_token") || "";
+    }
+
+    function setToken(token) {
+      if (token) localStorage.setItem("admin_token", token);
+      else localStorage.removeItem("admin_token");
+    }
+
+    function showLogin() {
+      document.getElementById("dashboardView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    }
+
+    function showDashboard(adminLabel = "Admin") {
+      document.getElementById("adminBadge").textContent = adminLabel;
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashboardView").classList.remove("hidden");
+      renderSidebar();
+      renderKpis(DEMO_KPIS);
+      renderAnkGrid(Array.from({ length: 10 }, (_, ank) => ({ ank, totalBids: 0, totalAmount: 0 })));
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const alertEl = document.getElementById("loginAlert");
+      const btn = document.getElementById("loginSubmitBtn");
+      const identifier = document.getElementById("loginIdentifier").value.trim();
+      const password = document.getElementById("loginPassword").value;
+
+      alertEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Logging in...";
+
+      try {
+        if (API_BASE_URL) {
+          const res = await fetch(`${API_BASE_URL}/api/admin/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifier, username: identifier, email: identifier, password })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.detail || data.message || "Invalid credentials");
+          }
+          setToken(data.access_token || data.token || "authenticated");
+          showDashboard(data.admin_name || identifier || "Admin");
+        } else {
+          // Local preview mode when API_BASE_URL is not configured
+          setToken("demo_session_token");
+          showDashboard(identifier || "Admin");
+        }
+      } catch (err) {
+        alertEl.textContent = err.message || "Login failed";
+        alertEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Login";
+      }
+    });
+
+    document.getElementById("forgotPasswordBtn").addEventListener("click", () => {
+      const alertEl = document.getElementById("loginAlert");
+      alertEl.className = "alert-box alert-info";
+      alertEl.textContent = "Contact super admin or update ADMIN_PASSWORD in your backend environment variables.";
+      alertEl.classList.remove("hidden");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      setToken("");
+      showLogin();
+    });
+
+    // ==================== SIDEBAR & NAVIGATION ====================
+    function renderSidebar() {
+      const nav = document.getElementById("sidebarNav");
+      nav.innerHTML = "";
+
+      NAV_ITEMS.forEach((item) => {
+        if (item.children && item.children.length > 0) {
+          const isOpen = openGroups.has(item.id);
+          const groupBtn = document.createElement("button");
+          groupBtn.type = "button";
+          groupBtn.className = "nav-group-btn";
+          groupBtn.innerHTML = `
+            <span class="nav-left"><span>${item.icon}</span><span>${item.label}</span></span>
+            <span>${isOpen ? "▾" : "▸"}</span>
+          `;
+          groupBtn.addEventListener("click", () => {
+            if (openGroups.has(item.id)) openGroups.delete(item.id);
+            else openGroups.add(item.id);
+            renderSidebar();
+          });
+          nav.appendChild(groupBtn);
+
+          if (isOpen) {
+            const subContainer = document.createElement("div");
+            subContainer.className = "nav-sublist";
+            item.children.forEach((child) => {
+              const subBtn = document.createElement("button");
+              subBtn.type = "button";
+              subBtn.className = `nav-sub-btn ${activeRoute === child.id ? "active" : ""}`;
+              subBtn.textContent = child.label;
+              subBtn.addEventListener("click", () => selectRoute(child.id, `${item.label} - ${child.label}`));
+              subContainer.appendChild(subBtn);
+            });
+            nav.appendChild(subContainer);
+          }
+        } else {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `nav-item-btn ${activeRoute === item.id ? "active" : ""}`;
+          btn.innerHTML = `<span class="nav-left"><span>${item.icon}</span><span>${item.label}</span></span>`;
+          btn.addEventListener("click", () => selectRoute(item.id, item.label));
+          nav.appendChild(btn);
+        }
+      });
+    }
+
+    function selectRoute(routeId, titleText) {
+      activeRoute = routeId;
+      document.getElementById("currentPageTitle").textContent = titleText;
+      renderSidebar();
+      closeMobileSidebar();
+
+      const isDashboard = routeId === "dashboard";
+      document.getElementById("tabDashboard").classList.toggle("hidden", !isDashboard);
+      document.getElementById("tabGeneric").classList.toggle("hidden", isDashboard);
+
+      if (!isDashboard) {
+        document.getElementById("genericHeading").textContent = titleText;
+        document.getElementById("genericDesc").textContent =
+          `Connect this "${titleText}" view to your backend endpoint (${API_BASE_URL || "/api/..."}).`;
+      }
+    }
+
+    function openMobileSidebar() {
+      document.getElementById("sidebar").classList.add("open");
+      document.getElementById("sidebarBackdrop").classList.add("open");
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById("sidebar").classList.remove("open");
+      document.getElementById("sidebarBackdrop").classList.remove("open");
+    }
+
+    document.getElementById("toggleSidebarBtn").addEventListener("click", openMobileSidebar);
+    document.getElementById("closeSidebarBtn").addEventListener("click", closeMobileSidebar);
+    document.getElementById("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
+
+    // ==================== DASHBOARD DATA & ANK 0-9 ====================
+    function renderKpis(kpis) {
+      const grid = document.getElementById("kpiGrid");
+      grid.innerHTML = kpis
+        .map(
+          (k) => `
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">${k.label}</div>
+              <div class="kpi-value">${k.value}</div>
+              <div class="kpi-sub">${k.sub}</div>
+            </div>
+            <div class="kpi-icon" style="background: ${TINT_CLASSES[k.tint % TINT_CLASSES.length]};">
+              ${k.icon}
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function renderAnkGrid(rows) {
+      const grid = document.getElementById("ankGrid");
+      grid.innerHTML = rows
+        .map(
+          (item, idx) => `
+          <div class="ank-card" style="background: ${TINT_CLASSES[idx % TINT_CLASSES.length]};">
+            <div class="ank-metric-label">Total Bids</div>
+            <div class="ank-metric-val">${item.totalBids}</div>
+            <div class="ank-metric-label">Total Bid Amount</div>
+            <div class="ank-metric-val">${item.totalAmount}</div>
+            <div class="ank-title">Ank ${item.ank}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    document.getElementById("getBidsBtn").addEventListener("click", async () => {
+      const marketTime = document.getElementById("marketTimeSelect").value;
+      const session = document.getElementById("sessionSelect").value;
+      const banner = document.getElementById("statusBanner");
+
+      banner.className = "alert-box alert-info";
+      banner.textContent = `Fetching Single Ank bids for Market Time: ${marketTime || "All"}, Session: ${session}...`;
+      banner.classList.remove("hidden");
+
+      if (API_BASE_URL) {
+        try {
+          const params = new URLSearchParams({ market_time: marketTime, session });
+          const res = await fetch(`${API_BASE_URL}/api/admin/single-ank-bids?${params.toString()}`, {
+            headers: { Authorization: `Bearer ${getToken()}` }
+          });
+          if (res.ok) {
+            const payload = await res.json();
+            if (Array.isArray(payload.anks)) {
+              renderAnkGrid(payload.anks);
+            }
+          }
+        } catch (err) {
+          banner.className = "alert-box alert-error";
+          banner.textContent = `Backend request failed (${err.message}). Showing current Ank 0-9 view.`;
+        }
+      }
+    });
+
+    // Initialize in login view or dashboard if already logged in
+    if (getToken()) {
+      showDashboard("Admin");
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>

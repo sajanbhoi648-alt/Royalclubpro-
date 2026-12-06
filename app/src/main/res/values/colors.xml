@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="royal_bg_main">#FFF5CA99</color>
+    <color name="royal_header_peach">#FFF9D59B</color>
+    <color name="royal_ticker_cream">#FFFFF3DE</color>
+    <color name="royal_bg_soft">#FFFFF8EC</color>
+    <color name="royal_purple_primary">#FF3B137A</color>
+    <color name="royal_purple_dark">#FF21084A</color>
+    <color name="royal_magenta">#FF6A1B9A</color>
+    <color name="royal_gold">#FFEAB308</color>
+    <color name="royal_gold_bright">#FFFACC15</color>
+    <color name="royal_text_main">#FF181526</color>
+    <color name="royal_text_secondary">#FF6B657D</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

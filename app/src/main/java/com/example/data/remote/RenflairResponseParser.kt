@@ -1,0 +1,228 @@
+package com.example.data.remote
+
+import com.example.domain.model.AuthSession
+import com.example.domain.model.MemberProfile
+import com.example.domain.model.MembershipTier
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Resilient parser for `https://renflair.in/` PHP JSON responses across
+ * `login.php`, `signup.php`, `session.php`, and `otp_auth.php`.
+ *
+ * Uses `kotlinx.serialization.json` so it runs cleanly on Android and pure JVM unit tests.
+ */
+object RenflairResponseParser {
+    private val lenientJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    data class MessageOutcome(
+        val isSuccess: Boolean,
+        val message: String?
+    )
+
+    fun isExplicitFailure(rawJson: String): Boolean {
+        val root = parseObject(rawJson) ?: return false
+        val successFlag = root.bool("success", "ok", "authenticated", "valid")
+        if (successFlag == false) return true
+        val statusText = root.str("status")?.lowercase()
+        if (statusText == "error" || statusText == "fail" || statusText == "failed" || statusText == "unauthorized") {
+            return true
+        }
+        return false
+    }
+
+    fun extractMessage(rawJson: String?): String? {
+        if (rawJson.isNullOrBlank()) return null
+        val root = parseObject(rawJson) ?: return null
+        val dataObj = root.nested("data")
+        return root.str("message", "msg", "error", "detail")
+            ?: dataObj?.str("message", "msg", "error", "detail")
+    }
+
+    fun parseMessageOutcome(rawJson: String, defaultMessage: String): MessageOutcome {
+        val root = parseObject(rawJson)
+        if (root == null) {
+            return MessageOutcome(isSuccess = false, message = defaultMessage)
+        }
+        val failed = isExplicitFailure(rawJson)
+        val msg = extractMessage(rawJson) ?: defaultMessage
+        return MessageOutcome(isSuccess = !failed, message = msg)
+    }
+
+    fun parseAuthSession(rawJson: String, fallbackLoginId: String = ""): AuthSession? {
+        val root = parseObject(rawJson) ?: return null
+        if (isExplicitFailure(rawJson)) return null
+
+        val dataObj = root.nested("data")
+        val requiresOtp = root.bool("requires_otp", "otp_required", "requiresOtp")
+            ?: dataObj?.bool("requires_otp", "otp_required", "requiresOtp")
+            ?: false
+
+        val token = root.str("token", "access_token", "accessToken", "session_token", "auth_token", "jwt")
+            ?: dataObj?.str("token", "access_token", "accessToken", "session_token", "auth_token", "jwt")
+            ?: ""
+
+        if (token.isBlank() && !requiresOtp) {
+            return null
+        }
+
+        val refreshToken = root.str("refresh_token", "refreshToken")
+            ?: dataObj?.str("refresh_token", "refreshToken")
+            ?: ""
+
+        val userObj = root.nested("user")
+            ?: root.nested("member")
+            ?: root.nested("profile")
+            ?: dataObj?.nested("user")
+            ?: dataObj?.nested("member")
+            ?: dataObj?.nested("profile")
+            ?: dataObj
+            ?: root
+
+        val member = extractMemberProfile(userObj, fallbackLoginId)
+        val walletBalance = userObj.dbl("wallet_balance", "walletBalance", "balance")
+            ?: dataObj?.dbl("wallet_balance", "walletBalance", "balance")
+            ?: root.dbl("wallet_balance", "walletBalance", "balance")
+
+        return AuthSession(
+            accessToken = token,
+            refreshToken = refreshToken,
+            member = member,
+            requiresOtp = requiresOtp,
+            walletBalance = walletBalance
+        )
+    }
+
+    fun parseSessionProfile(rawJson: String): Pair<MemberProfile, Double?>? {
+        val root = parseObject(rawJson) ?: return null
+        if (isExplicitFailure(rawJson)) return null
+
+        val dataObj = root.nested("data")
+        val userObj = root.nested("user")
+            ?: root.nested("member")
+            ?: root.nested("profile")
+            ?: dataObj?.nested("user")
+            ?: dataObj?.nested("member")
+            ?: dataObj?.nested("profile")
+            ?: dataObj
+            ?: root
+
+        val hasIdentity = userObj.str(
+            "member_id", "memberId", "user_id", "userId", "id", "uid",
+            "phone", "mobile", "username", "email", "full_name", "fullName", "name"
+        ) != null
+        if (!hasIdentity) return null
+
+        val profile = extractMemberProfile(userObj)
+        val walletBalance = userObj.dbl("wallet_balance", "walletBalance", "balance")
+            ?: dataObj?.dbl("wallet_balance", "walletBalance", "balance")
+            ?: root.dbl("wallet_balance", "walletBalance", "balance")
+        return profile to walletBalance
+    }
+
+    private fun extractMemberProfile(obj: JsonObject, fallbackIdentifier: String = ""): MemberProfile {
+        val rawId = obj.str("member_id", "memberId", "rcp_id", "user_id", "userId", "id", "uid")
+            ?: fallbackIdentifier.ifBlank { "MEMBER" }
+        val phone = obj.str("phone", "mobile", "phone_number") ?: ""
+        val email = obj.str("email") ?: ""
+        val username = obj.str("username", "login_id") ?: ""
+        val fullName = obj.str("full_name", "fullName", "name")
+            ?: username.ifBlank { null }
+            ?: phone.ifBlank { null }
+            ?: fallbackIdentifier.ifBlank { "Royal Member" }
+
+        val tierRaw = (obj.str("tier", "membership_tier") ?: "ROYAL_GOLD").uppercase()
+        val tier = MembershipTier.entries.firstOrNull { it.name == tierRaw } ?: MembershipTier.ROYAL_GOLD
+        val walletVal = obj.dbl("wallet_balance", "walletBalance", "balance")
+
+        return MemberProfile(
+            memberId = rawId,
+            fullName = fullName,
+            email = email.ifBlank { username.takeIf { it.contains("@") }.orEmpty() },
+            phone = phone,
+            tier = tier,
+            memberSince = obj.str("member_since", "memberSince", "created_at") ?: "Verified Member",
+            statusLabel = obj.str("status_label", "statusLabel", "account_status") ?: "Active Membership",
+            securityScore = obj.intVal("security_score", "securityScore") ?: 85,
+            isEmailVerified = obj.bool("is_email_verified", "email_verified", "isEmailVerified") ?: email.isNotBlank(),
+            isPhoneVerified = obj.bool("is_phone_verified", "phone_verified", "isPhoneVerified") ?: phone.isNotBlank(),
+            referenceBadgeValue = walletVal?.let {
+                if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+            } ?: "0"
+        )
+    }
+
+    private fun parseObject(rawJson: String): JsonObject? {
+        return try {
+            lenientJson.parseToJsonElement(rawJson).jsonObject
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun JsonObject.nested(key: String): JsonObject? {
+        val el = this[key] ?: return null
+        return try {
+            el.jsonObject
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun JsonObject.str(vararg keys: String): String? {
+        for (key in keys) {
+            val v = try {
+                this[key]?.jsonPrimitive?.contentOrNull?.trim()
+            } catch (_: Exception) {
+                null
+            }
+            if (!v.isNullOrBlank()) return v
+        }
+        return null
+    }
+
+    private fun JsonObject.bool(vararg keys: String): Boolean? {
+        for (key in keys) {
+            val v = try {
+                this[key]?.jsonPrimitive?.booleanOrNull
+            } catch (_: Exception) {
+                null
+            }
+            if (v != null) return v
+        }
+        return null
+    }
+
+    private fun JsonObject.intVal(vararg keys: String): Int? {
+        for (key in keys) {
+            val v = try {
+                this[key]?.jsonPrimitive?.intOrNull
+            } catch (_: Exception) {
+                null
+            }
+            if (v != null) return v
+        }
+        return null
+    }
+
+    private fun JsonObject.dbl(vararg keys: String): Double? {
+        for (key in keys) {
+            val v = try {
+                this[key]?.jsonPrimitive?.doubleOrNull
+            } catch (_: Exception) {
+                null
+            }
+            if (v != null) return v
+        }
+        return null
+    }
+}

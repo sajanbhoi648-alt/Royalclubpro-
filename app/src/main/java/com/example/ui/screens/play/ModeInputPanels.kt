@@ -1,0 +1,954 @@
+package com.example.ui.screens.play
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.domain.model.DraftBidItem
+import com.example.domain.model.GameModeDirectory
+import com.example.domain.model.GameModeInfo
+import com.example.ui.theme.BrightGold
+import com.example.ui.theme.CardBackground
+import com.example.ui.theme.DarkPurple
+import com.example.ui.theme.GoldContainer
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MainText
+import com.example.ui.theme.OnGoldContainer
+import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.RoseContainer
+import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.SoftBackground
+import com.example.ui.theme.WarmOutline
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ModeBidInputPanel(
+    mode: GameModeInfo,
+    draftBids: List<DraftBidItem>,
+    onAddOrIncrementBid: (number: String, amount: Int, typeLabel: String, multiplier: Int) -> Unit,
+    onAddBatchBids: (numbers: List<String>, amount: Int, typeLabel: String, multiplier: Int) -> Unit,
+    onSetSingleDigitMap: (Map<Int, Int>) -> Unit,
+    onShowValidationError: (String) -> Unit
+) {
+    var amountText by rememberSaveable(mode.index) { mutableStateOf("10") }
+    val parsedAmount = amountText.toIntOrNull()?.takeIf { it > 0 } ?: 0
+
+    when (mode.index) {
+        // 0: Single Digit -> Quick Stake Preset + Fill All (0-9) + Odd + 2-column 0-9 inputs
+        0 -> {
+            val digitValues = remember(mode.index) { mutableStateMapOf<Int, String>() }
+            var presetAmount by rememberSaveable { mutableIntStateOf(10) }
+
+            QuickStakePresetRow(
+                selectedAmount = presetAmount,
+                onSelect = { amt ->
+                    presetAmount = amt
+                    amountText = amt.toString()
+                }
+            )
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickFillPill(
+                    label = "Fill All (0-9)",
+                    onClick = {
+                        (0..9).forEach { d -> digitValues[d] = presetAmount.toString() }
+                        onSetSingleDigitMap((0..9).associateWith { presetAmount })
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                QuickFillPill(
+                    label = "Odd (1,3,5,7,9)",
+                    onClick = {
+                        listOf(1, 3, 5, 7, 9).forEach { d -> digitValues[d] = presetAmount.toString() }
+                        val updated = (0..9).mapNotNull { d ->
+                            val amt = digitValues[d]?.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+                            d to amt
+                        }.toMap()
+                        onSetSingleDigitMap(updated)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+
+            val pairs = (0..9).chunked(2)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                pairs.forEach { rowDigits ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowDigits.forEach { digit ->
+                            val existingDraft = draftBids.firstOrNull { it.number == digit.toString() }
+                            val displayValue = digitValues[digit] ?: existingDraft?.amount?.toString().orEmpty()
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SoftBackground)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(PrimaryPurple),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = digit.toString(),
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                OutlinedTextField(
+                                    value = displayValue,
+                                    onValueChange = { next ->
+                                        val clean = next.filter(Char::isDigit).take(5)
+                                        digitValues[digit] = clean
+                                        val map = (0..9).mapNotNull { d ->
+                                            val raw = if (d == digit) clean else digitValues[d].orEmpty()
+                                            val v = raw.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+                                            d to v
+                                        }.toMap()
+                                        onSetSingleDigitMap(map)
+                                    },
+                                    placeholder = { Text("₹", fontSize = 12.sp, color = SecondaryText) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = vipFieldColors(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("single_digit_input_$digit")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1: Single Digit Bulk | 5: Single Panna Bulk | 7: Double Panna Bulk -> Bet Amount + 5x2 Digit Grid
+        1, 5, 7 -> {
+            val ankButtons = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+            AmountInputWithPresets(
+                amountText = amountText,
+                onAmountChange = { amountText = it }
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = when (mode.index) {
+                    1 -> "Tap any digit to add or increment stake:"
+                    5 -> "Tap an Ank (0–9) to add all Single Pannas summing to it:"
+                    else -> "Tap an Ank (0–9) to add all Double Pannas summing to it:"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = SecondaryText
+            )
+            Spacer(Modifier.height(8.dp))
+            ankButtons.chunked(5).forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    row.forEach { dStr ->
+                        val d = dStr.toInt()
+                        val existing = draftBids.firstOrNull { it.number == dStr }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (existing != null) PrimaryPurple else SoftBackground,
+                            border = BorderStroke(1.dp, if (existing != null) PrimaryPurple else WarmOutline),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    if (parsedAmount <= 0) {
+                                        onShowValidationError("Enter a valid stake amount first.")
+                                    } else {
+                                        when (mode.index) {
+                                            1 -> onAddOrIncrementBid(dStr, parsedAmount, "SINGLE", mode.multiplier)
+                                            5 -> onAddBatchBids(
+                                                BidCalculators.singlePannasForAnk(d),
+                                                parsedAmount,
+                                                "SP-BULK($d)",
+                                                mode.multiplier
+                                            )
+                                            else -> onAddBatchBids(
+                                                BidCalculators.doublePannasForAnk(d),
+                                                parsedAmount,
+                                                "DP-BULK($d)",
+                                                mode.multiplier
+                                            )
+                                        }
+                                    }
+                                }
+                                .testTag("bulk_digit_btn_$dStr")
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = dStr,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (existing != null) Color.White else MainText
+                                )
+                                if (existing != null) {
+                                    Text(
+                                        text = "₹${existing.amount}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                        color = BrightGold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2: Jodi | 4: Single Panna | 6: Double Panna -> Direct Number Input + Presets + Gold + ADD BID
+        2, 4, 6 -> {
+            var numInput by rememberSaveable(mode.index) { mutableStateOf("") }
+            val maxLen = if (mode.index == 2) 2 else 3
+            val presets = when (mode.index) {
+                2 -> listOf("00", "11", "46", "88", "99")
+                4 -> listOf("128", "137", "248", "359", "480")
+                else -> listOf("118", "224", "244", "339", "550")
+            }
+
+            OutlinedTextField(
+                value = numInput,
+                onValueChange = { numInput = it.filter(Char::isDigit).take(maxLen) },
+                label = { Text(if (mode.index == 2) "Enter 2-Digit Jodi (00-99)" else "Enter 3-Digit Panna") },
+                placeholder = { Text(presets.first()) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(12.dp),
+                colors = vipFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mode_number_input")
+            )
+            Spacer(Modifier.height(10.dp))
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(10.dp))
+            Text("Quick Sample Presets:", style = MaterialTheme.typography.labelSmall, color = SecondaryText)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presets.forEach { sample ->
+                    Surface(
+                        shape = CircleShape,
+                        color = PurpleContainer,
+                        border = BorderStroke(1.dp, PrimaryPurple.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { numInput = sample }
+                    ) {
+                        Text(
+                            text = sample,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = PrimaryPurple,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            GoldAddBidButton(
+                onClick = {
+                    val valid = when (mode.index) {
+                        2 -> numInput.length == 2 && numInput.all(Char::isDigit)
+                        4 -> BidCalculators.isSinglePanna(numInput)
+                        else -> BidCalculators.isDoublePanna(numInput)
+                    }
+                    when {
+                        !valid -> onShowValidationError(
+                            when (mode.index) {
+                                2 -> "Enter a valid 2-digit Jodi (00 to 99)."
+                                4 -> "Single Panna requires 3 distinct digits (e.g. 128)."
+                                else -> "Double Panna requires 3 digits with exactly one repeated digit (e.g. 118)."
+                            }
+                        )
+                        parsedAmount <= 0 -> onShowValidationError("Enter a valid stake amount.")
+                        else -> {
+                            onAddOrIncrementBid(numInput, parsedAmount, mode.typeTag, mode.multiplier)
+                            numInput = ""
+                        }
+                    }
+                }
+            )
+        }
+
+        // 3: Jodi Bulk (00-99 interactive 5-col grid + Twins + Red Jodis)
+        3 -> {
+            var jodiFilter by rememberSaveable { mutableStateOf("") }
+            val allJodis = remember(jodiFilter) {
+                val base = BidCalculators.allHundredJodis()
+                if (jodiFilter.isBlank()) base else base.filter { it.contains(jodiFilter.trim()) }
+            }
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickFillPill(
+                    label = "Twins (00-99)",
+                    onClick = {
+                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                QuickFillPill(
+                    label = "Red Jodis (20)",
+                    onClick = {
+                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = jodiFilter,
+                onValueChange = { jodiFilter = it.filter(Char::isDigit).take(2) },
+                label = { Text("Search Jodi (00-99)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(12.dp),
+                colors = vipFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(5),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 180.dp, max = 280.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(allJodis, key = { it }) { jodi ->
+                    val active = draftBids.firstOrNull { it.number == jodi }
+                    val isRed = jodi in BidCalculators.redJodiSet
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = when {
+                            active != null -> PrimaryPurple
+                            isRed -> RoseContainer.copy(alpha = 0.55f)
+                            else -> SoftBackground
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                active != null -> PrimaryPurple
+                                isRed -> RoseError.copy(alpha = 0.3f)
+                                else -> WarmOutline
+                            }
+                        ),
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                                else onAddOrIncrementBid(jodi, parsedAmount, "JODI", mode.multiplier)
+                            }
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = jodi,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = when {
+                                    active != null -> Color.White
+                                    isRed -> RoseError
+                                    else -> MainText
+                                }
+                            )
+                            if (active != null) {
+                                Text(
+                                    text = "₹${active.amount}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                                    color = BrightGold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 8: Triple Panna -> 000..999 grid + Fill All Triple
+        8 -> {
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(10.dp))
+            QuickFillPill(
+                label = "Fill All 10 Triple Pannas (000 - 999)",
+                onClick = {
+                    if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                    else onAddBatchBids(BidCalculators.allTriplePannas(), parsedAmount, "TP", mode.multiplier)
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BidCalculators.allTriplePannas().forEach { tp ->
+                    val active = draftBids.firstOrNull { it.number == tp }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (active != null) PrimaryPurple else SoftBackground,
+                        border = BorderStroke(1.dp, if (active != null) PrimaryPurple else WarmOutline),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                                else onAddOrIncrementBid(tp, parsedAmount, "TP", mode.multiplier)
+                            }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = tp,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (active != null) Color.White else MainText
+                            )
+                            if (active != null) {
+                                Text("₹${active.amount}", fontSize = 9.sp, color = BrightGold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 9: SP DP TP -> Ank input + SP/DP/TP toggles + Amount
+        9 -> {
+            var ankText by rememberSaveable { mutableStateOf("5") }
+            var selectedKind by rememberSaveable { mutableStateOf("SP") }
+            val currentMultiplier = when (selectedKind) {
+                "DP" -> 2800
+                "TP" -> 7000
+                else -> 1400
+            }
+            OutlinedTextField(
+                value = ankText,
+                onValueChange = { ankText = it.filter(Char::isDigit).take(1) },
+                label = { Text("Enter Ank Digit (0-9)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(12.dp),
+                colors = vipFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("SP" to "SP (1400x)", "DP" to "DP (2800x)", "TP" to "TP (7000x)").forEach { (key, label) ->
+                    val selected = selectedKind == key
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) RoyalGold else SoftBackground,
+                        border = BorderStroke(1.dp, if (selected) RoyalGold else WarmOutline),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { selectedKind = key }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (selected) DarkPurple else SecondaryText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(12.dp))
+            GoldAddBidButton(
+                onClick = {
+                    val ank = ankText.toIntOrNull()
+                    if (ank == null) {
+                        onShowValidationError("Enter a single Ank digit (0-9).")
+                    } else if (parsedAmount <= 0) {
+                        onShowValidationError("Enter a valid stake amount.")
+                    } else {
+                        val generated = when (selectedKind) {
+                            "DP" -> BidCalculators.doublePannasForAnk(ank)
+                            "TP" -> listOf("$ank$ank$ank")
+                            else -> BidCalculators.singlePannasForAnk(ank)
+                        }
+                        onAddBatchBids(generated, parsedAmount, selectedKind, currentMultiplier)
+                    }
+                }
+            )
+        }
+
+        // 10: SP Motor | 11: DP Motor | 13: Panna Family | 14: Cycle Patti | 15: Jodi Family
+        10, 11, 13, 14, 15 -> {
+            var poolInput by rememberSaveable(mode.index) { mutableStateOf("") }
+            val maxChars = when (mode.index) {
+                10, 11 -> 8
+                13 -> 3
+                else -> 2
+            }
+            val labelText = when (mode.index) {
+                10 -> "Source Digits (e.g. 1234)"
+                11 -> "Source Digits for DP (e.g. 1234)"
+                13 -> "Root 3-Digit Panna (e.g. 128)"
+                14 -> "2 Anchor Digits (e.g. 49)"
+                else -> "Base 2-Digit Jodi (e.g. 46)"
+            }
+            val presets = when (mode.index) {
+                10 -> listOf("1234", "1357", "2468")
+                11 -> listOf("123", "1234", "456")
+                13 -> listOf("128", "248", "359")
+                14 -> listOf("12", "49", "68")
+                else -> listOf("12", "46", "38")
+            }
+
+            OutlinedTextField(
+                value = poolInput,
+                onValueChange = { poolInput = it.filter(Char::isDigit).take(maxChars) },
+                label = { Text(labelText) },
+                placeholder = { Text(presets.first()) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(12.dp),
+                colors = vipFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mode_motor_input")
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                presets.forEach { sample ->
+                    Surface(
+                        shape = CircleShape,
+                        color = PurpleContainer,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { poolInput = sample }
+                    ) {
+                        Text(
+                            text = sample,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = PrimaryPurple,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(12.dp))
+            GoldAddBidButton(
+                onClick = {
+                    if (parsedAmount <= 0) {
+                        onShowValidationError("Enter a valid stake amount.")
+                        return@GoldAddBidButton
+                    }
+                    val generated = when (mode.index) {
+                        10 -> BidCalculators.spMotorPannas(poolInput)
+                        11 -> BidCalculators.dpMotorPannas(poolInput)
+                        13 -> BidCalculators.pannaFamily(poolInput)
+                        14 -> BidCalculators.cyclePatti(poolInput)
+                        else -> BidCalculators.jodiFamily(poolInput)
+                    }
+                    if (generated.isEmpty()) {
+                        onShowValidationError("Enter valid digits matching ${mode.name} format.")
+                    } else {
+                        onAddBatchBids(generated, parsedAmount, mode.name.uppercase(), mode.multiplier)
+                    }
+                }
+            )
+        }
+
+        // 12: Red Jodi -> Quick filters + 5-col 20 Red Jodi matrix
+        12 -> {
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickFillPill(
+                    label = "All 20 Red Jodis",
+                    onClick = {
+                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier)
+                    }
+                )
+                QuickFillPill(
+                    label = "Twins (10)",
+                    onClick = {
+                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier)
+                    }
+                )
+                QuickFillPill(
+                    label = "Cut Pairs (10)",
+                    onClick = {
+                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        else onAddBatchBids(GameModeDirectory.CUT_JODIS, parsedAmount, "CUT-JODI", mode.multiplier)
+                    }
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            GameModeDirectory.RED_JODIS.chunked(5).forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    row.forEach { rj ->
+                        val active = draftBids.firstOrNull { it.number == rj }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active != null) PrimaryPurple else RoseContainer.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, if (active != null) PrimaryPurple else RoseError.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                                    else onAddOrIncrementBid(rj, parsedAmount, "RED-JODI", mode.multiplier)
+                                }
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = rj,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (active != null) Color.White else RoseError
+                                )
+                                if (active != null) {
+                                    Text("₹${active.amount}", fontSize = 8.5.sp, color = BrightGold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 16: Half Sangam | 17: Full Sangam -> Dual inputs + Mode Switcher
+        else -> {
+            var isOpenPannaMode by rememberSaveable { mutableStateOf(true) }
+            var firstInput by rememberSaveable(mode.index) { mutableStateOf("") }
+            var secondInput by rememberSaveable(mode.index) { mutableStateOf("") }
+
+            if (mode.index == 16) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickFillPill(
+                        label = "Open Panna + Close Ank",
+                        selected = isOpenPannaMode,
+                        onClick = {
+                            isOpenPannaMode = true
+                            firstInput = ""
+                            secondInput = ""
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickFillPill(
+                        label = "Open Ank + Close Panna",
+                        selected = !isOpenPannaMode,
+                        onClick = {
+                            isOpenPannaMode = false
+                            firstInput = ""
+                            secondInput = ""
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
+            val firstLabel = when {
+                mode.index == 17 -> "Open Panna (3 Digits)"
+                isOpenPannaMode -> "Open Panna (3 Digits)"
+                else -> "Open Ank (1 Digit)"
+            }
+            val secondLabel = when {
+                mode.index == 17 -> "Close Panna (3 Digits)"
+                isOpenPannaMode -> "Close Ank (1 Digit)"
+                else -> "Close Panna (3 Digits)"
+            }
+            val firstMax = if (mode.index == 17 || isOpenPannaMode) 3 else 1
+            val secondMax = if (mode.index == 17 || !isOpenPannaMode) 3 else 1
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = firstInput,
+                    onValueChange = { firstInput = it.filter(Char::isDigit).take(firstMax) },
+                    label = { Text(firstLabel, fontSize = 11.5.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = vipFieldColors(),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = secondInput,
+                    onValueChange = { secondInput = it.filter(Char::isDigit).take(secondMax) },
+                    label = { Text(secondLabel, fontSize = 11.5.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = vipFieldColors(),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(12.dp))
+            GoldAddBidButton(
+                onClick = {
+                    if (firstInput.length != firstMax || secondInput.length != secondMax) {
+                        onShowValidationError("Enter both Sangam fields with exact digit counts.")
+                    } else if (parsedAmount <= 0) {
+                        onShowValidationError("Enter a valid stake amount.")
+                    } else {
+                        onAddOrIncrementBid("$firstInput-$secondInput", parsedAmount, mode.typeTag, mode.multiplier)
+                        firstInput = ""
+                        secondInput = ""
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AmountInputWithPresets(
+    amountText: String,
+    onAmountChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = amountText,
+        onValueChange = { onAmountChange(it.filter(Char::isDigit).take(6)) },
+        label = { Text("Enter Bet Amount (₹)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(12.dp),
+        colors = vipFieldColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("mode_amount_input")
+    )
+    Spacer(Modifier.height(8.dp))
+    QuickStakePresetRow(
+        selectedAmount = amountText.toIntOrNull() ?: 0,
+        onSelect = { onAmountChange(it.toString()) }
+    )
+}
+
+@Composable
+private fun QuickStakePresetRow(
+    selectedAmount: Int,
+    onSelect: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BidCalculators.quickAmounts.forEach { amt ->
+            val selected = selectedAmount == amt
+            Surface(
+                shape = CircleShape,
+                color = if (selected) PrimaryPurple else GoldContainer,
+                border = BorderStroke(1.dp, if (selected) PrimaryPurple else RoyalGold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onSelect(amt) }
+                    .testTag("stake_preset_$amt")
+            ) {
+                Text(
+                    text = "₹$amt",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = if (selected) Color.White else OnGoldContainer,
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickFillPill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) PrimaryPurple else PurpleContainer,
+        border = BorderStroke(1.dp, if (selected) PrimaryPurple else PrimaryPurple.copy(alpha = 0.3f)),
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = if (selected) Color.White else PrimaryPurple,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        )
+    }
+}
+
+@Composable
+private fun GoldAddBidButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = RoyalGold,
+            contentColor = DarkPurple
+        ),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("add_bid_gold_button")
+    ) {
+        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = "+ ADD BID",
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+        )
+    }
+}
+
+@Composable
+private fun vipFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = CardBackground,
+    unfocusedContainerColor = CardBackground,
+    focusedBorderColor = PrimaryPurple,
+    unfocusedBorderColor = WarmOutline,
+    focusedTextColor = MainText,
+    unfocusedTextColor = MainText,
+    focusedLabelColor = PrimaryPurple,
+    unfocusedLabelColor = SecondaryText
+)

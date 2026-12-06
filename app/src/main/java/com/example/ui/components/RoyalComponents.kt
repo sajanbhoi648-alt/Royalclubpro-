@@ -1,0 +1,1300 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.R
+import com.example.domain.model.ApiError
+import com.example.domain.model.LiveMarketResultSummary
+import com.example.domain.model.ResultDeclarationStatus
+import com.example.ui.navigation.AppRoute
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.BrightGold
+import com.example.ui.theme.CardBackground
+import com.example.ui.theme.CinzelFontFamily
+import com.example.ui.theme.DarkPurple
+import com.example.ui.theme.EmeraldContainer
+import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.HeaderPeach
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaAccent
+import com.example.ui.theme.MainBackground
+import com.example.ui.theme.MainText
+import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.RoseContainer
+import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.SoftBackground
+import com.example.ui.theme.TickerPeach
+import com.example.ui.theme.WarmOutline
+
+@Composable
+fun RcpLogoBadge(
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(4.dp, CircleShape, ambientColor = PrimaryPurple, spotColor = PrimaryPurple)
+            .clip(CircleShape)
+            .background(DarkPurple)
+            .border(
+                width = 1.5.dp,
+                brush = Brush.linearGradient(listOf(BrightGold, RoyalGold)),
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_launcher_crest),
+            contentDescription = "ROYAL CLUB PRO Logo",
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape),
+            contentScale = ContentScale.Crop
+        )
+    }
+}
+
+/**
+ * Rounded emblem featuring the ROYAL CLUB PRO crown "R" medallion.
+ */
+@Composable
+fun RoyalVipSquareEmblem(
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(4.dp, RoundedCornerShape(10.dp), ambientColor = PrimaryPurple, spotColor = PrimaryPurple)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(PrimaryPurple, DarkPurple)
+                )
+            )
+            .border(1.5.dp, BrightGold, RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_launcher_crest),
+            contentDescription = "ROYAL CLUB PRO Emblem",
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(2.dp)
+                .clip(CircleShape),
+            contentScale = ContentScale.Crop
+        )
+    }
+}
+
+/**
+ * Global VIP Sticky App Bar:
+ * Left: Circular hamburger menu (or back button) + Square rounded "R" gold-purple emblem + Title + uppercase subtitle.
+ * Right: Rounded white Wallet Balance pill with purple wallet icon + balance text + Circular Notification Bell icon button.
+ */
+@Composable
+fun RoyalVipStickyBar(
+    title: String = "ROYAL CLUB PRO",
+    subtitle: String = "LIVE MARKETS",
+    walletDisplay: String? = null,
+    unreadCount: Int = 0,
+    onOpenMenu: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    onWalletClick: (() -> Unit)? = null,
+    onNotificationClick: (() -> Unit)? = null,
+    extraAction: @Composable (() -> Unit)? = null
+) {
+    Surface(
+        color = HeaderPeach,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(62.dp)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onOpenMenu != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = CardBackground,
+                        border = BorderStroke(1.dp, WarmOutline),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenMenu)
+                            .testTag("header_menu_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Menu,
+                                contentDescription = "Open Menu",
+                                tint = MainText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                } else if (onBack != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = CardBackground,
+                        border = BorderStroke(1.dp, WarmOutline),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onBack)
+                            .testTag("top_bar_back_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Navigate Back",
+                                tint = MainText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+
+                RoyalVipSquareEmblem(size = 34.dp)
+                Spacer(Modifier.width(9.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = CinzelFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp,
+                            letterSpacing = 0.4.sp
+                        ),
+                        color = MainText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp
+                        ),
+                        color = PrimaryPurple,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (walletDisplay != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = CardBackground,
+                        border = BorderStroke(1.dp, WarmOutline),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .then(
+                                if (onWalletClick != null) Modifier.clickable(onClick = onWalletClick)
+                                else Modifier
+                            )
+                            .testTag("header_wallet_badge")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                                contentDescription = "Wallet Balance",
+                                tint = PrimaryPurple,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = walletDisplay,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp
+                                ),
+                                color = MainText,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                if (onNotificationClick != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(modifier = Modifier.size(40.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = CardBackground,
+                            border = BorderStroke(1.dp, WarmOutline),
+                            shadowElevation = 1.dp,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .clickable(onClick = onNotificationClick)
+                                .testTag("header_notification_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Notifications,
+                                    contentDescription = "Notifications",
+                                    tint = MainText,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                        if (unreadCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = (-2).dp, y = 2.dp)
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(RoyalGold)
+                                    .border(1.dp, CardBackground, CircleShape)
+                            )
+                        }
+                    }
+                }
+
+                if (extraAction != null) {
+                    Spacer(Modifier.width(4.dp))
+                    extraAction()
+                }
+            }
+            HorizontalDivider(color = WarmOutline.copy(alpha = 0.7f))
+        }
+    }
+}
+
+@Composable
+fun RoyalTopBar(
+    title: String,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    walletDisplay: String? = null,
+    unreadCount: Int = 0,
+    onWalletClick: (() -> Unit)? = null,
+    onNotificationClick: (() -> Unit)? = null,
+    actions: @Composable () -> Unit = {}
+) {
+    RoyalVipStickyBar(
+        title = title,
+        subtitle = subtitle ?: "ROYAL CLUB PRO",
+        walletDisplay = walletDisplay,
+        unreadCount = unreadCount,
+        onBack = onBack,
+        onWalletClick = onWalletClick,
+        onNotificationClick = onNotificationClick,
+        extraAction = actions
+    )
+}
+
+@Composable
+fun RoyalCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = CardBackground,
+    borderColor: Color = WarmOutline,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(modifier = Modifier.padding(contentPadding), content = content)
+    }
+}
+
+@Composable
+fun RoyalPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
+    icon: ImageVector? = null,
+    containerColor: Color = PrimaryPurple,
+    contentColor: Color = Color.White
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled && !isLoading,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(50.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = containerColor.copy(alpha = 0.45f),
+            disabledContentColor = contentColor.copy(alpha = 0.7f)
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = contentColor
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(text = "Please wait...", style = MaterialTheme.typography.labelLarge)
+        } else {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun RoyalGoldButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(50.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = RoyalGold,
+            contentColor = DarkPurple
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun RoyalOutlinedButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    borderColor: Color = PrimaryPurple,
+    contentColor: Color = PrimaryPurple
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(50.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.2.dp, if (enabled) borderColor else WarmOutline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = CardBackground,
+            contentColor = contentColor
+        )
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun RoyalTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    leadingIcon: ImageVector? = null,
+    trailingContent: @Composable (() -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    isError: Boolean = false
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        label = if (label.isNotBlank()) {
+            { Text(label, style = MaterialTheme.typography.bodyMedium) }
+        } else null,
+        placeholder = {
+            if (placeholder.isNotBlank()) {
+                Text(placeholder, color = SecondaryText.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        leadingIcon = leadingIcon?.let {
+            {
+                Icon(
+                    imageVector = it,
+                    contentDescription = null,
+                    tint = if (isError) RoseError else PrimaryPurple
+                )
+            }
+        },
+        trailingIcon = trailingContent,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = singleLine,
+        minLines = minLines,
+        isError = isError,
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = PrimaryPurple,
+            unfocusedBorderColor = WarmOutline,
+            focusedContainerColor = CardBackground,
+            unfocusedContainerColor = CardBackground,
+            focusedLabelColor = PrimaryPurple,
+            unfocusedLabelColor = SecondaryText,
+            cursorColor = PrimaryPurple,
+            focusedTextColor = MainText,
+            unfocusedTextColor = MainText
+        )
+    )
+}
+
+@Composable
+fun ProModalDialog(
+    badge: String,
+    title: String,
+    description: String,
+    confirmText: String = "Confirm",
+    cancelText: String = "Cancel",
+    showCancel: Boolean = true,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit = {}
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 440.dp)
+                .testTag("pro_modal_dialog"),
+            shape = RoundedCornerShape(20.dp),
+            color = CardBackground,
+            shadowElevation = 12.dp,
+            border = BorderStroke(1.dp, WarmOutline)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(listOf(PrimaryPurple, DarkPurple))
+                        )
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(shape = CircleShape, color = BrightGold) {
+                        Text(
+                            text = badge.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            ),
+                            color = DarkPurple,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("pro_modal_close_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close Dialog",
+                            tint = Color.White
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = CinzelFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MainText
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SecondaryText
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    content()
+                    Spacer(Modifier.height(18.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (showCancel) {
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                                    .testTag("pro_modal_cancel_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, WarmOutline)
+                            ) {
+                                Text(cancelText, color = SecondaryText, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Button(
+                            onClick = onConfirm,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .testTag("pro_modal_confirm_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PrimaryPurple,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(confirmText, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ApiErrorBanner(
+    error: ApiError?,
+    onDismiss: () -> Unit,
+    onRetry: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = error != null,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+    ) {
+        if (error != null) {
+            val (title, body, bgColor, accentColor, icon) = when (error) {
+                is ApiError.NetworkOffline -> Quintuple(
+                    "Internet Connection Offline",
+                    "You are currently offline. Restore connectivity and retry.",
+                    RoseContainer,
+                    RoseError,
+                    Icons.Outlined.WifiOff
+                )
+                is ApiError.BackendNotConfigured -> Quintuple(
+                    "Backend Not Connected",
+                    error.message,
+                    AmberContainer,
+                    AmberWarning,
+                    Icons.Outlined.CloudOff
+                )
+                is ApiError.ValidationError -> Quintuple(
+                    "Check Input",
+                    error.message,
+                    RoseContainer,
+                    RoseError,
+                    Icons.Rounded.WarningAmber
+                )
+                is ApiError.Unauthorized -> Quintuple(
+                    "Authentication Failed",
+                    error.message,
+                    RoseContainer,
+                    RoseError,
+                    Icons.Outlined.ErrorOutline
+                )
+                is ApiError.Forbidden -> Quintuple(
+                    "Access Restricted",
+                    error.message,
+                    RoseContainer,
+                    RoseError,
+                    Icons.Outlined.ErrorOutline
+                )
+                is ApiError.ServerError -> Quintuple(
+                    "Server Error (${error.code})",
+                    error.message,
+                    RoseContainer,
+                    RoseError,
+                    Icons.Outlined.ErrorOutline
+                )
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = bgColor,
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = accentColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onDismiss) {
+                            Text("Dismiss", color = accentColor)
+                        }
+                    }
+                    Text(
+                        text = body,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MainText
+                    )
+                    if (onRetry != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TextButton(onClick = onRetry) {
+                                Text("Retry", color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class Quintuple<A, B, C, D, E>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D,
+    val fifth: E
+)
+
+@Composable
+fun OfflineErrorScreen(
+    isOffline: Boolean,
+    errorMessage: String? = null,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MainBackground)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        RoyalCard(
+            modifier = Modifier.widthIn(max = 460.dp),
+            contentPadding = PaddingValues(28.dp)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(RoseContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isOffline) Icons.Outlined.WifiOff else Icons.Outlined.CloudOff,
+                        contentDescription = null,
+                        tint = RoseError,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = if (isOffline) "No Internet Connection" else "Connection Error",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MainText,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = errorMessage
+                        ?: "ROYAL CLUB PRO cannot sync with the server right now. Check Wi-Fi or mobile data and try again.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SecondaryText,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(24.dp))
+                RoyalPrimaryButton(
+                    text = "Retry Connection",
+                    onClick = onRetry,
+                    icon = Icons.Rounded.Refresh,
+                    modifier = Modifier.testTag("offline_retry_button")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(
+    title: String,
+    actionLabel: String? = null,
+    onActionClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = CinzelFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = MainText
+        )
+        if (actionLabel != null && onActionClick != null) {
+            TextButton(onClick = onActionClick) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = PrimaryPurple
+                )
+            }
+        }
+    }
+}
+
+data class VipBottomNavItem(
+    val route: AppRoute,
+    val label: String,
+    val activeIcon: ImageVector,
+    val inactiveIcon: ImageVector,
+    val isCenterHome: Boolean = false
+)
+
+val vipBottomNavItems = listOf(
+    VipBottomNavItem(
+        route = AppRoute.MyBidsRoute,
+        label = "My Bids",
+        activeIcon = Icons.Rounded.ConfirmationNumber,
+        inactiveIcon = Icons.Outlined.ConfirmationNumber
+    ),
+    VipBottomNavItem(
+        route = AppRoute.PassbookRoute,
+        label = "Passbook",
+        activeIcon = Icons.Rounded.Book,
+        inactiveIcon = Icons.Outlined.Book
+    ),
+    VipBottomNavItem(
+        route = AppRoute.DashboardRoute,
+        label = "Home",
+        activeIcon = Icons.Rounded.Home,
+        inactiveIcon = Icons.Rounded.Home,
+        isCenterHome = true
+    ),
+    VipBottomNavItem(
+        route = AppRoute.AddFundsRoute,
+        label = "Funds",
+        activeIcon = Icons.Rounded.AccountBalanceWallet,
+        inactiveIcon = Icons.Outlined.AccountBalanceWallet
+    ),
+    VipBottomNavItem(
+        route = AppRoute.SupportRoute,
+        label = "Support",
+        activeIcon = Icons.Rounded.SupportAgent,
+        inactiveIcon = Icons.Outlined.SupportAgent
+    )
+)
+
+/**
+ * VIP Fixed Bottom Navigation Bar (Section 2):
+ * White bar with 4 tabs + 1 raised center floating circular purple Home button (56.dp, white house icon, purple glow).
+ */
+@Composable
+fun RoyalBottomNavBar(
+    currentRoute: AppRoute,
+    unreadCount: Int,
+    onNavigate: (AppRoute) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Transparent)
+    ) {
+        Surface(
+            color = CardBackground,
+            shadowElevation = 10.dp,
+            border = BorderStroke(1.dp, WarmOutline),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 18.dp)
+                .align(Alignment.BottomCenter)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .height(64.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                vipBottomNavItems.forEach { item ->
+                    val selected = currentRoute == item.route
+                    if (item.isCenterHome) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { if (!selected) onNavigate(item.route) }
+                                .padding(vertical = 8.dp, horizontal = 2.dp)
+                                .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
+                        ) {
+                            Icon(
+                                imageVector = if (selected) item.activeIcon else item.inactiveIcon,
+                                contentDescription = item.label,
+                                tint = if (selected) PrimaryPurple else SecondaryText,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) PrimaryPurple else SecondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Raised center floating circular purple Home button (56.dp)
+        val homeSelected = currentRoute == AppRoute.DashboardRoute
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .size(56.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = CircleShape,
+                    ambientColor = PrimaryPurple,
+                    spotColor = PrimaryPurple
+                )
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(PrimaryPurple, DarkPurple)
+                    )
+                )
+                .border(
+                    width = 2.dp,
+                    color = if (homeSelected) BrightGold else CardBackground,
+                    shape = CircleShape
+                )
+                .clickable { if (!homeSelected) onNavigate(AppRoute.DashboardRoute) }
+                .testTag("bottom_nav_home"),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Home,
+                contentDescription = "Home",
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun RoyalNavigationRail(
+    currentRoute: AppRoute,
+    unreadCount: Int,
+    onNavigate: (AppRoute) -> Unit
+) {
+    NavigationRail(
+        containerColor = CardBackground,
+        header = {
+            Spacer(Modifier.height(12.dp))
+            RoyalVipSquareEmblem(size = 44.dp)
+            Spacer(Modifier.height(12.dp))
+        }
+    ) {
+        vipBottomNavItems.forEach { item ->
+            val selected = currentRoute == item.route
+            NavigationRailItem(
+                selected = selected,
+                onClick = { if (!selected) onNavigate(item.route) },
+                icon = {
+                    Icon(
+                        imageVector = if (selected) item.activeIcon else item.inactiveIcon,
+                        contentDescription = item.label,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        item.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
+                },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = PrimaryPurple,
+                    selectedTextColor = PrimaryPurple,
+                    indicatorColor = PurpleContainer,
+                    unselectedIconColor = SecondaryText,
+                    unselectedTextColor = SecondaryText
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun ResultStatusBadge(
+    status: ResultDeclarationStatus,
+    modifier: Modifier = Modifier
+) {
+    val (bg, fg, border) = when (status) {
+        ResultDeclarationStatus.DECLARED ->
+            Triple(EmeraldContainer, EmeraldSuccess, EmeraldSuccess.copy(alpha = 0.25f))
+        ResultDeclarationStatus.OPEN_DECLARED ->
+            Triple(AmberContainer, AmberWarning, RoyalGold.copy(alpha = 0.45f))
+        ResultDeclarationStatus.PENDING ->
+            Triple(SoftBackground, SecondaryText, WarmOutline)
+    }
+
+    Surface(
+        shape = CircleShape,
+        color = bg,
+        border = BorderStroke(1.dp, border),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(fg)
+            )
+            Text(
+                text = status.label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.3.sp
+                ),
+                color = fg,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun LiveResultPillBox(
+    summary: LiveMarketResultSummary,
+    modifier: Modifier = Modifier
+) {
+    val isPending = summary.status == ResultDeclarationStatus.PENDING
+    val borderColor = when (summary.status) {
+        ResultDeclarationStatus.DECLARED -> RoyalGold.copy(alpha = 0.55f)
+        ResultDeclarationStatus.OPEN_DECLARED -> RoyalGold.copy(alpha = 0.45f)
+        ResultDeclarationStatus.PENDING -> WarmOutline
+    }
+    val boxBg = when (summary.status) {
+        ResultDeclarationStatus.DECLARED -> TickerPeach
+        ResultDeclarationStatus.OPEN_DECLARED -> SoftBackground
+        ResultDeclarationStatus.PENDING -> SoftBackground
+    }
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = boxBg,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = summary.openPanna,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.5.sp
+                    ),
+                    color = if (isPending) SecondaryText else PrimaryPurple
+                )
+                Text(
+                    text = "-",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = SecondaryText
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (isPending) CardBackground else PrimaryPurple
+                ) {
+                    Text(
+                        text = summary.jodi,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp
+                        ),
+                        color = if (isPending) SecondaryText else BrightGold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = "-",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = SecondaryText
+                )
+                Text(
+                    text = summary.closePanna,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.5.sp
+                    ),
+                    color = if (summary.status == ResultDeclarationStatus.DECLARED) PrimaryPurple else SecondaryText
+                )
+            }
+
+            Spacer(Modifier.width(6.dp))
+            ResultStatusBadge(status = summary.status)
+        }
+    }
+}
+
+@Composable
+fun BannerLiveResultBox(
+    summary: LiveMarketResultSummary,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.45f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "LIVE RESULT (OPEN • JODI • CLOSE)",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    ),
+                    color = Color.White.copy(alpha = 0.78f)
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = summary.formattedDisplay,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp
+                    ),
+                    color = BrightGold
+                )
+                if (summary.declaredTimestamp.isNotBlank()) {
+                    Text(
+                        text = summary.declaredTimestamp,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = Color.White.copy(alpha = 0.72f)
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(8.dp))
+            ResultStatusBadge(status = summary.status)
+        }
+    }
+}
+

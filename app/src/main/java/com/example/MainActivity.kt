@@ -1,0 +1,1090 @@
+package com.example
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.credentials.CredentialManager
+import com.example.data.firebase.ensureFirebaseInitialized
+import com.example.data.firebase.safeAuthStateFlow
+import com.example.data.firebase.safeFirebaseUser
+import com.example.data.firebase.signOutGoogleAndFirebase
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.domain.model.ApiError
+import com.example.ui.components.OfflineErrorScreen
+import com.example.ui.components.ProModalDialog
+import com.example.ui.components.RoyalBottomNavBar
+import com.example.ui.components.RoyalNavigationRail
+import com.example.ui.components.RoyalVipDrawerContent
+import com.example.ui.navigation.AppRoute
+import com.example.ui.screens.admin.AdminLoginScreen
+import com.example.ui.screens.admin.AdminPanelScreen
+import com.example.ui.screens.announcements.AnnouncementCenterScreen
+import com.example.ui.screens.auth.BiometricScreen
+import com.example.ui.screens.auth.ForgotPasswordScreen
+import com.example.ui.screens.auth.LoginScreen
+import com.example.ui.screens.auth.MpinScreen
+import com.example.ui.screens.auth.OtpVerificationScreen
+import com.example.ui.screens.auth.PhoneLoginScreen
+import com.example.ui.screens.auth.SignupScreen
+import com.example.ui.screens.auth.SplashScreen
+import com.example.ui.screens.dashboard.DashboardScreen
+import com.example.ui.screens.funds.AddFundsScreen
+import com.example.ui.screens.funds.MyBidsScreen
+import com.example.ui.screens.funds.PassbookScreen
+import com.example.ui.screens.funds.WithdrawalScreen
+import com.example.domain.model.SCREEN_MARKET_PLAY
+import com.example.domain.model.SCREEN_MODE_DETAIL
+import com.example.domain.model.clampModeIndex
+import com.example.ui.screens.legal.PrivacyPolicyScreen
+import com.example.ui.screens.legal.TermsScreen
+import com.example.ui.screens.notifications.NotificationCenterScreen
+import com.example.ui.screens.play.GameRatesScreen
+import com.example.ui.screens.play.GameTimingScreen
+import com.example.ui.screens.play.MarketChartsScreen
+import com.example.ui.screens.play.MarketResultsScreen
+import com.example.ui.screens.play.buildDedicatedModeDetailScreen
+import com.example.ui.screens.play.buildMarketPlayPage
+import com.example.ui.screens.profile.ProfileScreen
+import com.example.ui.screens.settings.SettingsScreen
+import com.example.ui.screens.support.CustomerSupportScreen
+import com.example.ui.screens.support.FaqScreen
+import com.example.ui.theme.DarkPurple
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MainBackground
+import com.example.ui.theme.RoyalClubProTheme
+import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.TickerPeach
+import com.example.ui.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
+
+class MainActivity : FragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        ensureFirebaseInitialized(applicationContext)
+        val startNotifications = intent?.getStringExtra("navigate_to") == "notifications"
+        setContent {
+            RoyalClubProTheme {
+                val appContext = LocalContext.current.applicationContext
+                val firebaseUser by remember(appContext) {
+                    safeAuthStateFlow(appContext)
+                }.collectAsStateWithLifecycle(initialValue = safeFirebaseUser(appContext))
+                val authScopeKey = firebaseUser?.uid ?: "guest"
+                val scopedViewModel: MainViewModel = viewModel(key = authScopeKey)
+                key(authScopeKey) {
+                    RoyalClubProApp(
+                        startAtNotifications = startNotifications,
+                        firebaseUid = firebaseUser?.uid,
+                        viewModel = scopedViewModel
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RoyalClubProApp(
+    startAtNotifications: Boolean = false,
+    firebaseUid: String? = safeFirebaseUser()?.uid,
+    viewModel: MainViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val authSuccessEvent by viewModel.authActionSuccessEvent.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val context = LocalContext.current
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    var showAppUpdateDialog by rememberSaveable { mutableStateOf(false) }
+    var showInviteDrawerDialog by rememberSaveable { mutableStateOf(false) }
+
+    // Ensure firebaseUid keeps active listeners healthy after unlock without bypassing MPIN lock
+    LaunchedEffect(firebaseUid, uiState.isSessionChecking, uiState.isAuthenticated) {
+        val currentUser = safeFirebaseUser(context.applicationContext)
+        if (!uiState.isSessionChecking && uiState.isAuthenticated &&
+            currentUser != null && currentUser.uid == firebaseUid
+        ) {
+            viewModel.onGoogleFirebaseAuthenticated(currentUser)
+        }
+    }
+
+    // Request POST_NOTIFICATIONS permission on Android 13+ on first launch
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { viewModel.markNotificationPermissionPrompted() }
+    )
+
+    LaunchedEffect(uiState.preferences.notificationPermissionPrompted) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !uiState.preferences.notificationPermissionPrompted
+        ) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.markNotificationPermissionPrompted()
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.transientMessage) {
+        val msg = uiState.transientMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearTransientMessage()
+        }
+    }
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+
+    // Strict Route Auth Guard: block unauthenticated access to protected member or admin destinations
+    LaunchedEffect(
+        navBackStackEntry,
+        uiState.isSessionChecking,
+        uiState.isAuthenticated,
+        uiState.isAdminAuthenticated,
+        uiState.pendingQuickUnlock
+    ) {
+        val dest = navBackStackEntry?.destination ?: return@LaunchedEffect
+        if (uiState.isSessionChecking) return@LaunchedEffect
+
+        val isMpinSetup = dest.hasRoute<AppRoute.MpinRoute>() &&
+            navBackStackEntry?.toRoute<AppRoute.MpinRoute>()?.isSetupMode == true
+
+        val isProtectedMemberRoute =
+            dest.hasRoute<AppRoute.DashboardRoute>() ||
+                dest.hasRoute<AppRoute.MyBidsRoute>() ||
+                dest.hasRoute<AppRoute.PassbookRoute>() ||
+                dest.hasRoute<AppRoute.AddFundsRoute>() ||
+                dest.hasRoute<AppRoute.WithdrawalRoute>() ||
+                dest.hasRoute<AppRoute.GameTimingRoute>() ||
+                dest.hasRoute<AppRoute.GameRatesRoute>() ||
+                dest.hasRoute<AppRoute.ProfileRoute>() ||
+                dest.hasRoute<AppRoute.SettingsRoute>() ||
+                dest.hasRoute<AppRoute.NotificationsRoute>() ||
+                dest.hasRoute<AppRoute.SupportRoute>() ||
+                dest.hasRoute<AppRoute.FaqRoute>() ||
+                dest.hasRoute<AppRoute.AnnouncementsRoute>() ||
+                dest.hasRoute<AppRoute.MarketResultsRoute>() ||
+                dest.hasRoute<AppRoute.MarketChartsRoute>() ||
+                dest.hasRoute<AppRoute.MarketPlayRoute>() ||
+                dest.hasRoute<AppRoute.ModeDetailRoute>() ||
+                isMpinSetup
+
+        if (isProtectedMemberRoute && !uiState.isAuthenticated) {
+            val targetRoute = if (uiState.pendingQuickUnlock) {
+                if (uiState.preferences.biometricEnabled) AppRoute.BiometricRoute
+                else AppRoute.MpinRoute(isSetupMode = false)
+            } else {
+                AppRoute.LoginRoute
+            }
+            navController.navigate(targetRoute) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        } else if (dest.hasRoute<AppRoute.AdminPanelRoute>() && !uiState.isAdminAuthenticated) {
+            navController.navigate(AppRoute.AdminLoginRoute) {
+                popUpTo<AppRoute.AdminPanelRoute> { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    val activeMainTab: AppRoute? = when {
+        currentDestination?.hasRoute<AppRoute.MyBidsRoute>() == true -> AppRoute.MyBidsRoute
+        currentDestination?.hasRoute<AppRoute.PassbookRoute>() == true -> AppRoute.PassbookRoute
+        currentDestination?.hasRoute<AppRoute.DashboardRoute>() == true -> AppRoute.DashboardRoute
+        currentDestination?.hasRoute<AppRoute.AddFundsRoute>() == true -> AppRoute.AddFundsRoute
+        currentDestination?.hasRoute<AppRoute.SupportRoute>() == true -> AppRoute.SupportRoute
+        else -> null
+    }
+
+    val showNavigationChrome = uiState.isAuthenticated && activeMainTab != null
+
+    fun navigateToDashboardClearingAuth() {
+        navController.navigate(AppRoute.DashboardRoute) {
+            popUpTo(0) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    fun navigateMainTab(route: AppRoute) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    fun navigateFromDrawer(route: AppRoute) {
+        coroutineScope.launch { drawerState.close() }
+        navController.navigate(route) { launchSingleTop = true }
+    }
+
+    fun handleSignOut() {
+        coroutineScope.launch { drawerState.close() }
+        signOutGoogleAndFirebase(
+            credentialManager = credentialManager,
+            scope = coroutineScope,
+            onCleanupBeforeSignOut = { viewModel.stopFirestoreListenersBeforeSignOut() },
+            onSignOutComplete = {
+                viewModel.signOut()
+                navController.navigate(AppRoute.LoginRoute) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useNavigationRail = maxWidth >= 600.dp
+
+        if (uiState.simulatedOfflineMode ||
+            (uiState.isAuthenticated && !uiState.isOnline && uiState.activeError is ApiError.NetworkOffline)
+        ) {
+            OfflineErrorScreen(
+                isOffline = !uiState.isOnline,
+                onRetry = {
+                    if (uiState.simulatedOfflineMode) {
+                        viewModel.toggleSimulatedOffline(false)
+                    }
+                    viewModel.refreshDashboardData()
+                }
+            )
+            return@BoxWithConstraints
+        }
+
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = uiState.isAuthenticated,
+            drawerContent = {
+                RoyalVipDrawerContent(
+                    walletDisplay = uiState.walletDisplay,
+                    unreadCount = uiState.unreadNotificationCount,
+                    activeRoute = activeMainTab,
+                    isAdminAuthenticated = uiState.isAdminAuthenticated,
+                    onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
+                    onNavigate = ::navigateFromDrawer,
+                    onCheckAppUpdate = {
+                        coroutineScope.launch { drawerState.close() }
+                        showAppUpdateDialog = true
+                    },
+                    onInviteFriends = {
+                        coroutineScope.launch { drawerState.close() }
+                        showInviteDrawerDialog = true
+                    },
+                    onSignOut = ::handleSignOut
+                )
+            }
+        ) {
+            Scaffold(
+                containerColor = MainBackground,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                bottomBar = {
+                    if (showNavigationChrome && !useNavigationRail) {
+                        RoyalBottomNavBar(
+                            currentRoute = activeMainTab,
+                            unreadCount = uiState.unreadNotificationCount,
+                            onNavigate = ::navigateMainTab
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = if (showNavigationChrome && !useNavigationRail) innerPadding.calculateBottomPadding() else 0.dp)
+                ) {
+                    if (showNavigationChrome && useNavigationRail) {
+                        RoyalNavigationRail(
+                            currentRoute = activeMainTab,
+                            unreadCount = uiState.unreadNotificationCount,
+                            onNavigate = ::navigateMainTab
+                        )
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = AppRoute.SplashRoute,
+                            enterTransition = {
+                                slideIntoContainer(
+                                    AnimatedContentTransitionScope.SlideDirection.Start,
+                                    tween(250)
+                                ) + fadeIn(tween(200))
+                            },
+                            exitTransition = {
+                                slideOutOfContainer(
+                                    AnimatedContentTransitionScope.SlideDirection.Start,
+                                    tween(250)
+                                ) + fadeOut(tween(170))
+                            },
+                            popEnterTransition = {
+                                slideIntoContainer(
+                                    AnimatedContentTransitionScope.SlideDirection.End,
+                                    tween(250)
+                                ) + fadeIn(tween(200))
+                            },
+                            popExitTransition = {
+                                slideOutOfContainer(
+                                    AnimatedContentTransitionScope.SlideDirection.End,
+                                    tween(250)
+                                ) + fadeOut(tween(170))
+                            }
+                        ) {
+                            composable<AppRoute.SplashRoute> {
+                                SplashScreen(
+                                    isSessionChecking = uiState.isSessionChecking,
+                                    isAuthenticated = uiState.isAuthenticated,
+                                    pendingQuickUnlock = uiState.pendingQuickUnlock,
+                                    preferBiometricUnlock = uiState.preferences.biometricEnabled,
+                                    onNavigateDashboard = {
+                                        if (startAtNotifications) {
+                                            navController.navigate(AppRoute.NotificationsRoute) {
+                                                popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                            }
+                                        } else {
+                                            navigateToDashboardClearingAuth()
+                                        }
+                                    },
+                                    onNavigateMpinUnlock = {
+                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = false)) {
+                                            popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                        }
+                                    },
+                                    onNavigateBiometricUnlock = {
+                                        navController.navigate(AppRoute.BiometricRoute) {
+                                            popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                        }
+                                    },
+                                    onNavigateLogin = {
+                                        navController.navigate(AppRoute.LoginRoute) {
+                                            popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.LoginRoute> {
+                                LoginScreen(
+                                    isLoading = uiState.isLoading,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onSignIn = { identifier, password ->
+                                        viewModel.signInWithEmail(identifier, password) {
+                                            navigateToDashboardClearingAuth()
+                                        }
+                                    },
+                                    onGoogleAuthSuccess = { user ->
+                                        viewModel.onGoogleFirebaseAuthenticated(user, forceUnlock = true)
+                                        navigateToDashboardClearingAuth()
+                                    },
+                                    onGoogleAuthError = { msg ->
+                                        viewModel.reportGoogleAuthError(msg)
+                                    },
+                                    onNavigateSignup = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.SignupRoute)
+                                    },
+                                    onNavigatePhoneLogin = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.PhoneLoginRoute)
+                                    },
+                                    onNavigateForgotPassword = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.ForgotPasswordRoute)
+                                    },
+                                    onNavigateMpin = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = false))
+                                    },
+                                    onNavigateBiometric = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.BiometricRoute)
+                                    },
+                                    onNavigateAdminPanel = {
+                                        viewModel.clearError()
+                                        if (uiState.isAdminAuthenticated) {
+                                            navController.navigate(AppRoute.AdminPanelRoute)
+                                        } else {
+                                            navController.navigate(AppRoute.AdminLoginRoute)
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.SignupRoute> {
+                                SignupScreen(
+                                    isLoading = uiState.isLoading,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        navController.popBackStack()
+                                    },
+                                    onSignup = { name, username, email, phone, password, confirm, referral, accepted ->
+                                        viewModel.signUp(
+                                            fullName = name,
+                                            username = username,
+                                            email = email,
+                                            phone = phone,
+                                            password = password,
+                                            confirmPassword = confirm,
+                                            referralCode = referral,
+                                            acceptedTerms = accepted,
+                                            onAuthenticated = {
+                                                navigateToDashboardClearingAuth()
+                                            },
+                                            onOtpRequired = { contact ->
+                                                navController.navigate(
+                                                    AppRoute.OtpVerificationRoute(
+                                                        contact = contact,
+                                                        flowType = "SIGNUP"
+                                                    )
+                                                )
+                                            }
+                                        )
+                                    },
+                                    onOpenTerms = { navController.navigate(AppRoute.TermsRoute) },
+                                    onOpenPrivacy = { navController.navigate(AppRoute.PrivacyPolicyRoute) }
+                                )
+                            }
+
+                            composable<AppRoute.PhoneLoginRoute> {
+                                PhoneLoginScreen(
+                                    isLoading = uiState.isLoading,
+                                    otpCooldownSeconds = uiState.otpCooldownSeconds,
+                                    otpSentContact = uiState.otpSentContact,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        navController.popBackStack()
+                                    },
+                                    onSendOtp = { code, phone ->
+                                        viewModel.requestPhoneOtp(code, phone) {}
+                                    },
+                                    onVerifyOtp = { contact, otp ->
+                                        viewModel.verifyOtp(contact, otp, "PHONE_LOGIN") {
+                                            navigateToDashboardClearingAuth()
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.OtpVerificationRoute> { entry ->
+                                val args = entry.toRoute<AppRoute.OtpVerificationRoute>()
+                                OtpVerificationScreen(
+                                    contact = args.contact,
+                                    flowType = args.flowType,
+                                    isLoading = uiState.isLoading,
+                                    otpCooldownSeconds = uiState.otpCooldownSeconds,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        navController.popBackStack()
+                                    },
+                                    onVerifyOtp = { otp ->
+                                        viewModel.verifyOtp(args.contact, otp, args.flowType) {
+                                            navigateToDashboardClearingAuth()
+                                        }
+                                    },
+                                    onResendOtp = {
+                                        viewModel.requestPhoneOtp("", args.contact) {}
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.ForgotPasswordRoute> {
+                                ForgotPasswordScreen(
+                                    isLoading = uiState.isLoading,
+                                    resetOtpCooldownSeconds = uiState.resetOtpCooldownSeconds,
+                                    resetOtpSentContact = uiState.resetOtpSentContact,
+                                    activeError = uiState.activeError,
+                                    successMessage = authSuccessEvent,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        viewModel.consumeAuthActionSuccess()
+                                        navController.popBackStack()
+                                    },
+                                    onSendResetCode = { contact ->
+                                        viewModel.requestPasswordResetOtp(contact)
+                                    },
+                                    onResetPassword = { phoneOrEmail, otp, newPwd, confirmPwd ->
+                                        viewModel.resetPasswordWithOtp(
+                                            phoneOrEmail = phoneOrEmail,
+                                            otp = otp,
+                                            newPassword = newPwd,
+                                            confirmPassword = confirmPwd
+                                        ) {
+                                            navController.navigate(AppRoute.LoginRoute) {
+                                                popUpTo<AppRoute.LoginRoute> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.MpinRoute> { entry ->
+                                val args = entry.toRoute<AppRoute.MpinRoute>()
+                                val linkedLabel = uiState.memberProfile?.let { member ->
+                                    member.email.ifBlank { member.phone.ifBlank { member.fullName } }
+                                }
+                                MpinScreen(
+                                    isSetupMode = args.isSetupMode,
+                                    isLoading = uiState.isLoading,
+                                    hasPersistedUnlockSession = uiState.hasPersistedUnlockSession,
+                                    linkedAccountLabel = linkedLabel,
+                                    failedAttempts = uiState.mpinFailedAttempts,
+                                    maxAttempts = uiState.mpinMaxAttempts,
+                                    isLockedOut = uiState.mpinLockedOut,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        if (!navController.popBackStack()) {
+                                            navController.navigate(AppRoute.LoginRoute) {
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    },
+                                    onSubmitMpin = { mpin ->
+                                        viewModel.submitMpin(mpin, args.isSetupMode) {
+                                            if (args.isSetupMode) {
+                                                navController.popBackStack()
+                                            } else {
+                                                navigateToDashboardClearingAuth()
+                                            }
+                                        }
+                                    },
+                                    onNavigateBiometric = {
+                                        navController.navigate(AppRoute.BiometricRoute)
+                                    },
+                                    onNavigatePasswordLogin = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.LoginRoute) {
+                                            popUpTo(0) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onSignOutSession = ::handleSignOut
+                                )
+                            }
+
+                            composable<AppRoute.BiometricRoute> {
+                                BiometricScreen(
+                                    isLoading = uiState.isLoading,
+                                    hasPersistedUnlockSession = uiState.hasPersistedUnlockSession,
+                                    isLockedOut = uiState.mpinLockedOut,
+                                    failedAttempts = uiState.mpinFailedAttempts,
+                                    maxAttempts = uiState.mpinMaxAttempts,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        if (!navController.popBackStack()) {
+                                            navController.navigate(AppRoute.LoginRoute) {
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    },
+                                    onVerifyMpin = { mpin ->
+                                        viewModel.submitMpin(mpin, isSetupMode = false) {
+                                            navigateToDashboardClearingAuth()
+                                        }
+                                    },
+                                    onAuthenticated = {
+                                        viewModel.onBiometricHardwareSuccess {
+                                            navigateToDashboardClearingAuth()
+                                        }
+                                    },
+                                    onNavigateMpinKeypad = {
+                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = false))
+                                    },
+                                    onNavigatePasswordLogin = {
+                                        navController.navigate(AppRoute.LoginRoute) {
+                                            popUpTo(0) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.DashboardRoute> {
+                                DashboardScreen(
+                                    uiState = uiState,
+                                    onOpenDrawer = {
+                                        coroutineScope.launch { drawerState.open() }
+                                    },
+                                    onRefresh = viewModel::refreshDashboardData,
+                                    onDismissError = viewModel::clearError,
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenWithdrawal = { navController.navigate(AppRoute.WithdrawalRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onOpenAnnouncements = { navController.navigate(AppRoute.AnnouncementsRoute) },
+                                    onOpenGameTiming = { navController.navigate(AppRoute.GameTimingRoute) },
+                                    onOpenGameRates = { navController.navigate(AppRoute.GameRatesRoute) },
+                                    onOpenMarketResults = { navController.navigate(AppRoute.MarketResultsRoute) },
+                                    onOpenMarketCharts = { market ->
+                                        navController.navigate(
+                                            AppRoute.MarketChartsRoute(marketId = market.id)
+                                        )
+                                    },
+                                    onOpenMarketPlay = { market ->
+                                        viewModel.openMarketPlayPage(market.id)
+                                        navController.navigate(
+                                            AppRoute.MarketPlayRoute(
+                                                marketId = market.id,
+                                                screenId = SCREEN_MARKET_PLAY
+                                            )
+                                        )
+                                    },
+                                    onExternalLaunchFallback = { msg ->
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.AnnouncementsRoute> {
+                                AnnouncementCenterScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onRefresh = viewModel::refreshDashboardData,
+                                    onDismissError = viewModel::clearError,
+                                    onOpenMarketResults = { navController.navigate(AppRoute.MarketResultsRoute) }
+                                )
+                            }
+
+                            composable<AppRoute.MarketResultsRoute> {
+                                MarketResultsScreen(
+                                    uiState = uiState,
+                                    onRefresh = viewModel::refreshDashboardData,
+                                    onDismissError = viewModel::clearError,
+                                    onOpenMarketCharts = { market ->
+                                        navController.navigate(
+                                            AppRoute.MarketChartsRoute(marketId = market.id)
+                                        )
+                                    },
+                                    onOpenMarketPlay = { market ->
+                                        viewModel.openMarketPlayPage(market.id)
+                                        navController.navigate(
+                                            AppRoute.MarketPlayRoute(
+                                                marketId = market.id,
+                                                screenId = SCREEN_MARKET_PLAY
+                                            )
+                                        )
+                                    },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.GameTimingRoute> {
+                                GameTimingScreen(
+                                    uiState = uiState,
+                                    onOpenMarketPlay = { market ->
+                                        viewModel.openMarketPlayPage(market.id)
+                                        navController.navigate(
+                                            AppRoute.MarketPlayRoute(
+                                                marketId = market.id,
+                                                screenId = SCREEN_MARKET_PLAY
+                                            )
+                                        )
+                                    },
+                                    onOpenMarketCharts = { market ->
+                                        navController.navigate(
+                                            AppRoute.MarketChartsRoute(marketId = market.id)
+                                        )
+                                    },
+                                    onOpenMarketResults = { navController.navigate(AppRoute.MarketResultsRoute) },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.GameRatesRoute> {
+                                GameRatesScreen(
+                                    uiState = uiState,
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.MarketChartsRoute> { entry ->
+                                val args = entry.toRoute<AppRoute.MarketChartsRoute>()
+                                MarketChartsScreen(
+                                    uiState = uiState,
+                                    initialMarketId = args.marketId,
+                                    initialTab = args.initialTab,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.MarketPlayRoute> { entry ->
+                                val args = entry.toRoute<AppRoute.MarketPlayRoute>()
+                                buildMarketPlayPage(
+                                    uiState = uiState,
+                                    initialMarketId = args.marketId,
+                                    onSwitchMarket = { selectedId ->
+                                        viewModel.openMarketPlayPage(selectedId)
+                                    },
+                                    onOpenModeDetail = { marketId, modeIndex ->
+                                        val safeIdx = clampModeIndex(modeIndex)
+                                        viewModel.openModeDetailScreen(marketId, safeIdx)
+                                        navController.navigate(
+                                            AppRoute.ModeDetailRoute(
+                                                marketId = marketId,
+                                                modeIndex = safeIdx,
+                                                screenId = SCREEN_MODE_DETAIL
+                                            )
+                                        )
+                                    },
+                                    onOpenGameRates = { navController.navigate(AppRoute.GameRatesRoute) },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.ModeDetailRoute> { entry ->
+                                val args = entry.toRoute<AppRoute.ModeDetailRoute>()
+                                buildDedicatedModeDetailScreen(
+                                    uiState = uiState,
+                                    marketId = args.marketId,
+                                    initialModeIndex = args.modeIndex,
+                                    onModeChanged = { newIndex ->
+                                        viewModel.openModeDetailScreen(args.marketId, newIndex)
+                                    },
+                                    onPlaceBids = viewModel::placeBids,
+                                    onShowMessage = viewModel::showTransientMessage,
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.MyBidsRoute> {
+                                MyBidsScreen(
+                                    uiState = uiState,
+                                    onBack = null,
+                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onRepeatLatestBid = viewModel::repeatLatestBid,
+                                    onDismissError = viewModel::clearError
+                                )
+                            }
+
+                            composable<AppRoute.PassbookRoute> {
+                                PassbookScreen(
+                                    uiState = uiState,
+                                    onBack = null,
+                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) }
+                                )
+                            }
+
+                            composable<AppRoute.AddFundsRoute> {
+                                AddFundsScreen(
+                                    uiState = uiState,
+                                    onBack = null,
+                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onAddFunds = viewModel::addFunds,
+                                    onSavePayoutDetails = viewModel::savePayoutDetails,
+                                    onDismissError = viewModel::clearError
+                                )
+                            }
+
+                            composable<AppRoute.WithdrawalRoute> {
+                                WithdrawalScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onSavePayoutDetails = viewModel::savePayoutDetails,
+                                    onRequestWithdrawal = viewModel::requestWithdrawal,
+                                    onDismissError = viewModel::clearError
+                                )
+                            }
+
+                            composable<AppRoute.ProfileRoute> {
+                                ProfileScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onDismissError = viewModel::clearError,
+                                    onUpdateProfile = viewModel::updateProfileDetails,
+                                    onAvatarPicked = viewModel::updateLocalAvatar,
+                                    onOpenMpinSetup = {
+                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = true))
+                                    },
+                                    onOpenBiometric = {
+                                        navController.navigate(AppRoute.BiometricRoute)
+                                    },
+                                    onOpenSettings = { navController.navigate(AppRoute.SettingsRoute) },
+                                    onSignOut = ::handleSignOut
+                                )
+                            }
+
+                            composable<AppRoute.SettingsRoute> {
+                                SettingsScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onSelectLanguage = viewModel::setAppLanguage,
+                                    onToggleBiometric = viewModel::setBiometricEnabled,
+                                    onToggleAnnouncementsPush = viewModel::setAnnouncementsPush,
+                                    onToggleSecurityAlertsPush = viewModel::setSecurityAlertsPush,
+                                    onToggleCompactDashboard = viewModel::setCompactDashboard,
+                                    onToggleSimulatedOffline = viewModel::toggleSimulatedOffline,
+                                    onOpenProfile = { navController.navigate(AppRoute.ProfileRoute) },
+                                    onOpenMpinSetup = {
+                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = true))
+                                    },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onOpenSupport = { navigateMainTab(AppRoute.SupportRoute) },
+                                    onOpenFaq = { navController.navigate(AppRoute.FaqRoute) },
+                                    onOpenPrivacyPolicy = { navController.navigate(AppRoute.PrivacyPolicyRoute) },
+                                    onOpenTerms = { navController.navigate(AppRoute.TermsRoute) },
+                                    onSignOut = ::handleSignOut
+                                )
+                            }
+
+                            composable<AppRoute.NotificationsRoute> {
+                                NotificationCenterScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onSelectFilter = viewModel::setNotificationFilter,
+                                    onMarkRead = viewModel::markNotificationRead,
+                                    onMarkAllRead = viewModel::markAllNotificationsRead,
+                                    onRefresh = viewModel::refreshDashboardData,
+                                    onDismissError = viewModel::clearError
+                                )
+                            }
+
+                            composable<AppRoute.SupportRoute> {
+                                CustomerSupportScreen(
+                                    uiState = uiState,
+                                    onBack = null,
+                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onDismissError = viewModel::clearError,
+                                    onSubmitTicket = viewModel::submitSupportTicket,
+                                    onOpenFaq = { navController.navigate(AppRoute.FaqRoute) },
+                                    onExternalLaunchFallback = { msg ->
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.FaqRoute> {
+                                FaqScreen(
+                                    faqs = uiState.faqs,
+                                    onBack = { navController.popBackStack() },
+                                    onContactSupport = {
+                                        navController.navigate(AppRoute.SupportRoute) {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.PrivacyPolicyRoute> {
+                                PrivacyPolicyScreen(
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.TermsRoute> {
+                                TermsScreen(
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.AdminLoginRoute> {
+                                AdminLoginScreen(
+                                    isLoading = uiState.isLoading,
+                                    backendConfigured = uiState.backendConfigured,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        navController.popBackStack()
+                                    },
+                                    onSignInAdmin = { email, password ->
+                                        viewModel.signInAsAdmin(email, password) {
+                                            navController.navigate(AppRoute.AdminPanelRoute) {
+                                                popUpTo<AppRoute.AdminLoginRoute> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.AdminPanelRoute> {
+                                AdminPanelScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onRequireAdminLogin = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.AdminLoginRoute) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onDismissError = viewModel::clearError,
+                                    onUpdateMarketSchedule = viewModel::adminUpdateMarketSchedule,
+                                    onToggleUserStatus = viewModel::adminToggleUserStatus,
+                                    onAddAnnouncement = viewModel::adminAddAnnouncement,
+                                    onBroadcastNotification = viewModel::adminBroadcastNotification,
+                                    onAdvanceTicketStatus = viewModel::adminAdvanceTicketStatus,
+                                    onReplyToTicket = viewModel::adminReplyToTicket,
+                                    onToggleSimulatedOffline = viewModel::toggleSimulatedOffline,
+                                    onAdminSignOut = {
+                                        viewModel.adminSignOut()
+                                        navController.navigate(AppRoute.AdminLoginRoute) {
+                                            popUpTo<AppRoute.AdminPanelRoute> { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showAppUpdateDialog) {
+            ProModalDialog(
+                badge = "APP UPDATE",
+                title = "ROYAL CLUB PRO",
+                description = "Installed build version: v1.0.0-debug. You are running the latest VIP release.",
+                confirmText = "OK",
+                showCancel = false,
+                onDismiss = { showAppUpdateDialog = false },
+                onConfirm = { showAppUpdateDialog = false }
+            )
+        }
+
+        if (showInviteDrawerDialog) {
+            ProModalDialog(
+                badge = "INVITE FRIENDS",
+                title = "Share ROYAL CLUB PRO",
+                description = "Share your member referral code with friends to join ROYAL CLUB PRO.",
+                confirmText = "Share Link",
+                cancelText = "Close",
+                onDismiss = { showInviteDrawerDialog = false },
+                onConfirm = {
+                    showInviteDrawerDialog = false
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            "Join ROYAL CLUB PRO with my referral code ${uiState.memberProfile?.memberId?.ifBlank { "ROYALCLUBPRO" } ?: "ROYALCLUBPRO"}!"
+                        )
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        context.startActivity(Intent.createChooser(shareIntent, "Invite via"))
+                    } catch (_: Exception) {
+                        viewModel.showTransientMessage("No share app available on this device.")
+                    }
+                }
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = TickerPeach,
+                    border = BorderStroke(1.dp, RoyalGold)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Referral Code", style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+                        Text(
+                            text = uiState.memberProfile?.memberId?.ifBlank { "Unassigned" } ?: "Unassigned",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = DarkPurple
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

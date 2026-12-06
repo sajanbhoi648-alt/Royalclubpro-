@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">ROYAL CLUB PRO</string>
+    <string name="app_short_logo">RCP</string>
+    <string name="app_tagline">Exclusive Member Portal</string>
+    <string name="fcm_default_channel_id">rcp_general_announcements</string>
+    <string name="fcm_security_channel_id">rcp_security_alerts</string>
+    <string name="fcm_general_channel_name">General Announcements</string>
+    <string name="fcm_security_channel_name">Account &amp; Security Alerts</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_notifications">Alerts</string>
+    <string name="nav_support">Support</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="preview_mode_badge">UI PREVIEW MODE</string>
+    <string name="backend_not_configured">Backend endpoint not configured. Connect your API base URL in RoyalClubApiConfig to enable live authentication.</string>
+    <string name="offline_title">No Internet Connection</string>
+    <string name="offline_subtitle">ROYAL CLUB PRO could not reach the membership server. Please check Wi-Fi or mobile data and try again.</string>
+    <string name="retry_action">Retry Connection</string>
+
+    <string name="cd_rcp_logo">Royal Club Pro Emblem</string>
+    <string name="cd_notifications">Open Notification Center</string>
+    <string name="cd_refresh">Refresh Dashboard</string>
+    <string name="cd_back">Navigate Back</string>
+    <string name="cd_member_avatar">Member Avatar</string>
+    <string name="cd_whatsapp_support">Open WhatsApp Support</string>
+    <string name="cd_telegram_support">Open Telegram Support</string>
+</resources>

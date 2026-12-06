@@ -1,0 +1,120 @@
+package com.example.data.fcm
+
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.example.MainActivity
+import com.example.R
+import com.example.domain.model.NotificationCategory
+import com.example.domain.model.NotificationItem
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * In-process bridge that lets the UI layer observe incoming FCM tokens and foreground messages
+ * without coupling the service directly to a ViewModel.
+ */
+object FcmSyncBridge {
+    private val _latestToken = MutableSharedFlow<String>(replay = 1)
+    val latestToken: SharedFlow<String> = _latestToken.asSharedFlow()
+
+    private val _incomingNotifications = MutableSharedFlow<NotificationItem>(extraBufferCapacity = 16)
+    val incomingNotifications: SharedFlow<NotificationItem> = _incomingNotifications.asSharedFlow()
+
+    fun emitToken(token: String) {
+        _latestToken.tryEmit(token)
+    }
+
+    fun emitNotification(item: NotificationItem) {
+        _incomingNotifications.tryEmit(item)
+    }
+}
+
+class RoyalClubMessagingService : FirebaseMessagingService() {
+
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        FcmSyncBridge.emitToken(token)
+        // When backend is configured, RoyalClubApiService.syncFcmToken() uploads this token.
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        super.onMessageReceived(message)
+        NotificationChannelHelper.ensureChannelsCreated(this)
+
+        val categoryRaw = message.data["category"]?.uppercase(Locale.US) ?: "ANNOUNCEMENT"
+        val category = when (categoryRaw) {
+            "SECURITY" -> NotificationCategory.SECURITY
+            "ACCOUNT" -> NotificationCategory.ACCOUNT
+            else -> NotificationCategory.ANNOUNCEMENT
+        }
+
+        val title = message.notification?.title
+            ?: message.data["title"]
+            ?: getString(R.string.app_name)
+        val body = message.notification?.body
+            ?: message.data["body"]
+            ?: "You have a new Royal Club Pro update."
+
+        val now = Date()
+        val dateLabel = SimpleDateFormat("MMM dd, yyyy", Locale.US).format(now)
+        val timeLabel = SimpleDateFormat("hh:mm a", Locale.US).format(now)
+
+        FcmSyncBridge.emitNotification(
+            NotificationItem(
+                id = message.messageId ?: UUID.randomUUID().toString(),
+                title = title,
+                description = body,
+                category = category,
+                dateLabel = dateLabel,
+                timeLabel = timeLabel,
+                isRead = false
+            )
+        )
+
+        val channelId = if (category == NotificationCategory.SECURITY) {
+            getString(R.string.fcm_security_channel_id)
+        } else {
+            getString(R.string.fcm_default_channel_id)
+        }
+
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("navigate_to", "notifications")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.drawable.ic_notification_crown)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setPriority(
+                if (category == NotificationCategory.SECURITY) {
+                    NotificationCompat.PRIORITY_HIGH
+                } else {
+                    NotificationCompat.PRIORITY_DEFAULT
+                }
+            )
+            .build()
+
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+    }
+}

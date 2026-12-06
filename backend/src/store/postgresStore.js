@@ -1,0 +1,763 @@
+import { generateId } from "../crypto/security.js";
+
+function formatTimestampLabel(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  const time = d.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+  return `${day}/${month}/${year} • ${time}`;
+}
+
+function formatDateLabel(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function formatTimeLabel(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  return d.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+function recentChartDateLabel(daysAgo = 0) {
+  const d = new Date(Date.now() - daysAgo * 86_400_000);
+  return d.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
+}
+
+function mapMarketRow(market, chartRows) {
+  return {
+    id: market.id,
+    marketName: market.market_name,
+    openTime: market.open_time,
+    closeTime: market.close_time,
+    resultDisplay: market.result_display,
+    isOpen: Boolean(market.is_open),
+    chartRows: chartRows.map((row) => [row.date_label, row.result_display])
+  };
+}
+
+export function createPostgresStore(pool) {
+  return {
+    async findUserByIdentifier(rawIdentifier) {
+      const clean = String(rawIdentifier ?? "").trim();
+      const digits = clean.replace(/\D/g, "");
+      const last10 = digits.length > 10 ? digits.slice(-10) : digits;
+
+      const { rows } = await pool.query(
+        `SELECT *
+         FROM users
+         WHERE LOWER(COALESCE(email, '')) = LOWER($1)
+            OR LOWER(COALESCE(username, '')) = LOWER($1)
+            OR phone = $1
+            OR ($2 <> '' AND (phone_digits = $2 OR phone_digits = $3 OR RIGHT(phone_digits, 10) = $3))
+         LIMIT 1`,
+        [clean, digits, last10]
+      );
+      return rows[0] ?? null;
+    },
+
+    async findUserById(userId) {
+      const { rows } = await pool.query(`SELECT * FROM users WHERE id = $1 LIMIT 1`, [userId]);
+      return rows[0] ?? null;
+    },
+
+    async checkUserDuplicates({ phoneDigits, username, email, excludeUserId = null }) {
+      const last10 = phoneDigits.length > 10 ? phoneDigits.slice(-10) : phoneDigits;
+      const { rows } = await pool.query(
+        `SELECT id, phone_digits, username, email
+         FROM users
+         WHERE ($4::uuid IS NULL OR id <> $4)
+           AND (
+             ($1 <> '' AND (phone_digits = $1 OR RIGHT(phone_digits, 10) = $5))
+             OR ($2 <> '' AND LOWER(username) = LOWER($2))
+             OR ($3 <> '' AND LOWER(email) = LOWER($3))
+           )
+         LIMIT 1`,
+        [phoneDigits, username || "", email || "", excludeUserId, last10]
+      );
+      return rows[0] ?? null;
+    },
+
+    async createUser({
+      memberId,
+      fullName,
+      username,
+      email,
+      phone,
+      phoneDigits,
+      referralCode,
+      passwordHash,
+      isPhoneVerified = false
+    }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const memberSince = String(new Date().getFullYear());
+        const { rows } = await client.query(
+          `INSERT INTO users (
+             member_id, full_name, username, email, phone, phone_digits,
+             referral_code, password_hash, member_since, is_email_verified, is_phone_verified
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, $10)
+           RETURNING *`,
+          [
+            memberId,
+            fullName,
+            username || null,
+            email || null,
+            phone,
+            phoneDigits,
+            referralCode || null,
+            passwordHash,
+            memberSince,
+            isPhoneVerified
+          ]
+        );
+        const user = rows[0];
+        await client.query(`INSERT INTO user_settings (user_id) VALUES ($1)`, [user.id]);
+        await client.query("COMMIT");
+        return user;
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async recordLoginFailure(userId, maxAttempts, lockMinutes) {
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET failed_login_attempts = failed_login_attempts + 1,
+             login_locked_until = CASE
+               WHEN failed_login_attempts + 1 >= $2 THEN NOW() + ($3 || ' minutes')::interval
+               ELSE login_locked_until
+             END,
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING failed_login_attempts, login_locked_until`,
+        [userId, maxAttempts, String(lockMinutes)]
+      );
+      return rows[0];
+    },
+
+    async clearLoginFailuresOnSuccess(userId) {
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET failed_login_attempts = 0,
+             login_locked_until = NULL,
+             mpin_failed_attempts = 0,
+             mpin_locked_out = FALSE,
+             last_active_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [userId]
+      );
+      return rows[0];
+    },
+
+    async createUserSession({ userId, accessTokenHash, refreshTokenHash, accessExpiresAt, refreshExpiresAt }) {
+      const { rows } = await pool.query(
+        `INSERT INTO user_sessions (
+           user_id, access_token_hash, refresh_token_hash, access_expires_at, refresh_expires_at
+         ) VALUES ($1, $2, $3, $4, $5)
+         RETURNING *`,
+        [userId, accessTokenHash, refreshTokenHash, accessExpiresAt, refreshExpiresAt]
+      );
+      return rows[0];
+    },
+
+    async findActiveSessionByAccessTokenHash(accessTokenHash) {
+      const { rows } = await pool.query(
+        `SELECT s.*, u.member_id, u.full_name, u.username, u.email, u.phone, u.tier,
+                u.member_since, u.status, u.status_label, u.security_score,
+                u.is_email_verified, u.is_phone_verified, u.wallet_balance,
+                u.mpin_hash, u.mpin_failed_attempts, u.mpin_locked_out
+         FROM user_sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.access_token_hash = $1
+           AND s.revoked_at IS NULL
+           AND s.access_expires_at > NOW()
+         LIMIT 1`,
+        [accessTokenHash]
+      );
+      return rows[0] ?? null;
+    },
+
+    async findActiveSessionByRefreshTokenHash(refreshTokenHash) {
+      const { rows } = await pool.query(
+        `SELECT s.*, u.member_id, u.full_name, u.username, u.email, u.phone, u.tier,
+                u.member_since, u.status, u.status_label, u.security_score,
+                u.is_email_verified, u.is_phone_verified, u.wallet_balance
+         FROM user_sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.refresh_token_hash = $1
+           AND s.revoked_at IS NULL
+           AND s.refresh_expires_at > NOW()
+         LIMIT 1`,
+        [refreshTokenHash]
+      );
+      return rows[0] ?? null;
+    },
+
+    async rotateUserSessionTokens({ sessionId, accessTokenHash, refreshTokenHash, accessExpiresAt, refreshExpiresAt }) {
+      const { rows } = await pool.query(
+        `UPDATE user_sessions
+         SET access_token_hash = $2,
+             refresh_token_hash = $3,
+             access_expires_at = $4,
+             refresh_expires_at = $5,
+             updated_at = NOW()
+         WHERE id = $1 AND revoked_at IS NULL
+         RETURNING *`,
+        [sessionId, accessTokenHash, refreshTokenHash, accessExpiresAt, refreshExpiresAt]
+      );
+      return rows[0] ?? null;
+    },
+
+    async revokeSessionByTokens({ accessTokenHash = null, refreshTokenHash = null }) {
+      await pool.query(
+        `UPDATE user_sessions
+         SET revoked_at = NOW(), updated_at = NOW()
+         WHERE revoked_at IS NULL
+           AND (
+             ($1::text IS NOT NULL AND access_token_hash = $1)
+             OR ($2::text IS NOT NULL AND refresh_token_hash = $2)
+           )`,
+        [accessTokenHash, refreshTokenHash]
+      );
+    },
+
+    async revokeAllUserSessions(userId) {
+      await pool.query(
+        `UPDATE user_sessions
+         SET revoked_at = NOW(), updated_at = NOW()
+         WHERE user_id = $1 AND revoked_at IS NULL`,
+        [userId]
+      );
+    },
+
+    async setUserMpin(userId, mpinHash) {
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET mpin_hash = $2,
+             mpin_failed_attempts = 0,
+             mpin_locked_out = FALSE,
+             security_score = GREATEST(security_score, 95),
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [userId, mpinHash]
+      );
+      return rows[0];
+    },
+
+    async recordMpinFailure(userId, maxAttempts) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          `UPDATE users
+           SET mpin_failed_attempts = mpin_failed_attempts + 1,
+               mpin_locked_out = (mpin_failed_attempts + 1 >= $2),
+               mpin_hash = CASE WHEN mpin_failed_attempts + 1 >= $2 THEN NULL ELSE mpin_hash END,
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING mpin_failed_attempts, mpin_locked_out`,
+          [userId, maxAttempts]
+        );
+        const state = rows[0];
+        if (state.mpin_locked_out) {
+          await client.query(
+            `UPDATE user_sessions SET revoked_at = NOW(), updated_at = NOW()
+             WHERE user_id = $1 AND revoked_at IS NULL`,
+            [userId]
+          );
+        }
+        await client.query("COMMIT");
+        return state;
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async resetMpinFailures(userId) {
+      await pool.query(
+        `UPDATE users
+         SET mpin_failed_attempts = 0,
+             mpin_locked_out = FALSE,
+             last_active_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [userId]
+      );
+    },
+
+    async updateUserProfile(userId, { fullName, email, phone, phoneDigits }) {
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET full_name = $2,
+             email = NULLIF($3, ''),
+             phone = CASE WHEN $4 <> '' THEN $4 ELSE phone END,
+             phone_digits = CASE WHEN $5 <> '' THEN $5 ELSE phone_digits END,
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [userId, fullName, email ?? "", phone ?? "", phoneDigits ?? ""]
+      );
+      return rows[0];
+    },
+
+    async upsertUserSettings(userId, settings) {
+      await pool.query(
+        `INSERT INTO user_settings (
+           user_id, biometric_enabled, announcements_push_enabled,
+           security_alerts_push_enabled, compact_dashboard_mode, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, NOW())
+         ON CONFLICT (user_id) DO UPDATE SET
+           biometric_enabled = COALESCE($2, user_settings.biometric_enabled),
+           announcements_push_enabled = COALESCE($3, user_settings.announcements_push_enabled),
+           security_alerts_push_enabled = COALESCE($4, user_settings.security_alerts_push_enabled),
+           compact_dashboard_mode = COALESCE($5, user_settings.compact_dashboard_mode),
+           updated_at = NOW()`,
+        [
+          userId,
+          settings.biometricEnabled ?? false,
+          settings.announcementsPushEnabled ?? true,
+          settings.securityAlertsPushEnabled ?? true,
+          settings.compactDashboardMode ?? false
+        ]
+      );
+    },
+
+    async getLatestOtpForContact(contactKey, flowType) {
+      const { rows } = await pool.query(
+        `SELECT *
+         FROM otp_verifications
+         WHERE contact_key = $1 AND flow_type = $2
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [contactKey, flowType]
+      );
+      return rows[0] ?? null;
+    },
+
+    async createOtpChallenge({ contactKey, flowType, otpHash, otpSalt, expiresAt, maxAttempts }) {
+      const { rows } = await pool.query(
+        `INSERT INTO otp_verifications (
+           contact_key, flow_type, otp_hash, otp_salt, max_attempts, last_sent_at, expires_at
+         ) VALUES ($1, $2, $3, $4, $5, NOW(), $6)
+         RETURNING *`,
+        [contactKey, flowType, otpHash, otpSalt, maxAttempts, expiresAt]
+      );
+      return rows[0];
+    },
+
+    async deleteOtpChallenge(otpId) {
+      await pool.query(`DELETE FROM otp_verifications WHERE id = $1`, [otpId]);
+    },
+
+    async incrementOtpAttempts(otpId) {
+      const { rows } = await pool.query(
+        `UPDATE otp_verifications SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts, max_attempts`,
+        [otpId]
+      );
+      return rows[0];
+    },
+
+    async markOtpUsed(otpId) {
+      await pool.query(`UPDATE otp_verifications SET used_at = NOW() WHERE id = $1`, [otpId]);
+    },
+
+    async markUserPhoneOrEmailVerified(userId, contact) {
+      const isEmail = String(contact).includes("@");
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET is_email_verified = CASE WHEN $2 THEN TRUE ELSE is_email_verified END,
+             is_phone_verified = CASE WHEN NOT $2 THEN TRUE ELSE is_phone_verified END,
+             last_active_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [userId, isEmail]
+      );
+      return rows[0];
+    },
+
+    async resetUserPassword(userId, passwordHash) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(
+          `UPDATE users
+           SET password_hash = $2,
+               failed_login_attempts = 0,
+               login_locked_until = NULL,
+               mpin_failed_attempts = 0,
+               mpin_locked_out = FALSE,
+               updated_at = NOW()
+           WHERE id = $1`,
+          [userId, passwordHash]
+        );
+        await client.query(
+          `UPDATE user_sessions SET revoked_at = NOW(), updated_at = NOW()
+           WHERE user_id = $1 AND revoked_at IS NULL`,
+          [userId]
+        );
+        await client.query("COMMIT");
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async getMarkets() {
+      const { rows: markets } = await pool.query(
+        `SELECT * FROM markets ORDER BY sort_order ASC, id ASC`
+      );
+      const { rows: charts } = await pool.query(
+        `SELECT * FROM market_chart_rows ORDER BY sort_order ASC, id ASC`
+      );
+      const byMarket = new Map();
+      for (const c of charts) {
+        if (!byMarket.has(c.market_id)) byMarket.set(c.market_id, []);
+        byMarket.get(c.market_id).push(c);
+      }
+      return markets.map((m) => mapMarketRow(m, byMarket.get(m.id) ?? []));
+    },
+
+    async getAnnouncements() {
+      const { rows } = await pool.query(
+        `SELECT * FROM announcements ORDER BY is_pinned DESC, created_at DESC`
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        summary: r.summary,
+        fullContent: r.full_content,
+        badge: r.badge,
+        timestamp: formatTimestampLabel(r.created_at),
+        isPinned: Boolean(r.is_pinned)
+      }));
+    },
+
+    async getNotificationsForUser(userId) {
+      const { rows } = await pool.query(
+        `SELECT n.*, (nr.user_id IS NOT NULL) AS is_read
+         FROM notifications n
+         LEFT JOIN notification_reads nr
+           ON nr.notification_id = n.id AND nr.user_id = $1
+         WHERE n.user_id IS NULL OR n.user_id = $1
+         ORDER BY n.created_at DESC`,
+        [userId]
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        category: r.category,
+        dateLabel: r.date_label,
+        timeLabel: r.time_label,
+        isRead: Boolean(r.is_read)
+      }));
+    },
+
+    async markNotificationRead(userId, notificationId) {
+      const { rows } = await pool.query(
+        `SELECT id FROM notifications WHERE id = $1 AND (user_id IS NULL OR user_id = $2) LIMIT 1`,
+        [notificationId, userId]
+      );
+      if (rows.length === 0) return false;
+      await pool.query(
+        `INSERT INTO notification_reads (notification_id, user_id)
+         VALUES ($1, $2)
+         ON CONFLICT (notification_id, user_id) DO NOTHING`,
+        [notificationId, userId]
+      );
+      return true;
+    },
+
+    async upsertFcmToken({ userId, token, platform, topics }) {
+      await pool.query(
+        `INSERT INTO fcm_tokens (user_id, token, platform, topics, updated_at)
+         VALUES ($1, $2, $3, $4, NOW())
+         ON CONFLICT (user_id, token) DO UPDATE
+           SET platform = EXCLUDED.platform,
+               topics = EXCLUDED.topics,
+               updated_at = NOW()`,
+        [userId, token, platform || "android", topics ?? []]
+      );
+    },
+
+    async getSupportTicketsForUser(userId) {
+      const { rows } = await pool.query(
+        `SELECT * FROM support_tickets WHERE user_id = $1 ORDER BY created_at DESC`,
+        [userId]
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        subject: r.subject,
+        category: r.category,
+        priority: r.priority,
+        message: r.message,
+        status: r.status,
+        createdAt: formatTimestampLabel(r.created_at)
+      }));
+    },
+
+    async createSupportTicket({ userId, subject, category, priority, message }) {
+      const id = generateId("TKT");
+      const { rows } = await pool.query(
+        `INSERT INTO support_tickets (id, user_id, subject, category, priority, message, status)
+         VALUES ($1, $2, $3, $4, $5, $6, 'OPEN')
+         RETURNING *`,
+        [id, userId, subject, category, priority, message]
+      );
+      const r = rows[0];
+      return {
+        id: r.id,
+        subject: r.subject,
+        category: r.category,
+        priority: r.priority,
+        message: r.message,
+        status: r.status,
+        createdAt: formatTimestampLabel(r.created_at)
+      };
+    },
+
+    // Admin methods
+    async findAdminByEmail(email) {
+      const { rows } = await pool.query(
+        `SELECT * FROM admins WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+        [String(email ?? "").trim()]
+      );
+      return rows[0] ?? null;
+    },
+
+    async createAdminSession({ adminPk, accessTokenHash, expiresAt }) {
+      await pool.query(
+        `UPDATE admins SET last_login_at = NOW() WHERE id = $1`,
+        [adminPk]
+      );
+      await pool.query(
+        `INSERT INTO admin_sessions (admin_pk, access_token_hash, expires_at)
+         VALUES ($1, $2, $3)`,
+        [adminPk, accessTokenHash, expiresAt]
+      );
+      const { rows } = await pool.query(`SELECT * FROM admins WHERE id = $1`, [adminPk]);
+      return rows[0];
+    },
+
+    async findActiveAdminSession(accessTokenHash) {
+      const { rows } = await pool.query(
+        `SELECT s.id AS session_id, a.*
+         FROM admin_sessions s
+         JOIN admins a ON a.id = s.admin_pk
+         WHERE s.access_token_hash = $1
+           AND s.revoked_at IS NULL
+           AND s.expires_at > NOW()
+           AND a.is_active = TRUE
+         LIMIT 1`,
+        [accessTokenHash]
+      );
+      return rows[0] ?? null;
+    },
+
+    async revokeAdminSession(accessTokenHash) {
+      await pool.query(
+        `UPDATE admin_sessions SET revoked_at = NOW()
+         WHERE access_token_hash = $1 AND revoked_at IS NULL`,
+        [accessTokenHash]
+      );
+    },
+
+    async adminListUsers() {
+      const { rows } = await pool.query(
+        `SELECT id, member_id, full_name, phone, tier, status, last_active_at
+         FROM users
+         ORDER BY created_at DESC`
+      );
+      return rows.map((u) => ({
+        id: u.id,
+        fullName: u.full_name,
+        phone: u.phone,
+        tier: u.tier,
+        status: u.status,
+        lastActive: formatTimestampLabel(u.last_active_at)
+      }));
+    },
+
+    async adminUpdateUserStatus(userIdOrMemberId, nextStatus, actorName) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const statusLabel = nextStatus === "Suspended" ? "Suspended" : "Active Membership";
+        const { rows } = await client.query(
+          `UPDATE users
+           SET status = $2,
+               status_label = $3,
+               updated_at = NOW()
+           WHERE id::text = $1 OR member_id = $1
+           RETURNING id, member_id, full_name, phone, tier, status, last_active_at`,
+          [userIdOrMemberId, nextStatus, statusLabel]
+        );
+        if (rows.length === 0) {
+          await client.query("ROLLBACK");
+          return null;
+        }
+        const user = rows[0];
+        if (nextStatus === "Suspended") {
+          await client.query(
+            `UPDATE user_sessions SET revoked_at = NOW(), updated_at = NOW()
+             WHERE user_id = $1 AND revoked_at IS NULL`,
+            [user.id]
+          );
+        }
+        await client.query(
+          `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
+          [generateId("AUD"), actorName, `Updated Member Status -> ${nextStatus}`, user.member_id]
+        );
+        await client.query("COMMIT");
+        return {
+          id: user.id,
+          fullName: user.full_name,
+          phone: user.phone,
+          tier: user.tier,
+          status: user.status,
+          lastActive: formatTimestampLabel(user.last_active_at)
+        };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async adminUpdateMarket(marketId, { resultDisplay, isOpen }, actorName) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const declaredAt = `${recentChartDateLabel(0)} • ${formatTimeLabel()}`;
+        const { rows } = await client.query(
+          `UPDATE markets
+           SET result_display = $2,
+               is_open = $3,
+               declared_at = $4,
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING *`,
+          [marketId, resultDisplay, isOpen, declaredAt]
+        );
+        if (rows.length === 0) {
+          await client.query("ROLLBACK");
+          return null;
+        }
+        const market = rows[0];
+        const today = recentChartDateLabel(0);
+        await client.query(
+          `INSERT INTO market_chart_rows (market_id, date_label, result_display, sort_order)
+           VALUES ($1, $2, $3, 0)
+           ON CONFLICT (market_id, date_label) DO UPDATE
+             SET result_display = EXCLUDED.result_display`,
+          [marketId, today, resultDisplay]
+        );
+        const { rows: chartRows } = await client.query(
+          `SELECT * FROM market_chart_rows WHERE market_id = $1 ORDER BY sort_order ASC, id ASC`,
+          [marketId]
+        );
+        await client.query(
+          `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
+          [
+            generateId("AUD"),
+            actorName,
+            `Updated Market Result (${resultDisplay})`,
+            market.market_name
+          ]
+        );
+        await client.query("COMMIT");
+        return mapMarketRow(market, chartRows);
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async adminCreateAnnouncement({ title, summary, badge }, actorName) {
+      const id = generateId("ANN");
+      const { rows } = await pool.query(
+        `INSERT INTO announcements (id, title, summary, full_content, badge, is_pinned)
+         VALUES ($1, $2, $3, $4, $5, FALSE)
+         RETURNING *`,
+        [id, title, summary, summary, badge || "ADMIN"]
+      );
+      await pool.query(
+        `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
+        [generateId("AUD"), actorName, "Published Announcement", title]
+      );
+      const r = rows[0];
+      return {
+        id: r.id,
+        title: r.title,
+        summary: r.summary,
+        fullContent: r.full_content,
+        badge: r.badge,
+        timestamp: formatTimestampLabel(r.created_at),
+        isPinned: Boolean(r.is_pinned)
+      };
+    },
+
+    async adminBroadcastNotification({ title, body, category }, actorName) {
+      const id = generateId("NTF");
+      const now = new Date();
+      await pool.query(
+        `INSERT INTO notifications (id, user_id, title, description, category, date_label, time_label)
+         VALUES ($1, NULL, $2, $3, $4, $5, $6)`,
+        [id, title, body, category, formatDateLabel(now), formatTimeLabel(now)]
+      );
+      await pool.query(
+        `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
+        [generateId("AUD"), actorName, `Broadcast Notification (${category})`, title]
+      );
+      return id;
+    },
+
+    async recordAdminAudit({ actor, action, target }) {
+      await pool.query(
+        `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
+        [generateId("AUD"), actor, action, target]
+      );
+    },
+
+    async adminListAuditLogs() {
+      const { rows } = await pool.query(
+        `SELECT * FROM admin_audit_logs ORDER BY created_at DESC LIMIT 200`
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        actor: r.actor,
+        action: r.action,
+        target: r.target,
+        timestamp: formatTimestampLabel(r.created_at)
+      }));
+    }
+  };
+}
