@@ -70,6 +70,7 @@ import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.CinzelFontFamily
+import com.example.ui.theme.RoyalMarketTitleStyle
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
@@ -535,12 +536,10 @@ private fun MarketResultDetailCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = market.marketName,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = CinzelFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp
-                        ),
-                        color = MainText
+                        style = RoyalMarketTitleStyle,
+                        color = MainText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(

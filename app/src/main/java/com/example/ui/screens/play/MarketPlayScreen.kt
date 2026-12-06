@@ -81,6 +81,7 @@ import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.CinzelFontFamily
+import com.example.ui.theme.RoyalMarketTitleStyle
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
@@ -250,7 +251,7 @@ fun buildMarketPlayPage(
                                         ) {
                                             Text(
                                                 text = selectedMarket.marketName,
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                style = RoyalMarketTitleStyle,
                                                 color = PrimaryPurple,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,

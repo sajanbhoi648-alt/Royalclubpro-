@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -211,8 +212,8 @@ fun DashboardScreen(
                 modifier = Modifier
                     .widthIn(max = 820.dp)
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                    .padding(start = 10.dp, end = 10.dp, top = 0.dp, bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 ApiErrorBanner(
                     error = uiState.activeError,
@@ -230,7 +231,7 @@ fun DashboardScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     QuickActionPill(
                         label = "Timings",
@@ -283,7 +284,7 @@ fun DashboardScreen(
                 .widthIn(max = 820.dp)
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, bottom = 6.dp),
+                .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
             shape = RoundedCornerShape(18.dp),
             color = SoftBackground,
             border = BorderStroke(1.dp, GoldOutline),
@@ -526,19 +527,19 @@ fun DashboardScreen(
 
                 HorizontalDivider(color = WarmDivider)
 
-                // Independently Scrollable Markets List
+                // Independently Scrollable Markets List (bounded to show ~5 cards at once)
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .heightIn(max = 480.dp)
                         .fillMaxWidth()
                 ) {
                     LazyColumn(
                         state = marketListState,
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .testTag("live_markets_scroll_list"),
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (filteredMarkets.isEmpty()) {
@@ -1091,28 +1092,28 @@ private fun CompactVipMarketRowCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("market_card_${market.id}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = CardBackground,
         border = BorderStroke(
-            width = 1.dp,
+            width = 1.2.dp,
             color = if (market.isOpen) GoldOutline else WarmOutline
         ),
-        shadowElevation = 1.dp
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Compact Chart Shortcut Button
+            // Left: Chart Shortcut Button
             Surface(
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = PurpleContainer,
-                border = BorderStroke(1.dp, PrimaryPurple.copy(alpha = 0.16f)),
+                border = BorderStroke(1.dp, PrimaryPurple.copy(alpha = 0.2f)),
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(9.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onOpenChart)
                     .testTag("market_chart_button_${market.id}")
             ) {
@@ -1121,50 +1122,52 @@ private fun CompactVipMarketRowCard(
                         imageVector = Icons.Outlined.BarChart,
                         contentDescription = "View Chart for ${market.marketName}",
                         tint = PrimaryPurple,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(10.dp))
 
-            // Middle: Title + Status + Timing on top line, Compact Live Result Pill below
+            // Middle: Prominent Title + Status on top line, Timings on second line, Roomy Live Result Pill below
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = market.marketName,
-                        style = RoyalMarketTitleStyle.copy(fontSize = 12.sp),
+                        style = RoyalMarketTitleStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold),
                         color = MainText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f)
                     )
+
+                    Spacer(Modifier.width(6.dp))
 
                     Surface(
                         shape = CircleShape,
                         color = statusBg
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             if (market.isOpen) {
                                 RoyalPulseDot(
                                     color = statusFg,
-                                    dotSize = 4.5.dp
+                                    dotSize = 5.dp
                                 )
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(4.5.dp)
+                                        .size(5.dp)
                                         .clip(CircleShape)
                                         .background(statusFg)
                                 )
@@ -1172,54 +1175,60 @@ private fun CompactVipMarketRowCard(
                             Text(
                                 text = if (market.isOpen) "LIVE" else "CLOSED",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 8.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = statusFg
                             )
                         }
                     }
+                }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = "${market.openTime}-${market.closeTime}",
+                        text = "Timings: ${market.openTime} - ${market.closeTime}",
                         style = RoyalNumericStyle.copy(
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 12.sp
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 14.sp
                         ),
                         color = SecondaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .clickable(onClick = onOpenChart)
-                            .padding(horizontal = 2.dp)
+                            .padding(vertical = 1.dp)
                             .testTag("market_schedule_results_${market.id}")
                     )
                 }
 
                 LiveResultPillBox(
                     summary = resultSummary,
-                    compact = true,
+                    compact = false,
                     modifier = Modifier.testTag("market_result_box_${market.id}")
                 )
             }
 
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(10.dp))
 
-            // Right: Clear Solid Royal "PLAY" Button
+            // Right: Solid Royal "PLAY" Button
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.7f)),
-                shadowElevation = 2.dp,
+                border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.8f)),
+                shadowElevation = 3.dp,
                 modifier = Modifier
-                    .height(35.dp)
+                    .height(40.dp)
                     .graphicsLayer {
                         scaleX = playScale
                         scaleY = playScale
                     }
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(RoyalButtonGradient)
                     .clickable(
                         interactionSource = playInteraction,
@@ -1229,22 +1238,22 @@ private fun CompactVipMarketRowCard(
                     .testTag("market_play_button_${market.id}")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = null,
                         tint = BrightGold,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                     Text(
                         text = "PLAY",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.7.sp
+                            letterSpacing = 0.8.sp
                         ),
                         color = Color.White,
                         maxLines = 1

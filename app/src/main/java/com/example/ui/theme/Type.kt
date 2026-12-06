@@ -53,9 +53,9 @@ val RoyalNumericStyle = TextStyle(
 val RoyalMarketTitleStyle = TextStyle(
     fontFamily = CinzelFontFamily,
     fontWeight = FontWeight.ExtraBold,
-    fontSize = 13.sp,
-    lineHeight = 17.sp,
-    letterSpacing = 0.45.sp
+    fontSize = 14.sp,
+    lineHeight = 18.sp,
+    letterSpacing = 0.6.sp
 )
 
 val RoyalButtonTextStyle = TextStyle(
