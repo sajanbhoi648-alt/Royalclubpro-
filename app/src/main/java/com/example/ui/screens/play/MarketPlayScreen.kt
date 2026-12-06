@@ -85,12 +85,14 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -390,8 +392,8 @@ fun buildMarketPlayPage(
                                 val selected = selectedTab == tab
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (selected) PrimaryPurple else CardBackground,
-                                    border = BorderStroke(1.dp, if (selected) PrimaryPurple else WarmOutline),
+                                    color = if (selected) MagentaGradientEnd else CardBackground,
+                                    border = BorderStroke(1.dp, if (selected) MagentaGradientEnd else WarmOutline),
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .clickable { selectedTabName = tab.name }
@@ -509,7 +511,7 @@ private fun MarketSummaryBanner(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                .background(RoyalButtonGradient)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {

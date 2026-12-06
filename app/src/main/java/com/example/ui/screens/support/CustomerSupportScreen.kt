@@ -75,10 +75,12 @@ import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -154,7 +156,7 @@ fun CustomerSupportScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                            .background(RoyalButtonGradient)
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -320,7 +322,7 @@ fun CustomerSupportScreen(
                                 onClick = { selectedCategory = category },
                                 label = { Text(category.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PrimaryPurple,
+                                    selectedContainerColor = MagentaGradientEnd,
                                     selectedLabelColor = CardBackground,
                                     containerColor = SoftBackground
                                 )
@@ -336,8 +338,8 @@ fun CustomerSupportScreen(
                                 onClick = { selectedPriority = priority },
                                 label = { Text(priority.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = DarkPurple,
-                                    selectedLabelColor = BrightGold,
+                                    selectedContainerColor = MagentaGradientEnd,
+                                    selectedLabelColor = Color.White,
                                     containerColor = SoftBackground
                                 )
                             )

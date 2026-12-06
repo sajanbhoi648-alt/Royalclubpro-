@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -83,12 +84,14 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.GoldOutline
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -193,9 +196,10 @@ fun NotificationCenterScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = PrimaryPurple,
+                                color = Color.Transparent,
                                 modifier = Modifier
                                     .clip(CircleShape)
+                                    .background(RoyalButtonGradient)
                                     .clickable(onClick = onMarkAllRead)
                             ) {
                                 Text(
@@ -205,7 +209,7 @@ fun NotificationCenterScreen(
                                         fontSize = 10.sp
                                     ),
                                     color = CardBackground,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -232,7 +236,7 @@ fun NotificationCenterScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = PrimaryPurple,
+                                selectedContainerColor = MagentaGradientEnd,
                                 selectedLabelColor = CardBackground,
                                 containerColor = CardBackground,
                                 labelColor = MainText

@@ -77,6 +77,7 @@ import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.WarmDivider
@@ -218,9 +219,7 @@ fun BiometricScreen(
                                 modifier = Modifier
                                     .size(70.dp)
                                     .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(listOf(DarkPurple, PrimaryPurple))
-                                    ),
+                                    .background(RoyalButtonGradient),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(

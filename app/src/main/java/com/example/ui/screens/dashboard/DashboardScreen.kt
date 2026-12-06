@@ -41,9 +41,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
@@ -106,12 +106,14 @@ import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldOutline
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalMarketTitleStyle
 import com.example.ui.theme.SecondaryText
@@ -240,7 +242,7 @@ fun DashboardScreen(
                     )
                     QuickActionPill(
                         label = "WhatsApp",
-                        icon = Icons.Outlined.Chat,
+                        icon = Icons.AutoMirrored.Outlined.Chat,
                         iconTint = WhatsAppGreen,
                         onClick = {
                             launchExternalUrl(context, RoyalClubApiConfig.WHATSAPP_SUPPORT_URL) {
@@ -282,7 +284,7 @@ fun DashboardScreen(
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             shape = RoundedCornerShape(18.dp),
-            color = CardBackground,
+            color = SoftBackground,
             border = BorderStroke(1.dp, GoldOutline),
             shadowElevation = 3.dp
         ) {
@@ -487,7 +489,7 @@ fun DashboardScreen(
                         MarketBoardFilter.entries.forEach { filter ->
                             val selected = selectedFilter == filter
                             val pillBg by animateColorAsState(
-                                targetValue = if (selected) PrimaryPurple else CardBackground,
+                                targetValue = if (selected) MagentaGradientEnd else CardBackground,
                                 animationSpec = tween(180),
                                 label = "filter_bg"
                             )
@@ -499,7 +501,7 @@ fun DashboardScreen(
                             Surface(
                                 shape = CircleShape,
                                 color = pillBg,
-                                border = BorderStroke(1.dp, if (selected) PrimaryPurple else WarmOutline),
+                                border = BorderStroke(1.dp, if (selected) MagentaGradientEnd else WarmOutline),
                                 shadowElevation = if (selected) 2.dp else 0.dp,
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -706,11 +708,7 @@ private fun CompactHeroMarketPulseCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(PrimaryPurple, DarkPurple)
-                    )
-                )
+                .background(RoyalButtonGradient)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1077,8 +1075,8 @@ private fun CompactVipMarketRowCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("market_card_${market.id}"),
-        shape = RoundedCornerShape(12.dp),
-        color = SoftBackground.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(14.dp),
+        color = CardBackground,
         border = BorderStroke(
             width = 1.dp,
             color = if (market.isOpen) GoldOutline else WarmOutline
@@ -1196,7 +1194,7 @@ private fun CompactVipMarketRowCard(
 
             // Right: Clear Solid Royal "PLAY" Button
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.7f)),
                 shadowElevation = 2.dp,
@@ -1206,12 +1204,8 @@ private fun CompactVipMarketRowCard(
                         scaleX = playScale
                         scaleY = playScale
                     }
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(PrimaryPurple, DarkPurple)
-                        )
-                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(RoyalButtonGradient)
                     .clickable(
                         interactionSource = playInteraction,
                         indication = null,

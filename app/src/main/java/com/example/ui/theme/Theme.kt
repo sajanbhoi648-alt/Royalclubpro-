@@ -18,9 +18,9 @@ private val RoyalLightColorScheme = lightColorScheme(
     secondaryContainer = GoldContainer,
     onSecondaryContainer = OnGoldContainer,
     tertiary = RoyalGold,
-    onTertiary = DarkPurple,
+    onTertiary = Color.White,
     tertiaryContainer = BrightGold,
-    onTertiaryContainer = DarkPurple,
+    onTertiaryContainer = MainText,
     background = MainBackground,
     onBackground = MainText,
     surface = CardBackground,
@@ -41,10 +41,10 @@ private val RoyalLightColorScheme = lightColorScheme(
 )
 
 val RoyalShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 

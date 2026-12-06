@@ -61,6 +61,7 @@ import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.WarmDivider
@@ -110,7 +111,7 @@ fun GameTimingScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                            .background(RoyalButtonGradient)
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -327,7 +328,7 @@ fun GameRatesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                            .background(RoyalButtonGradient)
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

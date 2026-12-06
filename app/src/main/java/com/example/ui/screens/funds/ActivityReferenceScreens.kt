@@ -24,7 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,24 +40,27 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalCard
+import com.example.ui.components.RoyalGradientPillButton
 import com.example.ui.components.RoyalOutlinedButton
+import com.example.ui.components.RoyalPaginationBar
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
 import com.example.ui.components.RoyalVipStickyBar
@@ -61,7 +69,7 @@ import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
+import com.example.ui.theme.CoralHighlight
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
@@ -74,12 +82,15 @@ import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
+
+private const val HISTORY_PAGE_SIZE = 6
 
 @Composable
 fun MyBidsScreen(
@@ -91,6 +102,17 @@ fun MyBidsScreen(
     onRepeatLatestBid: () -> Unit = {},
     onDismissError: () -> Unit = {}
 ) {
+    var currentPage by rememberSaveable { mutableIntStateOf(1) }
+    val totalPages = remember(uiState.bidsReference.size) {
+        ((uiState.bidsReference.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
+    }
+    val safePage = currentPage.coerceIn(1, totalPages)
+    val pageItems = remember(uiState.bidsReference, safePage) {
+        val from = (safePage - 1) * HISTORY_PAGE_SIZE
+        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(uiState.bidsReference.size)
+        if (from < to) uiState.bidsReference.subList(from, to) else emptyList()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -111,7 +133,7 @@ fun MyBidsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (uiState.activeError != null) {
@@ -133,51 +155,32 @@ fun MyBidsScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = PurpleContainer,
-                        border = BorderStroke(1.dp, PrimaryPurple.copy(alpha = 0.25f))
+                        color = CardBackground,
+                        border = BorderStroke(1.dp, WarmOutline),
+                        shadowElevation = 1.dp
                     ) {
                         Text(
                             text = "${uiState.bidsReference.size} Bets",
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
                             ),
-                            color = PrimaryPurple,
+                            color = MainText,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = RoyalGold,
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onRepeatLatestBid)
-                            .testTag("repeat_latest_bid_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Repeat Latest Bid",
-                                tint = DarkPurple,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Repeat Latest Bid",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = DarkPurple
-                            )
-                        }
-                    }
+                    RoyalGradientPillButton(
+                        text = "REPEAT LATEST BID",
+                        leadingIcon = Icons.Rounded.Refresh,
+                        onClick = onRepeatLatestBid,
+                        modifier = Modifier.testTag("repeat_latest_bid_button")
+                    )
                 }
             }
 
-            if (uiState.bidsReference.isEmpty()) {
+            if (pageItems.isEmpty()) {
                 item(key = "empty_bids") {
                     RoyalCard(
                         modifier = Modifier
@@ -195,12 +198,13 @@ fun MyBidsScreen(
                     }
                 }
             } else {
-                items(uiState.bidsReference, key = { it.id }) { bid ->
+                items(pageItems, key = { it.id }) { bid ->
                     val estWin = (bid.amount * bid.multiplier).toLong()
                     Card(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .animateItem(),
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = CardBackground),
                         border = BorderStroke(1.dp, WarmOutline),
@@ -219,7 +223,8 @@ fun MyBidsScreen(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = PurpleContainer
+                                        color = GoldContainer,
+                                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.45f))
                                     ) {
                                         Text(
                                             text = bid.id,
@@ -228,7 +233,7 @@ fun MyBidsScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 10.sp
                                             ),
-                                            color = PrimaryPurple,
+                                            color = OnGoldContainer,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -285,15 +290,18 @@ fun MyBidsScreen(
                                         text = "₹${bid.amount.toInt()}",
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFeatureSettings = "tnum"
                                         ),
-                                        color = PrimaryPurple
+                                        color = CoralHighlight
                                     )
                                     Text(
                                         text = "Est. Win: ₹$estWin",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
-                                            fontSize = 10.5.sp
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
                                         ),
                                         color = EmeraldSuccess
                                     )
@@ -301,6 +309,18 @@ fun MyBidsScreen(
                             }
                         }
                     }
+                }
+
+                item(key = "bids_pagination") {
+                    RoyalPaginationBar(
+                        currentPage = safePage,
+                        totalPages = totalPages,
+                        onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
+                        onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
+                        modifier = Modifier
+                            .widthIn(max = 760.dp)
+                            .padding(top = 4.dp, bottom = 12.dp)
+                    )
                 }
             }
         }
@@ -315,6 +335,17 @@ fun PassbookScreen(
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {}
 ) {
+    var currentPage by rememberSaveable { mutableIntStateOf(1) }
+    val totalPages = remember(uiState.passbookReference.size) {
+        ((uiState.passbookReference.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
+    }
+    val safePage = currentPage.coerceIn(1, totalPages)
+    val pageEntries = remember(uiState.passbookReference, safePage) {
+        val from = (safePage - 1) * HISTORY_PAGE_SIZE
+        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(uiState.passbookReference.size)
+        if (from < to) uiState.passbookReference.subList(from, to) else emptyList()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -335,10 +366,10 @@ fun PassbookScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (uiState.passbookReference.isEmpty()) {
+            if (pageEntries.isEmpty()) {
                 item(key = "empty_passbook") {
                     RoyalCard(
                         modifier = Modifier
@@ -356,14 +387,15 @@ fun PassbookScreen(
                     }
                 }
             } else {
-                items(uiState.passbookReference, key = { it.id }) { entry ->
+                items(pageEntries, key = { it.id }) { entry ->
                     val badgeBg = if (entry.isDebit) RoseContainer else EmeraldContainer
                     val badgeFg = if (entry.isDebit) RoseError else EmeraldSuccess
 
                     Card(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .animateItem(),
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = CardBackground),
                         border = BorderStroke(1.dp, WarmOutline),
@@ -380,7 +412,11 @@ fun PassbookScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Surface(shape = RoundedCornerShape(8.dp), color = PurpleContainer) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = GoldContainer,
+                                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
+                                    ) {
                                         Text(
                                             text = entry.referenceCode,
                                             style = MaterialTheme.typography.labelSmall.copy(
@@ -388,7 +424,7 @@ fun PassbookScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 10.sp
                                             ),
-                                            color = PrimaryPurple,
+                                            color = OnGoldContainer,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -456,13 +492,25 @@ fun PassbookScreen(
                                     PassbookStatCol(
                                         label = "AFTER",
                                         value = "₹${formatMoney(entry.balanceAfter)}",
-                                        valueColor = PrimaryPurple,
+                                        valueColor = DarkPurple,
                                         alignment = Alignment.End
                                     )
                                 }
                             }
                         }
                     }
+                }
+
+                item(key = "passbook_pagination") {
+                    RoyalPaginationBar(
+                        currentPage = safePage,
+                        totalPages = totalPages,
+                        onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
+                        onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
+                        modifier = Modifier
+                            .widthIn(max = 760.dp)
+                            .padding(top = 4.dp, bottom = 12.dp)
+                    )
                 }
             }
         }
@@ -486,7 +534,8 @@ private fun PassbookStatCol(
             text = value,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
             ),
             color = valueColor
         )
@@ -509,6 +558,17 @@ fun WithdrawalScreen(
     var holderName by rememberSaveable(saved.accountHolderName) { mutableStateOf(saved.accountHolderName) }
     var bankAccount by rememberSaveable(saved.bankAccountNumber) { mutableStateOf(saved.bankAccountNumber) }
     var ifscCode by rememberSaveable(saved.ifscCode) { mutableStateOf(saved.ifscCode) }
+    var currentPage by rememberSaveable { mutableIntStateOf(1) }
+
+    val totalPages = remember(uiState.withdrawals.size) {
+        ((uiState.withdrawals.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
+    }
+    val safePage = currentPage.coerceIn(1, totalPages)
+    val pageWithdrawals = remember(uiState.withdrawals, safePage) {
+        val from = (safePage - 1) * HISTORY_PAGE_SIZE
+        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(uiState.withdrawals.size)
+        if (from < to) uiState.withdrawals.subList(from, to) else emptyList()
+    }
 
     Column(
         modifier = Modifier
@@ -518,7 +578,7 @@ fun WithdrawalScreen(
     ) {
         RoyalVipStickyBar(
             title = "WITHDRAWALS",
-            subtitle = "PAYOUT REQUESTS",
+            subtitle = "BANK DETAILS & PAYOUTS",
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
@@ -535,42 +595,66 @@ fun WithdrawalScreen(
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 640.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (uiState.activeError != null) {
                     ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
                 }
 
-                // Purple Wallet Header Card
+                // Centered Emblem & Gradient Balance Card
+                RcpLogoBadge(size = 64.dp)
+
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.55f))
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.55f)),
+                    shadowElevation = 4.dp
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
-                            .padding(16.dp)
+                            .background(RoyalButtonGradient)
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "AVAILABLE FOR WITHDRAWAL",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrightGold
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = uiState.walletDisplay,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = Color.White
-                        )
+                        Column {
+                            Text(
+                                text = "AVAILABLE FOR WITHDRAWAL",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = BrightGold
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = uiState.walletDisplay,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = Color.White
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(RoyalGold),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                     }
                 }
 
+                // Pill-shaped white fields with golden-amber circular left icon containers
                 RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(title = "Withdrawal Details")
+                    SectionHeader(title = "Bank & Withdrawal Details")
                     Spacer(Modifier.height(10.dp))
 
                     RoyalTextField(
@@ -578,6 +662,7 @@ fun WithdrawalScreen(
                         onValueChange = { amount = it.filter(Char::isDigit).take(7) },
                         label = "Withdrawal Amount (Min ₹100)",
                         placeholder = "e.g. 500",
+                        leadingIcon = Icons.Outlined.AccountBalanceWallet,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.testTag("withdraw_amount_input")
                     )
@@ -586,39 +671,37 @@ fun WithdrawalScreen(
                         value = upiInput,
                         onValueChange = { upiInput = it },
                         label = "UPI ID or Mobile Number",
-                        placeholder = "name@upi or 10-digit mobile"
+                        placeholder = "name@upi or 10-digit mobile",
+                        leadingIcon = Icons.Outlined.Smartphone
                     )
                     Spacer(Modifier.height(10.dp))
                     RoyalTextField(
                         value = holderName,
                         onValueChange = { holderName = it },
                         label = "Bank Account Holder Name",
-                        placeholder = "Full Name"
+                        placeholder = "Full Name",
+                        leadingIcon = Icons.Outlined.Person
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        RoyalTextField(
-                            value = bankAccount,
-                            onValueChange = { bankAccount = it },
-                            label = "Bank Account No.",
-                            modifier = Modifier.weight(1.3f)
-                        )
-                        RoyalTextField(
-                            value = ifscCode,
-                            onValueChange = { ifscCode = it.uppercase() },
-                            label = "IFSC Code",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    RoyalTextField(
+                        value = bankAccount,
+                        onValueChange = { bankAccount = it },
+                        label = "Bank Account No.",
+                        leadingIcon = Icons.Outlined.AccountBalance
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    RoyalTextField(
+                        value = ifscCode,
+                        onValueChange = { ifscCode = it.uppercase() },
+                        label = "IFSC Code",
+                        leadingIcon = Icons.Outlined.ConfirmationNumber
+                    )
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Yellow SECURITY NOTE Card
+                    // Warm SECURITY NOTE Card
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = AmberContainer,
                         border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth()
@@ -660,7 +743,7 @@ fun WithdrawalScreen(
                     Spacer(Modifier.height(10.dp))
 
                     RoyalPrimaryButton(
-                        text = "Request Withdrawal",
+                        text = "REQUEST WITHDRAWAL",
                         onClick = {
                             val parsed = amount.toDoubleOrNull() ?: 0.0
                             onRequestWithdrawal(parsed, upiInput.ifBlank { bankAccount })
@@ -676,14 +759,16 @@ fun WithdrawalScreen(
                 RoyalCard(contentPadding = PaddingValues(16.dp)) {
                     SectionHeader(title = "Withdrawal History")
                     Spacer(Modifier.height(10.dp))
-                    if (uiState.withdrawals.isEmpty()) {
+                    if (pageWithdrawals.isEmpty()) {
                         Text(
                             text = "No withdrawal requests recorded yet.",
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText
                         )
                     } else {
-                        uiState.withdrawals.forEachIndexed { idx, wdr ->
+                        pageWithdrawals.forEachIndexed { idx, wdr ->
+                            val isDone = wdr.status.equals("COMPLETED", ignoreCase = true) ||
+                                wdr.status.equals("SUCCESS", ignoreCase = true)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -696,9 +781,10 @@ fun WithdrawalScreen(
                                         text = "${wdr.id} • ₹${wdr.amount.toInt()}",
                                         style = MaterialTheme.typography.titleSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
                                         ),
-                                        color = MainText
+                                        color = CoralHighlight
                                     )
                                     Text(
                                         text = "${wdr.destination} • ${wdr.timestamp}",
@@ -708,7 +794,7 @@ fun WithdrawalScreen(
                                 }
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (wdr.status == "COMPLETED") EmeraldContainer else GoldContainer
+                                    color = if (isDone) EmeraldContainer else GoldContainer
                                 ) {
                                     Text(
                                         text = wdr.status,
@@ -716,17 +802,28 @@ fun WithdrawalScreen(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = if (wdr.status == "COMPLETED") EmeraldSuccess else OnGoldContainer,
+                                        color = if (isDone) EmeraldSuccess else OnGoldContainer,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                     )
                                 }
                             }
-                            if (idx != uiState.withdrawals.lastIndex) {
+                            if (idx != pageWithdrawals.lastIndex) {
                                 HorizontalDivider(color = WarmDivider)
                             }
                         }
                     }
                 }
+
+                if (uiState.withdrawals.isNotEmpty()) {
+                    RoyalPaginationBar(
+                        currentPage = safePage,
+                        totalPages = totalPages,
+                        onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
+                        onNext = { if (safePage < totalPages) currentPage = safePage + 1 }
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
             }
         }
     }

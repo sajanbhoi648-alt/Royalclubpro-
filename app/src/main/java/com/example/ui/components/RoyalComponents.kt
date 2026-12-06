@@ -130,14 +130,17 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MagentaAccent
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.TickerPeach
+import com.example.ui.theme.VioletGradientStart
 import com.example.ui.theme.WarmOutline
 
 @Composable
@@ -221,7 +224,7 @@ fun RoyalVipStickyBar(
 ) {
     Surface(
         color = HeaderPeach,
-        shadowElevation = 2.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -229,7 +232,7 @@ fun RoyalVipStickyBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .height(62.dp)
+                    .height(60.dp)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -238,7 +241,7 @@ fun RoyalVipStickyBar(
                         shape = CircleShape,
                         color = CardBackground,
                         border = BorderStroke(1.dp, WarmOutline),
-                        shadowElevation = 1.dp,
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
@@ -260,7 +263,7 @@ fun RoyalVipStickyBar(
                         shape = CircleShape,
                         color = CardBackground,
                         border = BorderStroke(1.dp, WarmOutline),
-                        shadowElevation = 1.dp,
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
@@ -288,7 +291,7 @@ fun RoyalVipStickyBar(
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = CinzelFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.5.sp,
+                            fontSize = 14.sp,
                             letterSpacing = 0.4.sp
                         ),
                         color = MainText,
@@ -300,9 +303,9 @@ fun RoyalVipStickyBar(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.9.sp
+                            letterSpacing = 0.8.sp
                         ),
-                        color = PrimaryPurple,
+                        color = DarkPurple,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -314,7 +317,7 @@ fun RoyalVipStickyBar(
                         shape = CircleShape,
                         color = CardBackground,
                         border = BorderStroke(1.dp, WarmOutline),
-                        shadowElevation = 1.dp,
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .clip(CircleShape)
                             .then(
@@ -331,7 +334,7 @@ fun RoyalVipStickyBar(
                             Icon(
                                 imageVector = Icons.Rounded.AccountBalanceWallet,
                                 contentDescription = "Wallet Balance",
-                                tint = PrimaryPurple,
+                                tint = RoyalGold,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
@@ -339,7 +342,8 @@ fun RoyalVipStickyBar(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp
+                                    fontSize = 11.5.sp,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = MainText,
                                 maxLines = 1
@@ -355,7 +359,7 @@ fun RoyalVipStickyBar(
                             shape = CircleShape,
                             color = CardBackground,
                             border = BorderStroke(1.dp, WarmOutline),
-                            shadowElevation = 1.dp,
+                            shadowElevation = 2.dp,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
@@ -389,7 +393,7 @@ fun RoyalVipStickyBar(
                     extraAction()
                 }
             }
-            HorizontalDivider(color = WarmOutline.copy(alpha = 0.7f))
+            HorizontalDivider(color = WarmOutline.copy(alpha = 0.55f))
         }
     }
 }
@@ -505,6 +509,20 @@ fun RoyalPrimaryButton(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "primary_btn_scale"
     )
+    val useGradient = containerColor == PrimaryPurple || containerColor == DarkPurple
+    val buttonBrush = if (useGradient) {
+        if (enabled && !isLoading) RoyalButtonGradient
+        else Brush.horizontalGradient(
+            listOf(
+                VioletGradientStart.copy(alpha = 0.45f),
+                MagentaGradientEnd.copy(alpha = 0.45f)
+            )
+        )
+    } else {
+        val solid = if (enabled && !isLoading) containerColor else containerColor.copy(alpha = 0.45f)
+        Brush.horizontalGradient(listOf(solid, solid))
+    }
+
     Button(
         onClick = onClick,
         enabled = enabled && !isLoading,
@@ -515,15 +533,23 @@ fun RoyalPrimaryButton(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            },
-        shape = RoundedCornerShape(14.dp),
+            }
+            .shadow(
+                elevation = if (enabled && !isLoading) 4.dp else 0.dp,
+                shape = RoundedCornerShape(26.dp),
+                ambientColor = MagentaGradientEnd,
+                spotColor = VioletGradientStart
+            )
+            .clip(RoundedCornerShape(26.dp))
+            .background(buttonBrush),
+        shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
+            containerColor = Color.Transparent,
             contentColor = contentColor,
-            disabledContainerColor = containerColor.copy(alpha = 0.45f),
-            disabledContentColor = contentColor.copy(alpha = 0.7f)
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = contentColor.copy(alpha = 0.75f)
         ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
     ) {
         if (isLoading) {
             CircularProgressIndicator(
@@ -540,11 +566,154 @@ fun RoyalPrimaryButton(
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+fun RoyalGradientPillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
+    height: Dp = 38.dp
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "gradient_pill_scale"
+    )
+    val brush = if (enabled) {
+        RoyalButtonGradient
+    } else {
+        Brush.horizontalGradient(
+            listOf(
+                VioletGradientStart.copy(alpha = 0.32f),
+                MagentaGradientEnd.copy(alpha = 0.32f)
+            )
+        )
+    }
+
+    Surface(
+        shape = CircleShape,
+        color = Color.Transparent,
+        shadowElevation = if (enabled) 3.dp else 0.dp,
+        modifier = modifier
+            .height(height)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(brush)
+            .then(
+                if (enabled) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = if (enabled) 1f else 0.72f),
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.6.sp
+                ),
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.72f),
+                maxLines = 1
+            )
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = trailingIcon,
+                    contentDescription = null,
+                    tint = BrightGold.copy(alpha = if (enabled) 1f else 0.72f),
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun RoyalPaginationBar(
+    currentPage: Int,
+    totalPages: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val safeTotal = totalPages.coerceAtLeast(1)
+    val safeCurrent = currentPage.coerceIn(1, safeTotal)
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RoyalGradientPillButton(
+            text = "PREVIOUS",
+            enabled = safeCurrent > 1,
+            onClick = onPrevious,
+            modifier = Modifier.testTag("pagination_previous_button")
+        )
+
+        Surface(
+            shape = CircleShape,
+            color = CardBackground,
+            border = BorderStroke(1.dp, WarmOutline),
+            shadowElevation = 1.dp,
+            modifier = Modifier.testTag("pagination_page_indicator")
+        ) {
+            Text(
+                text = "($safeCurrent/$safeTotal)",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = MainText,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+            )
+        }
+
+        RoyalGradientPillButton(
+            text = "NEXT",
+            enabled = safeCurrent < safeTotal,
+            onClick = onNext,
+            modifier = Modifier.testTag("pagination_next_button")
+        )
     }
 }
 
@@ -574,7 +743,7 @@ fun RoyalGoldButton(
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = RoyalGold,
             contentColor = DarkPurple
@@ -610,7 +779,7 @@ fun RoyalOutlinedButton(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(26.dp),
         border = BorderStroke(1.2.dp, if (enabled) borderColor else WarmOutline),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = CardBackground,
@@ -651,7 +820,7 @@ fun RoyalTextField(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         label = if (label.isNotBlank()) {
-            { Text(label, style = MaterialTheme.typography.bodyMedium) }
+            { Text(label, style = MaterialTheme.typography.bodySmall) }
         } else null,
         placeholder = {
             if (placeholder.isNotBlank()) {
@@ -660,11 +829,21 @@ fun RoyalTextField(
         },
         leadingIcon = leadingIcon?.let {
             {
-                Icon(
-                    imageVector = it,
-                    contentDescription = null,
-                    tint = if (isError) RoseError else PrimaryPurple
-                )
+                Box(
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(if (isError) RoseError else RoyalGold),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = it,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         },
         trailingIcon = trailingContent,
@@ -674,15 +853,15 @@ fun RoyalTextField(
         singleLine = singleLine,
         minLines = minLines,
         isError = isError,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(26.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = PrimaryPurple,
+            focusedBorderColor = MagentaGradientEnd,
             unfocusedBorderColor = WarmOutline,
             focusedContainerColor = CardBackground,
             unfocusedContainerColor = CardBackground,
             focusedLabelColor = PrimaryPurple,
             unfocusedLabelColor = SecondaryText,
-            cursorColor = PrimaryPurple,
+            cursorColor = MagentaGradientEnd,
             focusedTextColor = MainText,
             unfocusedTextColor = MainText
         )
@@ -729,102 +908,118 @@ fun ProModalDialog(
                     .fillMaxWidth()
                     .widthIn(max = 440.dp)
                     .testTag("pro_modal_dialog"),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = CardBackground,
-                shadowElevation = 16.dp,
-                border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.45f))
+                shadowElevation = 18.dp,
+                border = BorderStroke(1.dp, WarmOutline)
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.horizontalGradient(listOf(PrimaryPurple, DarkPurple))
-                            )
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(shape = CircleShape, color = BrightGold) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFFFF3DC),
+                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.6f))
+                        ) {
                             Text(
                                 text = badge.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.8.sp
                                 ),
                                 color = DarkPurple,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
                             )
                         }
-                        IconButton(
-                            onClick = onDismiss,
+                        Surface(
+                            shape = CircleShape,
+                            color = SoftBackground,
                             modifier = Modifier
                                 .size(32.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onDismiss)
                                 .testTag("pro_modal_close_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close Dialog",
-                                tint = Color.White
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close Dialog",
+                                    tint = MainText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = CinzelFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MainText
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SecondaryText
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    content()
+                    Spacer(Modifier.height(18.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = CinzelFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MainText
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-                        content()
-                        Spacer(Modifier.height(18.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (showCancel) {
-                                OutlinedButton(
-                                    onClick = onDismiss,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(46.dp)
-                                        .testTag("pro_modal_cancel_button"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, WarmOutline)
-                                ) {
-                                    Text(cancelText, color = SecondaryText, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            Button(
-                                onClick = onConfirm,
+                        if (showCancel) {
+                            OutlinedButton(
+                                onClick = onDismiss,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(46.dp)
-                                    .testTag("pro_modal_confirm_button"),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PrimaryPurple,
-                                    contentColor = Color.White
+                                    .testTag("pro_modal_cancel_button"),
+                                shape = RoundedCornerShape(24.dp),
+                                border = BorderStroke(1.dp, WarmOutline),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = CardBackground,
+                                    contentColor = SecondaryText
                                 )
                             ) {
-                                Text(confirmText, fontWeight = FontWeight.Bold)
+                                Text(cancelText, color = SecondaryText, fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                        Button(
+                            onClick = onConfirm,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(RoyalButtonGradient)
+                                .testTag("pro_modal_confirm_button"),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = Color.White
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                        ) {
+                            Text(
+                                text = confirmText.uppercase(),
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.6.sp
+                            )
                         }
                     }
                 }
@@ -1124,7 +1319,7 @@ fun RoyalBottomNavBar(
                         Spacer(modifier = Modifier.weight(1f))
                     } else {
                         val tint by animateColorAsState(
-                            targetValue = if (selected) PrimaryPurple else SecondaryText,
+                            targetValue = if (selected) MagentaGradientEnd else SecondaryText,
                             animationSpec = tween(200),
                             label = "nav_tint"
                         )
@@ -1176,7 +1371,7 @@ fun RoyalBottomNavBar(
                                     .height(2.5.dp)
                                     .width(pillWidth)
                                     .clip(CircleShape)
-                                    .background(PrimaryPurple)
+                                    .background(MagentaGradientEnd)
                             )
                         }
                     }
@@ -1184,7 +1379,7 @@ fun RoyalBottomNavBar(
             }
         }
 
-        // Raised center floating circular purple Home button (56.dp)
+        // Raised center floating circular Home button (56.dp) with Violet-to-Magenta Gradient
         val homeSelected = currentRoute == AppRoute.DashboardRoute
         val homeScale by animateFloatAsState(
             targetValue = if (homeSelected) 1.05f else 1f,
@@ -1202,15 +1397,11 @@ fun RoyalBottomNavBar(
                 .shadow(
                     elevation = if (homeSelected) 12.dp else 8.dp,
                     shape = CircleShape,
-                    ambientColor = PrimaryPurple,
-                    spotColor = PrimaryPurple
+                    ambientColor = MagentaGradientEnd,
+                    spotColor = VioletGradientStart
                 )
                 .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(PrimaryPurple, DarkPurple)
-                    )
-                )
+                .background(RoyalButtonGradient)
                 .border(
                     width = 2.dp,
                     color = if (homeSelected) BrightGold else CardBackground,

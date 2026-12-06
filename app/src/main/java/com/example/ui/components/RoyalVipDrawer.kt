@@ -97,12 +97,12 @@ fun RoyalVipDrawerContent(
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
         ) {
-            // Top Royal Purple VIP Header
+            // Top Royal Violet-to-Magenta VIP Header
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        Brush.linearGradient(listOf(PrimaryPurple, DarkPurple))
+                        com.example.ui.theme.RoyalButtonGradient
                     )
                     .statusBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 18.dp)

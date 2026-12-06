@@ -74,10 +74,12 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -210,7 +212,7 @@ fun MarketResultsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                            .background(RoyalButtonGradient)
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -313,8 +315,8 @@ fun MarketResultsScreen(
                             val selected = idx == selectedDateIndex
                             Surface(
                                 shape = CircleShape,
-                                color = if (selected) PrimaryPurple else CardBackground,
-                                border = BorderStroke(1.dp, if (selected) PrimaryPurple else WarmOutline),
+                                color = if (selected) MagentaGradientEnd else CardBackground,
+                                border = BorderStroke(1.dp, if (selected) MagentaGradientEnd else WarmOutline),
                                 shadowElevation = if (selected) 2.dp else 0.dp,
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -406,8 +408,8 @@ fun MarketResultsScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = if (selected) PrimaryPurple else CardBackground,
-                                border = BorderStroke(1.dp, if (selected) PrimaryPurple else WarmOutline),
+                                color = if (selected) MagentaGradientEnd else CardBackground,
+                                border = BorderStroke(1.dp, if (selected) MagentaGradientEnd else WarmOutline),
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable { selectedWindowName = window.name }
@@ -638,21 +640,22 @@ private fun MarketResultDetailCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = PrimaryPurple,
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.Transparent,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(RoyalButtonGradient)
                             .clickable(onClick = onOpenPlay)
                             .testTag("result_card_play_${market.id}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Play",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                text = "PLAY",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = Color.White
                             )
                             Icon(

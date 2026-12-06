@@ -84,10 +84,12 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.GoldOutline
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -192,7 +194,7 @@ fun AnnouncementCenterScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                                        .background(RoyalButtonGradient)
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -291,7 +293,7 @@ fun AnnouncementCenterScreen(
                                 onClick = { selectedBadge = badge },
                                 label = { Text(badge, style = MaterialTheme.typography.labelMedium) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PrimaryPurple,
+                                    selectedContainerColor = MagentaGradientEnd,
                                     selectedLabelColor = CardBackground,
                                     containerColor = CardBackground,
                                     labelColor = MainText

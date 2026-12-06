@@ -78,6 +78,7 @@ import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.OnGoldContainer
@@ -85,7 +86,9 @@ import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.VioletGradientStart
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmDivider
@@ -200,7 +203,7 @@ fun buildDedicatedModeDetailScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(PrimaryPurple, DarkPurple)))
+                            .background(RoyalButtonGradient)
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -605,6 +608,16 @@ fun buildDedicatedModeDetailScreen(
                     Spacer(Modifier.width(10.dp))
 
                     val canSubmit = selectedMarket.isOpen && draftBids.isNotEmpty()
+                    val ctaBrush = when {
+                        !selectedMarket.isOpen -> Brush.horizontalGradient(listOf(RoseContainer, RoseContainer))
+                        canSubmit -> RoyalButtonGradient
+                        else -> Brush.horizontalGradient(
+                            listOf(
+                                VioletGradientStart.copy(alpha = 0.42f),
+                                MagentaGradientEnd.copy(alpha = 0.42f)
+                            )
+                        )
+                    }
                     Button(
                         onClick = {
                             onPlaceBids(selectedMarket, mode, selectedSession, draftBids.toList()) {
@@ -612,15 +625,18 @@ fun buildDedicatedModeDetailScreen(
                             }
                         },
                         enabled = canSubmit,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selectedMarket.isOpen) PrimaryPurple else RoseContainer,
+                            containerColor = Color.Transparent,
                             contentColor = if (selectedMarket.isOpen) Color.White else RoseError,
-                            disabledContainerColor = if (selectedMarket.isOpen) PrimaryPurple.copy(alpha = 0.45f) else RoseContainer,
-                            disabledContentColor = if (selectedMarket.isOpen) Color.White.copy(alpha = 0.75f) else RoseError
+                            disabledContainerColor = Color.Transparent,
+                            disabledContentColor = if (selectedMarket.isOpen) Color.White.copy(alpha = 0.8f) else RoseError
                         ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                         modifier = Modifier
                             .height(48.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(ctaBrush)
                             .testTag("place_bid_submit_button")
                     ) {
                         Text(

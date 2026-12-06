@@ -69,12 +69,14 @@ import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.HeaderPeach
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MagentaAccent
+import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -145,7 +147,7 @@ fun MarketChartsScreen(
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color = PrimaryPurple
+                            color = MagentaGradientEnd
                         )
                     }
                 ) {
@@ -159,7 +161,7 @@ fun MarketChartsScreen(
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = if (selectedTab == idx) FontWeight.Bold else FontWeight.Medium
                                     ),
-                                    color = if (selectedTab == idx) PrimaryPurple else SecondaryText
+                                    color = if (selectedTab == idx) MagentaGradientEnd else SecondaryText
                                 )
                             },
                             modifier = Modifier.testTag("chart_tab_$idx")
@@ -184,9 +186,7 @@ fun MarketChartsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Brush.linearGradient(listOf(DarkPurple, PrimaryPurple, MagentaAccent))
-                                    )
+                                    .background(RoyalButtonGradient)
                                     .padding(16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
