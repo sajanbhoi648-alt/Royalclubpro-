@@ -50,12 +50,12 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalAuthTextField
 import com.example.ui.components.RoyalPrimaryButton
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.SecondaryText
 
 @Composable
@@ -105,9 +105,9 @@ fun ForgotPasswordScreen(
                     text = "ROYAL CLUB PRO",
                     color = DarkPurple,
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = CinzelFontFamily,
+                        fontFamily = MontserratFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.4.sp
+                        letterSpacing = 1.0.sp
                     ),
                     textAlign = TextAlign.Center
                 )

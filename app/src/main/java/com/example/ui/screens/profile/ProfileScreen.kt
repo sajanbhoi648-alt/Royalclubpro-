@@ -69,13 +69,13 @@ import com.example.ui.components.RoyalTextField
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.BrightGold
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseError
@@ -95,6 +95,7 @@ fun ProfileScreen(
     onOpenMpinSetup: () -> Unit,
     onOpenBiometric: () -> Unit,
     onOpenSettings: () -> Unit,
+    onVerifyPhone: ((String) -> Unit)? = null,
     onSignOut: () -> Unit
 ) {
     val member = uiState.memberProfile
@@ -156,7 +157,7 @@ fun ProfileScreen(
                         ) {
                             if (!member?.localAvatarUri.isNullOrBlank()) {
                                 AsyncImage(
-                                    model = member?.localAvatarUri,
+                                    model = member.localAvatarUri,
                                     contentDescription = "Member Avatar",
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -199,7 +200,7 @@ fun ProfileScreen(
                             Text(
                                 text = member?.fullName ?: "Member Name",
                                 style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = CinzelFontFamily,
+                                    fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = MainText
@@ -208,8 +209,9 @@ fun ProfileScreen(
                             Text(
                                 text = member?.memberId ?: "RCP-0000-VIP",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Medium
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = PrimaryPurple
                             )
@@ -271,6 +273,16 @@ fun ProfileScreen(
                 RoyalCard(contentPadding = PaddingValues(18.dp)) {
                     SectionHeader(title = "Security & Access")
                     Spacer(Modifier.height(12.dp))
+                    if (member?.isPhoneVerified != true && phone.isNotBlank() && onVerifyPhone != null) {
+                        ProfileActionRow(
+                            icon = Icons.Outlined.PhoneAndroid,
+                            title = "Verify Mobile via OTP",
+                            subtitle = "Send SMS code to $phone",
+                            onClick = { onVerifyPhone(phone) },
+                            modifier = Modifier.testTag("profile_verify_phone_button")
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     ProfileActionRow(
                         icon = Icons.Outlined.Pin,
                         title = "Configure 4-Digit MPIN",
@@ -343,10 +355,11 @@ private fun ProfileActionRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),

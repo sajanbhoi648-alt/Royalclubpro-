@@ -60,7 +60,7 @@ import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainText
 import com.example.ui.theme.OnGoldContainer
 import com.example.ui.theme.PrimaryPurple
@@ -155,8 +155,9 @@ internal fun ModeBidInputPanel(
                                     Text(
                                         text = digit.toString(),
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
                                         ),
                                         color = Color.White
                                     )
@@ -256,8 +257,9 @@ internal fun ModeBidInputPanel(
                                 Text(
                                     text = dStr,
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
                                     ),
                                     color = if (existing != null) Color.White else MainText
                                 )
@@ -321,8 +323,9 @@ internal fun ModeBidInputPanel(
                         Text(
                             text = sample,
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = PrimaryPurple,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -439,8 +442,9 @@ internal fun ModeBidInputPanel(
                             Text(
                                 text = jodi,
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Bold
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = when {
                                     active != null -> Color.White
@@ -498,8 +502,9 @@ internal fun ModeBidInputPanel(
                             Text(
                                 text = tp,
                                 style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Bold
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = if (active != null) Color.White else MainText
                             )
@@ -628,8 +633,9 @@ internal fun ModeBidInputPanel(
                         Text(
                             text = sample,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = PrimaryPurple,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -724,8 +730,9 @@ internal fun ModeBidInputPanel(
                                 Text(
                                     text = rj,
                                     style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
                                     ),
                                     color = if (active != null) Color.White else RoseError
                                 )
@@ -881,8 +888,9 @@ private fun QuickStakePresetRow(
                 Text(
                     text = "₹$amt",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = if (selected) Color.White else OnGoldContainer,
                     modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)

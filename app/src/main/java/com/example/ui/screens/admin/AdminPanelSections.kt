@@ -24,10 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -65,7 +65,7 @@ import com.example.domain.model.NotificationCategory
 import com.example.domain.model.SupportTicket
 import com.example.domain.model.TicketPriority
 import com.example.domain.model.TicketStatus
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.viewmodel.RoyalClubUiState
 
 private data class KpiSummaryData(
@@ -592,7 +592,7 @@ internal fun AdminMarketsPage(
                             text = market.resultDisplay,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFamily = InterFontFamily,
                             color = AdminColors.Primary
                         )
                     }
@@ -747,7 +747,7 @@ internal fun AdminNotificationsPage(
                 Spacer(Modifier.height(14.dp))
                 AdminPrimaryButton(
                     text = "Send Notification",
-                    icon = Icons.Rounded.Send,
+                    icon = Icons.AutoMirrored.Rounded.Send,
                     fullWidth = true,
                     onClick = {
                         onBroadcast(title, body, category)
@@ -837,7 +837,7 @@ internal fun AdminSupportPage(
                         verticalAlignment = Alignment.Top
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(ticket.id, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMonoFontFamily, color = AdminColors.Primary)
+                            Text(ticket.id, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily, color = AdminColors.Primary)
                             Text(ticket.subject, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -930,7 +930,7 @@ internal fun AdminSettingsPage(
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("FCM Token", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextSecondary)
-                        Text(uiState.preferences.fcmTokenPreview, fontSize = 12.sp, fontFamily = JetBrainsMonoFontFamily, color = AdminColors.TextPrimary)
+                        Text(uiState.preferences.fcmTokenPreview, fontSize = 12.sp, fontFamily = InterFontFamily, color = AdminColors.TextPrimary)
                     }
                 }
                 Spacer(Modifier.height(12.dp))

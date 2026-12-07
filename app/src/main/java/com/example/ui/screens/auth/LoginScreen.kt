@@ -65,10 +65,10 @@ import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalAuthTextField
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.WarmOutline
 
@@ -130,9 +130,9 @@ fun LoginScreen(
                         text = "ROYAL CLUB PRO",
                         color = DarkPurple,
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = CinzelFontFamily,
+                            fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.4.sp
+                            letterSpacing = 1.0.sp
                         ),
                         textAlign = TextAlign.Center
                     )
@@ -207,6 +207,17 @@ fun LoginScreen(
                             Text(
                                 text = "Forgot password?",
                                 color = MainText,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                        }
+
+                        TextButton(
+                            onClick = onNavigatePhoneLogin,
+                            modifier = Modifier.testTag("go_to_phone_otp_button")
+                        ) {
+                            Text(
+                                text = "Login with OTP",
+                                color = DarkPurple,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                             )
                         }

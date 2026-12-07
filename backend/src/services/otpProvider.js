@@ -18,6 +18,8 @@ export function createOtpDispatcher(config) {
   return {
     isConfigured() {
       switch (config.otpProvider) {
+        case "renflair":
+          return Boolean(config.renflairApiKey);
         case "webhook":
           return Boolean(config.otpSmsWebhookUrl);
         case "twilio":
@@ -33,6 +35,35 @@ export function createOtpDispatcher(config) {
       const purpose =
         flowType === "RESET_PASSWORD" ? "password reset" : "ROYAL CLUB PRO verification";
       const text = `Your ${purpose} OTP is ${otp}. Valid for ${config.otpTtlMinutes} minutes. Do not share this code.`;
+
+      if (config.otpProvider === "renflair" && config.renflairApiKey) {
+        const rawDigits = String(recipient ?? "").replace(/\D/g, "");
+        const phoneParam = rawDigits.length > 10 && rawDigits.startsWith("91")
+          ? rawDigits.slice(-10)
+          : rawDigits;
+        if (!phoneParam) {
+          throw new OtpDeliveryError("Valid phone number is required for Renflair SMS delivery.");
+        }
+        const endpoint = new URL(config.renflairSmsUrl || "https://sms.renflair.in/V1.php");
+        endpoint.searchParams.set("API", config.renflairApiKey);
+        endpoint.searchParams.set("PHONE", phoneParam);
+        endpoint.searchParams.set("OTP", String(otp));
+
+        let resp;
+        try {
+          resp = await fetch(endpoint.toString(), { method: "GET" });
+        } catch (networkErr) {
+          throw new OtpDeliveryError(`Renflair SMS network failure: ${networkErr.message}`);
+        }
+        const bodyText = await resp.text().catch(() => "");
+        if (!resp.ok) {
+          throw new OtpDeliveryError(`Renflair SMS delivery failed (${resp.status}).`);
+        }
+        if (isRenflairFailureBody(bodyText)) {
+          throw new OtpDeliveryError("Renflair SMS gateway rejected the OTP request.");
+        }
+        return;
+      }
 
       if (config.otpProvider === "webhook" && config.otpSmsWebhookUrl) {
         const headers = { "Content-Type": "application/json" };
@@ -106,4 +137,31 @@ export function createOtpDispatcher(config) {
       );
     }
   };
+}
+
+function isRenflairFailureBody(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object") {
+      if (parsed.success === false) return true;
+      const status = String(parsed.status ?? parsed.Status ?? "").trim().toLowerCase();
+      if (status === "error" || status === "fail" || status === "failed" || status === "invalid") {
+        return true;
+      }
+      if (parsed.error && String(parsed.error).trim().length > 0) return true;
+    }
+  } catch {
+    const lower = trimmed.toLowerCase();
+    if (
+      lower.includes("invalid api") ||
+      lower.includes("unauthorized") ||
+      lower.includes("insufficient balance") ||
+      lower.startsWith("error")
+    ) {
+      return true;
+    }
+  }
+  return false;
 }

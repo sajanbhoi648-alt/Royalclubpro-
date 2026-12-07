@@ -58,6 +58,58 @@ object RenflairResponseParser {
         return MessageOutcome(isSuccess = !failed, message = msg)
     }
 
+    /**
+     * Parses responses from `https://sms.renflair.in/V1.php`.
+     * Handles both JSON payloads (e.g., `{"status":"SUCCESS"}` / `{"status":"ERROR","message":"..."}`)
+     * and plain-text gateway responses safely.
+     */
+    fun parseRenflairSmsOutcome(rawBody: String?, httpCode: Int = 200): MessageOutcome {
+        if (httpCode !in 200..299) {
+            val extracted = extractMessage(rawBody)
+                ?: rawBody?.trim()?.takeIf { it.isNotEmpty() && it.length <= 160 }
+                ?: "Renflair SMS gateway returned HTTP $httpCode."
+            return MessageOutcome(isSuccess = false, message = extracted)
+        }
+
+        val trimmed = rawBody?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            return MessageOutcome(isSuccess = false, message = "Empty response from Renflair SMS gateway.")
+        }
+
+        val root = parseObject(trimmed)
+        if (root != null) {
+            val statusText = root.str("status", "Status")?.lowercase().orEmpty()
+            val errorText = root.str("error", "Error")
+            val msg = root.str("message", "Message", "msg", "response", "Response", "detail")
+            val successBool = root.bool("success", "ok")
+            val isFailure = successBool == false ||
+                statusText in setOf("error", "fail", "failed", "invalid", "false") ||
+                !errorText.isNullOrBlank()
+            if (isFailure) {
+                return MessageOutcome(
+                    isSuccess = false,
+                    message = msg ?: errorText ?: "Failed to send OTP via Renflair SMS."
+                )
+            }
+            return MessageOutcome(
+                isSuccess = true,
+                message = msg ?: "OTP sent successfully."
+            )
+        }
+
+        val lower = trimmed.lowercase()
+        val textFailure = lower.contains("invalid api") ||
+            lower.contains("unauthorized") ||
+            lower.contains("insufficient") ||
+            lower.contains("failed") ||
+            lower.startsWith("error")
+        return if (textFailure) {
+            MessageOutcome(isSuccess = false, message = trimmed.take(180))
+        } else {
+            MessageOutcome(isSuccess = true, message = "OTP sent successfully.")
+        }
+    }
+
     fun parseAuthSession(rawJson: String, fallbackLoginId: String = ""): AuthSession? {
         val root = parseObject(rawJson) ?: return null
         if (isExplicitFailure(rawJson)) return null

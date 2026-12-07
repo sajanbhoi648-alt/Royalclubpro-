@@ -56,7 +56,7 @@ import com.example.ui.components.RoyalTextField
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
@@ -170,7 +170,8 @@ fun PhoneLoginScreen(
                                     Text(
                                         text = selectedCode,
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily
+                                            fontFamily = InterFontFamily,
+                                            fontFeatureSettings = "tnum"
                                         ),
                                         color = PrimaryPurple
                                     )
@@ -234,8 +235,8 @@ fun PhoneLoginScreen(
                         onValueChange = { next ->
                             otpInput = next.filter(Char::isDigit).take(6)
                         },
-                        label = "OTP",
-                        placeholder = "Enter 6-digit OTP",
+                        label = "Verification Code",
+                        placeholder = "Enter Verification Code",
                         leadingIcon = Icons.Outlined.Password,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.testTag("phone_otp_input")
@@ -244,10 +245,10 @@ fun PhoneLoginScreen(
                     Spacer(Modifier.height(14.dp))
 
                     RoyalPrimaryButton(
-                        text = "Verify OTP",
+                        text = "Verify",
                         icon = Icons.Rounded.CheckCircle,
                         isLoading = isLoading,
-                        onClick = { onVerifyOtp("$selectedCode $phoneInput".trim(), otpInput) },
+                        onClick = { onVerifyOtp("$selectedCode$phoneInput".trim(), otpInput) },
                         modifier = Modifier.testTag("phone_verify_otp_button")
                     )
                 }

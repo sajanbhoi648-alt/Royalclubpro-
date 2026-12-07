@@ -40,12 +40,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Close
@@ -81,7 +81,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,22 +97,24 @@ import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BannerCream
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.CrownPink
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.DarkSlateCard
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldOutline
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.NavyGradientStart
+import com.example.ui.theme.PacificoFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalMarketTitleStyle
+import com.example.ui.theme.RoyalNumericStyle
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.TelegramBlue
 import com.example.ui.theme.TickerPeach
@@ -206,8 +207,10 @@ fun DashboardScreen(
                 Text(
                     text = tickerMessage,
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = Color.White,
                     maxLines = 1,
@@ -325,7 +328,7 @@ fun DashboardScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Chat,
+                                        imageVector = Icons.AutoMirrored.Outlined.Chat,
                                         contentDescription = "WhatsApp Support",
                                         tint = Color.White,
                                         modifier = Modifier.size(13.dp)
@@ -334,9 +337,10 @@ fun DashboardScreen(
                                 Text(
                                     text = "+91 9172264511",
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.5.sp,
+                                        fontFeatureSettings = "tnum"
                                     ),
                                     color = MainText,
                                     maxLines = 1
@@ -377,7 +381,8 @@ fun DashboardScreen(
                                 Text(
                                     text = "t.me/RoyalClubMatka",
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 11.5.sp
                                     ),
                                     color = TelegramBlue,
@@ -484,8 +489,8 @@ fun DashboardScreen(
                     Text("Referral Code", style = MaterialTheme.typography.bodySmall, color = SecondaryText)
                     Text(
                         text = member?.memberId?.ifBlank { "Unassigned" } ?: "Unassigned",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
+                        style = RoyalNumericStyle.copy(
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         color = DarkPurple
@@ -530,7 +535,7 @@ private fun RoyalBrandHeroBanner(
                         withStyle(
                             SpanStyle(
                                 color = DarkPurple,
-                                fontFamily = CinzelFontFamily,
+                                fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         ) {
@@ -539,22 +544,23 @@ private fun RoyalBrandHeroBanner(
                         withStyle(
                             SpanStyle(
                                 color = CrownPink,
-                                fontFamily = CinzelFontFamily,
+                                fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         ) {
                             append("Pro")
                         }
                     },
-                    fontSize = 16.sp,
-                    letterSpacing = 0.6.sp
+                    fontSize = 16.5.sp,
+                    letterSpacing = 0.5.sp
                 )
                 Text(
                     text = "Welcome to Success",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.5.sp
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = PacificoFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 14.5.sp,
+                        lineHeight = 19.sp
                     ),
                     color = VioletGradientStart
                 )
@@ -612,8 +618,10 @@ private fun HomeGradientQuickPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.5.sp
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.15.sp
                 ),
                 color = Color.White,
                 maxLines = 1,
@@ -702,10 +710,11 @@ private fun RoyalMarketCard(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = market.marketName,
+                    text = market.marketName.uppercase(),
                     style = RoyalMarketTitleStyle.copy(
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.35.sp
                     ),
                     color = MainText,
                     maxLines = 1,
@@ -714,12 +723,10 @@ private fun RoyalMarketCard(
 
                 Text(
                     text = formattedResult,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.5.sp,
-                        letterSpacing = 0.4.sp,
-                        fontFeatureSettings = "tnum"
+                    style = RoyalNumericStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        letterSpacing = 0.25.sp
                     ),
                     color = NavyGradientStart,
                     maxLines = 1,
@@ -738,8 +745,10 @@ private fun RoyalMarketCard(
                     Text(
                         text = "Open Bids: ${market.openTime}",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = SecondaryText,
                         maxLines = 1
@@ -752,8 +761,10 @@ private fun RoyalMarketCard(
                     Text(
                         text = "Close Bids: ${market.closeTime}",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = SecondaryText,
                         maxLines = 1,
@@ -786,8 +797,9 @@ private fun RoyalMarketCard(
                 Text(
                     text = statusText,
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
                         fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     ),
                     color = statusColor,
                     textAlign = TextAlign.Center,
@@ -834,8 +846,9 @@ private fun RoyalMarketCard(
                 Text(
                     text = "Play Game",
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.Medium
                     ),
                     color = if (market.isOpen) PrimaryPurple else SecondaryText,
                     maxLines = 1

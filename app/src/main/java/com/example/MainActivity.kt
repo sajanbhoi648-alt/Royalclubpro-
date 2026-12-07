@@ -90,6 +90,7 @@ import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalNavigationRail
 import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalSystemPopupDialog
 import com.example.ui.components.RoyalVipDrawerContent
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.admin.AdminLoginScreen
@@ -132,17 +133,18 @@ import com.example.ui.screens.profile.ProfileScreen
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.support.CustomerSupportScreen
 import com.example.ui.screens.support.FaqScreen
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalClubProTheme
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.TickerPeach
+import com.example.ui.viewmodel.ConfirmActionKind
 import com.example.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
@@ -263,8 +265,8 @@ fun RoyalClubStartupFallbackScreen(
                 Text(
                     text = "ROYAL CLUB PRO",
                     style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = CinzelFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = MontserratFontFamily,
+                        fontWeight = FontWeight.ExtraBold
                     ),
                     color = DarkPurple,
                     textAlign = TextAlign.Center
@@ -570,7 +572,10 @@ fun RoyalClubProApp(
                         coroutineScope.launch { drawerState.close() }
                         showInviteDrawerDialog = true
                     },
-                    onSignOut = ::handleSignOut
+                    onSignOut = {
+                        coroutineScope.launch { drawerState.close() }
+                        viewModel.requestLogoutConfirmation()
+                    }
                 )
             }
         ) {
@@ -768,7 +773,16 @@ fun RoyalClubProApp(
                                         navController.popBackStack()
                                     },
                                     onSendOtp = { code, phone ->
-                                        viewModel.requestPhoneOtp(code, phone) {}
+                                        viewModel.requestPhoneOtp(code, phone) { sentContact ->
+                                            navController.navigate(
+                                                AppRoute.OtpVerificationRoute(
+                                                    contact = sentContact,
+                                                    flowType = "PHONE_LOGIN"
+                                                )
+                                            ) {
+                                                launchSingleTop = true
+                                            }
+                                        }
                                     },
                                     onVerifyOtp = { contact, otp ->
                                         viewModel.verifyOtp(contact, otp, "PHONE_LOGIN") {
@@ -793,11 +807,19 @@ fun RoyalClubProApp(
                                     },
                                     onVerifyOtp = { otp ->
                                         viewModel.verifyOtp(args.contact, otp, args.flowType) {
-                                            navigateToDashboardClearingAuth()
+                                            if (args.flowType == "VERIFY_PHONE") {
+                                                navController.popBackStack()
+                                            } else {
+                                                navigateToDashboardClearingAuth()
+                                            }
                                         }
                                     },
                                     onResendOtp = {
-                                        viewModel.requestPhoneOtp("", args.contact) {}
+                                        if (args.flowType == "VERIFY_PHONE") {
+                                            viewModel.requestMemberPhoneVerificationOtp(args.contact) {}
+                                        } else {
+                                            viewModel.requestPhoneOtp("", args.contact) {}
+                                        }
                                     }
                                 )
                             }
@@ -876,7 +898,7 @@ fun RoyalClubProApp(
                                             launchSingleTop = true
                                         }
                                     },
-                                    onSignOutSession = ::handleSignOut
+                                    onSignOutSession = viewModel::requestLogoutConfirmation
                                 )
                             }
 
@@ -941,13 +963,17 @@ fun RoyalClubProApp(
                                         chartModalMarket = market
                                     },
                                     onOpenMarketPlay = { market ->
-                                        viewModel.openMarketPlayPage(market.id)
-                                        navController.navigate(
-                                            AppRoute.MarketPlayRoute(
-                                                marketId = market.id,
-                                                screenId = SCREEN_MARKET_PLAY
+                                        if (market.isOpen) {
+                                            viewModel.openMarketPlayPage(market.id)
+                                            navController.navigate(
+                                                AppRoute.MarketPlayRoute(
+                                                    marketId = market.id,
+                                                    screenId = SCREEN_MARKET_PLAY
+                                                )
                                             )
-                                        )
+                                        } else {
+                                            viewModel.showMarketClosedPopup(market)
+                                        }
                                     },
                                     onExternalLaunchFallback = { msg ->
                                         coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
@@ -974,13 +1000,17 @@ fun RoyalClubProApp(
                                         chartModalMarket = market
                                     },
                                     onOpenMarketPlay = { market ->
-                                        viewModel.openMarketPlayPage(market.id)
-                                        navController.navigate(
-                                            AppRoute.MarketPlayRoute(
-                                                marketId = market.id,
-                                                screenId = SCREEN_MARKET_PLAY
+                                        if (market.isOpen) {
+                                            viewModel.openMarketPlayPage(market.id)
+                                            navController.navigate(
+                                                AppRoute.MarketPlayRoute(
+                                                    marketId = market.id,
+                                                    screenId = SCREEN_MARKET_PLAY
+                                                )
                                             )
-                                        )
+                                        } else {
+                                            viewModel.showMarketClosedPopup(market)
+                                        }
                                     },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
@@ -992,13 +1022,17 @@ fun RoyalClubProApp(
                                 GameTimingScreen(
                                     uiState = uiState,
                                     onOpenMarketPlay = { market ->
-                                        viewModel.openMarketPlayPage(market.id)
-                                        navController.navigate(
-                                            AppRoute.MarketPlayRoute(
-                                                marketId = market.id,
-                                                screenId = SCREEN_MARKET_PLAY
+                                        if (market.isOpen) {
+                                            viewModel.openMarketPlayPage(market.id)
+                                            navController.navigate(
+                                                AppRoute.MarketPlayRoute(
+                                                    marketId = market.id,
+                                                    screenId = SCREEN_MARKET_PLAY
+                                                )
                                             )
-                                        )
+                                        } else {
+                                            viewModel.showMarketClosedPopup(market)
+                                        }
                                     },
                                     onOpenMarketCharts = { market ->
                                         chartModalMarket = market
@@ -1034,9 +1068,6 @@ fun RoyalClubProApp(
                                 buildMarketPlayPage(
                                     uiState = uiState,
                                     initialMarketId = args.marketId,
-                                    onSwitchMarket = { selectedId ->
-                                        viewModel.openMarketPlayPage(selectedId)
-                                    },
                                     onOpenModeDetail = { marketId, modeIndex ->
                                         val safeIdx = clampModeIndex(modeIndex)
                                         viewModel.openModeDetailScreen(marketId, safeIdx)
@@ -1048,7 +1079,7 @@ fun RoyalClubProApp(
                                             )
                                         )
                                     },
-                                    onOpenGameRates = { navController.navigate(AppRoute.GameRatesRoute) },
+                                    onMarketClosed = viewModel::showMarketClosedPopup,
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onBack = { navController.popBackStack() }
@@ -1064,8 +1095,11 @@ fun RoyalClubProApp(
                                     onModeChanged = { newIndex ->
                                         viewModel.openModeDetailScreen(args.marketId, newIndex)
                                     },
-                                    onPlaceBids = viewModel::placeBids,
-                                    onShowMessage = viewModel::showTransientMessage,
+                                    onPlaceBids = viewModel::requestBidConfirmation,
+                                    onMarketClosed = viewModel::showMarketClosedPopup,
+                                    onShowMessage = { msg ->
+                                        viewModel.showValidationPopup("Check Bid Input", msg)
+                                    },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onBack = { navController.popBackStack() }
@@ -1168,12 +1202,11 @@ fun RoyalClubProApp(
                                     onBack = { navController.popBackStack() },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onSaveBankDetails = { accountNo, holderName, bankName, ifscCode ->
-                                        viewModel.savePayoutDetails(
-                                            upiIdOrPhone = uiState.payoutDetails.upiIdOrPhone,
-                                            accountHolderName = holderName,
-                                            bankAccountNumber = accountNo,
-                                            ifscCode = ifscCode,
-                                            bankName = bankName
+                                        viewModel.saveBankDetails(
+                                            accountNumber = accountNo,
+                                            holderName = holderName,
+                                            bankName = bankName,
+                                            ifscCode = ifscCode
                                         )
                                     },
                                     onDismissError = viewModel::clearError
@@ -1186,12 +1219,9 @@ fun RoyalClubProApp(
                                     onBack = { navController.popBackStack() },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onSaveUpiDetails = { holderName, upiId ->
-                                        viewModel.savePayoutDetails(
-                                            upiIdOrPhone = upiId,
-                                            accountHolderName = holderName,
-                                            bankAccountNumber = uiState.payoutDetails.bankAccountNumber,
-                                            ifscCode = uiState.payoutDetails.ifscCode,
-                                            bankName = uiState.payoutDetails.bankName
+                                        viewModel.saveUpiDetails(
+                                            holderName = holderName,
+                                            upiId = upiId
                                         )
                                     },
                                     onDismissError = viewModel::clearError
@@ -1234,7 +1264,19 @@ fun RoyalClubProApp(
                                         navController.navigate(AppRoute.BiometricRoute)
                                     },
                                     onOpenSettings = { navController.navigate(AppRoute.SettingsRoute) },
-                                    onSignOut = ::handleSignOut
+                                    onVerifyPhone = { phoneNumber ->
+                                        viewModel.requestMemberPhoneVerificationOtp(phoneNumber) { sentContact ->
+                                            navController.navigate(
+                                                AppRoute.OtpVerificationRoute(
+                                                    contact = sentContact,
+                                                    flowType = "VERIFY_PHONE"
+                                                )
+                                            ) {
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    },
+                                    onSignOut = viewModel::requestLogoutConfirmation
                                 )
                             }
 
@@ -1258,7 +1300,7 @@ fun RoyalClubProApp(
                                     onOpenFaq = { navController.navigate(AppRoute.FaqRoute) },
                                     onOpenPrivacyPolicy = { navController.navigate(AppRoute.PrivacyPolicyRoute) },
                                     onOpenTerms = { navController.navigate(AppRoute.TermsRoute) },
-                                    onSignOut = ::handleSignOut
+                                    onSignOut = viewModel::requestLogoutConfirmation
                                 )
                             }
 
@@ -1421,8 +1463,9 @@ fun RoyalClubProApp(
                         Text(
                             text = uiState.memberProfile?.memberId?.ifBlank { "Unassigned" } ?: "Unassigned",
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = DarkPurple
                         )
@@ -1450,6 +1493,28 @@ fun RoyalClubProApp(
                         launchSingleTop = true
                     }
                 }
+            )
+        }
+        uiState.systemPopup?.let { popup ->
+            RoyalSystemPopupDialog(
+                popup = popup,
+                onDismiss = viewModel::dismissSystemPopup,
+                onConfirmAction = { kind ->
+                    when (kind) {
+                        ConfirmActionKind.PLACE_BID -> viewModel.confirmPendingBids()
+                        ConfirmActionKind.LOGOUT -> {
+                            viewModel.dismissSystemPopup()
+                            handleSignOut()
+                        }
+                    }
+                },
+                onAddFunds = {
+                    viewModel.dismissSystemPopup()
+                    navController.navigate(AppRoute.AddFundDetailRoute) {
+                        launchSingleTop = true
+                    }
+                },
+                onRetry = viewModel::retryFailedSystemPopup
             )
         }
     }

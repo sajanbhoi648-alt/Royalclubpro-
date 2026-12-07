@@ -73,7 +73,7 @@ import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
@@ -298,7 +298,10 @@ fun SettingsScreen(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = uiState.preferences.fcmTokenPreview,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 color = SecondaryText,
                                 maxLines = 2
                             )

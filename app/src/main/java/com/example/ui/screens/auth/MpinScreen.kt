@@ -74,12 +74,12 @@ import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
@@ -238,7 +238,7 @@ fun MpinScreen(
                             Text(
                                 text = if (isSetupMode) "Create New 4-Digit MPIN" else "Enter Your 4-Digit MPIN",
                                 style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = CinzelFontFamily,
+                                    fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = DarkPurple,
@@ -503,9 +503,10 @@ private fun KeypadDigitKey(
             Text(
                 text = digit,
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 21.sp
+                    fontSize = 21.sp,
+                    fontFeatureSettings = "tnum"
                 ),
                 color = if (enabled) DarkPurple else SecondaryText.copy(alpha = 0.45f)
             )

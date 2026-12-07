@@ -64,7 +64,7 @@ import com.example.ui.components.RoyalPaginationBar
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.NavyGradientStart
@@ -433,8 +433,10 @@ private fun BidMetricCell(
         Text(
             text = value,
             style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.5.sp
+                fontSize = 12.5.sp,
+                fontFeatureSettings = "tnum"
             ),
             color = MainText,
             maxLines = 1,
@@ -548,7 +550,7 @@ fun PassbookScreen(
                                     Text(
                                         text = signedAmount,
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontFamily = InterFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFeatureSettings = "tnum"
                                         ),
@@ -594,7 +596,10 @@ fun PassbookScreen(
                                         )
                                         Text(
                                             text = "Reference: ${entry.referenceCode}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = InterFontFamily,
+                                                fontFeatureSettings = "tnum"
+                                            ),
                                             color = SecondaryText
                                         )
                                     }
@@ -731,7 +736,7 @@ private fun PassbookStatCol(
         Text(
             text = value,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum"
             ),

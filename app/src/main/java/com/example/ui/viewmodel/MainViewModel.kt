@@ -18,6 +18,7 @@ import com.example.data.local.SessionVault
 import com.example.data.local.StoredSessionRecord
 import com.example.data.network.NetworkMonitor
 import com.example.data.remote.NetworkClientFactory
+import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.RoyalClubApiConfig
 import com.example.data.repository.BackendRoyalClubRepository
 import com.example.data.repository.RoyalClubPreviewCatalog
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -72,6 +74,56 @@ enum class NotificationFilter(val label: String) {
     UNREAD("Unread"),
     ANNOUNCEMENT("Announcements"),
     SECURITY("Security")
+}
+
+enum class ConfirmActionKind {
+    PLACE_BID,
+    LOGOUT
+}
+
+sealed interface SystemPopup {
+    data class ValidationError(
+        val title: String = "Check Input",
+        val message: String,
+        val badge: String = "VALIDATION"
+    ) : SystemPopup
+
+    data class InsufficientBalance(
+        val title: String = "Insufficient Balance",
+        val message: String,
+        val requiredAmount: Double = 0.0,
+        val currentBalance: Double = 0.0
+    ) : SystemPopup
+
+    data class MarketClosed(
+        val title: String = "Market Closed",
+        val message: String,
+        val badge: String = "TIMING RESTRICTION"
+    ) : SystemPopup
+
+    data class ConfirmAction(
+        val badge: String,
+        val title: String,
+        val message: String,
+        val confirmText: String = "Confirm",
+        val cancelText: String = "Cancel",
+        val summaryLines: List<Pair<String, String>> = emptyList(),
+        val kind: ConfirmActionKind
+    ) : SystemPopup
+
+    data class Success(
+        val badge: String = "SUCCESS",
+        val title: String,
+        val message: String,
+        val detailLines: List<Pair<String, String>> = emptyList()
+    ) : SystemPopup
+
+    data class NetworkError(
+        val badge: String = "SYSTEM ERROR",
+        val title: String = "Connection Error",
+        val message: String,
+        val canRetry: Boolean = true
+    ) : SystemPopup
 }
 
 data class RoyalClubUiState(
@@ -114,7 +166,8 @@ data class RoyalClubUiState(
     val resetOtpSentContact: String? = null,
     val mpinFailedAttempts: Int = 0,
     val mpinMaxAttempts: Int = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
-    val mpinLockedOut: Boolean = false
+    val mpinLockedOut: Boolean = false,
+    val systemPopup: SystemPopup? = null
 ) {
     val walletDisplay: String
         get() {
@@ -152,6 +205,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var firestoreSyncJob: Job? = null
     private var otpCooldownJob: Job? = null
     private var resetOtpCooldownJob: Job? = null
+
+    private data class PendingBidRequest(
+        val market: MarketScheduleItem,
+        val mode: GameModeInfo,
+        val session: String,
+        val bids: List<DraftBidItem>,
+        val onSuccess: () -> Unit
+    )
+
+    private var pendingBidRequest: PendingBidRequest? = null
+    private var pendingRetryAction: (() -> Unit)? = null
 
     private val _state = MutableStateFlow(
         RoyalClubUiState(
@@ -436,7 +500,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearError() {
-        _state.update { it.copy(activeError = null) }
+        _state.update { current ->
+            val clearPopup = when (current.systemPopup) {
+                is SystemPopup.ValidationError,
+                is SystemPopup.NetworkError -> null
+                else -> current.systemPopup
+            }
+            current.copy(activeError = null, systemPopup = clearPopup)
+        }
+    }
+
+    fun dismissSystemPopup() {
+        pendingBidRequest = null
+        pendingRetryAction = null
+        _state.update { it.copy(systemPopup = null) }
+    }
+
+    fun retryFailedSystemPopup() {
+        val action = pendingRetryAction
+        pendingRetryAction = null
+        _state.update { it.copy(systemPopup = null, activeError = null) }
+        action?.invoke()
+    }
+
+    fun showValidationPopup(title: String = "Check Input", message: String) {
+        _state.update {
+            it.copy(
+                systemPopup = SystemPopup.ValidationError(
+                    title = title,
+                    message = message
+                )
+            )
+        }
+    }
+
+    fun showMarketClosedPopup(market: MarketScheduleItem) {
+        _state.update {
+            it.copy(
+                systemPopup = SystemPopup.MarketClosed(
+                    title = "Market Closed",
+                    message = "${market.marketName} is closed for today.\nOpen: ${market.openTime} • Close: ${market.closeTime}",
+                    badge = "CLOSED FOR TODAY"
+                )
+            )
+        }
+    }
+
+    fun requestLogoutConfirmation() {
+        _state.update {
+            it.copy(
+                systemPopup = SystemPopup.ConfirmAction(
+                    badge = "LOGOUT",
+                    title = "Confirm Logout",
+                    message = "Are you sure you want to log out of your ROYAL CLUB PRO account?",
+                    confirmText = "Logout",
+                    cancelText = "Stay Logged In",
+                    kind = ConfirmActionKind.LOGOUT
+                )
+            )
+        }
     }
 
     fun clearTransientMessage() {
@@ -449,6 +571,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun consumeAuthActionSuccess() {
         _authActionSuccessEvent.value = null
+    }
+
+    private fun apiErrorToPopup(
+        error: ApiError,
+        titleOverride: String? = null,
+        retryAction: (() -> Unit)? = null
+    ): SystemPopup {
+        pendingRetryAction = retryAction
+        return when (error) {
+            is ApiError.NetworkOffline -> SystemPopup.NetworkError(
+                badge = "OFFLINE",
+                title = titleOverride ?: "No Internet Connection",
+                message = "You appear to be offline. Check your Wi-Fi or mobile data and try again.",
+                canRetry = retryAction != null
+            )
+            is ApiError.BackendNotConfigured -> SystemPopup.NetworkError(
+                badge = "SYSTEM NOTICE",
+                title = titleOverride ?: "Service Unavailable",
+                message = error.message,
+                canRetry = false
+            )
+            is ApiError.ServerError -> SystemPopup.NetworkError(
+                badge = "SERVER ERROR",
+                title = titleOverride ?: "Server Error",
+                message = error.message,
+                canRetry = retryAction != null
+            )
+            is ApiError.Unauthorized -> SystemPopup.ValidationError(
+                title = titleOverride ?: "Authentication Failed",
+                message = error.message,
+                badge = "AUTH ERROR"
+            )
+            is ApiError.Forbidden -> SystemPopup.ValidationError(
+                title = titleOverride ?: "Access Restricted",
+                message = error.message,
+                badge = "RESTRICTED"
+            )
+            is ApiError.ValidationError -> SystemPopup.ValidationError(
+                title = titleOverride ?: "Check Input",
+                message = error.message,
+                badge = "VALIDATION"
+            )
+        }
     }
 
     fun openMarketPlayPage(marketId: String) {
@@ -510,12 +675,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         firestoreSyncJob = viewModelScope.launch {
             val initResult = firestoreRepo.ensureUserAccountInitialized(user)
             initResult.onFailure { err ->
+                val apiErr = ApiError.ServerError(
+                    500,
+                    err.unwrapFirestoreMessage("Unable to initialize Cloud Firestore account.")
+                )
                 _state.update {
                     it.copy(
-                        activeError = ApiError.ServerError(
-                            500,
-                            err.unwrapFirestoreMessage("Unable to initialize Cloud Firestore account.")
-                        )
+                        activeError = apiErr,
+                        systemPopup = apiErrorToPopup(apiErr, "Account Sync Error") {
+                            safeFirebaseUser(getApplication())?.let { u ->
+                                onGoogleFirebaseAuthenticated(u, forceUnlock = true)
+                            } ?: refreshDashboardData()
+                        }
                     )
                 }
             }
@@ -615,14 +786,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (firestoreError == null && error is CancellationException) throw error
         if (safeFirebaseUser(getApplication()) == null) return
         val root = firestoreError ?: error
+        val apiErr = ApiError.ServerError(500, root.unwrapFirestoreMessage(fallback))
         _state.update {
-            it.copy(activeError = ApiError.ServerError(500, root.unwrapFirestoreMessage(fallback)))
+            it.copy(
+                activeError = apiErr,
+                systemPopup = apiErrorToPopup(apiErr, "Data Sync Error") {
+                    safeFirebaseUser(getApplication())?.let { u ->
+                        onGoogleFirebaseAuthenticated(u, forceUnlock = true)
+                    } ?: refreshDashboardData()
+                }
+            )
         }
     }
 
     fun reportGoogleAuthError(message: String) {
+        val err = ApiError.Unauthorized(message)
         _state.update {
-            it.copy(isLoading = false, activeError = ApiError.Unauthorized(message))
+            it.copy(
+                isLoading = false,
+                activeError = err,
+                systemPopup = apiErrorToPopup(err, "Google Sign-In Error")
+            )
         }
     }
 
@@ -634,12 +818,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun signInWithEmail(identifier: String, password: String, onAuthenticated: () -> Unit) {
         val validationError = AuthInputValidator.validateLogin(identifier, password)
         if (validationError != null) {
-            _state.update { it.copy(activeError = ApiError.ValidationError(validationError)) }
+            val err = ApiError.ValidationError(validationError)
+            _state.update {
+                it.copy(
+                    activeError = err,
+                    systemPopup = SystemPopup.ValidationError("Invalid Login Details", validationError)
+                )
+            }
             return
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.loginWithEmail(identifier.trim(), password)) {
                 is ApiResult.Success -> {
                     val session = res.data
@@ -668,7 +858,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     onAuthenticated()
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Login Failed") {
+                                signInWithEmail(identifier, password, onAuthenticated)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -761,7 +959,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             username = username
         )
         if (errorMsg != null) {
-            _state.update { it.copy(activeError = ApiError.ValidationError(errorMsg)) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(errorMsg),
+                    systemPopup = SystemPopup.ValidationError("Invalid Sign-Up Details", errorMsg)
+                )
+            }
             return
         }
 
@@ -771,7 +974,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cleanUsername = AuthInputValidator.normalizeOptionalUsername(username).orEmpty()
         val cleanReferral = AuthInputValidator.normalizeOptionalReferralCode(referralCode)
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (
                 val res = repository.signup(
                     fullName = cleanName,
@@ -784,7 +987,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ) {
                 is ApiResult.Success -> {
                     val session = res.data
-                    if (session.accessToken.isNotBlank() && !session.requiresOtp) {
+                    val shouldVerifyViaDirectRenflair = !session.requiresOtp &&
+                        !session.member.isPhoneVerified &&
+                        RenflairSmsConfig.isConfigured
+                    if (session.accessToken.isNotBlank() && !session.requiresOtp && !shouldVerifyViaDirectRenflair) {
                         sessionVault.saveMemberSession(
                             accessToken = session.accessToken,
                             refreshToken = session.refreshToken,
@@ -804,7 +1010,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 mpinFailedAttempts = 0,
                                 mpinLockedOut = false,
                                 lastSyncedLabel = "Live Synced",
-                                transientMessage = "Account created. Welcome to ROYAL CLUB PRO!"
+                                systemPopup = SystemPopup.Success(
+                                    badge = "WELCOME",
+                                    title = "Account Created",
+                                    message = "Welcome to ROYAL CLUB PRO, ${session.member.fullName}!"
+                                )
                             )
                         }
                         refreshDashboardData()
@@ -818,20 +1028,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 userId = session.member.memberId,
                                 member = session.member
                             )
+                            preferencesStore.updateLastMemberId(session.member.memberId)
                         }
-                        startOtpCooldown(cleanPhone)
-                        _state.update {
-                            it.copy(
-                                isLoading = false,
-                                memberProfile = session.member,
-                                transientMessage = "Account registered. Verify the OTP sent to $cleanPhone."
-                            )
+                        if (shouldVerifyViaDirectRenflair) {
+                            when (val otpRes = repository.requestDirectRenflairOtp(cleanPhone)) {
+                                is ApiResult.Success -> {
+                                    startOtpCooldown(cleanPhone)
+                                    _state.update {
+                                        it.copy(
+                                            isLoading = false,
+                                            memberProfile = session.member,
+                                            walletBalance = session.walletBalance ?: it.walletBalance,
+                                            systemPopup = SystemPopup.Success(
+                                                badge = "OTP SENT",
+                                                title = "Verify Mobile Number",
+                                                message = "OTP Sent to : $cleanPhone"
+                                            )
+                                        )
+                                    }
+                                    onOtpRequired(cleanPhone)
+                                }
+                                is ApiResult.Error -> {
+                                    _state.update {
+                                        it.copy(
+                                            isLoading = false,
+                                            memberProfile = session.member,
+                                            activeError = otpRes.error,
+                                            systemPopup = apiErrorToPopup(otpRes.error, "OTP Delivery Failed") {
+                                                requestMemberPhoneVerificationOtp(cleanPhone) { onOtpRequired(cleanPhone) }
+                                            }
+                                        )
+                                    }
+                                }
+                                is ApiResult.Loading -> Unit
+                            }
+                        } else {
+                            startOtpCooldown(cleanPhone)
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    memberProfile = session.member,
+                                    systemPopup = SystemPopup.Success(
+                                        badge = "OTP SENT",
+                                        title = "Verify Mobile Number",
+                                        message = "OTP Sent to : $cleanPhone"
+                                    )
+                                )
+                            }
+                            onOtpRequired(cleanPhone)
                         }
-                        onOtpRequired(cleanPhone)
                     }
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Sign-Up Failed") {
+                                signUp(
+                                    fullName, username, email, phone, password,
+                                    confirmPassword, referralCode, acceptedTerms,
+                                    onAuthenticated, onOtpRequired
+                                )
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -840,35 +1101,110 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun requestPhoneOtp(countryCode: String, phone: String, onOtpSent: (String) -> Unit) {
         if (_state.value.otpCooldownSeconds > 0) {
+            val msg = "Please wait ${_state.value.otpCooldownSeconds}s before requesting another OTP."
             _state.update {
                 it.copy(
-                    activeError = ApiError.ValidationError(
-                        "Please wait ${_state.value.otpCooldownSeconds}s before requesting another OTP."
-                    )
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("OTP Cooldown", msg)
                 )
             }
             return
         }
         val phoneErr = AuthInputValidator.validatePhone(phone)
         if (phoneErr != null) {
-            _state.update { it.copy(activeError = ApiError.ValidationError(phoneErr)) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(phoneErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid Mobile Number", phoneErr)
+                )
+            }
             return
         }
         val digits = phone.filter(Char::isDigit)
-        val fullContact = if (countryCode.isBlank()) phone.trim() else "$countryCode $digits"
+        val fullContact = if (countryCode.isBlank()) phone.trim() else "${countryCode.trim()}$digits"
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.requestPhoneOtp(countryCode, digits)) {
                 is ApiResult.Success -> {
                     startOtpCooldown(fullContact)
                     _state.update {
-                        it.copy(isLoading = false, transientMessage = res.data)
+                        it.copy(
+                            isLoading = false,
+                            systemPopup = SystemPopup.Success(
+                                badge = "OTP SENT",
+                                title = "OTP Sent",
+                                message = res.data
+                            )
+                        )
                     }
                     onOtpSent(fullContact)
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "OTP Request Failed") {
+                                requestPhoneOtp(countryCode, phone, onOtpSent)
+                            }
+                        )
+                    }
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun requestMemberPhoneVerificationOtp(phone: String, onOtpSent: (String) -> Unit) {
+        if (_state.value.otpCooldownSeconds > 0) {
+            val msg = "Please wait ${_state.value.otpCooldownSeconds}s before requesting another OTP."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("OTP Cooldown", msg)
+                )
+            }
+            return
+        }
+        val phoneErr = AuthInputValidator.validatePhone(phone)
+        if (phoneErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(phoneErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid Mobile Number", phoneErr)
+                )
+            }
+            return
+        }
+        val cleanContact = AuthInputValidator.normalizePhoneForApi(phone)
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+            when (val res = repository.requestDirectRenflairOtp(cleanContact)) {
+                is ApiResult.Success -> {
+                    startOtpCooldown(cleanContact)
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            systemPopup = SystemPopup.Success(
+                                badge = "OTP SENT",
+                                title = "OTP Sent",
+                                message = res.data
+                            )
+                        )
+                    }
+                    onOtpSent(cleanContact)
+                }
+                is ApiResult.Error -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "OTP Request Failed") {
+                                requestMemberPhoneVerificationOtp(phone, onOtpSent)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -878,43 +1214,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun verifyOtp(contact: String, otpCode: String, flowType: String, onVerified: () -> Unit) {
         val otpErr = AuthInputValidator.validateOtp(otpCode)
         if (otpErr != null) {
-            _state.update { it.copy(activeError = ApiError.ValidationError(otpErr)) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(otpErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid Verification Code", otpErr)
+                )
+            }
             return
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.verifyOtp(contact.trim(), otpCode.trim(), flowType)) {
                 is ApiResult.Success -> {
                     val session = res.data
+                    val stored = sessionVault.readSession()
+                    val currentProfile = _state.value.memberProfile
+                    val mergedProfile = if (session.accessToken.isBlank() && currentProfile != null) {
+                        currentProfile.copy(
+                            phone = currentProfile.phone.ifBlank { contact.trim() },
+                            isPhoneVerified = true
+                        )
+                    } else {
+                        session.member.copy(isPhoneVerified = true)
+                    }
+                    val resolvedAccessToken = session.accessToken.ifBlank { stored.accessToken.orEmpty() }
+                    val resolvedRefreshToken = session.refreshToken.ifBlank { stored.refreshToken.orEmpty() }
+
                     otpCooldownJob?.cancel()
                     sessionVault.saveMemberSession(
-                        accessToken = session.accessToken,
-                        refreshToken = session.refreshToken,
-                        authProvider = "BACKEND_OTP",
-                        userId = session.member.memberId,
-                        member = session.member
+                        accessToken = resolvedAccessToken,
+                        refreshToken = resolvedRefreshToken,
+                        authProvider = stored.authProvider ?: "BACKEND_OTP",
+                        userId = mergedProfile.memberId,
+                        member = mergedProfile
                     )
-                    preferencesStore.updateLastMemberId(session.member.memberId)
+                    preferencesStore.updateLastMemberId(mergedProfile.memberId)
+
+                    val isVerifyOnly = flowType == "VERIFY_PHONE" && _state.value.isAuthenticated
                     _state.update {
                         it.copy(
                             isAuthenticated = true,
                             hasPersistedUnlockSession = true,
                             pendingQuickUnlock = false,
                             isLoading = false,
-                            memberProfile = session.member,
+                            memberProfile = mergedProfile,
                             walletBalance = session.walletBalance ?: it.walletBalance,
                             otpCooldownSeconds = 0,
                             otpSentContact = null,
                             mpinFailedAttempts = 0,
-                            mpinLockedOut = false
+                            mpinLockedOut = false,
+                            systemPopup = SystemPopup.Success(
+                                badge = "VERIFIED",
+                                title = "Phone Verified",
+                                message = if (isVerifyOnly) {
+                                    "Your mobile number (${contact.trim()}) has been verified."
+                                } else {
+                                    "OTP verified for ${contact.trim()}. Welcome to ROYAL CLUB PRO!"
+                                }
+                            )
                         )
                     }
-                    refreshDashboardData()
+                    if (!isVerifyOnly) {
+                        refreshDashboardData()
+                    }
                     onVerified()
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "OTP Verification Failed") {
+                                verifyOtp(contact, otpCode, flowType, onVerified)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -923,25 +1298,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun requestPasswordResetOtp(contact: String) {
         if (_state.value.resetOtpCooldownSeconds > 0) {
+            val msg = "Wait ${_state.value.resetOtpCooldownSeconds}s before requesting another reset code."
             _state.update {
                 it.copy(
-                    activeError = ApiError.ValidationError(
-                        "Wait ${_state.value.resetOtpCooldownSeconds}s before requesting another reset code."
-                    )
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("OTP Cooldown", msg)
                 )
             }
             return
         }
         val clean = contact.trim()
         if (AuthInputValidator.validatePhone(clean) != null && !clean.contains("@")) {
+            val msg = "Enter a valid registered phone number or email address."
             _state.update {
-                it.copy(activeError = ApiError.ValidationError("Enter a valid registered phone number or email address."))
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Invalid Mobile", msg)
+                )
             }
             return
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.requestPasswordReset(clean)) {
                 is ApiResult.Success -> {
                     startResetOtpCooldown(clean)
@@ -949,13 +1328,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isLoading = false,
                             resetOtpSentContact = clean,
-                            transientMessage = res.data
+                            systemPopup = SystemPopup.Success(
+                                badge = "OTP SENT",
+                                title = "Reset Code Sent",
+                                message = res.data
+                            )
                         )
                     }
                     _authActionSuccessEvent.value = res.data
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Reset Request Failed") {
+                                requestPasswordResetOtp(contact)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -976,12 +1367,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             confirmPassword = confirmPassword
         )
         if (errorMsg != null) {
-            _state.update { it.copy(activeError = ApiError.ValidationError(errorMsg)) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(errorMsg),
+                    systemPopup = SystemPopup.ValidationError("Invalid Password Reset", errorMsg)
+                )
+            }
             return
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.resetPassword(phoneOrEmail.trim(), otp.trim(), newPassword)) {
                 is ApiResult.Success -> {
                     resetOtpCooldownJob?.cancel()
@@ -990,14 +1386,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             isLoading = false,
                             resetOtpCooldownSeconds = 0,
                             resetOtpSentContact = null,
-                            transientMessage = res.data
+                            systemPopup = SystemPopup.Success(
+                                badge = "PASSWORD CHANGED",
+                                title = "Password Changed",
+                                message = res.data
+                            )
                         )
                     }
                     _authActionSuccessEvent.value = res.data
                     onResetSuccess()
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Password Reset Failed") {
+                                resetPasswordWithOtp(phoneOrEmail, otp, newPassword, confirmPassword, onResetSuccess)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -1007,12 +1415,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun submitMpin(mpin: String, isSetupMode: Boolean, onSuccess: () -> Unit) {
         val mpinErr = AuthInputValidator.validateMpin(mpin)
         if (mpinErr != null) {
-            _state.update { it.copy(activeError = ApiError.ValidationError(mpinErr)) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(mpinErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid MPIN", mpinErr)
+                )
+            }
             return
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             val stored = sessionVault.readSession()
             val firebaseUser = safeFirebaseUser(getApplication())
             val resolvedUserId = firebaseUser?.uid
@@ -1021,10 +1434,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             if (isSetupMode) {
                 if (!_state.value.isAuthenticated || resolvedUserId.isNullOrBlank()) {
+                    val err = ApiError.Unauthorized("Sign in with an active account before configuring MPIN.")
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            activeError = ApiError.Unauthorized("Sign in with an active account before configuring MPIN.")
+                            activeError = err,
+                            systemPopup = apiErrorToPopup(err)
                         )
                     }
                     return@launch
@@ -1040,13 +1455,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     isLoading = false,
                                     mpinFailedAttempts = 0,
                                     mpinLockedOut = false,
-                                    transientMessage = res.data
+                                    systemPopup = SystemPopup.Success(
+                                        badge = "PASSWORD / PIN UPDATED",
+                                        title = "Security PIN Updated",
+                                        message = res.data
+                                    )
                                 )
                             }
                             onSuccess()
                         }
                         is ApiResult.Error -> {
-                            _state.update { it.copy(isLoading = false, activeError = res.error) }
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    activeError = res.error,
+                                    systemPopup = apiErrorToPopup(res.error, "MPIN Update Failed") {
+                                        submitMpin(mpin, isSetupMode, onSuccess)
+                                    }
+                                )
+                            }
                         }
                         is ApiResult.Loading -> Unit
                     }
@@ -1058,17 +1485,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             isLoading = false,
                             mpinFailedAttempts = 0,
                             mpinLockedOut = false,
-                            transientMessage = "4-digit MPIN encrypted & bound to your account."
+                            systemPopup = SystemPopup.Success(
+                                badge = "PASSWORD / PIN UPDATED",
+                                title = "Security PIN Updated",
+                                message = "4-digit MPIN encrypted & bound to your account."
+                            )
                         )
                     }
                     onSuccess()
                 } else {
+                    val err = ApiError.BackendNotConfigured(
+                        "Live backend URL is required to update MPIN for backend accounts."
+                    )
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            activeError = ApiError.BackendNotConfigured(
-                                "Live backend URL is required to update MPIN for backend accounts."
-                            )
+                            activeError = err,
+                            systemPopup = apiErrorToPopup(err)
                         )
                     }
                 }
@@ -1133,7 +1566,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             if (res.error is ApiError.Unauthorized || res.error is ApiError.ValidationError) {
                                 handleMpinVerificationFailure(res.error)
                             } else {
-                                _state.update { it.copy(isLoading = false, activeError = res.error) }
+                                _state.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        activeError = res.error,
+                                        systemPopup = apiErrorToPopup(res.error, "MPIN Verification Error") {
+                                            submitMpin(mpin, isSetupMode, onSuccess)
+                                        }
+                                    )
+                                }
                             }
                         }
                         is ApiResult.Loading -> Unit
@@ -1153,24 +1594,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             onSuccess()
                         }
                         MpinVerifyOutcome.NotConfigured -> {
+                            val msg = "MPIN is not set for this account yet. Sign in and configure MPIN in Settings."
                             _state.update {
                                 it.copy(
                                     isLoading = false,
-                                    activeError = ApiError.ValidationError(
-                                        "MPIN is not set for this account yet. Sign in and configure MPIN in Settings."
-                                    )
+                                    activeError = ApiError.ValidationError(msg),
+                                    systemPopup = SystemPopup.ValidationError("MPIN Not Configured", msg)
                                 )
                             }
                         }
                         is MpinVerifyOutcome.Invalid -> {
                             val used = MpinSecurityHasher.MAX_FAILED_ATTEMPTS - outcome.remainingAttempts
+                            val msg = "Incorrect MPIN. ${outcome.remainingAttempts} attempt(s) remaining before lock."
                             _state.update {
                                 it.copy(
                                     isLoading = false,
                                     mpinFailedAttempts = used,
-                                    activeError = ApiError.Unauthorized(
-                                        "Incorrect MPIN. ${outcome.remainingAttempts} attempt(s) remaining before lock."
-                                    )
+                                    activeError = ApiError.Unauthorized(msg),
+                                    systemPopup = SystemPopup.ValidationError("Incorrect MPIN", msg, badge = "AUTH ERROR")
                                 )
                             }
                         }
@@ -1192,13 +1633,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     is ApiError.ValidationError -> originalError.message
                     else -> "Invalid MPIN."
                 }
+                val fullMsg = "$baseMsg (${outcome.remainingAttempts} attempt(s) remaining)"
                 _state.update {
                     it.copy(
                         isLoading = false,
                         mpinFailedAttempts = used,
-                        activeError = ApiError.Unauthorized(
-                            "$baseMsg (${outcome.remainingAttempts} attempt(s) remaining)"
-                        )
+                        activeError = ApiError.Unauthorized(fullMsg),
+                        systemPopup = SystemPopup.ValidationError("Incorrect MPIN", fullMsg, badge = "AUTH ERROR")
                     )
                 }
             }
@@ -1214,6 +1655,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         NetworkClientFactory.clearAuthToken()
         sessionVault.clearMemberSessionOnly()
         preferencesStore.clearSession()
+        val msg = "MPIN locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Please sign in with Password or Phone OTP."
         _state.update {
             RoyalClubUiState(
                 isSessionChecking = false,
@@ -1221,9 +1663,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 backendConfigured = RoyalClubApiConfig.isConfigured,
                 mpinFailedAttempts = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
                 mpinLockedOut = true,
-                activeError = ApiError.Unauthorized(
-                    "MPIN locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Please sign in with Password or Phone OTP."
-                )
+                activeError = ApiError.Unauthorized(msg),
+                systemPopup = SystemPopup.ValidationError("MPIN Locked", msg, badge = "SECURITY LOCK")
             )
         }
     }
@@ -1234,10 +1675,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val stored = sessionVault.readSession()
             val firebaseUser = safeFirebaseUser(getApplication())
             if (stored.mpinLockedOut || _state.value.mpinLockedOut) {
+                val msg = "Quick unlock is locked. Please sign in with your primary credentials."
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        activeError = ApiError.Unauthorized("Quick unlock is locked. Please sign in with your primary credentials.")
+                        activeError = ApiError.Unauthorized(msg),
+                        systemPopup = SystemPopup.ValidationError("Quick Unlock Locked", msg, badge = "SECURITY LOCK")
                     )
                 }
                 return@launch
@@ -1261,7 +1704,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         onUnlocked()
                     }
                     is ApiResult.Error -> {
-                        _state.update { it.copy(isLoading = false, activeError = profileRes.error) }
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                activeError = profileRes.error,
+                                systemPopup = apiErrorToPopup(profileRes.error, "Biometric Unlock Failed") {
+                                    onBiometricHardwareSuccess(onUnlocked)
+                                }
+                            )
+                        }
                     }
                     is ApiResult.Loading -> Unit
                 }
@@ -1270,13 +1721,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 onGoogleFirebaseAuthenticated(firebaseUser, forceUnlock = true)
                 onUnlocked()
             } else {
+                val msg = "No active session is linked on this device. Sign in with Password or Phone OTP first."
                 _state.update {
                     it.copy(
                         isLoading = false,
                         hasPersistedUnlockSession = false,
-                        activeError = ApiError.Unauthorized(
-                            "No active session is linked on this device. Sign in with Password or Phone OTP first."
-                        )
+                        activeError = ApiError.Unauthorized(msg),
+                        systemPopup = SystemPopup.ValidationError("No Active Session", msg, badge = "AUTH ERROR")
                     )
                 }
             }
@@ -1367,6 +1818,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     notifications = nextNotifs,
                     markets = nextMarkets,
                     activeError = error,
+                    systemPopup = error?.let {
+                        apiErrorToPopup(it, "Sync Failed") { refreshDashboardData() }
+                    } ?: current.systemPopup,
                     lastSyncedLabel = if (error == null) "Live Synced" else current.lastSyncedLabel
                 )
             }
@@ -1375,8 +1829,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateProfileDetails(fullName: String, email: String, phone: String) {
         if (fullName.isBlank() || (email.isNotBlank() && !email.contains("@"))) {
+            val msg = "Enter a valid name and email address."
             _state.update {
-                it.copy(activeError = ApiError.ValidationError("Enter a valid name and email address."))
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Invalid Profile Details", msg)
+                )
             }
             return
         }
@@ -1390,14 +1848,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         email = email.trim(),
                         phone = phone.trim()
                     ),
-                    transientMessage = "Profile synced to Cloud Firestore."
+                    systemPopup = SystemPopup.Success(
+                        badge = "PROFILE SAVED",
+                        title = "Profile Updated",
+                        message = "Your personal profile details have been updated."
+                    )
                 )
             }
             viewModelScope.launch {
                 firestoreRepo.updateProfileDetails(activeFirebaseUid, fullName, email, phone)
                     .onFailure { err ->
+                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to update profile"))
                         _state.update {
-                            it.copy(activeError = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to update profile")))
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Profile Update Failed") {
+                                    updateProfileDetails(fullName, email, phone)
+                                }
+                            )
                         }
                     }
             }
@@ -1405,19 +1873,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.updateProfile(fullName.trim(), email.trim(), phone.trim())) {
                 is ApiResult.Success -> {
                     _state.update {
                         it.copy(
                             isLoading = false,
                             memberProfile = res.data,
-                            transientMessage = "Profile saved."
+                            systemPopup = SystemPopup.Success(
+                                badge = "PROFILE SAVED",
+                                title = "Profile Updated",
+                                message = "Your personal profile details have been saved."
+                            )
                         )
                     }
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Profile Update Failed") {
+                                updateProfileDetails(fullName, email, phone)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -1481,11 +1961,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onSubmitted: () -> Unit
     ) {
         if (subject.isBlank() || message.length < 10) {
+            val msg = "Please enter a subject and at least 10 characters describing your request."
             _state.update {
                 it.copy(
-                    activeError = ApiError.ValidationError(
-                        "Please enter a subject and at least 10 characters describing your request."
-                    )
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Incomplete Support Form", msg)
                 )
             }
             return
@@ -1505,14 +1985,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { current ->
                 current.copy(
                     supportTickets = listOf(ticket) + current.supportTickets,
-                    transientMessage = "Support ticket ${ticket.id} synced to Cloud Firestore."
+                    systemPopup = SystemPopup.Success(
+                        badge = "TICKET CREATED",
+                        title = "Support Request Submitted",
+                        message = "Ticket ${ticket.id} has been logged with our support desk."
+                    )
                 )
             }
             viewModelScope.launch {
                 firestoreRepo.createSupportTicket(activeFirebaseUid, ticket)
                     .onFailure { err ->
+                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to submit ticket"))
                         _state.update {
-                            it.copy(activeError = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to submit ticket")))
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Support Ticket Error") {
+                                    submitSupportTicket(subject, category, priority, message, onSubmitted)
+                                }
+                            )
                         }
                     }
             }
@@ -1521,7 +2011,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null) }
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (
                 val res = repository.submitSupportTicket(
                     subject.trim(),
@@ -1535,13 +2025,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         current.copy(
                             isLoading = false,
                             supportTickets = listOf(res.data) + current.supportTickets,
-                            transientMessage = "Support ticket ${res.data.id} submitted."
+                            systemPopup = SystemPopup.Success(
+                                badge = "TICKET CREATED",
+                                title = "Support Request Submitted",
+                                message = "Ticket ${res.data.id} submitted successfully."
+                            )
                         )
                     }
                     onSubmitted()
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Support Ticket Error") {
+                                submitSupportTicket(subject, category, priority, message, onSubmitted)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -1748,6 +2250,116 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun requestBidConfirmation(
+        market: MarketScheduleItem,
+        mode: GameModeInfo,
+        session: String,
+        bids: List<DraftBidItem>,
+        onSuccess: () -> Unit
+    ) {
+        if (!_state.value.isAuthenticated) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to place bids."),
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to place bids.", badge = "AUTH ERROR")
+                )
+            }
+            return
+        }
+        if (!market.isOpen) {
+            showMarketClosedPopup(market)
+            return
+        }
+        if (bids.isEmpty()) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "No Bids Added",
+                        message = "Add at least one number selection before placing a bid."
+                    )
+                )
+            }
+            return
+        }
+        val minBid = bids.minOf { it.amount }
+        val maxBid = bids.maxOf { it.amount }
+        val totalCost = bids.sumOf { it.amount }.toDouble()
+        if (minBid < 10) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "Minimum Bid ₹10",
+                        message = "Each bid amount must be at least ₹10."
+                    )
+                )
+            }
+            return
+        }
+        if (maxBid > 10_000 || totalCost > 100_000.0) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "Maximum Bid Limit",
+                        message = "Maximum allowed stake per bid is ₹10,000."
+                    )
+                )
+            }
+            return
+        }
+        val currentBalance = _state.value.walletBalance
+        if (totalCost > currentBalance) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.InsufficientBalance(
+                        title = "Insufficient Balance",
+                        message = "Your wallet balance (${it.walletDisplay}) is lower than total bid stake (₹${totalCost.toInt()}). Add funds to continue.",
+                        requiredAmount = totalCost,
+                        currentBalance = currentBalance
+                    )
+                )
+            }
+            return
+        }
+
+        pendingBidRequest = PendingBidRequest(
+            market = market,
+            mode = mode,
+            session = session,
+            bids = bids,
+            onSuccess = onSuccess
+        )
+        _state.update {
+            it.copy(
+                systemPopup = SystemPopup.ConfirmAction(
+                    badge = "CONFIRM BID",
+                    title = "Confirm Bid Placement",
+                    message = "Please review your bid details before submitting.",
+                    confirmText = "Place Bid",
+                    cancelText = "Cancel",
+                    summaryLines = listOf(
+                        "Market" to market.marketName,
+                        "Game Mode" to "${mode.name} ($session)",
+                        "Total Bids" to "${bids.size}",
+                        "Total Amount" to "₹${totalCost.toInt()}"
+                    ),
+                    kind = ConfirmActionKind.PLACE_BID
+                )
+            )
+        }
+    }
+
+    fun confirmPendingBids() {
+        val pending = pendingBidRequest ?: return
+        pendingBidRequest = null
+        placeBids(
+            market = pending.market,
+            mode = pending.mode,
+            session = pending.session,
+            bids = pending.bids,
+            onSuccess = pending.onSuccess
+        )
+    }
+
     fun placeBids(
         market: MarketScheduleItem,
         mode: GameModeInfo,
@@ -1756,21 +2368,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onSuccess: () -> Unit
     ) {
         if (!_state.value.isAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Unauthorized("Sign in to place bids.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to place bids."),
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to place bids.", badge = "AUTH ERROR")
+                )
+            }
             return
         }
         if (!market.isOpen) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("${market.marketName} is currently closed.")) }
+            showMarketClosedPopup(market)
             return
         }
         if (bids.isEmpty()) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Add at least one number selection before placing a bid.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError("Add at least one number selection before placing a bid."),
+                    systemPopup = SystemPopup.ValidationError("No Bids Added", "Add at least one number selection before placing a bid.")
+                )
+            }
+            return
+        }
+        val minBid = bids.minOf { it.amount }
+        val maxBid = bids.maxOf { it.amount }
+        if (minBid < 10 || maxBid > 10_000) {
+            val msg = if (minBid < 10) "Minimum bid amount is ₹10." else "Maximum bid amount per selection is ₹10,000."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Invalid Bid Amount", msg)
+                )
+            }
             return
         }
         val totalCost = bids.sumOf { it.amount }.toDouble()
         val currentBalance = _state.value.walletBalance
         if (totalCost > currentBalance) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Insufficient wallet balance for ₹${totalCost.toInt()} total stake.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError("Insufficient wallet balance for ₹${totalCost.toInt()} total stake."),
+                    systemPopup = SystemPopup.InsufficientBalance(
+                        title = "Insufficient Balance",
+                        message = "Your wallet balance (${it.walletDisplay}) is lower than total bid stake (₹${totalCost.toInt()}). Add funds to continue.",
+                        requiredAmount = totalCost,
+                        currentBalance = currentBalance
+                    )
+                )
+            }
             return
         }
         val stamp = currentTimestampLabel()
@@ -1812,6 +2456,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         _state.update { current ->
+            val nextBalanceDisplay = "₹${formatBalanceRaw(runningBalance)}"
             current.copy(
                 walletBalance = runningBalance,
                 memberProfile = current.memberProfile?.copy(
@@ -1819,7 +2464,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ),
                 bidsReference = newBids.reversed() + current.bidsReference,
                 passbookReference = newPassbook.reversed() + current.passbookReference,
-                transientMessage = "${bids.size} bid(s) placed on ${market.marketName} • ₹${totalCost.toInt()}"
+                systemPopup = SystemPopup.Success(
+                    badge = "BID PLACED",
+                    title = "Bid Placed Successfully",
+                    message = "${bids.size} bid(s) placed on ${market.marketName}.",
+                    detailLines = listOf(
+                        "Market" to market.marketName,
+                        "Mode / Session" to "${mode.name} ($session)",
+                        "Total Stake" to "₹${totalCost.toInt()}",
+                        "Remaining Balance" to nextBalanceDisplay
+                    )
+                )
             )
         }
         val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
@@ -1827,8 +2482,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch {
                 firestoreRepo.recordBidsAndPassbook(activeFirebaseUid, runningBalance, newBids, newPassbook)
                     .onFailure { err ->
+                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync bids"))
                         _state.update {
-                            it.copy(activeError = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync bids")))
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Bid Sync Failed") {
+                                    placeBids(market, mode, session, bids, onSuccess)
+                                }
+                            )
                         }
                     }
             }
@@ -1838,17 +2499,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun repeatLatestBid() {
         if (!_state.value.isAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Unauthorized("Sign in to repeat bids.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to repeat bids."),
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to repeat bids.", badge = "AUTH ERROR")
+                )
+            }
             return
         }
         val latest = _state.value.bidsReference.firstOrNull()
         if (latest == null) {
-            _state.update { it.copy(transientMessage = "No previous bid available to repeat.") }
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "No Previous Bid",
+                        message = "No previous bid is available to repeat."
+                    )
+                )
+            }
             return
         }
         val currentBalance = _state.value.walletBalance
         if (latest.amount > currentBalance) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Insufficient balance to repeat bid.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError("Insufficient balance to repeat bid."),
+                    systemPopup = SystemPopup.InsufficientBalance(
+                        title = "Insufficient Balance",
+                        message = "Your wallet balance (${it.walletDisplay}) is lower than ₹${latest.amount.toInt()} required to repeat this bid.",
+                        requiredAmount = latest.amount,
+                        currentBalance = currentBalance
+                    )
+                )
+            }
             return
         }
         val stamp = currentTimestampLabel()
@@ -1876,12 +2559,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceAfter = after
         )
         _state.update { current ->
+            val nextDisplay = "₹${formatBalanceRaw(after)}"
             current.copy(
                 walletBalance = after,
                 memberProfile = current.memberProfile?.copy(referenceBadgeValue = formatBalanceRaw(after)),
                 bidsReference = listOf(repeated) + current.bidsReference,
                 passbookReference = listOf(ledger) + current.passbookReference,
-                transientMessage = "Repeated ${latest.marketName} (${latest.numberValue}) • ₹${latest.amount.toInt()}"
+                systemPopup = SystemPopup.Success(
+                    badge = "BID PLACED",
+                    title = "Bid Repeated",
+                    message = "Repeated ${latest.marketName} (${latest.numberValue}) successfully.",
+                    detailLines = listOf(
+                        "Market" to latest.marketName,
+                        "Number" to latest.numberValue,
+                        "Stake" to "₹${latest.amount.toInt()}",
+                        "Remaining Balance" to nextDisplay
+                    )
+                )
             )
         }
         val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
@@ -1889,21 +2583,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch {
                 firestoreRepo.recordBidsAndPassbook(activeFirebaseUid, after, listOf(repeated), listOf(ledger))
                     .onFailure { err ->
+                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync repeated bid"))
                         _state.update {
-                            it.copy(activeError = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync repeated bid")))
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Bid Sync Failed") { repeatLatestBid() }
+                            )
                         }
                     }
             }
         }
     }
 
-    fun addFunds(amount: Double, method: String) {
+    fun addFunds(amount: Double, method: String, onSuccess: () -> Unit = {}) {
         if (!_state.value.isAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Unauthorized("Sign in to manage funds.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to manage funds."),
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to manage funds.", badge = "AUTH ERROR")
+                )
+            }
             return
         }
-        if (amount < 10.0) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Enter at least ₹10 top-up amount.")) }
+        val amountErr = AuthInputValidator.validateAddFundsAmount(amount)
+        if (amountErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(amountErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid Deposit Amount", amountErr)
+                )
+            }
             return
         }
         val stamp = currentTimestampLabel()
@@ -1934,12 +2643,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceAfter = after
         )
         _state.update { current ->
+            val nextDisplay = "₹${formatBalanceRaw(after)}"
             current.copy(
                 walletBalance = after,
                 memberProfile = current.memberProfile?.copy(referenceBadgeValue = formatBalanceRaw(after)),
                 deposits = listOf(dep) + current.deposits,
                 passbookReference = listOf(ledger) + current.passbookReference,
-                transientMessage = "₹${amount.toInt()} added via $method."
+                systemPopup = SystemPopup.Success(
+                    badge = "FUND ADDED",
+                    title = "Fund Added Successfully",
+                    message = "₹${amount.toInt()} has been credited to your wallet via $method.",
+                    detailLines = listOf(
+                        "Deposit ID" to depId,
+                        "Payment Mode" to method,
+                        "Credited Amount" to "₹${amount.toInt()}",
+                        "New Balance" to nextDisplay
+                    )
+                )
             )
         }
         val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
@@ -1947,12 +2667,156 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch {
                 firestoreRepo.recordDeposit(activeFirebaseUid, after, dep, ledger)
                     .onFailure { err ->
+                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync deposit"))
                         _state.update {
-                            it.copy(activeError = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync deposit")))
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Deposit Sync Failed")
+                            )
                         }
                     }
             }
         }
+        onSuccess()
+    }
+
+    fun saveBankDetails(
+        accountNumber: String,
+        holderName: String,
+        bankName: String,
+        ifscCode: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        if (!_state.value.isAuthenticated) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to update bank details."),
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to update bank details.", badge = "AUTH ERROR")
+                )
+            }
+            return
+        }
+        val err = AuthInputValidator.validateBankDetails(accountNumber, holderName, bankName, ifscCode)
+        if (err != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(err),
+                    systemPopup = SystemPopup.ValidationError("Invalid Bank Details", err)
+                )
+            }
+            return
+        }
+        val current = _state.value.payoutDetails
+        val cleanAcc = accountNumber.trim()
+        val cleanHolder = AuthInputValidator.normalizeFullName(holderName)
+        val cleanBank = AuthInputValidator.normalizeFullName(bankName)
+        val cleanIfsc = ifscCode.trim().uppercase(Locale.US)
+        val updated = current.copy(
+            accountHolderName = cleanHolder,
+            bankAccountNumber = cleanAcc,
+            bankName = cleanBank,
+            ifscCode = cleanIfsc
+        )
+        _state.update {
+            it.copy(
+                payoutDetails = updated,
+                activeError = null,
+                systemPopup = SystemPopup.Success(
+                    badge = "BANK UPDATED",
+                    title = "Bank Details Updated",
+                    message = "Your withdrawal bank account details have been saved securely.",
+                    detailLines = listOf(
+                        "Bank Name" to cleanBank,
+                        "Account" to "••••${cleanAcc.takeLast(4)}",
+                        "IFSC Code" to cleanIfsc
+                    )
+                )
+            )
+        }
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
+        if (activeFirebaseUid != null) {
+            viewModelScope.launch {
+                firestoreRepo.updatePayoutDetails(activeFirebaseUid, updated)
+                    .onFailure { throwable ->
+                        val apiErr = ApiError.ServerError(500, throwable.unwrapFirestoreMessage("Failed to save bank details"))
+                        _state.update {
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Bank Update Failed") {
+                                    saveBankDetails(accountNumber, holderName, bankName, ifscCode, onSuccess)
+                                }
+                            )
+                        }
+                    }
+            }
+        }
+        onSuccess()
+    }
+
+    fun saveUpiDetails(
+        holderName: String,
+        upiId: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        if (!_state.value.isAuthenticated) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to update UPI details."),
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to update UPI details.", badge = "AUTH ERROR")
+                )
+            }
+            return
+        }
+        val err = AuthInputValidator.validateUpiDetails(holderName, upiId)
+        if (err != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(err),
+                    systemPopup = SystemPopup.ValidationError("Invalid UPI Details", err)
+                )
+            }
+            return
+        }
+        val current = _state.value.payoutDetails
+        val cleanHolder = AuthInputValidator.normalizeFullName(holderName)
+        val cleanUpi = upiId.trim()
+        val updated = current.copy(
+            accountHolderName = cleanHolder,
+            upiIdOrPhone = cleanUpi
+        )
+        _state.update {
+            it.copy(
+                payoutDetails = updated,
+                activeError = null,
+                systemPopup = SystemPopup.Success(
+                    badge = "UPI UPDATED",
+                    title = "UPI Details Updated",
+                    message = "Your UPI ID has been saved for instant payouts.",
+                    detailLines = listOf(
+                        "Account Holder" to cleanHolder,
+                        "UPI ID" to cleanUpi
+                    )
+                )
+            )
+        }
+        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
+        if (activeFirebaseUid != null) {
+            viewModelScope.launch {
+                firestoreRepo.updatePayoutDetails(activeFirebaseUid, updated)
+                    .onFailure { throwable ->
+                        val apiErr = ApiError.ServerError(500, throwable.unwrapFirestoreMessage("Failed to save UPI details"))
+                        _state.update {
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "UPI Update Failed") {
+                                    saveUpiDetails(holderName, upiId, onSuccess)
+                                }
+                            )
+                        }
+                    }
+            }
+        }
+        onSuccess()
     }
 
     fun savePayoutDetails(
@@ -1967,7 +2831,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (upiIdOrPhone.isBlank() && bankAccountNumber.isBlank()) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Provide a UPI ID / mobile number or bank account.")) }
+            val msg = "Provide a UPI ID / mobile number or bank account."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Invalid Payout Details", msg)
+                )
+            }
             return
         }
         val details = PayoutDetails(
@@ -1980,7 +2850,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { current ->
             current.copy(
                 payoutDetails = details,
-                transientMessage = "Payout details saved securely."
+                systemPopup = SystemPopup.Success(
+                    badge = "PAYOUT SAVED",
+                    title = "Payout Details Updated",
+                    message = "Payout details saved securely."
+                )
             )
         }
         val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
@@ -1988,33 +2862,94 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch {
                 firestoreRepo.updatePayoutDetails(activeFirebaseUid, details)
                     .onFailure { err ->
+                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to save payout details"))
                         _state.update {
-                            it.copy(activeError = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to save payout details")))
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Payout Update Failed")
+                            )
                         }
                     }
             }
         }
     }
 
-    fun requestWithdrawal(amount: Double, destination: String) {
+    fun requestWithdrawal(
+        amount: Double,
+        destination: String,
+        method: String = "",
+        onSuccess: () -> Unit = {}
+    ) {
         if (!_state.value.isAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Unauthorized("Sign in to request withdrawals.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to request withdrawals."),
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to request withdrawals.", badge = "AUTH ERROR")
+                )
+            }
             return
         }
-        if (amount < 100.0) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Minimum withdrawal amount is ₹100.")) }
+        val hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        if (!AuthInputValidator.isWithinWithdrawalHours(hourOfDay)) {
+            val msg = "Withdrawal requests are accepted between 09:00 AM and 11:59 PM. Please try again during active hours."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.MarketClosed(
+                        title = "Outside Withdrawal Hours",
+                        message = msg,
+                        badge = "TIMING RESTRICTION"
+                    )
+                )
+            }
             return
         }
-        val dest = destination.trim().ifBlank { _state.value.payoutDetails.upiIdOrPhone }
-        if (dest.isBlank()) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Enter a valid UPI ID, mobile number, or bank account.")) }
+
+        val amountErr = AuthInputValidator.validateWithdrawalAmount(amount)
+        if (amountErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(amountErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid Withdrawal Amount", amountErr)
+                )
+            }
             return
         }
+
+        val saved = _state.value.payoutDetails
+        val dest = when {
+            method.equals("UPI", ignoreCase = true) -> saved.upiIdOrPhone.trim()
+            method.equals("Bank", ignoreCase = true) -> saved.bankAccountNumber.trim()
+            else -> destination.trim().ifBlank { saved.upiIdOrPhone.ifBlank { saved.bankAccountNumber } }
+        }
+        if (dest.isBlank() || dest.equals("UPI", ignoreCase = true) || dest.equals("Bank", ignoreCase = true)) {
+            val targetLabel = method.ifBlank { "Bank or UPI" }
+            val msg = "Please add your $targetLabel details in Funds before requesting a withdrawal."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Payout Details Required", msg)
+                )
+            }
+            return
+        }
+
         val before = _state.value.walletBalance
         if (amount > before) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Withdrawal amount exceeds current balance.")) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError("Withdrawal amount exceeds current balance."),
+                    systemPopup = SystemPopup.InsufficientBalance(
+                        title = "Insufficient Balance",
+                        message = "Your current wallet balance (${it.walletDisplay}) is lower than ₹${amount.toInt()}. Add funds or enter a smaller amount.",
+                        requiredAmount = amount,
+                        currentBalance = before
+                    )
+                )
+            }
             return
         }
+
         val after = before - amount
         val stamp = currentTimestampLabel()
         val wdrId = "WDR-${System.currentTimeMillis().toString().takeLast(5)}"
@@ -2033,7 +2968,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dateTimeLabel = stamp,
             categoryLabel = "DEBIT",
             transactionType = "WITHDRAWAL",
-            gameType = "Payout",
+            gameType = method.ifBlank { "Payout" },
             session = "WALLET",
             numberValue = wdrId,
             isDebit = true,
@@ -2042,12 +2977,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceAfter = after
         )
         _state.update { current ->
+            val nextDisplay = "₹${formatBalanceRaw(after)}"
             current.copy(
                 walletBalance = after,
                 memberProfile = current.memberProfile?.copy(referenceBadgeValue = formatBalanceRaw(after)),
                 withdrawals = listOf(record) + current.withdrawals,
                 passbookReference = listOf(ledger) + current.passbookReference,
-                transientMessage = "Withdrawal request $wdrId submitted for ₹${amount.toInt()}."
+                systemPopup = SystemPopup.Success(
+                    badge = "WITHDRAWAL SUBMITTED",
+                    title = "Withdrawal Request Submitted",
+                    message = "Your withdrawal request $wdrId for ₹${amount.toInt()} has been submitted.",
+                    detailLines = listOf(
+                        "Request ID" to wdrId,
+                        "Destination" to dest,
+                        "Amount" to "₹${amount.toInt()}",
+                        "Remaining Balance" to nextDisplay
+                    )
+                )
             )
         }
         val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
@@ -2055,12 +3001,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch {
                 firestoreRepo.recordWithdrawal(activeFirebaseUid, after, record, ledger)
                     .onFailure { err ->
+                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync withdrawal"))
                         _state.update {
-                            it.copy(activeError = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync withdrawal")))
+                            it.copy(
+                                activeError = apiErr,
+                                systemPopup = apiErrorToPopup(apiErr, "Withdrawal Sync Failed")
+                            )
                         }
                     }
             }
         }
+        onSuccess()
     }
 
     private fun startOtpCooldown(contact: String) {
@@ -2142,6 +3093,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val refreshToken = NetworkClientFactory.currentRefreshToken()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
+        pendingBidRequest = null
+        pendingRetryAction = null
         stopFirestoreListenersBeforeSignOut()
         NetworkClientFactory.clearAllTokens()
         viewModelScope.launch {
@@ -2159,7 +3112,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 pendingQuickUnlock = false,
                 isOnline = networkMonitor.isOnline.value,
                 backendConfigured = RoyalClubApiConfig.isConfigured,
-                transientMessage = "Signed out securely."
+                systemPopup = SystemPopup.Success(
+                    badge = "LOGGED OUT",
+                    title = "Logged Out",
+                    message = "You have been logged out securely."
+                )
             )
         }
     }

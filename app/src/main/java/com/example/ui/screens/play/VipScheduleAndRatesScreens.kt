@@ -48,14 +48,14 @@ import com.example.ui.components.LiveResultPillBox
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.OnGoldContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
@@ -134,7 +134,7 @@ fun GameTimingScreen(
                             Text(
                                 text = "DAILY MARKET TIMINGS",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = CinzelFontFamily,
+                                    fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = Color.White
@@ -204,10 +204,10 @@ fun GameTimingScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = market.marketName,
+                                    text = market.marketName.uppercase(),
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = CinzelFontFamily,
-                                        fontWeight = FontWeight.Bold
+                                        fontFamily = MontserratFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
                                     ),
                                     color = MainText
                                 )
@@ -351,7 +351,7 @@ fun GameRatesScreen(
                             Text(
                                 text = "OFFICIAL GAME RATES",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = CinzelFontFamily,
+                                    fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = Color.White
@@ -426,8 +426,9 @@ fun GameRatesScreen(
                             Text(
                                 text = mode.rateLabel,
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = OnGoldContainer,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)

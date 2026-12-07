@@ -24,13 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -73,7 +73,7 @@ import com.example.ui.screens.dashboard.launchExternalUrl
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkSlateCard
 import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.NavyGradientStart
@@ -162,7 +162,7 @@ fun FundsHubScreen(
                     testTag = "funds_deposit_history_card"
                 )
                 HubOptionCard(
-                    icon = Icons.Outlined.ReceiptLong,
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                     title = "Fund Withdraw History",
                     subtitle = "You can see history of your fund withdrawals",
                     onClick = onOpenWithdrawHistory,
@@ -179,7 +179,7 @@ fun WithdrawalScreen(
     onBack: () -> Unit,
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onRequestWithdrawal: (amount: Double, destination: String) -> Unit = { _, _ -> },
+    onRequestWithdrawal: (amount: Double, destination: String, method: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
     onDismissError: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -256,7 +256,7 @@ fun WithdrawalScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Chat,
+                                imageVector = Icons.AutoMirrored.Outlined.Chat,
                                 contentDescription = "WhatsApp Support",
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
@@ -271,8 +271,9 @@ fun WithdrawalScreen(
                             Text(
                                 text = "+91 9172264511",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = SecondaryText
                             )
@@ -372,12 +373,11 @@ fun WithdrawalScreen(
                     onClick = {
                         val parsed = amount.toDoubleOrNull() ?: 0.0
                         val destination = if (selectedMethod == "UPI") {
-                            saved.upiIdOrPhone.ifBlank { "UPI" }
+                            saved.upiIdOrPhone
                         } else {
-                            saved.bankAccountNumber.ifBlank { "Bank" }
+                            saved.bankAccountNumber
                         }
-                        onRequestWithdrawal(parsed, destination)
-                        if (parsed >= 100.0 && parsed <= uiState.walletBalance) {
+                        onRequestWithdrawal(parsed, destination, selectedMethod) {
                             amount = ""
                         }
                     },
@@ -870,7 +870,7 @@ private fun FundHistoryCard(
                 Text(
                     text = amountText,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontFeatureSettings = "tnum"
                     ),
@@ -899,8 +899,9 @@ private fun FundHistoryCard(
                     Text(
                         text = transactionId,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = MainText
                     )

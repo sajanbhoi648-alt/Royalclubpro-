@@ -55,9 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.BrightGold
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.MagentaAccent
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.RoyalGold
 import kotlinx.coroutines.delay
@@ -231,9 +231,9 @@ fun SplashScreen(
                     text = "ROYAL CLUB PRO",
                     color = Color.White,
                     style = MaterialTheme.typography.displaySmall.copy(
-                        fontFamily = CinzelFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.2.sp
+                        fontFamily = MontserratFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.4.sp
                     ),
                     textAlign = TextAlign.Center
                 )

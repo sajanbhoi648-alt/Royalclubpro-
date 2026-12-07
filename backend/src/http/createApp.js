@@ -487,7 +487,7 @@ export function createApp({ store, config, otpDispatcher }) {
           await store.incrementOtpAttempts(challenge.id);
           return res.status(401).json({
             success: false,
-            message: "Invalid or expired OTP code."
+            message: "Incorrect OTP Entered"
           });
         }
 

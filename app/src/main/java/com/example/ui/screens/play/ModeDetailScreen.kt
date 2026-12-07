@@ -72,15 +72,15 @@ import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.OnGoldContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
@@ -114,6 +114,7 @@ fun buildDedicatedModeDetailScreen(
         bids: List<DraftBidItem>,
         onSuccess: () -> Unit
     ) -> Unit = { _, _, _, _, _ -> },
+    onMarketClosed: (MarketScheduleItem) -> Unit = {},
     onShowMessage: (String) -> Unit = {},
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -214,10 +215,10 @@ fun buildDedicatedModeDetailScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = selectedMarket.marketName,
+                                    text = selectedMarket.marketName.uppercase(),
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = CinzelFontFamily,
-                                        fontWeight = FontWeight.Bold
+                                        fontFamily = MontserratFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
                                     ),
                                     color = Color.White,
                                     maxLines = 1,
@@ -263,8 +264,9 @@ fun buildDedicatedModeDetailScreen(
                                     Text(
                                         text = mode.rateLabel,
                                         style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFeatureSettings = "tnum"
                                         ),
                                         color = DarkPurple
                                     )
@@ -485,15 +487,20 @@ fun buildDedicatedModeDetailScreen(
                                 Text(
                                     text = bid.number,
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
                                     ),
                                     color = PrimaryPurple,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = "₹${bid.amount}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
                                     color = MainText,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f)
@@ -620,17 +627,18 @@ fun buildDedicatedModeDetailScreen(
                     }
                     Button(
                         onClick = {
-                            onPlaceBids(selectedMarket, mode, selectedSession, draftBids.toList()) {
-                                draftBids.clear()
+                            when {
+                                !selectedMarket.isOpen -> onMarketClosed(selectedMarket)
+                                draftBids.isEmpty() -> onShowMessage("Add at least one number selection before placing a bid.")
+                                else -> onPlaceBids(selectedMarket, mode, selectedSession, draftBids.toList()) {
+                                    draftBids.clear()
+                                }
                             }
                         },
-                        enabled = canSubmit,
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
-                            contentColor = if (selectedMarket.isOpen) Color.White else RoseError,
-                            disabledContainerColor = Color.Transparent,
-                            disabledContentColor = if (selectedMarket.isOpen) Color.White.copy(alpha = 0.8f) else RoseError
+                            contentColor = if (selectedMarket.isOpen) Color.White else RoseError
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                         modifier = Modifier
@@ -688,9 +696,10 @@ private fun SummaryStat(label: String, value: String, highlight: Boolean = false
         Text(
             text = value,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 12.5.sp
+                fontSize = 12.5.sp,
+                fontFeatureSettings = "tnum"
             ),
             color = if (highlight) PrimaryPurple else MainText,
             maxLines = 1

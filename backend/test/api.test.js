@@ -791,3 +791,23 @@ test("verifySecret safely rejects null, legacy, empty, or malformed stored hashe
   assert.equal(verifySecret("Secret123!", "scrypt$salt$abc"), false);
 });
 
+test("renflair OTP provider config & incorrect OTP returns Incorrect OTP Entered", async () => {
+  const renflairDispatcher = createOtpDispatcher(
+    loadConfig({ otpProvider: "renflair", renflairApiKey: "rf_test_key" })
+  );
+  assert.equal(renflairDispatcher.isConfigured(), true);
+
+  const reqLoginOtp = await api("/otp_auth.php", {
+    method: "POST",
+    body: { action: "request_otp", phone: "9876543210", flow_type: "PHONE_LOGIN" }
+  });
+  assert.equal(reqLoginOtp.status, 200);
+
+  const wrongVerify = await api("/otp_auth.php", {
+    method: "POST",
+    body: { action: "verify_otp", phone: "9876543210", otp: "000000", flow_type: "PHONE_LOGIN" }
+  });
+  assert.equal(wrongVerify.status, 401);
+  assert.equal(wrongVerify.json.message, "Incorrect OTP Entered");
+});
+

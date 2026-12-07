@@ -41,6 +41,8 @@ object FcmSyncBridge {
 
 class RoyalClubMessagingService : FirebaseMessagingService() {
 
+    @Deprecated("Deprecated in FirebaseMessagingService")
+    @Suppress("DEPRECATION")
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         FcmSyncBridge.emitToken(token)

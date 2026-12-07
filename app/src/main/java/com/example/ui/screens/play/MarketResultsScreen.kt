@@ -48,7 +48,7 @@ import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.NavyGradientStart
@@ -181,8 +181,9 @@ fun MarketResultsScreen(
                                 Text(
                                     text = selectedDate.isoDateLabel,
                                     style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
                                     ),
                                     color = MainText
                                 )
@@ -255,8 +256,8 @@ fun MarketResultsScreen(
                         Text(
                             text = resultText,
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 fontFeatureSettings = "tnum"
                             ),

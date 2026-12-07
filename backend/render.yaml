@@ -36,6 +36,8 @@ services:
         value: "false"
       - key: OTP_PROVIDER
         value: none
+      - key: RENFLAIR_API_KEY
+        sync: false
       - key: OTP_SMS_WEBHOOK_URL
         sync: false
       - key: OTP_SMS_WEBHOOK_SECRET

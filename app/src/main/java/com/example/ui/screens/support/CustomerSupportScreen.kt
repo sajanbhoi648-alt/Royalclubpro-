@@ -24,12 +24,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -69,15 +69,15 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.screens.dashboard.launchExternalUrl
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoyalButtonGradient
@@ -181,7 +181,7 @@ fun CustomerSupportScreen(
                                     text = "Royal Support Center",
                                     color = Color.White,
                                     style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = CinzelFontFamily,
+                                        fontFamily = MontserratFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
                                 )
@@ -367,7 +367,7 @@ fun CustomerSupportScreen(
                     Spacer(Modifier.height(14.dp))
                     RoyalPrimaryButton(
                         text = "Submit Request",
-                        icon = Icons.Rounded.Send,
+                        icon = Icons.AutoMirrored.Rounded.Send,
                         isLoading = uiState.isLoading,
                         onClick = {
                             onSubmitTicket(subject, selectedCategory, selectedPriority, message) {
@@ -403,8 +403,9 @@ fun CustomerSupportScreen(
                                             Text(
                                                 text = ticket.id,
                                                 style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontFamily = JetBrainsMonoFontFamily,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontFamily = InterFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum"
                                                 ),
                                                 color = PrimaryPurple
                                             )

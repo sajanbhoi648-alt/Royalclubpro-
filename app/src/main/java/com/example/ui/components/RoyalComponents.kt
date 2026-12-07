@@ -61,9 +61,11 @@ import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -124,7 +126,6 @@ import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.AuthInputFill
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.CrownPink
 import com.example.ui.theme.CrownRed
 import com.example.ui.theme.DarkPurple
@@ -133,11 +134,12 @@ import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.HeaderPeach
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaAccent
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MagentaGradientEnd
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.NavyGradientStart
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
@@ -146,6 +148,7 @@ import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalBadgeBorderGradient
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalButtonTextStyle
+import com.example.ui.theme.RoyalCrestFontFamily
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalMutedButtonGradient
 import com.example.ui.theme.RoyalNumericStyle
@@ -153,7 +156,10 @@ import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.TickerPeach
 import com.example.ui.theme.VioletGradientStart
+import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
+import com.example.ui.viewmodel.ConfirmActionKind
+import com.example.ui.viewmodel.SystemPopup
 
 /**
  * Draws a crisp golden crown icon via Compose Canvas.
@@ -229,7 +235,7 @@ fun RcpLogoBadge(
             Text(
                 text = "R",
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = CinzelFontFamily,
+                    fontFamily = RoyalCrestFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = letterSize,
                     lineHeight = letterSize
@@ -333,11 +339,11 @@ fun RoyalVipStickyBar(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = title,
+                        text = title.uppercase(),
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = CinzelFontFamily,
+                            fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.sp,
+                            fontSize = 14.5.sp,
                             letterSpacing = 0.4.sp
                         ),
                         color = MainText,
@@ -348,9 +354,10 @@ fun RoyalVipStickyBar(
                         Text(
                             text = subtitle.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
                                 fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp
                             ),
                             color = DarkPurple,
                             maxLines = 1,
@@ -763,9 +770,10 @@ fun RoyalGradientPillButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 11.5.sp,
-                    letterSpacing = 0.6.sp
+                    letterSpacing = 0.4.sp
                 ),
                 color = Color.White.copy(alpha = if (enabled) 1f else 0.75f),
                 maxLines = 1
@@ -818,10 +826,9 @@ fun RoyalPaginationBar(
         ) {
             Text(
                 text = "($safeCurrent/$safeTotal)",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
+                style = RoyalNumericStyle.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
                 ),
                 color = MainText,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
@@ -1093,8 +1100,8 @@ fun RoyalWalletSummaryCard(
                 )
                 Text(
                     text = userPhone.ifBlank { "Verified Member" },
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
+                    style = RoyalNumericStyle.copy(
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = Color.White.copy(alpha = 0.85f)
@@ -1131,11 +1138,10 @@ fun RoyalWalletSummaryCard(
                     Column {
                         Text(
                             text = walletDisplay,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
+                            style = RoyalNumericStyle.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 20.sp,
-                                fontFeatureSettings = "tnum"
+                                lineHeight = 24.sp
                             ),
                             color = RoyalGold
                         )
@@ -1269,8 +1275,8 @@ fun ProModalDialog(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = CinzelFontFamily,
-                            fontWeight = FontWeight.ExtraBold
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Bold
                         ),
                         color = MainText
                     )
@@ -1597,8 +1603,9 @@ fun SectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = CinzelFontFamily,
-                fontWeight = FontWeight.Bold
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.25.sp
             ),
             color = MainText
         )
@@ -1734,8 +1741,10 @@ fun RoyalBottomNavBar(
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
                                     fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    letterSpacing = 0.1.sp
                                 ),
                                 color = tint,
                                 maxLines = 1,
@@ -1927,11 +1936,9 @@ fun LiveResultPillBox(
             ) {
                 Text(
                     text = summary.openPanna,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = if (compact) 12.sp else 13.5.sp,
-                        fontFeatureSettings = "tnum"
+                    style = RoyalNumericStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 12.sp else 13.5.sp
                     ),
                     color = if (isPending) SecondaryText else PrimaryPurple
                 )
@@ -1946,11 +1953,9 @@ fun LiveResultPillBox(
                 ) {
                     Text(
                         text = summary.jodi,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = if (compact) 11.5.sp else 12.5.sp,
-                            fontFeatureSettings = "tnum"
+                        style = RoyalNumericStyle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 11.5.sp else 12.5.sp
                         ),
                         color = if (isPending) SecondaryText else BrightGold,
                         modifier = Modifier.padding(
@@ -1966,11 +1971,9 @@ fun LiveResultPillBox(
                 )
                 Text(
                     text = summary.closePanna,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = if (compact) 12.sp else 13.5.sp,
-                        fontFeatureSettings = "tnum"
+                    style = RoyalNumericStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 12.sp else 13.5.sp
                     ),
                     color = if (summary.status == ResultDeclarationStatus.DECLARED) PrimaryPurple else SecondaryText
                 )
@@ -2013,9 +2016,8 @@ fun BannerLiveResultBox(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = summary.formattedDisplay,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
+                    style = RoyalNumericStyle.copy(
+                        fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     ),
                     color = BrightGold
@@ -2035,3 +2037,342 @@ fun BannerLiveResultBox(
     }
 }
 
+private data class PopupVisualStyle(
+    val badge: String,
+    val title: String,
+    val message: String,
+    val icon: ImageVector,
+    val badgeBg: Color,
+    val badgeFg: Color,
+    val badgeBorder: Color,
+    val iconContainerBg: Color,
+    val iconTint: Color,
+    val details: List<Pair<String, String>>,
+    val primaryText: String,
+    val secondaryText: String?
+)
+
+@Composable
+fun RoyalSystemPopupDialog(
+    popup: SystemPopup,
+    onDismiss: () -> Unit,
+    onConfirmAction: (ConfirmActionKind) -> Unit,
+    onAddFunds: () -> Unit,
+    onRetry: () -> Unit
+) {
+    var visible by remember(popup) { mutableStateOf(false) }
+    LaunchedEffect(popup) { visible = true }
+
+    val style = when (popup) {
+        is SystemPopup.ValidationError -> PopupVisualStyle(
+            badge = popup.badge,
+            title = popup.title,
+            message = popup.message,
+            icon = Icons.Rounded.WarningAmber,
+            badgeBg = RoseContainer,
+            badgeFg = RoseError,
+            badgeBorder = RoseError.copy(alpha = 0.35f),
+            iconContainerBg = RoseContainer,
+            iconTint = RoseError,
+            details = emptyList(),
+            primaryText = "OK",
+            secondaryText = null
+        )
+        is SystemPopup.InsufficientBalance -> PopupVisualStyle(
+            badge = "INSUFFICIENT BALANCE",
+            title = popup.title,
+            message = popup.message,
+            icon = Icons.Outlined.AccountBalanceWallet,
+            badgeBg = AmberContainer,
+            badgeFg = AmberWarning,
+            badgeBorder = RoyalGold.copy(alpha = 0.55f),
+            iconContainerBg = AmberContainer,
+            iconTint = AmberWarning,
+            details = buildList {
+                if (popup.requiredAmount > 0.0) {
+                    add("Required Amount" to "₹${popup.requiredAmount.toInt()}")
+                }
+                add("Wallet Balance" to "₹${popup.currentBalance.toInt()}")
+            },
+            primaryText = "Add Funds",
+            secondaryText = "Close"
+        )
+        is SystemPopup.MarketClosed -> PopupVisualStyle(
+            badge = popup.badge,
+            title = popup.title,
+            message = popup.message,
+            icon = Icons.Rounded.Lock,
+            badgeBg = PurpleContainer,
+            badgeFg = PrimaryPurple,
+            badgeBorder = PrimaryPurple.copy(alpha = 0.35f),
+            iconContainerBg = PurpleContainer,
+            iconTint = PrimaryPurple,
+            details = emptyList(),
+            primaryText = "OK",
+            secondaryText = null
+        )
+        is SystemPopup.ConfirmAction -> PopupVisualStyle(
+            badge = popup.badge,
+            title = popup.title,
+            message = popup.message,
+            icon = Icons.Rounded.Verified,
+            badgeBg = GoldContainer,
+            badgeFg = DarkPurple,
+            badgeBorder = RoyalGold.copy(alpha = 0.6f),
+            iconContainerBg = GoldContainer,
+            iconTint = RoyalGold,
+            details = popup.summaryLines,
+            primaryText = popup.confirmText,
+            secondaryText = popup.cancelText
+        )
+        is SystemPopup.Success -> PopupVisualStyle(
+            badge = popup.badge,
+            title = popup.title,
+            message = popup.message,
+            icon = Icons.Rounded.CheckCircle,
+            badgeBg = EmeraldContainer,
+            badgeFg = EmeraldSuccess,
+            badgeBorder = EmeraldSuccess.copy(alpha = 0.35f),
+            iconContainerBg = EmeraldContainer,
+            iconTint = EmeraldSuccess,
+            details = popup.detailLines,
+            primaryText = "OK",
+            secondaryText = null
+        )
+        is SystemPopup.NetworkError -> PopupVisualStyle(
+            badge = popup.badge,
+            title = popup.title,
+            message = popup.message,
+            icon = if (popup.badge == "OFFLINE") Icons.Outlined.WifiOff else Icons.Outlined.ErrorOutline,
+            badgeBg = RoseContainer,
+            badgeFg = RoseError,
+            badgeBorder = RoseError.copy(alpha = 0.35f),
+            iconContainerBg = RoseContainer,
+            iconTint = RoseError,
+            details = emptyList(),
+            primaryText = if (popup.canRetry) "Retry" else "OK",
+            secondaryText = if (popup.canRetry) "Close" else null
+        )
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(180)) + scaleIn(
+                initialScale = 0.90f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ),
+            exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.92f)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp)
+                    .testTag("royal_system_popup_dialog"),
+                shape = RoundedCornerShape(24.dp),
+                color = CardBackground,
+                shadowElevation = 18.dp,
+                border = BorderStroke(1.dp, WarmOutline)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = style.badgeBg,
+                            border = BorderStroke(1.dp, style.badgeBorder)
+                        ) {
+                            Text(
+                                text = style.badge.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.7.sp
+                                ),
+                                color = style.badgeFg,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = SoftBackground,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onDismiss)
+                                .testTag("system_popup_close_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close Popup",
+                                    tint = MainText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(style.iconContainerBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = style.icon,
+                                contentDescription = style.title,
+                                tint = style.iconTint,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        Text(
+                            text = style.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = MontserratFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            ),
+                            color = MainText,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        text = style.message,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 19.sp
+                        ),
+                        color = SecondaryText
+                    )
+
+                    if (style.details.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = TickerPeach.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, WarmOutline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                style.details.forEachIndexed { idx, (label, value) ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = SecondaryText
+                                        )
+                                        Text(
+                                            text = value,
+                                            style = RoyalNumericStyle.copy(
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MainText
+                                        )
+                                    }
+                                    if (idx != style.details.lastIndex) {
+                                        HorizontalDivider(color = WarmDivider)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (style.secondaryText != null) {
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                                    .testTag("system_popup_secondary_button"),
+                                shape = RoundedCornerShape(24.dp),
+                                border = BorderStroke(1.dp, WarmOutline),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = CardBackground,
+                                    contentColor = SecondaryText
+                                )
+                            ) {
+                                Text(
+                                    text = style.secondaryText,
+                                    color = SecondaryText,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                when (popup) {
+                                    is SystemPopup.InsufficientBalance -> onAddFunds()
+                                    is SystemPopup.ConfirmAction -> onConfirmAction(popup.kind)
+                                    is SystemPopup.NetworkError -> if (popup.canRetry) onRetry() else onDismiss()
+                                    is SystemPopup.ValidationError,
+                                    is SystemPopup.MarketClosed,
+                                    is SystemPopup.Success -> onDismiss()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(RoyalButtonGradient)
+                                .testTag("system_popup_primary_button"),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = Color.White
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                        ) {
+                            Text(
+                                text = style.primaryText.uppercase(),
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.6.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

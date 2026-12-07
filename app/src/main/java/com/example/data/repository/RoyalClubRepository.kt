@@ -11,7 +11,11 @@ import com.example.data.remote.EmailLoginRequestDto
 import com.example.data.remote.FcmTokenSyncDto
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.remote.OtpAuthRequestDto
+import com.example.data.remote.OtpSessionManager
+import com.example.data.remote.OtpSessionVerifyResult
 import com.example.data.remote.RenflairResponseParser
+import com.example.data.remote.RenflairSmsClient
+import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.RoyalClubApiService
 import com.example.data.remote.SessionActionRequestDto
 import com.example.data.remote.SignupRequestDto
@@ -56,6 +60,7 @@ interface RoyalClubRepository {
     ): ApiResult<AuthSession>
 
     suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String>
+    suspend fun requestDirectRenflairOtp(phoneNumber: String): ApiResult<String>
     suspend fun verifyOtp(contact: String, otpCode: String, flowType: String): ApiResult<AuthSession>
     suspend fun requestPasswordReset(contact: String): ApiResult<String>
     suspend fun resetPassword(contact: String, otpCode: String, newPassword: String): ApiResult<String>
@@ -181,7 +186,9 @@ object HttpErrorMapper {
 
 class BackendRoyalClubRepository(
     private val networkMonitor: NetworkMonitor,
-    private val apiProvider: () -> RoyalClubApiService? = { NetworkClientFactory.createApiService() }
+    private val apiProvider: () -> RoyalClubApiService? = { NetworkClientFactory.createApiService() },
+    private val renflairSmsClient: RenflairSmsClient = RenflairSmsClient(),
+    private val otpSessionManager: OtpSessionManager = OtpSessionManager()
 ) : RoyalClubRepository {
 
     companion object {
@@ -381,9 +388,33 @@ class BackendRoyalClubRepository(
         }
     }
 
+    private suspend fun sendViaRenflairDirect(phoneNumber: String): ApiResult<String> {
+        if (simulateOffline || !networkMonitor.refreshConnectivity()) {
+            return ApiResult.Error(ApiError.NetworkOffline)
+        }
+        val cleanPhone = phoneNumber.trim()
+        val (otp, targetPhone) = otpSessionManager.issueOtpForPhone(cleanPhone)
+        return when (val sendRes = renflairSmsClient.sendOtpSms(phone = targetPhone, otp = otp)) {
+            is ApiResult.Success -> ApiResult.Success("OTP Sent to : $targetPhone")
+            is ApiResult.Error -> {
+                otpSessionManager.clearChallenge(targetPhone)
+                sendRes
+            }
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun requestDirectRenflairOtp(phoneNumber: String): ApiResult<String> {
+        return if (RenflairSmsConfig.isConfigured) {
+            sendViaRenflairDirect(phoneNumber)
+        } else {
+            requestPhoneOtp("", phoneNumber)
+        }
+    }
+
     override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String> {
         val cleanPhone = phoneNumber.trim()
-        val fullContact = if (countryCode.isBlank()) cleanPhone else "$countryCode$cleanPhone"
+        val fullContact = if (countryCode.isBlank()) cleanPhone else "${countryCode.trim()}$cleanPhone"
         val request = OtpAuthRequestDto(
             action = "request_otp",
             countryCode = countryCode.ifBlank { null },
@@ -399,26 +430,89 @@ class BackendRoyalClubRepository(
             is ApiResult.Success -> {
                 val outcome = RenflairResponseParser.parseMessageOutcome(
                     res.data,
-                    "Verification OTP sent to $fullContact."
+                    "OTP Sent to : $fullContact"
                 )
                 if (outcome.isSuccess) {
-                    ApiResult.Success(outcome.message ?: "Verification OTP sent.")
+                    ApiResult.Success(outcome.message ?: "OTP Sent to : $fullContact")
                 } else {
                     ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Failed to request OTP."))
                 }
             }
-            is ApiResult.Error -> res
+            is ApiResult.Error -> {
+                val err = res.error
+                val shouldTryDirectRenflair = err is ApiError.BackendNotConfigured ||
+                    (err is ApiError.ServerError && (err.code == 503 || err.code == 404))
+                if (shouldTryDirectRenflair && RenflairSmsConfig.isConfigured) {
+                    sendViaRenflairDirect(fullContact)
+                } else if (err is ApiError.ServerError && err.code == 503 && !RenflairSmsConfig.isConfigured) {
+                    ApiResult.Error(
+                        ApiError.BackendNotConfigured(
+                            "SMS OTP delivery is not configured. Add RENFLAIR_API_KEY in AI Studio Secrets or enable OTP_PROVIDER=renflair on the backend."
+                        )
+                    )
+                } else {
+                    res
+                }
+            }
             is ApiResult.Loading -> ApiResult.Loading
         }
     }
 
     override suspend fun verifyOtp(contact: String, otpCode: String, flowType: String): ApiResult<AuthSession> {
         val cleanContact = contact.trim()
+        val cleanOtp = otpCode.trim()
+
+        if (otpSessionManager.hasActiveChallenge(cleanContact)) {
+            return when (val outcome = otpSessionManager.verifyOtp(cleanContact, cleanOtp)) {
+                is OtpSessionVerifyResult.Matched -> {
+                    val existingMember = if (NetworkClientFactory.hasActiveToken()) {
+                        (fetchProfile() as? ApiResult.Success)?.data
+                    } else {
+                        null
+                    }
+                    val verifiedMember = (existingMember ?: MemberProfile(
+                        memberId = "RCP-${outcome.phone.filter(Char::isDigit).takeLast(4).ifBlank { "OTP" }}",
+                        fullName = "Verified Member",
+                        email = "",
+                        phone = outcome.phone,
+                        tier = com.example.domain.model.MembershipTier.ROYAL_GOLD,
+                        memberSince = "2026",
+                        statusLabel = "Active Membership",
+                        securityScore = 90,
+                        isEmailVerified = false,
+                        isPhoneVerified = true
+                    )).copy(
+                        phone = existingMember?.phone?.ifBlank { outcome.phone } ?: outcome.phone,
+                        isPhoneVerified = true
+                    )
+                    ApiResult.Success(
+                        AuthSession(
+                            accessToken = "",
+                            refreshToken = NetworkClientFactory.currentRefreshToken().orEmpty(),
+                            member = verifiedMember,
+                            requiresOtp = false
+                        )
+                    )
+                }
+                OtpSessionVerifyResult.IncorrectOtp ->
+                    ApiResult.Error(ApiError.Unauthorized("Incorrect OTP Entered"))
+                OtpSessionVerifyResult.ExpiredOrMissing ->
+                    ApiResult.Error(ApiError.Unauthorized("OTP session expired. Please request a new OTP."))
+                OtpSessionVerifyResult.TooManyAttempts ->
+                    ApiResult.Error(
+                        ApiError.ServerError(
+                            429,
+                            "Too many incorrect OTP attempts. Please request a new OTP."
+                        )
+                    )
+            }
+        }
+
         val request = OtpAuthRequestDto(
             action = "verify_otp",
             phone = cleanContact,
             contact = cleanContact,
-            otp = otpCode.trim(),
+            otp = cleanOtp,
             flowType = flowType
         )
         return when (
@@ -430,10 +524,14 @@ class BackendRoyalClubRepository(
                 val session = RenflairResponseParser.parseAuthSession(res.data, fallbackLoginId = cleanContact)
                 if (session != null && session.accessToken.isNotBlank()) {
                     NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
-                    ApiResult.Success(session)
+                    ApiResult.Success(
+                        session.copy(
+                            member = session.member.copy(isPhoneVerified = true)
+                        )
+                    )
                 } else {
                     val serverMsg = RenflairResponseParser.extractMessage(res.data)
-                        ?: "Invalid or expired OTP code."
+                        ?: "Incorrect OTP Entered"
                     ApiResult.Error(ApiError.Unauthorized(serverMsg))
                 }
             }

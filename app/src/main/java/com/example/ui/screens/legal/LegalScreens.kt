@@ -25,11 +25,11 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTopBar
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.SecondaryText
 
@@ -133,7 +133,7 @@ private fun LegalDocumentScreen(
                     Text(
                         text = documentTitle,
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = CinzelFontFamily,
+                            fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
                         color = PrimaryPurple

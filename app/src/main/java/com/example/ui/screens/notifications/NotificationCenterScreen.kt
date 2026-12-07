@@ -86,14 +86,14 @@ import com.example.ui.components.RoyalPulseDot
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CinzelFontFamily
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.GoldOutline
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
@@ -475,7 +475,7 @@ private fun NotificationCard(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = CinzelFontFamily,
+                        fontFamily = MontserratFontFamily,
                         fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.ExtraBold
                     ),
                     color = MainText
@@ -513,7 +513,7 @@ private fun NotificationCard(
                             Text(
                                 text = "${item.dateLabel}  •  ${item.timeLabel}",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = InterFontFamily,
                                     fontSize = 9.5.sp,
                                     fontFeatureSettings = "tnum"
                                 ),

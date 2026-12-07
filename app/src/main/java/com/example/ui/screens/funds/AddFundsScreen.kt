@@ -44,7 +44,7 @@ import com.example.ui.components.RoyalTextField
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.components.RoyalWalletSummaryCard
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.NavyGradientStart
@@ -59,7 +59,7 @@ fun AddFundsScreen(
     onBack: (() -> Unit)?,
     onOpenDrawer: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onAddFunds: (amount: Double, method: String) -> Unit = { _, _ -> },
+    onAddFunds: (amount: Double, method: String, onSuccess: () -> Unit) -> Unit = { _, _, _ -> },
     onDismissError: () -> Unit = {}
 ) {
     val presetAmounts = listOf("110", "200", "300", "500", "1000", "1500", "2000")
@@ -145,9 +145,10 @@ fun AddFundsScreen(
                             Text(
                                 text = preset,
                                 style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontSize = 13.sp,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = if (selected) Color.White else MainText,
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
@@ -188,10 +189,8 @@ fun AddFundsScreen(
                     text = "ADD CASH",
                     onClick = {
                         val amt = amountInput.toDoubleOrNull() ?: 0.0
-                        if (amt >= 50.0) {
-                            onAddFunds(amt, selectedMode)
-                        } else {
-                            onAddFunds(amt, selectedMode)
+                        onAddFunds(amt, selectedMode) {
+                            amountInput = ""
                         }
                     },
                     modifier = Modifier.testTag("add_funds_proceed_button")

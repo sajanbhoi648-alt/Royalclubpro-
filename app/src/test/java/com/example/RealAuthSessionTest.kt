@@ -6,7 +6,11 @@ import com.example.data.local.InMemorySessionVault
 import com.example.data.local.MpinSecurityHasher
 import com.example.data.local.MpinVerifyOutcome
 import com.example.data.remote.NetworkClientFactory
+import com.example.data.remote.OtpSessionManager
+import com.example.data.remote.OtpSessionVerifyResult
 import com.example.data.remote.RenflairResponseParser
+import com.example.data.remote.RenflairSmsClient
+import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.RoyalClubApiConfig
 import com.example.data.remote.SignupRequestDto
 import com.example.data.repository.HttpErrorMapper
@@ -324,5 +328,85 @@ class RealAuthSessionTest {
             )
         )
     }
-}
 
+    @Test
+    fun fundBankUpiAndPasswordChangeValidatorsEnforceExactLimits() {
+        assertNull(RoyalClubUiState().systemPopup)
+
+        assertNotNull(AuthInputValidator.validateAddFundsAmount(0.0))
+        assertNotNull(AuthInputValidator.validateAddFundsAmount(49.0))
+        assertNull(AuthInputValidator.validateAddFundsAmount(50.0))
+        assertNull(AuthInputValidator.validateAddFundsAmount(2000.0))
+        assertNotNull(AuthInputValidator.validateAddFundsAmount(500_001.0))
+
+        assertNotNull(AuthInputValidator.validateWithdrawalAmount(0.0))
+        assertNotNull(AuthInputValidator.validateWithdrawalAmount(499.0))
+        assertNull(AuthInputValidator.validateWithdrawalAmount(500.0))
+        assertNull(AuthInputValidator.validateWithdrawalAmount(50_000.0))
+        assertNotNull(AuthInputValidator.validateWithdrawalAmount(50_001.0))
+
+        assertFalse(AuthInputValidator.isWithinWithdrawalHours(8))
+        assertTrue(AuthInputValidator.isWithinWithdrawalHours(9))
+        assertTrue(AuthInputValidator.isWithinWithdrawalHours(23))
+
+        assertNotNull(AuthInputValidator.validateBankDetails("12345", "Sitaram Dhole", "SBI", "SBIN0001234"))
+        assertNotNull(AuthInputValidator.validateBankDetails("123456789012", "S", "SBI", "SBIN0001234"))
+        assertNotNull(AuthInputValidator.validateBankDetails("123456789012", "Sitaram Dhole", "S", "SBIN0001234"))
+        assertNotNull(AuthInputValidator.validateBankDetails("123456789012", "Sitaram Dhole", "SBI", "INVALID123"))
+        assertNull(AuthInputValidator.validateBankDetails("123456789012", "Sitaram Dhole", "State Bank", "sbin0001234"))
+
+        assertNotNull(AuthInputValidator.validateUpiDetails("A", "name@okaxis"))
+        assertNotNull(AuthInputValidator.validateUpiDetails("Sitaram", "badupi"))
+        assertNotNull(AuthInputValidator.validateUpiDetails("Sitaram", "na me@okaxis"))
+        assertNull(AuthInputValidator.validateUpiDetails("Sitaram", "9172264511@paytm"))
+
+        assertNotNull(AuthInputValidator.validateChangePassword("123", "newpass1", "newpass1"))
+        assertNotNull(AuthInputValidator.validateChangePassword("oldpass1", "oldpass1", "oldpass1"))
+        assertNotNull(AuthInputValidator.validateChangePassword("oldpass1", "newpass1", "mismatch"))
+        assertNull(AuthInputValidator.validateChangePassword("oldpass1", "newpass1", "newpass1"))
+    }
+
+    @Test
+    fun renflairSmsClientBuildsSafeUrlParsesGatewayOutcomesAndVerifiesOtpSession() {
+        assertFalse(RenflairSmsConfig.isApiKeyUsable(""))
+        assertFalse(RenflairSmsConfig.isApiKeyUsable("MY_RENFLAIR_API_KEY"))
+        assertTrue(RenflairSmsConfig.isApiKeyUsable("rf_live_key_123"))
+
+        assertEquals("9876543210", RenflairSmsClient.normalizePhoneForRenflair("+91 98765-43210"))
+        assertEquals("9876543210", RenflairSmsClient.normalizePhoneForRenflair("09876543210"))
+
+        val url = RenflairSmsClient.buildEndpointUrl("test_key", "9876543210", "654321")
+        assertTrue(url.startsWith("https://sms.renflair.in/V1.php?"))
+        assertTrue(url.contains("API=test_key"))
+        assertTrue(url.contains("PHONE=9876543210"))
+        assertTrue(url.contains("OTP=654321"))
+
+        assertTrue(RenflairResponseParser.parseRenflairSmsOutcome("""{"status":"SUCCESS","message":"Sent"}""", 200).isSuccess)
+        assertFalse(RenflairResponseParser.parseRenflairSmsOutcome("""{"status":"ERROR","message":"Invalid API"}""", 200).isSuccess)
+        assertFalse(RenflairResponseParser.parseRenflairSmsOutcome("Invalid API Key", 200).isSuccess)
+        assertFalse(RenflairResponseParser.parseRenflairSmsOutcome("", 200).isSuccess)
+        assertFalse(RenflairResponseParser.parseRenflairSmsOutcome("Gateway error", 502).isSuccess)
+
+        var nowMillis = 1_000_000L
+        val sessionManager = OtpSessionManager(clockMillis = { nowMillis })
+        val (issuedOtp, targetPhone) = sessionManager.issueOtpForPhone("+919876543210")
+        assertEquals(6, issuedOtp.length)
+        assertTrue(issuedOtp.all(Char::isDigit))
+        assertEquals("+919876543210", targetPhone)
+        assertTrue(sessionManager.hasActiveChallenge("+919876543210"))
+
+        assertEquals(
+            OtpSessionVerifyResult.IncorrectOtp,
+            sessionManager.verifyOtp("9876543210", if (issuedOtp == "000000") "111111" else "000000")
+        )
+        assertEquals(
+            OtpSessionVerifyResult.Matched("+919876543210"),
+            sessionManager.verifyOtp("9876543210", issuedOtp)
+        )
+        assertFalse(sessionManager.hasActiveChallenge("+919876543210"))
+        assertEquals(
+            OtpSessionVerifyResult.ExpiredOrMissing,
+            sessionManager.verifyOtp("+919876543210", issuedOtp)
+        )
+    }
+}

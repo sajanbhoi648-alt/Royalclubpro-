@@ -22,12 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Home
@@ -60,7 +60,7 @@ import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.DrawerActivePeach
 import com.example.ui.theme.DrawerPeach
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainText
 import com.example.ui.theme.NavyGradientStart
 import com.example.ui.theme.SecondaryText
@@ -146,9 +146,10 @@ fun RoyalVipDrawerContent(
                         Text(
                             text = resolvedPhone,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.5.sp
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.5.sp,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = SecondaryText,
                             maxLines = 1
@@ -187,7 +188,7 @@ fun RoyalVipDrawerContent(
                     testTag = "drawer_passbook"
                 )
                 DrawerPeachMenuRow(
-                    icon = Icons.Outlined.Chat,
+                    icon = Icons.AutoMirrored.Outlined.Chat,
                     label = "Chat",
                     selected = activeRoute == AppRoute.SupportRoute,
                     onClick = { onNavigate(AppRoute.SupportRoute) },
@@ -282,7 +283,7 @@ fun RoyalVipDrawerContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Chat,
+                            imageVector = Icons.AutoMirrored.Outlined.Chat,
                             contentDescription = "WhatsApp Support",
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
@@ -296,7 +297,10 @@ fun RoyalVipDrawerContent(
                         )
                         Text(
                             text = "+91 9172264511",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = SecondaryText
                         )
                     }
@@ -353,8 +357,9 @@ private fun DrawerPeachMenuRow(
                 Text(
                     text = trailingText,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = DarkPurple
                 )

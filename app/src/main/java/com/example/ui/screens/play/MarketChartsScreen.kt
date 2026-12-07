@@ -60,7 +60,7 @@ import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkSlateCard
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MotorStart
@@ -444,10 +444,11 @@ fun MarketChartsScreen(
                                         Text(
                                             text = week.startDate,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontFamily = InterFontFamily,
                                                 fontSize = 8.sp,
                                                 lineHeight = 10.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
                                             ),
                                             color = MainText,
                                             textAlign = TextAlign.Center,
@@ -466,10 +467,11 @@ fun MarketChartsScreen(
                                         Text(
                                             text = week.endDate,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontFamily = InterFontFamily,
                                                 fontSize = 8.sp,
                                                 lineHeight = 10.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
                                             ),
                                             color = MainText,
                                             textAlign = TextAlign.Center,
@@ -549,7 +551,7 @@ private fun JodiDayCell(
         Text(
             text = cell.jodi,
             style = MaterialTheme.typography.titleSmall.copy(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 13.5.sp,
                 fontFeatureSettings = "tnum"
@@ -583,7 +585,7 @@ private fun PanelDayCell(
         Text(
             text = "${openDigits[0]}\n${openDigits[1]}\n${openDigits[2]}",
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 8.sp,
                 lineHeight = 9.5.sp,
@@ -599,7 +601,7 @@ private fun PanelDayCell(
         Text(
             text = cell.jodi,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 11.sp,
                 fontFeatureSettings = "tnum"
@@ -615,7 +617,7 @@ private fun PanelDayCell(
         Text(
             text = "${closeDigits[0]}\n${closeDigits[1]}\n${closeDigits[2]}",
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 8.sp,
                 lineHeight = 9.5.sp,
