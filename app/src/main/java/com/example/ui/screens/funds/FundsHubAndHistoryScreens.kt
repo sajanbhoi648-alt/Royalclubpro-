@@ -110,11 +110,9 @@ fun FundsHubScreen(
             title = "Funds",
             subtitle = "WALLET & BANKING",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onOpenMenu = if (onBack == null) onOpenDrawer else null,
             onBack = onBack,
-            onWalletClick = onOpenAddFund,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = onOpenAddFund
         )
 
         Column(
@@ -201,10 +199,8 @@ fun WithdrawalScreen(
             title = "Withdraw Fund",
             subtitle = "PAYOUT REQUEST",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = onOpenAddFunds
         )
 
         Column(
@@ -490,9 +486,7 @@ fun AddBankDetailsScreen(
             title = "Add Bank Details",
             subtitle = "WITHDRAWAL BANK",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
-            onBack = onBack,
-            onNotificationClick = onOpenNotifications
+            onBack = onBack
         )
 
         Column(
@@ -578,9 +572,7 @@ fun AddUpiDetailsScreen(
             title = "Add UPI Details",
             subtitle = "INSTANT UPI PAYOUT",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
-            onBack = onBack,
-            onNotificationClick = onOpenNotifications
+            onBack = onBack
         )
 
         Column(
@@ -655,10 +647,8 @@ fun FundDepositHistoryScreen(
             title = "Fund Deposit History",
             subtitle = "CREDIT RECORDS",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = onOpenAddFunds
         )
 
         LazyColumn(
@@ -742,10 +732,8 @@ fun FundWithdrawHistoryScreen(
             title = "Fund Withdraw History",
             subtitle = "PAYOUT RECORDS",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = onOpenAddFunds
         )
 
         LazyColumn(

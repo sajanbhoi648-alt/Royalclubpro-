@@ -115,10 +115,8 @@ fun MarketResultsScreen(
             title = "Bid Result History",
             subtitle = "MARKET RESULTS",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = onOpenAddFunds
         )
 
         LazyColumn(

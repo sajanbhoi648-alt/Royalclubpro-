@@ -98,11 +98,9 @@ fun MyBidsScreen(
             title = "My Bids",
             subtitle = "BIDS & MARKET RESULTS",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onOpenMenu = if (onBack == null) onOpenDrawer else null,
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = onOpenAddFunds
         )
 
         Column(
@@ -474,11 +472,9 @@ fun PassbookScreen(
             title = "Passbook",
             subtitle = "TRANSACTION LEDGER",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onOpenMenu = if (onBack == null) onOpenDrawer else null,
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = onOpenAddFunds
         )
 
         LazyColumn(

@@ -114,12 +114,14 @@ import com.example.ui.screens.funds.FundsHubScreen
 import com.example.ui.screens.funds.MyBidsScreen
 import com.example.ui.screens.funds.PassbookScreen
 import com.example.ui.screens.funds.WithdrawalScreen
+import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.SCREEN_MARKET_PLAY
 import com.example.domain.model.SCREEN_MODE_DETAIL
 import com.example.domain.model.clampModeIndex
 import com.example.ui.screens.legal.PrivacyPolicyScreen
 import com.example.ui.screens.legal.TermsScreen
 import com.example.ui.screens.notifications.NotificationCenterScreen
+import com.example.ui.screens.play.ChartsSelectionModal
 import com.example.ui.screens.play.GameRatesScreen
 import com.example.ui.screens.play.GameTimingScreen
 import com.example.ui.screens.play.MarketChartsScreen
@@ -351,6 +353,7 @@ fun RoyalClubProApp(
     }
     var showAppUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var showInviteDrawerDialog by rememberSaveable { mutableStateOf(false) }
+    var chartModalMarket by remember { mutableStateOf<MarketScheduleItem?>(null) }
 
     // Ensure firebaseUid keeps active listeners healthy after unlock without bypassing MPIN lock
     LaunchedEffect(firebaseUid, uiState.isSessionChecking, uiState.isAuthenticated) {
@@ -555,6 +558,10 @@ fun RoyalClubProApp(
                     memberPhone = uiState.memberProfile?.phone.orEmpty(),
                     onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
                     onNavigate = ::navigateFromDrawer,
+                    onOpenCharts = {
+                        coroutineScope.launch { drawerState.close() }
+                        chartModalMarket = uiState.markets.firstOrNull()
+                    },
                     onCheckAppUpdate = {
                         coroutineScope.launch { drawerState.close() }
                         showAppUpdateDialog = true
@@ -931,9 +938,7 @@ fun RoyalClubProApp(
                                     onOpenGameRates = { navController.navigate(AppRoute.GameRatesRoute) },
                                     onOpenMarketResults = { navController.navigate(AppRoute.MarketResultsRoute) },
                                     onOpenMarketCharts = { market ->
-                                        navController.navigate(
-                                            AppRoute.MarketChartsRoute(marketId = market.id)
-                                        )
+                                        chartModalMarket = market
                                     },
                                     onOpenMarketPlay = { market ->
                                         viewModel.openMarketPlayPage(market.id)
@@ -966,9 +971,7 @@ fun RoyalClubProApp(
                                     onRefresh = viewModel::refreshDashboardData,
                                     onDismissError = viewModel::clearError,
                                     onOpenMarketCharts = { market ->
-                                        navController.navigate(
-                                            AppRoute.MarketChartsRoute(marketId = market.id)
-                                        )
+                                        chartModalMarket = market
                                     },
                                     onOpenMarketPlay = { market ->
                                         viewModel.openMarketPlayPage(market.id)
@@ -998,9 +1001,7 @@ fun RoyalClubProApp(
                                         )
                                     },
                                     onOpenMarketCharts = { market ->
-                                        navController.navigate(
-                                            AppRoute.MarketChartsRoute(marketId = market.id)
-                                        )
+                                        chartModalMarket = market
                                     },
                                     onOpenMarketResults = { navController.navigate(AppRoute.MarketResultsRoute) },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
@@ -1428,6 +1429,28 @@ fun RoyalClubProApp(
                     }
                 }
             }
+        }
+        chartModalMarket?.let { selectedMarket ->
+            ChartsSelectionModal(
+                marketName = selectedMarket.marketName,
+                onDismiss = { chartModalMarket = null },
+                onSelectJodi = {
+                    chartModalMarket = null
+                    navController.navigate(
+                        AppRoute.MarketChartsRoute(marketId = selectedMarket.id, initialTab = 0)
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+                onSelectPanna = {
+                    chartModalMarket = null
+                    navController.navigate(
+                        AppRoute.MarketChartsRoute(marketId = selectedMarket.id, initialTab = 1)
+                    ) {
+                        launchSingleTop = true
+                    }
+                }
+            )
         }
     }
 }

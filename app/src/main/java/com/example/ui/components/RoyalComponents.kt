@@ -257,7 +257,7 @@ fun RoyalVipSquareEmblem(
 @Composable
 fun RoyalVipStickyBar(
     title: String = "ROYAL CLUB PRO",
-    subtitle: String = "LIVE MARKETS",
+    subtitle: String? = "LIVE MARKETS",
     walletDisplay: String? = null,
     unreadCount: Int = 0,
     onOpenMenu: (() -> Unit)? = null,
@@ -344,17 +344,19 @@ fun RoyalVipStickyBar(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = subtitle.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
-                        ),
-                        color = DarkPurple,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            ),
+                            color = DarkPurple,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 if (walletDisplay != null) {

@@ -222,89 +222,8 @@ fun LoginScreen(
                             )
                         }
                     }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    // Subtle quick-access row preserving OTP, MPIN, Fingerprint & Admin access
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AuthQuickLinkChip(
-                            label = "OTP Login",
-                            icon = Icons.Outlined.PhoneAndroid,
-                            onClick = onNavigatePhoneLogin,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("login_phone_button")
-                        )
-                        AuthQuickLinkChip(
-                            label = "MPIN",
-                            icon = Icons.Outlined.Pin,
-                            onClick = onNavigateMpin,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("login_mpin_button")
-                        )
-                        AuthQuickLinkChip(
-                            label = "Biometric",
-                            icon = Icons.Outlined.Fingerprint,
-                            onClick = onNavigateBiometric,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("login_biometric_button")
-                        )
-                        AuthQuickLinkChip(
-                            label = "Admin",
-                            icon = Icons.Outlined.AdminPanelSettings,
-                            onClick = onNavigateAdminPanel,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("login_admin_panel_button")
-                        )
-                    }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AuthQuickLinkChip(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = CardBackground.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, WarmOutline),
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = DarkPurple,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = MainText,
-                maxLines = 1
-            )
         }
     }
 }

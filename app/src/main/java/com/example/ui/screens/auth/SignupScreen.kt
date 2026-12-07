@@ -261,27 +261,6 @@ fun SignupScreen(
                             color = MainText
                         )
                     }
-
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = onOpenTerms, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                            Text(
-                                text = "Terms",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = SecondaryText
-                            )
-                        }
-                        Text("•", color = SecondaryText, fontSize = 11.sp)
-                        TextButton(onClick = onOpenPrivacy, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                            Text(
-                                text = "Privacy Policy",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = SecondaryText
-                            )
-                        }
-                    }
                 }
             }
         }

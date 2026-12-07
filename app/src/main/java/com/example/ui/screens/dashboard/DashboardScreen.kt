@@ -142,27 +142,8 @@ fun DashboardScreen(
     onExternalLaunchFallback: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val member = uiState.memberProfile
     var showInviteModal by rememberSaveable { mutableStateOf(false) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedFilterName by rememberSaveable { mutableStateOf(MarketBoardFilter.ALL.name) }
-
-    val selectedFilter = remember(selectedFilterName) {
-        MarketBoardFilter.entries.firstOrNull { it.name == selectedFilterName } ?: MarketBoardFilter.ALL
-    }
-
-    val filteredMarkets = remember(uiState.markets, searchQuery, selectedFilter) {
-        val query = searchQuery.trim()
-        uiState.markets.filter { market ->
-            val matchesFilter = market.matchesBoardFilter(selectedFilter)
-            val matchesQuery = query.isBlank() ||
-                market.marketName.contains(query, ignoreCase = true) ||
-                market.openTime.contains(query, ignoreCase = true) ||
-                market.resultDisplay.contains(query, ignoreCase = true)
-            matchesFilter && matchesQuery
-        }
-    }
 
     val tickerMessage = remember(uiState.announcements) {
         val pinned = uiState.announcements.firstOrNull { it.isPinned } ?: uiState.announcements.firstOrNull()
@@ -174,9 +155,6 @@ fun DashboardScreen(
     }
 
     val marketListState = rememberLazyListState()
-    val showScrollTopFab by remember {
-        derivedStateOf { marketListState.firstVisibleItemIndex >= 2 }
-    }
 
     Column(
         modifier = Modifier
@@ -185,17 +163,15 @@ fun DashboardScreen(
             .testTag("home_dashboard_screen"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. Sticky Top Bar: Hamburger, Crown-"R" badge, "ROYAL CLUB PRO", Wallet balance, Refresh & Notifications
+        // 1. Sticky Top Bar: Hamburger, Crown-"R" badge, "ROYAL CLUB PRO", Wallet balance, Refresh icon
         RoyalVipStickyBar(
             title = "ROYAL CLUB PRO",
             subtitle = "LIVE MARKETS",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onOpenMenu = onOpenDrawer,
             onWalletClick = onOpenAddFunds,
             onRefresh = onRefresh,
-            isRefreshing = uiState.isRefreshing,
-            onNotificationClick = onOpenNotifications
+            isRefreshing = uiState.isRefreshing
         )
 
         // 2. Announcement Ticker Strip
@@ -413,127 +389,8 @@ fun DashboardScreen(
                     }
                 }
 
-                // Compact Search & Filter Row
-                item(key = "market_search_and_filters") {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = CardBackground,
-                            border = BorderStroke(1.dp, WarmOutline),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(36.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Search,
-                                    contentDescription = "Search markets",
-                                    tint = VioletGradientStart,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    if (searchQuery.isEmpty()) {
-                                        Text(
-                                            text = "Search market (e.g. Sridevi, Time Bazaar)...",
-                                            color = SecondaryText.copy(alpha = 0.72f),
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodySmall.copy(
-                                            color = MainText,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Medium
-                                        ),
-                                        cursorBrush = SolidColor(NavyGradientStart),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("home_market_search_input")
-                                    )
-                                }
-                                if (searchQuery.isNotEmpty()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .clickable { searchQuery = "" }
-                                            .testTag("home_clear_search_button"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = "Clear search",
-                                            tint = SecondaryText,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            MarketBoardFilter.entries.forEach { filter ->
-                                val selected = selectedFilter == filter
-                                val pillBg by animateColorAsState(
-                                    targetValue = if (selected) MagentaGradientEnd else CardBackground,
-                                    animationSpec = tween(180),
-                                    label = "filter_bg"
-                                )
-                                val pillText by animateColorAsState(
-                                    targetValue = if (selected) Color.White else SecondaryText,
-                                    animationSpec = tween(180),
-                                    label = "filter_text"
-                                )
-                                Surface(
-                                    shape = CircleShape,
-                                    color = pillBg,
-                                    border = BorderStroke(1.dp, if (selected) MagentaGradientEnd else WarmOutline),
-                                    shadowElevation = if (selected) 2.dp else 0.dp,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { selectedFilterName = filter.name }
-                                        .testTag("market_filter_${filter.name.lowercase()}")
-                                ) {
-                                    Text(
-                                        text = filter.label,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            letterSpacing = 0.4.sp
-                                        ),
-                                        color = pillText,
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Market Cards List
-                if (filteredMarkets.isEmpty()) {
+                if (uiState.markets.isEmpty()) {
                     item(key = "no_markets_empty") {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -549,29 +406,21 @@ fun DashboardScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "No Matching Markets",
+                                    text = "No Markets Available",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MainText
                                 )
-                                Text(
-                                    text = "Try clearing your search or switching to ALL MARKETS.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SecondaryText
-                                )
                                 Button(
-                                    onClick = {
-                                        searchQuery = ""
-                                        selectedFilterName = MarketBoardFilter.ALL.name
-                                    },
+                                    onClick = onRefresh,
                                     colors = ButtonDefaults.buttonColors(containerColor = NavyGradientStart)
                                 ) {
-                                    Text("Show All Markets", color = Color.White)
+                                    Text("Refresh Markets", color = Color.White)
                                 }
                             }
                         }
                     }
                 } else {
-                    items(filteredMarkets, key = { it.id }) { market ->
+                    items(uiState.markets, key = { it.id }) { market ->
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -590,31 +439,6 @@ fun DashboardScreen(
                             )
                         }
                     }
-                }
-            }
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showScrollTopFab,
-                enter = fadeIn(tween(180)) + scaleIn(
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    initialScale = 0.78f
-                ),
-                exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.78f),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 24.dp)
-            ) {
-                SmallFloatingActionButton(
-                    onClick = { coroutineScope.launch { marketListState.animateScrollToItem(0) } },
-                    containerColor = NavyGradientStart,
-                    contentColor = BrightGold,
-                    shape = CircleShape,
-                    modifier = Modifier.testTag("markets_scroll_top_fab")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = "Scroll markets to top"
-                    )
                 }
             }
         }

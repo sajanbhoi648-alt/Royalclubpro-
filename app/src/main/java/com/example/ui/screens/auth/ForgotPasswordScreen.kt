@@ -215,16 +215,6 @@ fun ForgotPasswordScreen(
                     }
                 }
 
-                if (!revealVerifySection) {
-                    TextButton(onClick = { showVerifyFields = true }) {
-                        Text(
-                            text = "Already have an OTP?",
-                            color = SecondaryText,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-
                 TextButton(
                     onClick = onBack,
                     modifier = Modifier.testTag("forgot_back_to_login_button")

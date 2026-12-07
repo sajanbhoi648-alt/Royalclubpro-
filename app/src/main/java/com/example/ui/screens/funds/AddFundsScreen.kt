@@ -77,11 +77,9 @@ fun AddFundsScreen(
             title = "Add Fund",
             subtitle = "INSTANT WALLET TOP-UP",
             walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onOpenMenu = if (onBack == null) onOpenDrawer else null,
             onBack = onBack,
-            onWalletClick = null,
-            onNotificationClick = onOpenNotifications
+            onWalletClick = null
         )
 
         Column(

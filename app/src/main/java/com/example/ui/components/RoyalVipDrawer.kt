@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Campaign
@@ -33,12 +32,9 @@ import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -81,6 +77,7 @@ fun RoyalVipDrawerContent(
     memberPhone: String = "",
     onCloseDrawer: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    onOpenCharts: () -> Unit = { onNavigate(AppRoute.MarketResultsRoute) },
     onCheckAppUpdate: () -> Unit,
     onInviteFriends: () -> Unit,
     onSignOut: () -> Unit
@@ -157,19 +154,6 @@ fun RoyalVipDrawerContent(
                             maxLines = 1
                         )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = DrawerPeach.copy(alpha = 0.45f),
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onCloseDrawer)
-                            .testTag("drawer_close_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("✕", color = MainText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                    }
                 }
             }
 
@@ -242,7 +226,7 @@ fun RoyalVipDrawerContent(
                     icon = Icons.Outlined.BarChart,
                     label = "Charts",
                     selected = activeRoute == AppRoute.MarketResultsRoute,
-                    onClick = { onNavigate(AppRoute.MarketResultsRoute) },
+                    onClick = onOpenCharts,
                     testTag = "drawer_market_results"
                 )
                 DrawerPeachMenuRow(
@@ -258,36 +242,6 @@ fun RoyalVipDrawerContent(
                     selected = false,
                     onClick = onInviteFriends,
                     testTag = "drawer_invite_friends"
-                )
-
-                HorizontalDivider(
-                    color = DrawerActivePeach.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-
-                DrawerPeachMenuRow(
-                    icon = Icons.Outlined.Notifications,
-                    label = "Notifications",
-                    badgeText = if (unreadCount > 0) unreadCount.toString() else null,
-                    selected = activeRoute == AppRoute.NotificationsRoute,
-                    onClick = { onNavigate(AppRoute.NotificationsRoute) },
-                    testTag = "drawer_notifications"
-                )
-                DrawerPeachMenuRow(
-                    icon = Icons.Outlined.Settings,
-                    label = "Settings",
-                    selected = activeRoute == AppRoute.SettingsRoute,
-                    onClick = { onNavigate(AppRoute.SettingsRoute) },
-                    testTag = "drawer_settings"
-                )
-                DrawerPeachMenuRow(
-                    icon = Icons.Outlined.AdminPanelSettings,
-                    label = "Admin Console",
-                    selected = false,
-                    onClick = {
-                        onNavigate(if (isAdminAuthenticated) AppRoute.AdminPanelRoute else AppRoute.AdminLoginRoute)
-                    },
-                    testTag = "drawer_admin_console"
                 )
                 DrawerPeachMenuRow(
                     icon = Icons.AutoMirrored.Rounded.Logout,
