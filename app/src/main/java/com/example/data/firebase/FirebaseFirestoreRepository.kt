@@ -57,6 +57,7 @@ data class FirestoreUserDoc(
     val accountHolderName: String = "",
     val bankAccountNumber: String = "",
     val ifscCode: String = "",
+    val bankName: String = "",
     val appLanguage: String = "हिन्दी",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -88,7 +89,8 @@ data class FirestoreUserDoc(
         upiIdOrPhone = upiIdOrPhone,
         accountHolderName = accountHolderName.ifBlank { fullName },
         bankAccountNumber = bankAccountNumber,
-        ifscCode = ifscCode
+        ifscCode = ifscCode,
+        bankName = bankName
     )
 }
 
@@ -528,6 +530,7 @@ class FirebaseFirestoreRepository(
                     "accountHolderName" to safeName,
                     "bankAccountNumber" to "",
                     "ifscCode" to "",
+                    "bankName" to "",
                     "appLanguage" to "हिन्दी",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -833,6 +836,7 @@ class FirebaseFirestoreRepository(
                     "accountHolderName" to details.accountHolderName.take(120),
                     "bankAccountNumber" to details.bankAccountNumber.take(64),
                     "ifscCode" to details.ifscCode.take(32),
+                    "bankName" to details.bankName.take(80),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()

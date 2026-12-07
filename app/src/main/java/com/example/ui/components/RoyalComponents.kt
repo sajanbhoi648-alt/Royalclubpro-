@@ -20,7 +20,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,13 +99,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -114,32 +115,39 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.example.R
 import com.example.domain.model.ApiError
 import com.example.domain.model.LiveMarketResultSummary
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.AuthInputFill
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.CinzelFontFamily
+import com.example.ui.theme.CrownPink
+import com.example.ui.theme.CrownRed
 import com.example.ui.theme.DarkPurple
+import com.example.ui.theme.DarkSlateCard
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.HeaderPeach
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MagentaAccent
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MagentaGradientEnd
+import com.example.ui.theme.NavyGradientStart
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalBadgeBorderGradient
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalButtonTextStyle
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalMutedButtonGradient
 import com.example.ui.theme.RoyalNumericStyle
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -147,72 +155,104 @@ import com.example.ui.theme.TickerPeach
 import com.example.ui.theme.VioletGradientStart
 import com.example.ui.theme.WarmOutline
 
+/**
+ * Draws a crisp golden crown icon via Compose Canvas.
+ */
+@Composable
+fun RoyalCrownIcon(
+    modifier: Modifier = Modifier,
+    crownColor: Color = BrightGold,
+    outlineColor: Color = Color(0xFFB45309)
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val crownPath = Path().apply {
+            moveTo(w * 0.10f, h * 0.85f)
+            lineTo(w * 0.06f, h * 0.30f)
+            lineTo(w * 0.32f, h * 0.54f)
+            lineTo(w * 0.50f, h * 0.14f)
+            lineTo(w * 0.68f, h * 0.54f)
+            lineTo(w * 0.94f, h * 0.30f)
+            lineTo(w * 0.90f, h * 0.85f)
+            close()
+        }
+        drawPath(path = crownPath, color = crownColor)
+        drawRect(
+            color = outlineColor.copy(alpha = 0.45f),
+            topLeft = Offset(w * 0.12f, h * 0.82f),
+            size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.10f)
+        )
+        drawCircle(color = CrownPink, radius = w * 0.055f, center = Offset(w * 0.50f, h * 0.14f))
+        drawCircle(color = CrownPink, radius = w * 0.045f, center = Offset(w * 0.06f, h * 0.30f))
+        drawCircle(color = CrownPink, radius = w * 0.045f, center = Offset(w * 0.94f, h * 0.30f))
+    }
+}
+
+/**
+ * Circular peach badge with a Red-to-Hot-Pink gradient border,
+ * a Hot Pink stylized "R" in the center, and a Golden Crown on top.
+ */
 @Composable
 fun RcpLogoBadge(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp
 ) {
+    val borderWidth = if (size >= 60.dp) 3.dp else 2.dp
+    val crownWidth = size * 0.44f
+    val crownHeight = size * 0.24f
+    val letterSize = (size.value * 0.46f).sp
+
     Box(
         modifier = modifier
             .size(size)
-            .shadow(4.dp, CircleShape, ambientColor = PrimaryPurple, spotColor = PrimaryPurple)
+            .shadow(4.dp, CircleShape, ambientColor = CrownPink, spotColor = CrownRed)
             .clip(CircleShape)
-            .background(DarkPurple)
+            .background(TickerPeach)
             .border(
-                width = 1.5.dp,
-                brush = Brush.linearGradient(listOf(BrightGold, RoyalGold)),
+                width = borderWidth,
+                brush = RoyalBadgeBorderGradient,
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_launcher_crest),
-            contentDescription = "ROYAL CLUB PRO Logo",
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape),
-            contentScale = ContentScale.Crop
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.offset(y = (-1).dp)
+        ) {
+            RoyalCrownIcon(
+                modifier = Modifier
+                    .width(crownWidth)
+                    .height(crownHeight)
+            )
+            Text(
+                text = "R",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = CinzelFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = letterSize,
+                    lineHeight = letterSize
+                ),
+                color = CrownPink,
+                modifier = Modifier.offset(y = (-2).dp)
+            )
+        }
     }
 }
 
-/**
- * Rounded emblem featuring the ROYAL CLUB PRO crown "R" medallion.
- */
 @Composable
 fun RoyalVipSquareEmblem(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .shadow(4.dp, RoundedCornerShape(10.dp), ambientColor = PrimaryPurple, spotColor = PrimaryPurple)
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(PrimaryPurple, DarkPurple)
-                )
-            )
-            .border(1.5.dp, BrightGold, RoundedCornerShape(10.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_launcher_crest),
-            contentDescription = "ROYAL CLUB PRO Emblem",
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(2.dp)
-                .clip(CircleShape),
-            contentScale = ContentScale.Crop
-        )
-    }
+    RcpLogoBadge(modifier = modifier, size = size)
 }
 
 /**
  * Global VIP Sticky App Bar:
- * Left: Circular hamburger menu (or back button) + Square rounded "R" gold-purple emblem + Title + uppercase subtitle.
- * Right: Rounded white Wallet Balance pill with purple wallet icon + balance text + Circular Notification Bell icon button.
+ * Left: Circular hamburger menu (or back button) + Circular Crown-"R" badge + Title + uppercase subtitle.
+ * Right: Rounded white Wallet Balance pill with wallet icon + balance text + Optional Refresh / Notification Bell.
  */
 @Composable
 fun RoyalVipStickyBar(
@@ -223,6 +263,8 @@ fun RoyalVipStickyBar(
     onOpenMenu: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     onWalletClick: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
     onNotificationClick: (() -> Unit)? = null,
     extraAction: @Composable (() -> Unit)? = null
 ) {
@@ -370,6 +412,38 @@ fun RoyalVipStickyBar(
                     }
                 }
 
+                if (onRefresh != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = CardBackground,
+                        border = BorderStroke(1.dp, WarmOutline),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onRefresh)
+                            .testTag("header_refresh_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = PrimaryPurple
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Refresh",
+                                    tint = MainText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (onNotificationClick != null) {
                     Spacer(Modifier.width(6.dp))
                     val bellInteraction = remember { MutableInteractionSource() }
@@ -381,7 +455,7 @@ fun RoyalVipStickyBar(
                     )
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .graphicsLayer {
                                 scaleX = bellScale
                                 scaleY = bellScale
@@ -407,7 +481,7 @@ fun RoyalVipStickyBar(
                                     imageVector = Icons.Outlined.Notifications,
                                     contentDescription = "Notifications",
                                     tint = MainText,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -425,7 +499,7 @@ fun RoyalVipStickyBar(
                             RoyalPulseDot(
                                 color = RoyalGold,
                                 ringColor = BrightGold,
-                                dotSize = 9.dp
+                                dotSize = 8.dp
                             )
                         }
                     }
@@ -625,7 +699,8 @@ fun RoyalGradientPillButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
-    height: Dp = 38.dp
+    height: Dp = 38.dp,
+    customBrush: Brush? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -634,13 +709,13 @@ fun RoyalGradientPillButton(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "gradient_pill_scale"
     )
-    val brush = if (enabled) {
+    val brush = customBrush ?: if (enabled) {
         RoyalButtonGradient
     } else {
         Brush.horizontalGradient(
             listOf(
-                VioletGradientStart.copy(alpha = 0.32f),
-                MagentaGradientEnd.copy(alpha = 0.32f)
+                NavyGradientStart.copy(alpha = 0.35f),
+                MagentaGradientEnd.copy(alpha = 0.35f)
             )
         )
     }
@@ -670,7 +745,7 @@ fun RoyalGradientPillButton(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -687,10 +762,10 @@ fun RoyalGradientPillButton(
                 text = text,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     letterSpacing = 0.6.sp
                 ),
-                color = Color.White.copy(alpha = if (enabled) 1f else 0.72f),
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.75f),
                 maxLines = 1
             )
             if (trailingIcon != null) {
@@ -726,11 +801,14 @@ fun RoyalPaginationBar(
             text = "PREVIOUS",
             enabled = safeCurrent > 1,
             onClick = onPrevious,
+            customBrush = if (safeCurrent > 1) RoyalMutedButtonGradient else Brush.horizontalGradient(
+                listOf(Color(0xFF9C7B90).copy(alpha = 0.55f), Color(0xFFC25C8E).copy(alpha = 0.55f))
+            ),
             modifier = Modifier.testTag("pagination_previous_button")
         )
 
         Surface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(10.dp),
             color = CardBackground,
             border = BorderStroke(1.dp, WarmOutline),
             shadowElevation = 1.dp,
@@ -851,6 +929,10 @@ fun RoyalOutlinedButton(
     }
 }
 
+/**
+ * Crisp white rounded/pill input bar with Amber/Gold circular left icon badge
+ * used across Fund, Bank, UPI, and dashboard forms.
+ */
 @Composable
 fun RoyalTextField(
     value: String,
@@ -918,6 +1000,176 @@ fun RoyalTextField(
             unfocusedTextColor = MainText
         )
     )
+}
+
+/**
+ * Rounded rectangular input with light gray fill (#ECECEC) for Auth screens
+ * (Login, Sign-Up, Forgot Password).
+ */
+@Composable
+fun RoyalAuthTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    trailingContent: @Composable (() -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    isError: Boolean = false
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        placeholder = {
+            Text(
+                text = placeholder,
+                color = SecondaryText.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingIcon = trailingContent,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = true,
+        isError = isError,
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MagentaGradientEnd,
+            unfocusedBorderColor = Color(0xFFD9D9D9),
+            focusedContainerColor = AuthInputFill,
+            unfocusedContainerColor = AuthInputFill,
+            cursorColor = NavyGradientStart,
+            focusedTextColor = MainText,
+            unfocusedTextColor = MainText
+        )
+    )
+}
+
+/**
+ * Wallet Summary Card with dark slate/charcoal top banner (#232732) showing user name & mobile,
+ * white body with wallet icon, golden balance text, and Mastercard-style overlapping circles.
+ */
+@Composable
+fun RoyalWalletSummaryCard(
+    userName: String,
+    userPhone: String,
+    walletDisplay: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = CardBackground,
+        border = BorderStroke(1.dp, WarmOutline),
+        shadowElevation = 4.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Dark slate/charcoal top banner
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(DarkSlateCard)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = userName.ifBlank { "Member" },
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = userPhone.ifBlank { "Verified Member" },
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+            }
+
+            // White bottom area with wallet icon, golden balance text, and overlapping circles
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(GoldContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountBalanceWallet,
+                            contentDescription = "Wallet",
+                            tint = RoyalGold,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = walletDisplay,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 20.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = RoyalGold
+                        )
+                        Text(
+                            text = "Current Balance",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.5.sp
+                            ),
+                            color = SecondaryText
+                        )
+                    }
+                }
+
+                // Mastercard-style red/amber overlapping circles
+                Box(
+                    modifier = Modifier.width(44.dp).height(26.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFEB001B).copy(alpha = 0.9f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 16.dp)
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF79E1B).copy(alpha = 0.88f))
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1430,7 +1682,7 @@ fun RoyalBottomNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(64.dp)
+                    .height(62.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -1441,12 +1693,12 @@ fun RoyalBottomNavBar(
                         Spacer(modifier = Modifier.weight(1f))
                     } else {
                         val tint by animateColorAsState(
-                            targetValue = if (selected) MagentaGradientEnd else SecondaryText,
+                            targetValue = if (selected) MainText else SecondaryText,
                             animationSpec = tween(200),
                             label = "nav_tint"
                         )
                         val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.12f else 1f,
+                            targetValue = if (selected) 1.1f else 1f,
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                             label = "nav_icon_scale"
                         )
@@ -1461,7 +1713,7 @@ fun RoyalBottomNavBar(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { if (!selected) onNavigate(item.route) }
+                                .clickable { onNavigate(item.route) }
                                 .padding(vertical = 6.dp, horizontal = 2.dp)
                                 .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
                         ) {
@@ -1481,7 +1733,7 @@ fun RoyalBottomNavBar(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium
                                 ),
                                 color = tint,
                                 maxLines = 1,
@@ -1493,7 +1745,7 @@ fun RoyalBottomNavBar(
                                     .height(2.5.dp)
                                     .width(pillWidth)
                                     .clip(CircleShape)
-                                    .background(MagentaGradientEnd)
+                                    .background(NavyGradientStart)
                             )
                         }
                     }
@@ -1501,7 +1753,7 @@ fun RoyalBottomNavBar(
             }
         }
 
-        // Raised center floating circular Home button (56.dp) with Violet-to-Magenta Gradient
+        // Raised center floating circular Home button (56.dp) with Navy-to-Magenta Gradient
         val homeSelected = currentRoute == AppRoute.DashboardRoute
         val homeScale by animateFloatAsState(
             targetValue = if (homeSelected) 1.05f else 1f,
@@ -1520,7 +1772,7 @@ fun RoyalBottomNavBar(
                     elevation = if (homeSelected) 12.dp else 8.dp,
                     shape = CircleShape,
                     ambientColor = MagentaGradientEnd,
-                    spotColor = VioletGradientStart
+                    spotColor = NavyGradientStart
                 )
                 .clip(CircleShape)
                 .background(RoyalButtonGradient)
@@ -1529,7 +1781,7 @@ fun RoyalBottomNavBar(
                     color = if (homeSelected) BrightGold else CardBackground,
                     shape = CircleShape
                 )
-                .clickable { if (!homeSelected) onNavigate(AppRoute.DashboardRoute) }
+                .clickable { onNavigate(AppRoute.DashboardRoute) }
                 .testTag("bottom_nav_home"),
             contentAlignment = Alignment.Center
         ) {
@@ -1561,7 +1813,7 @@ fun RoyalNavigationRail(
             val selected = currentRoute == item.route
             NavigationRailItem(
                 selected = selected,
-                onClick = { if (!selected) onNavigate(item.route) },
+                onClick = { onNavigate(item.route) },
                 icon = {
                     Icon(
                         imageVector = if (selected) item.activeIcon else item.inactiveIcon,

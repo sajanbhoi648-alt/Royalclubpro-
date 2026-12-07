@@ -1,5 +1,6 @@
 package com.example.ui.screens.funds
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,21 +19,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,48 +42,33 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.ApiErrorBanner
-import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalGradientPillButton
-import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPaginationBar
-import com.example.ui.components.RoyalPrimaryButton
-import com.example.ui.components.RoyalTextField
 import com.example.ui.components.RoyalVipStickyBar
-import com.example.ui.components.SectionHeader
-import com.example.ui.theme.AmberContainer
-import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CoralHighlight
-import com.example.ui.theme.DarkPurple
-import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
-import com.example.ui.theme.OnGoldContainer
-import com.example.ui.theme.PrimaryPurple
-import com.example.ui.theme.PurpleContainer
-import com.example.ui.theme.RoseContainer
+import com.example.ui.theme.NavyGradientStart
 import com.example.ui.theme.RoseError
-import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
@@ -99,20 +85,9 @@ fun MyBidsScreen(
     onOpenDrawer: () -> Unit = {},
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onRepeatLatestBid: () -> Unit = {},
-    onDismissError: () -> Unit = {}
+    onOpenBidHistory: () -> Unit = {},
+    onOpenGameResults: () -> Unit = {}
 ) {
-    var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    val totalPages = remember(uiState.bidsReference.size) {
-        ((uiState.bidsReference.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
-    }
-    val safePage = currentPage.coerceIn(1, totalPages)
-    val pageItems = remember(uiState.bidsReference, safePage) {
-        val from = (safePage - 1) * HISTORY_PAGE_SIZE
-        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(uiState.bidsReference.size)
-        if (from < to) uiState.bidsReference.subList(from, to) else emptyList()
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -120,8 +95,8 @@ fun MyBidsScreen(
             .testTag("screen_my_bids")
     ) {
         RoyalVipStickyBar(
-            title = "MY BIDS",
-            subtitle = "PLACED BETS & HISTORY",
+            title = "My Bids",
+            subtitle = "BIDS & MARKET RESULTS",
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onOpenMenu = if (onBack == null) onOpenDrawer else null,
@@ -130,10 +105,128 @@ fun MyBidsScreen(
             onNotificationClick = onOpenNotifications
         )
 
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.widthIn(max = 760.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                HubOptionCard(
+                    icon = Icons.Outlined.History,
+                    title = "Bid History",
+                    subtitle = "You can view your market bid history",
+                    onClick = onOpenBidHistory,
+                    testTag = "my_bids_bid_history_card"
+                )
+                HubOptionCard(
+                    icon = Icons.Outlined.EmojiEvents,
+                    title = "Game Results",
+                    subtitle = "You can view your market result history",
+                    onClick = onOpenGameResults,
+                    testTag = "my_bids_game_results_card"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun BidHistoryScreen(
+    uiState: RoyalClubUiState,
+    onBack: () -> Unit,
+    onRepeatLatestBid: () -> Unit = {},
+    onDismissError: () -> Unit = {}
+) {
+    var selectedSessionFilter by rememberSaveable { mutableStateOf("ALL") }
+    var filterMenuExpanded by remember { mutableStateOf(false) }
+    var currentPage by rememberSaveable { mutableIntStateOf(1) }
+
+    val filteredBids = remember(uiState.bidsReference, selectedSessionFilter) {
+        when (selectedSessionFilter) {
+            "OPEN" -> uiState.bidsReference.filter { it.sessionLabel.equals("OPEN", ignoreCase = true) }
+            "CLOSE" -> uiState.bidsReference.filter { it.sessionLabel.equals("CLOSE", ignoreCase = true) }
+            else -> uiState.bidsReference
+        }
+    }
+
+    val totalPages = remember(filteredBids.size) {
+        ((filteredBids.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
+    }
+    val safePage = currentPage.coerceIn(1, totalPages)
+    val pageItems = remember(filteredBids, safePage) {
+        val from = (safePage - 1) * HISTORY_PAGE_SIZE
+        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(filteredBids.size)
+        if (from < to) filteredBids.subList(from, to) else emptyList()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MainBackground)
+            .testTag("screen_bid_history")
+    ) {
+        RoyalVipStickyBar(
+            title = "BID HISTORY",
+            subtitle = "MARKET BID RECORDS",
+            onBack = onBack,
+            extraAction = {
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = CardBackground,
+                        border = BorderStroke(1.dp, WarmOutline),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { filterMenuExpanded = true }
+                            .testTag("bid_history_filter_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (selectedSessionFilter == "ALL") "Filter Type" else selectedSessionFilter,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MainText
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.FilterAlt,
+                                contentDescription = "Filter Type",
+                                tint = NavyGradientStart,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = filterMenuExpanded,
+                        onDismissRequest = { filterMenuExpanded = false }
+                    ) {
+                        listOf("ALL" to "All Bids", "OPEN" to "Open Only", "CLOSE" to "Close Only").forEach { (key, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    selectedSessionFilter = key
+                                    currentPage = 1
+                                    filterMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        )
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (uiState.activeError != null) {
@@ -144,39 +237,21 @@ fun MyBidsScreen(
                 }
             }
 
-            // Header Counter + Repeat Latest Bid Button
-            item(key = "bids_header_row") {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 760.dp)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = CardBackground,
-                        border = BorderStroke(1.dp, WarmOutline),
-                        shadowElevation = 1.dp
+            if (uiState.bidsReference.isNotEmpty()) {
+                item(key = "bids_repeat_row") {
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = 760.dp)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        Text(
-                            text = "${uiState.bidsReference.size} Bets",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MainText,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        RoyalGradientPillButton(
+                            text = "REPEAT LATEST BID",
+                            leadingIcon = Icons.Rounded.Refresh,
+                            onClick = onRepeatLatestBid,
+                            modifier = Modifier.testTag("repeat_latest_bid_button")
                         )
                     }
-
-                    RoyalGradientPillButton(
-                        text = "REPEAT LATEST BID",
-                        leadingIcon = Icons.Rounded.Refresh,
-                        onClick = onRepeatLatestBid,
-                        modifier = Modifier.testTag("repeat_latest_bid_button")
-                    )
                 }
             }
 
@@ -191,7 +266,7 @@ fun MyBidsScreen(
                         Text("No Bids Placed Yet", style = MaterialTheme.typography.titleSmall, color = MainText)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Select a market from the Market Board to place your first bid.",
+                            text = "Select a market from the Home screen to place your first bid.",
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText
                         )
@@ -199,112 +274,128 @@ fun MyBidsScreen(
                 }
             } else {
                 items(pageItems, key = { it.id }) { bid ->
-                    val estWin = (bid.amount * bid.multiplier).toLong()
+                    val isWin = bid.statusLabel.contains("WIN", ignoreCase = true) ||
+                        bid.statusLabel.contains("WON", ignoreCase = true)
+                    val isPlaced = bid.statusLabel.equals("PLACED", ignoreCase = true) ||
+                        bid.statusLabel.equals("PENDING", ignoreCase = true)
+
                     Card(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
                             .fillMaxWidth()
                             .animateItem(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = CardBackground),
                         border = BorderStroke(1.dp, WarmOutline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Amber/Gold Header Banner
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(RoyalGold)
+                                    .padding(horizontal = 14.dp, vertical = 9.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = GoldContainer,
-                                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.45f))
-                                    ) {
-                                        Text(
-                                            text = bid.id,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp
-                                            ),
-                                            color = OnGoldContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = "${bid.marketName} • ${bid.sessionLabel}",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MainText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Surface(
-                                    shape = CircleShape,
-                                    color = EmeraldContainer
-                                ) {
-                                    Text(
-                                        text = bid.statusLabel,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        ),
-                                        color = EmeraldSuccess,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
+                                Text(
+                                    text = "${bid.marketName.uppercase()} (${bid.sessionLabel.lowercase()})",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.5.sp
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
-                            Spacer(Modifier.height(10.dp))
-                            HorizontalDivider(color = WarmDivider)
-                            Spacer(Modifier.height(10.dp))
-
+                            // 3-Column Row: Game Type | Digits | Points
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                BidMetricCell(
+                                    label = "Game Type",
+                                    value = bid.gameType,
+                                    modifier = Modifier.weight(1.2f)
+                                )
+                                BidMetricCell(
+                                    label = "Digits",
+                                    value = bid.numberValue,
+                                    modifier = Modifier.weight(0.9f),
+                                    alignment = Alignment.CenterHorizontally
+                                )
+                                BidMetricCell(
+                                    label = "Points",
+                                    value = bid.amount.toInt().toString(),
+                                    modifier = Modifier.weight(0.9f),
+                                    alignment = Alignment.End
+                                )
+                            }
+
+                            HorizontalDivider(color = WarmDivider)
+
+                            // 2-Column Row: Bid Id | Bid Date & Time
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                BidMetricCell(
+                                    label = "Bid Id",
+                                    value = bid.id,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                BidMetricCell(
+                                    label = "Bid Date & Time",
+                                    value = bid.dateLabel,
+                                    modifier = Modifier.weight(1.2f),
+                                    alignment = Alignment.End
+                                )
+                            }
+
+                            HorizontalDivider(color = WarmDivider)
+
+                            // Centered Status Row ("Better luck next time" with thumbs down or win/pending)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text(
-                                        text = "${bid.gameType} • Number: ${bid.numberValue}",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MainText
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = bid.dateLabel,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                        color = SecondaryText
-                                    )
-                                }
-
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "₹${bid.amount.toInt()}",
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = CoralHighlight
-                                    )
-                                    Text(
-                                        text = "Est. Win: ₹$estWin",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = EmeraldSuccess
-                                    )
+                                when {
+                                    isWin -> {
+                                        Text(
+                                            text = "Congratulations! You Won",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = EmeraldSuccess
+                                        )
+                                    }
+                                    isPlaced -> {
+                                        Text(
+                                            text = "Bid Placed • Result Awaited",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = NavyGradientStart
+                                        )
+                                    }
+                                    else -> {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ThumbDown,
+                                            contentDescription = null,
+                                            tint = RoseError,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Better luck next time",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = RoseError
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -319,11 +410,38 @@ fun MyBidsScreen(
                         onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
                         modifier = Modifier
                             .widthIn(max = 760.dp)
-                            .padding(top = 4.dp, bottom = 12.dp)
+                            .padding(top = 4.dp)
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BidMetricCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    alignment: Alignment.Horizontal = Alignment.Start
+) {
+    Column(modifier = modifier, horizontalAlignment = alignment) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+            color = SecondaryText
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp
+            ),
+            color = MainText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -353,8 +471,8 @@ fun PassbookScreen(
             .testTag("screen_passbook")
     ) {
         RoyalVipStickyBar(
-            title = "PASSBOOK",
-            subtitle = "TRANSACTION & REFUND LEDGER",
+            title = "Passbook",
+            subtitle = "TRANSACTION LEDGER",
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onOpenMenu = if (onBack == null) onOpenDrawer else null,
@@ -365,7 +483,7 @@ fun PassbookScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(14.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -380,7 +498,7 @@ fun PassbookScreen(
                         Text("No Passbook Entries Yet", style = MaterialTheme.typography.titleSmall, color = MainText)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Deposits, bids, and payout transactions appear here.",
+                            text = "Deposits, bids, wins, refunds, and payouts appear here.",
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText
                         )
@@ -388,114 +506,129 @@ fun PassbookScreen(
                 }
             } else {
                 items(pageEntries, key = { it.id }) { entry ->
-                    val badgeBg = if (entry.isDebit) RoseContainer else EmeraldContainer
-                    val badgeFg = if (entry.isDebit) RoseError else EmeraldSuccess
+                    var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
+                    val amountColor = if (entry.isDebit) RoseError else EmeraldSuccess
+                    val signedAmount = "${if (entry.isDebit) "- " else "+ "}₹${formatMoney(entry.amount)}"
 
                     Card(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
                             .fillMaxWidth()
                             .animateItem(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = CardBackground),
                         border = BorderStroke(1.dp, WarmOutline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { expanded = !expanded }
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.Top
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = GoldContainer,
-                                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
-                                    ) {
-                                        Text(
-                                            text = entry.referenceCode,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp
-                                            ),
-                                            color = OnGoldContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = entry.title,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MainText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "Transaction Date",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = SecondaryText
+                                    )
+                                    Text(
+                                        text = entry.dateTimeLabel,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MainText
                                     )
                                 }
 
-                                Surface(shape = CircleShape, color = badgeBg) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Text(
-                                        text = if (entry.isDebit) "DEBIT" else "CREDIT",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                        text = signedAmount,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFeatureSettings = "tnum"
                                         ),
-                                        color = badgeFg,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        color = amountColor
+                                    )
+                                    Icon(
+                                        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "Expand Particulars",
+                                        tint = RoyalGold,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
 
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = "${entry.gameType} • ${entry.session} • #${entry.numberValue}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MainText
-                            )
-                            Text(
-                                text = entry.dateTimeLabel,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = SecondaryText
-                            )
+                            Column {
+                                Text(
+                                    text = "Particulars",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = SecondaryText
+                                )
+                                Text(
+                                    text = entry.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MainText
+                                )
+                            }
 
-                            Spacer(Modifier.height(10.dp))
-
-                            // 3-Column Summary Bar: BEFORE | DEBIT/CREDIT | AFTER
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = SoftBackground,
-                                border = BorderStroke(1.dp, WarmOutline),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                            AnimatedVisibility(visible = expanded) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = SoftBackground,
+                                    border = BorderStroke(1.dp, WarmOutline),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    PassbookStatCol(
-                                        label = "BEFORE",
-                                        value = "₹${formatMoney(entry.balanceBefore)}",
-                                        valueColor = SecondaryText,
-                                        alignment = Alignment.Start
-                                    )
-                                    PassbookStatCol(
-                                        label = if (entry.isDebit) "DEBIT" else "CREDIT",
-                                        value = "${if (entry.isDebit) "-" else "+"}₹${formatMoney(entry.amount)}",
-                                        valueColor = badgeFg,
-                                        alignment = Alignment.CenterHorizontally
-                                    )
-                                    PassbookStatCol(
-                                        label = "AFTER",
-                                        value = "₹${formatMoney(entry.balanceAfter)}",
-                                        valueColor = DarkPurple,
-                                        alignment = Alignment.End
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Game: ${entry.gameType} (${entry.session}) • Digit: ${entry.numberValue}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MainText
+                                        )
+                                        Text(
+                                            text = "Reference: ${entry.referenceCode}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                            color = SecondaryText
+                                        )
+                                    }
                                 }
+                            }
+
+                            HorizontalDivider(color = WarmDivider)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                PassbookStatCol(
+                                    label = "Previous Amount",
+                                    value = "₹${formatMoney(entry.balanceBefore)}",
+                                    valueColor = SecondaryText,
+                                    alignment = Alignment.Start
+                                )
+                                PassbookStatCol(
+                                    label = "Transaction Amount",
+                                    value = signedAmount,
+                                    valueColor = amountColor,
+                                    alignment = Alignment.CenterHorizontally
+                                )
+                                PassbookStatCol(
+                                    label = "Current Amount",
+                                    value = "₹${formatMoney(entry.balanceAfter)}",
+                                    valueColor = MainText,
+                                    alignment = Alignment.End
+                                )
                             }
                         }
                     }
@@ -509,10 +642,78 @@ fun PassbookScreen(
                         onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
                         modifier = Modifier
                             .widthIn(max = 760.dp)
-                            .padding(top = 4.dp, bottom = 12.dp)
+                            .padding(top = 4.dp)
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun HubOptionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = CardBackground,
+        border = BorderStroke(1.dp, WarmOutline),
+        shadowElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(RoyalGold),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    ),
+                    color = MainText
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = SecondaryText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Open $title",
+                tint = SecondaryText,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
@@ -527,8 +728,9 @@ private fun PassbookStatCol(
     Column(horizontalAlignment = alignment) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 0.6.sp),
-            color = SecondaryText
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+            color = SecondaryText,
+            textAlign = TextAlign.Center
         )
         Text(
             text = value,
@@ -542,294 +744,11 @@ private fun PassbookStatCol(
     }
 }
 
-@Composable
-fun WithdrawalScreen(
-    uiState: RoyalClubUiState,
-    onBack: () -> Unit,
-    onOpenAddFunds: () -> Unit = {},
-    onOpenNotifications: () -> Unit = {},
-    onSavePayoutDetails: (upi: String, holder: String, account: String, ifsc: String) -> Unit = { _, _, _, _ -> },
-    onRequestWithdrawal: (amount: Double, destination: String) -> Unit = { _, _ -> },
-    onDismissError: () -> Unit = {}
-) {
-    val saved = uiState.payoutDetails
-    var amount by rememberSaveable { mutableStateOf("") }
-    var upiInput by rememberSaveable(saved.upiIdOrPhone) { mutableStateOf(saved.upiIdOrPhone) }
-    var holderName by rememberSaveable(saved.accountHolderName) { mutableStateOf(saved.accountHolderName) }
-    var bankAccount by rememberSaveable(saved.bankAccountNumber) { mutableStateOf(saved.bankAccountNumber) }
-    var ifscCode by rememberSaveable(saved.ifscCode) { mutableStateOf(saved.ifscCode) }
-    var currentPage by rememberSaveable { mutableIntStateOf(1) }
-
-    val totalPages = remember(uiState.withdrawals.size) {
-        ((uiState.withdrawals.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
+internal fun formatMoney(value: Double): String {
+    val rounded = kotlin.math.round(value * 100.0) / 100.0
+    return if (rounded % 1.0 == 0.0) {
+        rounded.toLong().toString()
+    } else {
+        String.format(java.util.Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
     }
-    val safePage = currentPage.coerceIn(1, totalPages)
-    val pageWithdrawals = remember(uiState.withdrawals, safePage) {
-        val from = (safePage - 1) * HISTORY_PAGE_SIZE
-        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(uiState.withdrawals.size)
-        if (from < to) uiState.withdrawals.subList(from, to) else emptyList()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MainBackground)
-            .testTag("screen_withdrawals")
-    ) {
-        RoyalVipStickyBar(
-            title = "WITHDRAWALS",
-            subtitle = "BANK DETAILS & PAYOUTS",
-            walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
-            onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
-                modifier = Modifier.widthIn(max = 640.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (uiState.activeError != null) {
-                    ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
-                }
-
-                // Centered Emblem & Gradient Balance Card
-                RcpLogoBadge(size = 64.dp)
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.55f)),
-                    shadowElevation = 4.dp
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(RoyalButtonGradient)
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "AVAILABLE FOR WITHDRAWAL",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = BrightGold
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = uiState.walletDisplay,
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = Color.White
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(RoyalGold),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.AccountBalanceWallet,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Pill-shaped white fields with golden-amber circular left icon containers
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(title = "Bank & Withdrawal Details")
-                    Spacer(Modifier.height(10.dp))
-
-                    RoyalTextField(
-                        value = amount,
-                        onValueChange = { amount = it.filter(Char::isDigit).take(7) },
-                        label = "Withdrawal Amount (Min ₹100)",
-                        placeholder = "e.g. 500",
-                        leadingIcon = Icons.Outlined.AccountBalanceWallet,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.testTag("withdraw_amount_input")
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    RoyalTextField(
-                        value = upiInput,
-                        onValueChange = { upiInput = it },
-                        label = "UPI ID or Mobile Number",
-                        placeholder = "name@upi or 10-digit mobile",
-                        leadingIcon = Icons.Outlined.Smartphone
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    RoyalTextField(
-                        value = holderName,
-                        onValueChange = { holderName = it },
-                        label = "Bank Account Holder Name",
-                        placeholder = "Full Name",
-                        leadingIcon = Icons.Outlined.Person
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    RoyalTextField(
-                        value = bankAccount,
-                        onValueChange = { bankAccount = it },
-                        label = "Bank Account No.",
-                        leadingIcon = Icons.Outlined.AccountBalance
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    RoyalTextField(
-                        value = ifscCode,
-                        onValueChange = { ifscCode = it.uppercase() },
-                        label = "IFSC Code",
-                        leadingIcon = Icons.Outlined.ConfirmationNumber
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    // Warm SECURITY NOTE Card
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = AmberContainer,
-                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.55f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = AmberWarning,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "SECURITY NOTE",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = OnGoldContainer
-                                )
-                                Text(
-                                    text = "Verify your UPI ID, bank account number, and IFSC carefully. Requests are processed to your saved payout destination.",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                    color = OnGoldContainer
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    RoyalOutlinedButton(
-                        text = "SAVE PAYOUT DETAILS",
-                        onClick = { onSavePayoutDetails(upiInput, holderName, bankAccount, ifscCode) },
-                        modifier = Modifier.testTag("save_payout_details_button")
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-
-                    RoyalPrimaryButton(
-                        text = "REQUEST WITHDRAWAL",
-                        onClick = {
-                            val parsed = amount.toDoubleOrNull() ?: 0.0
-                            onRequestWithdrawal(parsed, upiInput.ifBlank { bankAccount })
-                            if (parsed >= 100.0 && parsed <= uiState.walletBalance) {
-                                amount = ""
-                            }
-                        },
-                        modifier = Modifier.testTag("request_withdrawal_button")
-                    )
-                }
-
-                // Withdrawal History
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(title = "Withdrawal History")
-                    Spacer(Modifier.height(10.dp))
-                    if (pageWithdrawals.isEmpty()) {
-                        Text(
-                            text = "No withdrawal requests recorded yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText
-                        )
-                    } else {
-                        pageWithdrawals.forEachIndexed { idx, wdr ->
-                            val isDone = wdr.status.equals("COMPLETED", ignoreCase = true) ||
-                                wdr.status.equals("SUCCESS", ignoreCase = true)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${wdr.id} • ₹${wdr.amount.toInt()}",
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = CoralHighlight
-                                    )
-                                    Text(
-                                        text = "${wdr.destination} • ${wdr.timestamp}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                        color = SecondaryText
-                                    )
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isDone) EmeraldContainer else GoldContainer
-                                ) {
-                                    Text(
-                                        text = wdr.status,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (isDone) EmeraldSuccess else OnGoldContainer,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                            if (idx != pageWithdrawals.lastIndex) {
-                                HorizontalDivider(color = WarmDivider)
-                            }
-                        }
-                    }
-                }
-
-                if (uiState.withdrawals.isNotEmpty()) {
-                    RoyalPaginationBar(
-                        currentPage = safePage,
-                        totalPages = totalPages,
-                        onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
-                        onNext = { if (safePage < totalPages) currentPage = safePage + 1 }
-                    )
-                }
-
-                Spacer(Modifier.height(14.dp))
-            }
-        }
-    }
-}
-
-private fun formatMoney(value: Double): String {
-    val rounded = kotlin.math.round(value * 10.0) / 10.0
-    return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
 }

@@ -1959,7 +1959,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         upiIdOrPhone: String,
         accountHolderName: String,
         bankAccountNumber: String,
-        ifscCode: String
+        ifscCode: String,
+        bankName: String = _state.value.payoutDetails.bankName
     ) {
         if (!_state.value.isAuthenticated) {
             _state.update { it.copy(activeError = ApiError.Unauthorized("Sign in to save payout details.")) }
@@ -1973,7 +1974,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             upiIdOrPhone = upiIdOrPhone.trim(),
             accountHolderName = accountHolderName.trim(),
             bankAccountNumber = bankAccountNumber.trim(),
-            ifscCode = ifscCode.trim().uppercase()
+            ifscCode = ifscCode.trim().uppercase(),
+            bankName = bankName.trim()
         )
         _state.update { current ->
             current.copy(

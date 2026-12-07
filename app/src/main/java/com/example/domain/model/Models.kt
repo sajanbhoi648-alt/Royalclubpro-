@@ -272,7 +272,8 @@ data class PayoutDetails(
     val upiIdOrPhone: String = "",
     val accountHolderName: String = "",
     val bankAccountNumber: String = "",
-    val ifscCode: String = ""
+    val ifscCode: String = "",
+    val bankName: String = ""
 )
 
 data class AdminUserRecord(

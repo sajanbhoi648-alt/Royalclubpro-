@@ -104,7 +104,13 @@ import com.example.ui.screens.auth.PhoneLoginScreen
 import com.example.ui.screens.auth.SignupScreen
 import com.example.ui.screens.auth.SplashScreen
 import com.example.ui.screens.dashboard.DashboardScreen
+import com.example.ui.screens.funds.AddBankDetailsScreen
 import com.example.ui.screens.funds.AddFundsScreen
+import com.example.ui.screens.funds.AddUpiDetailsScreen
+import com.example.ui.screens.funds.BidHistoryScreen
+import com.example.ui.screens.funds.FundDepositHistoryScreen
+import com.example.ui.screens.funds.FundWithdrawHistoryScreen
+import com.example.ui.screens.funds.FundsHubScreen
 import com.example.ui.screens.funds.MyBidsScreen
 import com.example.ui.screens.funds.PassbookScreen
 import com.example.ui.screens.funds.WithdrawalScreen
@@ -406,9 +412,15 @@ fun RoyalClubProApp(
         val isProtectedMemberRoute =
             dest.hasRoute<AppRoute.DashboardRoute>() ||
                 dest.hasRoute<AppRoute.MyBidsRoute>() ||
+                dest.hasRoute<AppRoute.BidHistoryRoute>() ||
                 dest.hasRoute<AppRoute.PassbookRoute>() ||
                 dest.hasRoute<AppRoute.AddFundsRoute>() ||
+                dest.hasRoute<AppRoute.AddFundDetailRoute>() ||
                 dest.hasRoute<AppRoute.WithdrawalRoute>() ||
+                dest.hasRoute<AppRoute.BankDetailsRoute>() ||
+                dest.hasRoute<AppRoute.UpiDetailsRoute>() ||
+                dest.hasRoute<AppRoute.DepositHistoryRoute>() ||
+                dest.hasRoute<AppRoute.WithdrawHistoryRoute>() ||
                 dest.hasRoute<AppRoute.GameTimingRoute>() ||
                 dest.hasRoute<AppRoute.GameRatesRoute>() ||
                 dest.hasRoute<AppRoute.ProfileRoute>() ||
@@ -443,10 +455,18 @@ fun RoyalClubProApp(
     }
 
     val activeMainTab: AppRoute? = when {
-        currentDestination?.hasRoute<AppRoute.MyBidsRoute>() == true -> AppRoute.MyBidsRoute
+        currentDestination?.hasRoute<AppRoute.MyBidsRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.BidHistoryRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.MarketResultsRoute>() == true -> AppRoute.MyBidsRoute
         currentDestination?.hasRoute<AppRoute.PassbookRoute>() == true -> AppRoute.PassbookRoute
         currentDestination?.hasRoute<AppRoute.DashboardRoute>() == true -> AppRoute.DashboardRoute
-        currentDestination?.hasRoute<AppRoute.AddFundsRoute>() == true -> AppRoute.AddFundsRoute
+        currentDestination?.hasRoute<AppRoute.AddFundsRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.AddFundDetailRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.WithdrawalRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.BankDetailsRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.UpiDetailsRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.DepositHistoryRoute>() == true ||
+            currentDestination?.hasRoute<AppRoute.WithdrawHistoryRoute>() == true -> AppRoute.AddFundsRoute
         currentDestination?.hasRoute<AppRoute.SupportRoute>() == true -> AppRoute.SupportRoute
         else -> null
     }
@@ -461,12 +481,14 @@ fun RoyalClubProApp(
     }
 
     fun navigateMainTab(route: AppRoute) {
+        if (currentDestination?.hasRoute(route::class) == true) return
+        val isReturningToActiveParent = activeMainTab == route
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+                saveState = !isReturningToActiveParent
             }
             launchSingleTop = true
-            restoreState = true
+            restoreState = !isReturningToActiveParent
         }
     }
 
@@ -529,6 +551,8 @@ fun RoyalClubProApp(
                     unreadCount = uiState.unreadNotificationCount,
                     activeRoute = activeMainTab,
                     isAdminAuthenticated = uiState.isAdminAuthenticated,
+                    memberName = uiState.memberProfile?.fullName.orEmpty(),
+                    memberPhone = uiState.memberProfile?.phone.orEmpty(),
                     onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
                     onNavigate = ::navigateFromDrawer,
                     onCheckAppUpdate = {
@@ -895,8 +919,12 @@ fun RoyalClubProApp(
                                     },
                                     onRefresh = viewModel::refreshDashboardData,
                                     onDismissError = viewModel::clearError,
-                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
-                                    onOpenWithdrawal = { navController.navigate(AppRoute.WithdrawalRoute) },
+                                    onOpenAddFunds = {
+                                        navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenWithdrawal = {
+                                        navController.navigate(AppRoute.WithdrawalRoute) { launchSingleTop = true }
+                                    },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onOpenAnnouncements = { navController.navigate(AppRoute.AnnouncementsRoute) },
                                     onOpenGameTiming = { navController.navigate(AppRoute.GameTimingRoute) },
@@ -1048,8 +1076,23 @@ fun RoyalClubProApp(
                                     uiState = uiState,
                                     onBack = null,
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
-                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenAddFunds = {
+                                        navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
+                                    },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onOpenBidHistory = {
+                                        navController.navigate(AppRoute.BidHistoryRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenGameResults = {
+                                        navController.navigate(AppRoute.MarketResultsRoute) { launchSingleTop = true }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.BidHistoryRoute> {
+                                BidHistoryScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
                                     onRepeatLatestBid = viewModel::repeatLatestBid,
                                     onDismissError = viewModel::clearError
                                 )
@@ -1060,19 +1103,47 @@ fun RoyalClubProApp(
                                     uiState = uiState,
                                     onBack = null,
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
-                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenAddFunds = {
+                                        navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
+                                    },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) }
                                 )
                             }
 
                             composable<AppRoute.AddFundsRoute> {
-                                AddFundsScreen(
+                                FundsHubScreen(
                                     uiState = uiState,
                                     onBack = null,
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onOpenAddFund = {
+                                        navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenWithdrawFund = {
+                                        navController.navigate(AppRoute.WithdrawalRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenAddBankDetails = {
+                                        navController.navigate(AppRoute.BankDetailsRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenAddUpiDetails = {
+                                        navController.navigate(AppRoute.UpiDetailsRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenDepositHistory = {
+                                        navController.navigate(AppRoute.DepositHistoryRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenWithdrawHistory = {
+                                        navController.navigate(AppRoute.WithdrawHistoryRoute) { launchSingleTop = true }
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.AddFundDetailRoute> {
+                                AddFundsScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onAddFunds = viewModel::addFunds,
-                                    onSavePayoutDetails = viewModel::savePayoutDetails,
                                     onDismissError = viewModel::clearError
                                 )
                             }
@@ -1081,11 +1152,70 @@ fun RoyalClubProApp(
                                 WithdrawalScreen(
                                     uiState = uiState,
                                     onBack = { navController.popBackStack() },
-                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
+                                    onOpenAddFunds = {
+                                        navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
+                                    },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onSavePayoutDetails = viewModel::savePayoutDetails,
                                     onRequestWithdrawal = viewModel::requestWithdrawal,
                                     onDismissError = viewModel::clearError
+                                )
+                            }
+
+                            composable<AppRoute.BankDetailsRoute> {
+                                AddBankDetailsScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onSaveBankDetails = { accountNo, holderName, bankName, ifscCode ->
+                                        viewModel.savePayoutDetails(
+                                            upiIdOrPhone = uiState.payoutDetails.upiIdOrPhone,
+                                            accountHolderName = holderName,
+                                            bankAccountNumber = accountNo,
+                                            ifscCode = ifscCode,
+                                            bankName = bankName
+                                        )
+                                    },
+                                    onDismissError = viewModel::clearError
+                                )
+                            }
+
+                            composable<AppRoute.UpiDetailsRoute> {
+                                AddUpiDetailsScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onSaveUpiDetails = { holderName, upiId ->
+                                        viewModel.savePayoutDetails(
+                                            upiIdOrPhone = upiId,
+                                            accountHolderName = holderName,
+                                            bankAccountNumber = uiState.payoutDetails.bankAccountNumber,
+                                            ifscCode = uiState.payoutDetails.ifscCode,
+                                            bankName = uiState.payoutDetails.bankName
+                                        )
+                                    },
+                                    onDismissError = viewModel::clearError
+                                )
+                            }
+
+                            composable<AppRoute.DepositHistoryRoute> {
+                                FundDepositHistoryScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenAddFunds = {
+                                        navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) }
+                                )
+                            }
+
+                            composable<AppRoute.WithdrawHistoryRoute> {
+                                FundWithdrawHistoryScreen(
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenAddFunds = {
+                                        navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
+                                    },
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) }
                                 )
                             }
 

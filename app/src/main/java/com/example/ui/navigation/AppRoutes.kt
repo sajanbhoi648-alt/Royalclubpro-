@@ -40,13 +40,31 @@ sealed interface AppRoute {
     data object MyBidsRoute : AppRoute
 
     @Serializable
+    data object BidHistoryRoute : AppRoute
+
+    @Serializable
     data object PassbookRoute : AppRoute
 
     @Serializable
     data object AddFundsRoute : AppRoute
 
     @Serializable
+    data object AddFundDetailRoute : AppRoute
+
+    @Serializable
     data object WithdrawalRoute : AppRoute
+
+    @Serializable
+    data object BankDetailsRoute : AppRoute
+
+    @Serializable
+    data object UpiDetailsRoute : AppRoute
+
+    @Serializable
+    data object DepositHistoryRoute : AppRoute
+
+    @Serializable
+    data object WithdrawHistoryRoute : AppRoute
 
     @Serializable
     data object GameTimingRoute : AppRoute
