@@ -136,6 +136,8 @@ import com.example.ui.screens.play.buildMarketPlayPage
 import com.example.ui.screens.profile.ProfileScreen
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.support.CustomerSupportScreen
+import com.example.ui.screens.ai.AiAssistantScreen
+import com.example.data.ai.configureAppCheck
 import com.example.ui.screens.support.FaqScreen
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.InterFontFamily
@@ -162,6 +164,7 @@ private sealed interface StartupBootState {
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         runCatching { enableEdgeToEdge() }
             .onFailure { Log.w(MAIN_ACTIVITY_TAG, "enableEdgeToEdge warning: ${it.message}") }
         configureCoilImageLoader(applicationContext)
@@ -1419,6 +1422,12 @@ fun RoyalClubProApp(
                                     onExternalLaunchFallback = { msg ->
                                         coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
                                     }
+                                )
+                            }
+
+                            composable<AppRoute.AiAssistantRoute> {
+                                AiAssistantScreen(
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
 

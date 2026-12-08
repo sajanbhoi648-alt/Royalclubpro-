@@ -46,6 +46,9 @@ object NetworkClientFactory {
     private val _sessionExpiredEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val sessionExpiredEvents: SharedFlow<String> = _sessionExpiredEvents.asSharedFlow()
 
+    private val _adminSessionExpiredEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val adminSessionExpiredEvents: SharedFlow<String> = _adminSessionExpiredEvents.asSharedFlow()
+
     internal val moshi: Moshi by lazy {
         Moshi.Builder()
             .addLast(KotlinJsonAdapterFactory())
@@ -167,6 +170,11 @@ object NetworkClientFactory {
     internal fun notifySessionExpired(reason: String = "Your session has expired. Please sign in again.") {
         clearAuthToken()
         _sessionExpiredEvents.tryEmit(reason)
+    }
+
+    internal fun notifyAdminSessionExpired(reason: String = "Admin session expired. Sign in again.") {
+        clearAdminToken()
+        _adminSessionExpiredEvents.tryEmit(reason)
     }
 
     fun createApiService(): RoyalClubApiService? {

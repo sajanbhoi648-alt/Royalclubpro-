@@ -135,8 +135,13 @@ data class MarketScheduleItem(
     val resultDisplay: String,
     val isOpen: Boolean,
     val chartRows: List<Pair<String, String>> = emptyList(),
-    val declaredAt: String = ""
+    val declaredAt: String = "",
+    val statusMode: String = if (isOpen) "RUNNING_NOW" else "CLOSED_FOR_TODAY",
+    val playEnabled: Boolean = isOpen,
+    val sortOrder: Int = 0
 ) {
+    val canAcceptBids: Boolean
+        get() = isOpen && playEnabled && statusMode != "PAUSED" && statusMode != "CLOSED_FOR_TODAY"
     fun parsedChartEntries(): List<MarketChartEntry> {
         return runCatching {
             val safeRows: List<Pair<String, String>> = chartRows.orEmpty()
@@ -253,6 +258,8 @@ object MarketDataSanitizer {
             val v = (entry.second as String?)?.trim().orEmpty()
             if (d.isBlank() && v.isBlank()) null else d to v
         }
+        val safeStatusMode = (raw.statusMode as String?).orEmpty().trim()
+            .ifBlank { if (raw.isOpen) "RUNNING_NOW" else "CLOSED_FOR_TODAY" }
         return MarketScheduleItem(
             id = safeId,
             marketName = safeName,
@@ -261,7 +268,10 @@ object MarketDataSanitizer {
             resultDisplay = safeResult,
             isOpen = raw.isOpen,
             chartRows = safeRows,
-            declaredAt = safeDeclaredAt
+            declaredAt = safeDeclaredAt,
+            statusMode = safeStatusMode,
+            playEnabled = raw.playEnabled,
+            sortOrder = raw.sortOrder
         )
     }
 
@@ -321,7 +331,10 @@ data class DepositRecord(
     val method: String,
     val amount: Double,
     val status: String,
-    val timestamp: String
+    val timestamp: String,
+    val referenceCode: String = "",
+    val proofNote: String = "",
+    val adminNote: String = ""
 )
 
 data class WithdrawalRecord(
@@ -329,7 +342,10 @@ data class WithdrawalRecord(
     val destination: String,
     val amount: Double,
     val status: String,
-    val timestamp: String
+    val timestamp: String,
+    val method: String = if (destination.contains("@")) "UPI" else "Bank",
+    val payoutDetails: String = "",
+    val adminNote: String = ""
 )
 
 data class PayoutDetails(
@@ -346,7 +362,14 @@ data class AdminUserRecord(
     val phone: String,
     val tier: String,
     val status: String,
-    val lastActive: String
+    val lastActive: String,
+    val memberId: String = "",
+    val email: String = "",
+    val walletBalance: Double = 0.0,
+    val totalBidsCount: Int = 0,
+    val totalBidAmount: Double = 0.0,
+    val referralCode: String = "",
+    val blockedReason: String = ""
 )
 
 data class AdminAuditEntry(

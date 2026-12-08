@@ -1,18 +1,12 @@
 import crypto from "node:crypto";
 import { generateId } from "../crypto/security.js";
-
-function formatTimestampLabel(date = new Date()) {
-  const d = date instanceof Date ? date : new Date(date);
-  const day = String(d.getDate()).padStart(2, "0");
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const year = d.getFullYear();
-  const time = d.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true
-  });
-  return `${day}/${month}/${year} • ${time}`;
-}
+import {
+  createAdminFinanceStore,
+  formatTimeLabel,
+  formatTimestampLabel,
+  mapMarketRow,
+  recentChartDateLabel
+} from "./adminFinanceStore.js";
 
 function formatDateLabel(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date);
@@ -22,37 +16,20 @@ function formatDateLabel(date = new Date()) {
   return `${day}/${month}/${year}`;
 }
 
-function formatTimeLabel(date = new Date()) {
-  const d = date instanceof Date ? date : new Date(date);
-  return d.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true
-  });
-}
-
-function recentChartDateLabel(daysAgo = 0) {
-  const d = new Date(Date.now() - daysAgo * 86_400_000);
-  return d.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
-}
-
-function mapMarketRow(market, chartRows) {
-  return {
-    id: market.id,
-    marketName: market.market_name,
-    openTime: market.open_time,
-    closeTime: market.close_time,
-    resultDisplay: market.result_display,
-    isOpen: Boolean(market.is_open),
-    chartRows: chartRows.map((row) => [row.date_label, row.result_display])
-  };
-}
-
 const READ_CACHE_TTL_MS = 10_000;
 
 export function createPostgresStore(pool) {
   let marketsCache = { data: null, expiresAt: 0 };
   let announcementsCache = { data: null, expiresAt: 0 };
+  const adminFinanceMethods = createAdminFinanceStore({
+    pool,
+    invalidateMarketsCache: () => {
+      marketsCache = { data: null, expiresAt: 0 };
+    },
+    invalidateAnnouncementsCache: () => {
+      announcementsCache = { data: null, expiresAt: 0 };
+    }
+  });
 
   return {
     async findUserByIdentifier(rawIdentifier) {
@@ -211,6 +188,8 @@ export function createPostgresStore(pool) {
         `SELECT s.*, u.member_id, u.full_name, u.username, u.email, u.phone, u.tier,
                 u.member_since, u.status, u.status_label, u.security_score,
                 u.is_email_verified, u.is_phone_verified, u.wallet_balance,
+                u.upi_id_or_phone, u.account_holder_name, u.bank_account_number, u.ifsc_code, u.bank_name,
+                u.blocked_reason,
                 u.mpin_hash, u.mpin_failed_attempts, u.mpin_locked_out
          FROM user_sessions s
          JOIN users u ON u.id = s.user_id
@@ -227,7 +206,9 @@ export function createPostgresStore(pool) {
       const { rows } = await pool.query(
         `SELECT s.*, u.member_id, u.full_name, u.username, u.email, u.phone, u.tier,
                 u.member_since, u.status, u.status_label, u.security_score,
-                u.is_email_verified, u.is_phone_verified, u.wallet_balance
+                u.is_email_verified, u.is_phone_verified, u.wallet_balance,
+                u.upi_id_or_phone, u.account_holder_name, u.bank_account_number, u.ifsc_code, u.bank_name,
+                u.blocked_reason
          FROM user_sessions s
          JOIN users u ON u.id = s.user_id
          WHERE s.refresh_token_hash = $1
@@ -556,6 +537,7 @@ export function createPostgresStore(pool) {
         priority: r.priority,
         message: r.message,
         status: r.status,
+        adminReply: r.admin_reply ?? "",
         createdAt: formatTimestampLabel(r.created_at)
       }));
     },
@@ -576,6 +558,7 @@ export function createPostgresStore(pool) {
         priority: r.priority,
         message: r.message,
         status: r.status,
+        adminReply: r.admin_reply ?? "",
         createdAt: formatTimestampLabel(r.created_at)
       };
     },
@@ -642,43 +625,67 @@ export function createPostgresStore(pool) {
       }));
     },
 
-    async adminUpdateUserStatus(userIdOrMemberId, nextStatus, actorName) {
+    async adminUpdateUserStatus(userIdOrMemberId, nextStatus, actorName, reason = "") {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const statusLabel = nextStatus === "Suspended" ? "Suspended" : "Active Membership";
+        const statusLabel =
+          nextStatus === "Blocked"
+            ? "Blocked"
+            : nextStatus === "Suspended"
+              ? "Suspended"
+              : "Active Membership";
+        const cleanReason = nextStatus === "Active" ? "" : String(reason ?? "").trim();
         const { rows } = await client.query(
           `UPDATE users
            SET status = $2,
                status_label = $3,
+               blocked_reason = $4,
                updated_at = NOW()
            WHERE id::text = $1 OR member_id = $1
-           RETURNING id, member_id, full_name, phone, tier, status, last_active_at`,
-          [userIdOrMemberId, nextStatus, statusLabel]
+           RETURNING id, member_id, full_name, email, phone, tier, status, wallet_balance, referral_code, blocked_reason, last_active_at`,
+          [userIdOrMemberId, nextStatus, statusLabel, cleanReason]
         );
         if (rows.length === 0) {
           await client.query("ROLLBACK");
           return null;
         }
         const user = rows[0];
-        if (nextStatus === "Suspended") {
+        if (nextStatus === "Suspended" || nextStatus === "Blocked") {
           await client.query(
             `UPDATE user_sessions SET revoked_at = NOW(), updated_at = NOW()
              WHERE user_id = $1 AND revoked_at IS NULL`,
             [user.id]
           );
         }
+        const { rows: bidRows } = await client.query(
+          `SELECT COUNT(*)::int AS bid_cnt, COALESCE(SUM(amount), 0)::numeric(14,2) AS bid_amt
+           FROM bids WHERE user_id = $1`,
+          [user.id]
+        );
         await client.query(
           `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
-          [generateId("AUD"), actorName, `Updated Member Status -> ${nextStatus}`, user.member_id]
+          [
+            generateId("AUD"),
+            actorName,
+            `Updated Member Status -> ${nextStatus}${cleanReason ? ` (${cleanReason})` : ""}`,
+            user.member_id
+          ]
         );
         await client.query("COMMIT");
         return {
           id: user.id,
+          memberId: user.member_id,
           fullName: user.full_name,
+          email: user.email ?? "",
           phone: user.phone,
           tier: user.tier,
           status: user.status,
+          walletBalance: Number(user.wallet_balance ?? 0),
+          totalBidsCount: Number(bidRows[0]?.bid_cnt ?? 0),
+          totalBidAmount: Number(bidRows[0]?.bid_amt ?? 0),
+          referralCode: user.referral_code ?? "",
+          blockedReason: user.blocked_reason ?? "",
           lastActive: formatTimestampLabel(user.last_active_at)
         };
       } catch (err) {
@@ -689,46 +696,88 @@ export function createPostgresStore(pool) {
       }
     },
 
-    async adminUpdateMarket(marketId, { resultDisplay, isOpen }, actorName) {
+    async adminUpdateMarket(marketId, patch, actorName) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const declaredAt = `${recentChartDateLabel(0)} • ${formatTimeLabel()}`;
-        const { rows } = await client.query(
-          `UPDATE markets
-           SET result_display = $2,
-               is_open = $3,
-               declared_at = $4,
-               updated_at = NOW()
-           WHERE id = $1
-           RETURNING *`,
-          [marketId, resultDisplay, isOpen, declaredAt]
-        );
-        if (rows.length === 0) {
+        const { rows: curRows } = await client.query(`SELECT * FROM markets WHERE id = $1 LIMIT 1`, [marketId]);
+        if (curRows.length === 0) {
           await client.query("ROLLBACK");
           return null;
         }
-        const market = rows[0];
-        const today = recentChartDateLabel(0);
-        await client.query(
-          `INSERT INTO market_chart_rows (market_id, date_label, result_display, sort_order)
-           VALUES ($1, $2, $3, 0)
-           ON CONFLICT (market_id, date_label) DO UPDATE
-             SET result_display = EXCLUDED.result_display`,
-          [marketId, today, resultDisplay]
+        const cur = curRows[0];
+        const nextMarketName =
+          patch.marketName !== undefined ? String(patch.marketName).trim().toUpperCase() : cur.market_name;
+        const nextOpenTime = patch.openTime !== undefined ? String(patch.openTime).trim() : cur.open_time;
+        const nextCloseTime = patch.closeTime !== undefined ? String(patch.closeTime).trim() : cur.close_time;
+        const nextResultDisplay =
+          patch.resultDisplay !== undefined ? String(patch.resultDisplay).trim() : cur.result_display;
+        const nextIsOpen = patch.isOpen !== undefined ? Boolean(patch.isOpen) : Boolean(cur.is_open);
+        const nextStatusMode =
+          patch.statusMode !== undefined
+            ? String(patch.statusMode).trim().toUpperCase()
+            : cur.status_mode || (nextIsOpen ? "RUNNING_NOW" : "CLOSED_FOR_TODAY");
+        const nextPlayEnabled =
+          patch.playEnabled !== undefined
+            ? Boolean(patch.playEnabled)
+            : nextStatusMode !== "PAUSED" && nextStatusMode !== "CLOSED_FOR_TODAY" && nextIsOpen;
+        const nextSortOrder =
+          patch.sortOrder !== undefined ? Number(patch.sortOrder) : Number(cur.sort_order ?? 0);
+        const resultChanged =
+          patch.resultDisplay !== undefined && nextResultDisplay !== cur.result_display;
+        const shouldSyncChart = patch.syncToChart !== undefined ? Boolean(patch.syncToChart) : resultChanged;
+        const nextDeclaredAt = resultChanged
+          ? `${recentChartDateLabel(0)} • ${formatTimeLabel()}`
+          : cur.declared_at ?? "";
+
+        const { rows } = await client.query(
+          `UPDATE markets
+           SET market_name = $2,
+               open_time = $3,
+               close_time = $4,
+               result_display = $5,
+               is_open = $6,
+               status_mode = $7,
+               play_enabled = $8,
+               sort_order = $9,
+               declared_at = $10,
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING *`,
+          [
+            marketId,
+            nextMarketName,
+            nextOpenTime,
+            nextCloseTime,
+            nextResultDisplay,
+            nextIsOpen,
+            nextStatusMode,
+            nextPlayEnabled,
+            nextSortOrder,
+            nextDeclaredAt
+          ]
         );
+        const market = rows[0];
+        if (shouldSyncChart) {
+          const today = recentChartDateLabel(0);
+          await client.query(
+            `INSERT INTO market_chart_rows (market_id, date_label, result_display, sort_order)
+             VALUES ($1, $2, $3, 0)
+             ON CONFLICT (market_id, date_label) DO UPDATE
+               SET result_display = EXCLUDED.result_display`,
+            [marketId, today, nextResultDisplay]
+          );
+        }
         const { rows: chartRows } = await client.query(
           `SELECT * FROM market_chart_rows WHERE market_id = $1 ORDER BY sort_order ASC, id ASC`,
           [marketId]
         );
+        const actionDesc = resultChanged
+          ? `Updated Market Result (${nextResultDisplay})`
+          : `Updated Market Config (${nextStatusMode})`;
         await client.query(
           `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
-          [
-            generateId("AUD"),
-            actorName,
-            `Updated Market Result (${resultDisplay})`,
-            market.market_name
-          ]
+          [generateId("AUD"), actorName, actionDesc, market.market_name]
         );
         await client.query("COMMIT");
         marketsCache = { data: null, expiresAt: 0 };
@@ -803,6 +852,8 @@ export function createPostgresStore(pool) {
         target: r.target,
         timestamp: formatTimestampLabel(r.created_at)
       }));
-    }
+    },
+
+    ...adminFinanceMethods
   };
 }

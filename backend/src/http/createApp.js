@@ -29,6 +29,20 @@ const VALID_SUPPORT_CATEGORIES = new Set([
   "TECHNICAL"
 ]);
 const VALID_TICKET_PRIORITIES = new Set(["NORMAL", "HIGH", "URGENT"]);
+const VALID_TICKET_STATUSES = new Set(["OPEN", "IN_PROGRESS", "RESOLVED"]);
+const VALID_MARKET_STATUS_MODES = new Set([
+  "RUNNING_NOW",
+  "RUNNING_FOR_CLOSE",
+  "CLOSED_FOR_TODAY",
+  "PAUSED"
+]);
+const VALID_USER_STATUSES = new Set(["Active", "Suspended", "Blocked"]);
+const SENSITIVE_PII_BROADCAST_REGEX =
+  /(\b\d{12}\b|\b[A-Z]{5}\d{4}[A-Z]\b|password\s*:|otp\s*code|a\/c\s*\d{9,}|\bpin\s*:\s*\d{4})/i;
+
+function isRestrictedMemberStatus(status) {
+  return status === "Suspended" || status === "Blocked";
+}
 
 export function formatMemberJson(user) {
   return {
@@ -43,7 +57,14 @@ export function formatMemberJson(user) {
     security_score: Number(user.security_score ?? 85),
     is_email_verified: Boolean(user.is_email_verified),
     is_phone_verified: Boolean(user.is_phone_verified),
-    wallet_balance: Number(user.wallet_balance ?? 0)
+    wallet_balance: Number(user.wallet_balance ?? 0),
+    payout_details: {
+      upi_id_or_phone: user.upi_id_or_phone ?? "",
+      account_holder_name: user.account_holder_name ?? "",
+      bank_account_number: user.bank_account_number ?? "",
+      ifsc_code: user.ifsc_code ?? "",
+      bank_name: user.bank_name ?? ""
+    }
   };
 }
 
@@ -167,11 +188,14 @@ export function createApp({ store, config, otpDispatcher }) {
         message: "Session expired or invalid token."
       });
     }
-    if (session.status === "Suspended") {
+    if (isRestrictedMemberStatus(session.status)) {
       return res.status(403).json({
         success: false,
         authenticated: false,
-        message: "Account is suspended. Contact support."
+        message:
+          session.status === "Blocked"
+            ? "Account is blocked. Contact support."
+            : "Account is suspended. Contact support."
       });
     }
     req.memberSession = session;
@@ -190,6 +214,14 @@ export function createApp({ store, config, otpDispatcher }) {
     }
     req.admin = admin;
     req.rawAdminToken = token;
+    return next();
+  }
+
+  function requireAdminRole(req, res, next) {
+    const role = String(req.admin?.role_label ?? "").trim();
+    if (!req.admin?.is_active || !role || /^(viewer|readonly)$/i.test(role)) {
+      return res.status(403).json({ message: "Insufficient admin role permissions for this action." });
+    }
     return next();
   }
 
@@ -223,10 +255,13 @@ export function createApp({ store, config, otpDispatcher }) {
         });
       }
 
-      if (user.status === "Suspended") {
+      if (isRestrictedMemberStatus(user.status)) {
         return res.status(403).json({
           success: false,
-          message: "Your account is currently suspended. Contact concierge support."
+          message:
+            user.status === "Blocked"
+              ? "Your account is currently blocked. Contact concierge support."
+              : "Your account is currently suspended. Contact concierge support."
         });
       }
 
@@ -447,10 +482,13 @@ export function createApp({ store, config, otpDispatcher }) {
             message: "No registered account found for that phone number or email."
           });
         }
-        if (user.status === "Suspended") {
+        if (isRestrictedMemberStatus(user.status)) {
           return res.status(403).json({
             success: false,
-            message: "Account is suspended. Contact concierge support."
+            message:
+              user.status === "Blocked"
+                ? "Account is blocked. Contact concierge support."
+                : "Account is suspended. Contact concierge support."
           });
         }
 
@@ -552,10 +590,10 @@ export function createApp({ store, config, otpDispatcher }) {
             message: "No account found for this contact."
           });
         }
-        if (user.status === "Suspended") {
+        if (isRestrictedMemberStatus(user.status)) {
           return res.status(403).json({
             success: false,
-            message: "Account is suspended."
+            message: user.status === "Blocked" ? "Account is blocked." : "Account is suspended."
           });
         }
 
@@ -665,7 +703,7 @@ export function createApp({ store, config, otpDispatcher }) {
           });
         }
         const existing = await store.findActiveSessionByRefreshTokenHash(hashToken(rawRefresh));
-        if (!existing || existing.status === "Suspended") {
+        if (!existing || isRestrictedMemberStatus(existing.status)) {
           return res.status(401).json({
             success: false,
             message: "Session refresh rejected or expired."
@@ -722,10 +760,10 @@ export function createApp({ store, config, otpDispatcher }) {
           message: "Session expired or invalid token."
         });
       }
-      if (session.status === "Suspended") {
+      if (isRestrictedMemberStatus(session.status)) {
         return res.status(403).json({
           success: false,
-          message: "Account is suspended."
+          message: session.status === "Blocked" ? "Account is blocked." : "Account is suspended."
         });
       }
 
@@ -872,8 +910,172 @@ export function createApp({ store, config, otpDispatcher }) {
   );
 
   // =========================================================================
-  // 5. MEMBER CONTENT & SUPPORT REST ENDPOINTS (Strict Moshi camelCase DTOs)
+  // 5. MEMBER CONTENT, CONFIG, WALLET & SUPPORT ENDPOINTS (Moshi camelCase DTOs)
   // =========================================================================
+  app.get(
+    "/app-config",
+    asyncHandler(async (req, res) => {
+      const appConfig = await store.getAppConfig();
+      return sendWithEtag(req, res, appConfig, "public, no-cache");
+    })
+  );
+
+  app.put(
+    "/session/payout-details",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const updated = await store.updateUserPayoutDetails(req.memberSession.user_id, {
+        upiIdOrPhone: req.body?.upiIdOrPhone ?? "",
+        accountHolderName: req.body?.accountHolderName ?? "",
+        bankAccountNumber: req.body?.bankAccountNumber ?? "",
+        ifscCode: req.body?.ifscCode ?? "",
+        bankName: req.body?.bankName ?? ""
+      });
+      return res.status(200).json(updated);
+    })
+  );
+
+  app.get(
+    "/bids",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const bids = await store.listUserBids(req.memberSession.user_id);
+      return res.status(200).json(bids);
+    })
+  );
+
+  app.post(
+    "/bids",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const marketId = String(req.body?.marketId ?? "").trim();
+      const marketName = String(req.body?.marketName ?? "").trim();
+      const sessionLabel = String(req.body?.sessionLabel ?? "OPEN").trim().toUpperCase();
+      const bids = Array.isArray(req.body?.bids) ? req.body.bids : [];
+
+      if ((!marketId && !marketName) || bids.length === 0 || bids.length > 100) {
+        return res.status(400).json({
+          message: "Provide a market and 1 to 100 valid bid selections."
+        });
+      }
+      for (const b of bids) {
+        const num = String(b?.number ?? "").trim();
+        const amt = Number(b?.amount);
+        if (!num || !Number.isFinite(amt) || amt <= 0) {
+          return res.status(400).json({ message: "Each bid must include a valid number and positive amount." });
+        }
+      }
+
+      try {
+        const result = await store.placeMemberBids(req.memberSession.user_id, {
+          marketId,
+          marketName,
+          sessionLabel,
+          bids
+        });
+        return res.status(201).json(result);
+      } catch (err) {
+        if (err?.statusCode) {
+          return res.status(err.statusCode).json({ message: err.message });
+        }
+        throw err;
+      }
+    })
+  );
+
+  app.get(
+    "/deposits",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const deposits = await store.listUserDeposits(req.memberSession.user_id);
+      return res.status(200).json(deposits);
+    })
+  );
+
+  app.post(
+    "/deposits",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const amount = Number(req.body?.amount);
+      const method = String(req.body?.method ?? "").trim();
+      const referenceCode = String(req.body?.referenceCode ?? "").trim();
+      const proofNote = String(req.body?.proofNote ?? "").trim();
+
+      if (!Number.isFinite(amount) || amount < 100 || amount > 500000) {
+        return res.status(400).json({ message: "Deposit amount must be between ₹100 and ₹5,00,000." });
+      }
+      if (!method || method.length > 48) {
+        return res.status(400).json({ message: "Select a valid payment method." });
+      }
+
+      const created = await store.createMemberDeposit(req.memberSession.user_id, {
+        amount,
+        method,
+        referenceCode,
+        proofNote
+      });
+      return res.status(201).json(created);
+    })
+  );
+
+  app.get(
+    "/withdrawals",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const withdrawals = await store.listUserWithdrawals(req.memberSession.user_id);
+      return res.status(200).json(withdrawals);
+    })
+  );
+
+  app.post(
+    "/withdrawals",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const amount = Number(req.body?.amount);
+      const method = String(req.body?.method ?? "UPI").trim().toUpperCase();
+      const destination = String(req.body?.destination ?? "").trim();
+
+      if (!Number.isFinite(amount) || amount < 200 || amount > 500000) {
+        return res.status(400).json({ message: "Withdrawal amount must be between ₹200 and ₹5,00,000." });
+      }
+      if (!destination || destination.length < 3) {
+        return res.status(400).json({ message: "Valid UPI or Bank payout destination is required." });
+      }
+
+      try {
+        const result = await store.createMemberWithdrawal(req.memberSession.user_id, {
+          amount,
+          method,
+          destination
+        });
+        return res.status(201).json(result);
+      } catch (err) {
+        if (err?.statusCode) {
+          return res.status(err.statusCode).json({ message: err.message });
+        }
+        throw err;
+      }
+    })
+  );
+
+  app.get(
+    "/passbook",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const entries = await store.listUserPassbook(req.memberSession.user_id);
+      return res.status(200).json(entries);
+    })
+  );
+
+  app.get(
+    "/referrals/stats",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const stats = await store.getUserReferralStats(req.memberSession.user_id);
+      return res.status(200).json(stats);
+    })
+  );
+
   app.get(
     "/markets",
     asyncHandler(async (req, res) => {
@@ -1032,10 +1234,58 @@ export function createApp({ store, config, otpDispatcher }) {
   );
 
   app.get(
-    "/admin/users",
+    "/admin/summary",
     asyncHandler(requireAdminAuth),
     asyncHandler(async (_req, res) => {
-      const users = await store.adminListUsers();
+      const summary = await store.adminGetSummary();
+      return res.status(200).json(summary);
+    })
+  );
+
+  app.get(
+    "/admin/config",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      const appConfig = await store.getAppConfig();
+      return res.status(200).json(appConfig);
+    })
+  );
+
+  app.put(
+    "/admin/config",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const body = req.body ?? {};
+      if (body.minBid !== undefined && (!Number.isFinite(Number(body.minBid)) || Number(body.minBid) < 1)) {
+        return res.status(400).json({ message: "Minimum bid must be at least ₹1." });
+      }
+      const nextMin = body.minBid !== undefined ? Number(body.minBid) : undefined;
+      const nextMax = body.maxBid !== undefined ? Number(body.maxBid) : undefined;
+      if (nextMax !== undefined && (!Number.isFinite(nextMax) || nextMax < (nextMin ?? 1))) {
+        return res.status(400).json({ message: "Maximum bid must be greater than or equal to minimum bid." });
+      }
+      if (
+        body.referralBonusAmount !== undefined &&
+        (!Number.isFinite(Number(body.referralBonusAmount)) || Number(body.referralBonusAmount) < 0)
+      ) {
+        return res.status(400).json({ message: "Referral bonus cannot be negative." });
+      }
+      const updated = await store.adminUpdateAppConfig(body, req.admin.full_name);
+      return res.status(200).json(updated);
+    })
+  );
+
+  app.get(
+    "/admin/users",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (req, res) => {
+      const search = String(req.query?.search ?? "").trim();
+      const status = String(req.query?.status ?? "").trim();
+      const users =
+        typeof store.adminListUsersDetailed === "function"
+          ? await store.adminListUsersDetailed(search, status)
+          : await store.adminListUsers();
       return res.status(200).json(users);
     })
   );
@@ -1043,15 +1293,18 @@ export function createApp({ store, config, otpDispatcher }) {
   app.patch(
     "/admin/users/:id/status",
     asyncHandler(requireAdminAuth),
+    requireAdminRole,
     asyncHandler(async (req, res) => {
       const nextStatus = String(req.body?.status ?? "").trim();
-      if (nextStatus !== "Active" && nextStatus !== "Suspended") {
-        return res.status(400).json({ message: "Status must be 'Active' or 'Suspended'." });
+      const reason = String(req.body?.reason ?? "").trim();
+      if (!VALID_USER_STATUSES.has(nextStatus)) {
+        return res.status(400).json({ message: "Status must be 'Active', 'Suspended', or 'Blocked'." });
       }
       const updated = await store.adminUpdateUserStatus(
         req.params.id,
         nextStatus,
-        req.admin.full_name
+        req.admin.full_name,
+        reason
       );
       if (!updated) {
         return res.status(404).json({ message: "Member not found." });
@@ -1060,22 +1313,131 @@ export function createApp({ store, config, otpDispatcher }) {
     })
   );
 
+  app.post(
+    "/admin/users/:id/wallet-adjust",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const direction = String(req.body?.direction ?? "").trim().toUpperCase();
+      const amount = Number(req.body?.amount);
+      const reason = String(req.body?.reason ?? "").trim();
+
+      if (direction !== "CREDIT" && direction !== "DEBIT") {
+        return res.status(400).json({ message: "Direction must be 'CREDIT' or 'DEBIT'." });
+      }
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+        return res.status(400).json({ message: "Adjustment amount must be between ₹1 and ₹10,00,000." });
+      }
+      if (reason.length < 3) {
+        return res.status(400).json({ message: "Provide a clear reason/note for manual wallet adjustment." });
+      }
+
+      const result = await store.adminAdjustUserWallet(
+        req.params.id,
+        { direction, amount, reason },
+        req.admin.full_name
+      );
+      if (result.notFound) {
+        return res.status(404).json({ message: "Member not found." });
+      }
+      if (result.invalid) {
+        return res.status(400).json({ message: result.invalid });
+      }
+      return res.status(200).json(result);
+    })
+  );
+
+  app.get(
+    "/admin/markets",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      const markets = await store.getMarkets();
+      return res.status(200).json(markets);
+    })
+  );
+
+  app.post(
+    "/admin/markets",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const marketName = String(req.body?.marketName ?? "").trim();
+      const openTime = String(req.body?.openTime ?? "").trim();
+      const closeTime = String(req.body?.closeTime ?? "").trim();
+      const statusMode = String(req.body?.statusMode ?? "RUNNING_NOW").trim().toUpperCase();
+      const playEnabled = req.body?.playEnabled !== undefined ? Boolean(req.body.playEnabled) : true;
+      const isOpen = req.body?.isOpen !== undefined ? Boolean(req.body.isOpen) : true;
+      const sortOrder = req.body?.sortOrder !== undefined ? Number(req.body.sortOrder) : 99;
+
+      if (marketName.length < 2 || !openTime || !closeTime) {
+        return res.status(400).json({ message: "Enter market name, open time, and close time." });
+      }
+      if (!VALID_MARKET_STATUS_MODES.has(statusMode)) {
+        return res.status(400).json({ message: "Invalid market statusMode." });
+      }
+
+      try {
+        const created = await store.adminCreateMarket(
+          { marketName, openTime, closeTime, statusMode, playEnabled, isOpen, sortOrder },
+          req.admin.full_name
+        );
+        return res.status(201).json(created);
+      } catch (err) {
+        if (err?.code === "23505" || err?.statusCode === 409) {
+          return res.status(409).json({ message: "A market with that name already exists." });
+        }
+        throw err;
+      }
+    })
+  );
+
+  app.patch(
+    "/admin/markets/reorder",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const orderedIds = Array.isArray(req.body?.orderedIds)
+        ? req.body.orderedIds.map((id) => String(id).trim()).filter(Boolean)
+        : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ message: "Provide orderedIds array." });
+      }
+      const markets = await store.adminReorderMarkets(orderedIds, req.admin.full_name);
+      return res.status(200).json(markets);
+    })
+  );
+
   app.patch(
     "/admin/markets/:id",
     asyncHandler(requireAdminAuth),
+    requireAdminRole,
     asyncHandler(async (req, res) => {
-      const resultDisplay = String(req.body?.resultDisplay ?? "").trim();
-      const isOpen = req.body?.isOpen;
-      if (!resultDisplay || typeof isOpen !== "boolean") {
+      const body = req.body ?? {};
+      const patch = {};
+      if (body.marketName !== undefined) patch.marketName = String(body.marketName).trim();
+      if (body.openTime !== undefined) patch.openTime = String(body.openTime).trim();
+      if (body.closeTime !== undefined) patch.closeTime = String(body.closeTime).trim();
+      if (body.resultDisplay !== undefined) patch.resultDisplay = String(body.resultDisplay).trim();
+      if (typeof body.isOpen === "boolean") patch.isOpen = body.isOpen;
+      if (body.statusMode !== undefined) {
+        const mode = String(body.statusMode).trim().toUpperCase();
+        if (!VALID_MARKET_STATUS_MODES.has(mode)) {
+          return res.status(400).json({ message: "Invalid market statusMode." });
+        }
+        patch.statusMode = mode;
+      }
+      if (typeof body.playEnabled === "boolean") patch.playEnabled = body.playEnabled;
+      if (body.sortOrder !== undefined && Number.isFinite(Number(body.sortOrder))) {
+        patch.sortOrder = Number(body.sortOrder);
+      }
+      if (typeof body.syncToChart === "boolean") patch.syncToChart = body.syncToChart;
+
+      if (Object.keys(patch).length === 0) {
         return res.status(400).json({
-          message: "Provide resultDisplay (string) and isOpen (boolean)."
+          message: "Provide at least one market field to update."
         });
       }
-      const updated = await store.adminUpdateMarket(
-        req.params.id,
-        { resultDisplay, isOpen },
-        req.admin.full_name
-      );
+      const updated = await store.adminUpdateMarket(req.params.id, patch, req.admin.full_name);
       if (!updated) {
         return res.status(404).json({ message: "Market not found." });
       }
@@ -1083,9 +1445,219 @@ export function createApp({ store, config, otpDispatcher }) {
     })
   );
 
+  app.put(
+    "/admin/markets/:id/charts",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+      if (!rows || rows.length === 0) {
+        return res.status(400).json({ message: "Provide one or more chart rows." });
+      }
+      const updated = await store.adminUpdateMarketCharts(req.params.id, rows, req.admin.full_name);
+      if (!updated) {
+        return res.status(404).json({ message: "Market not found." });
+      }
+      return res.status(200).json(updated);
+    })
+  );
+
+  app.get(
+    "/admin/bids",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (req, res) => {
+      const bids = await store.adminListBids({
+        market: String(req.query?.market ?? "").trim(),
+        date: String(req.query?.date ?? "").trim(),
+        user: String(req.query?.user ?? "").trim(),
+        status: String(req.query?.status ?? "").trim()
+      });
+      return res.status(200).json(bids);
+    })
+  );
+
+  app.patch(
+    "/admin/bids/:id/settle",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const outcome = String(req.body?.outcome ?? "").trim().toUpperCase();
+      const payoutAmount = req.body?.payoutAmount;
+      if (outcome !== "WON" && outcome !== "LOST" && outcome !== "REFUNDED") {
+        return res.status(400).json({ message: "Outcome must be WON, LOST, or REFUNDED." });
+      }
+      if (payoutAmount !== undefined && payoutAmount !== null && (!Number.isFinite(Number(payoutAmount)) || Number(payoutAmount) < 0)) {
+        return res.status(400).json({ message: "Invalid payoutAmount." });
+      }
+      const result = await store.adminSettleBid(
+        req.params.id,
+        { outcome, payoutAmount },
+        req.admin.full_name
+      );
+      if (result.notFound) return res.status(404).json({ message: "Bid not found." });
+      if (result.conflict) return res.status(409).json({ message: result.conflict });
+      return res.status(200).json(result.bid);
+    })
+  );
+
+  app.post(
+    "/admin/markets/:id/settle-bids",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const openPanna = String(req.body?.openPanna ?? "").trim();
+      const jodi = String(req.body?.jodi ?? "").trim();
+      const closePanna = String(req.body?.closePanna ?? "").trim();
+      const session = String(req.body?.session ?? "ALL").trim().toUpperCase();
+      if (!jodi && !openPanna && !closePanna) {
+        return res.status(400).json({ message: "Provide Open Panna, Jodi, or Close Panna for settlement." });
+      }
+      const summary = await store.adminBulkSettleMarketBids(
+        req.params.id,
+        { openPanna, jodi, closePanna, session },
+        req.admin.full_name
+      );
+      if (!summary) {
+        return res.status(404).json({ message: "Market not found." });
+      }
+      return res.status(200).json(summary);
+    })
+  );
+
+  app.get(
+    "/admin/deposits",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (req, res) => {
+      const items = await store.adminListDeposits({
+        status: String(req.query?.status ?? "").trim(),
+        search: String(req.query?.search ?? "").trim()
+      });
+      return res.status(200).json(items);
+    })
+  );
+
+  app.patch(
+    "/admin/deposits/:id/review",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const action = String(req.body?.action ?? "").trim().toUpperCase();
+      const adminNote = String(req.body?.adminNote ?? "").trim();
+      if (action !== "APPROVE" && action !== "REJECT") {
+        return res.status(400).json({ message: "Action must be APPROVE or REJECT." });
+      }
+      const result = await store.adminReviewDeposit(
+        req.params.id,
+        { action, adminNote },
+        req.admin.full_name
+      );
+      if (result.notFound) return res.status(404).json({ message: "Deposit request not found." });
+      if (result.conflict) return res.status(409).json({ message: result.conflict });
+      return res.status(200).json(result.deposit);
+    })
+  );
+
+  app.get(
+    "/admin/withdrawals",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (req, res) => {
+      const items = await store.adminListWithdrawals({
+        status: String(req.query?.status ?? "").trim(),
+        search: String(req.query?.search ?? "").trim()
+      });
+      return res.status(200).json(items);
+    })
+  );
+
+  app.patch(
+    "/admin/withdrawals/:id/review",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const action = String(req.body?.action ?? "").trim().toUpperCase();
+      const adminNote = String(req.body?.adminNote ?? "").trim();
+      if (action !== "APPROVE" && action !== "REJECT") {
+        return res.status(400).json({ message: "Action must be APPROVE or REJECT." });
+      }
+      const result = await store.adminReviewWithdrawal(
+        req.params.id,
+        { action, adminNote },
+        req.admin.full_name
+      );
+      if (result.notFound) return res.status(404).json({ message: "Withdrawal request not found." });
+      if (result.conflict) return res.status(409).json({ message: result.conflict });
+      return res.status(200).json(result.withdrawal);
+    })
+  );
+
+  app.get(
+    "/admin/passbook",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (req, res) => {
+      const items = await store.adminListPassbook({
+        type: String(req.query?.type ?? "").trim(),
+        search: String(req.query?.search ?? "").trim()
+      });
+      return res.status(200).json(items);
+    })
+  );
+
+  app.get(
+    "/admin/referrals",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      const overview = await store.adminGetReferralsOverview();
+      return res.status(200).json(overview);
+    })
+  );
+
+  app.get(
+    "/admin/support/tickets",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      const tickets = await store.adminListSupportTickets();
+      return res.status(200).json(tickets);
+    })
+  );
+
+  app.patch(
+    "/admin/support/tickets/:id",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const rawStatus = req.body?.status !== undefined ? String(req.body.status).trim().toUpperCase() : undefined;
+      const adminReply = req.body?.adminReply !== undefined ? String(req.body.adminReply).trim() : undefined;
+      if (rawStatus !== undefined && !VALID_TICKET_STATUSES.has(rawStatus)) {
+        return res.status(400).json({ message: "Ticket status must be OPEN, IN_PROGRESS, or RESOLVED." });
+      }
+      if (rawStatus === undefined && adminReply === undefined) {
+        return res.status(400).json({ message: "Provide status or adminReply to update." });
+      }
+      const updated = await store.adminUpdateSupportTicket(
+        req.params.id,
+        { status: rawStatus, adminReply },
+        req.admin.full_name
+      );
+      if (!updated) {
+        return res.status(404).json({ message: "Support ticket not found." });
+      }
+      return res.status(200).json(updated);
+    })
+  );
+
+  app.get(
+    "/admin/announcements",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      const items = await store.getAnnouncements();
+      return res.status(200).json(items);
+    })
+  );
+
   app.post(
     "/admin/announcements",
     asyncHandler(requireAdminAuth),
+    requireAdminRole,
     asyncHandler(async (req, res) => {
       const title = String(req.body?.title ?? "").trim();
       const summary = String(req.body?.summary ?? "").trim();
@@ -1103,9 +1675,48 @@ export function createApp({ store, config, otpDispatcher }) {
     })
   );
 
+  app.patch(
+    "/admin/announcements/:id",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const patch = {};
+      if (typeof req.body?.isPinned === "boolean") patch.isPinned = req.body.isPinned;
+      if (req.body?.title !== undefined) patch.title = String(req.body.title).trim();
+      if (req.body?.summary !== undefined) patch.summary = String(req.body.summary).trim();
+      if (req.body?.badge !== undefined) patch.badge = String(req.body.badge).trim();
+      if (Object.keys(patch).length === 0) {
+        return res.status(400).json({ message: "Provide announcement fields to update." });
+      }
+      const updated = await store.adminUpdateAnnouncement(
+        req.params.id,
+        patch,
+        req.admin.full_name
+      );
+      if (!updated) {
+        return res.status(404).json({ message: "Announcement not found." });
+      }
+      return res.status(200).json(updated);
+    })
+  );
+
+  app.delete(
+    "/admin/announcements/:id",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const deleted = await store.adminDeleteAnnouncement(req.params.id, req.admin.full_name);
+      if (!deleted) {
+        return res.status(404).json({ message: "Announcement not found." });
+      }
+      return res.status(200).json({ message: "Announcement removed." });
+    })
+  );
+
   app.post(
     "/admin/notifications/broadcast",
     asyncHandler(requireAdminAuth),
+    requireAdminRole,
     asyncHandler(async (req, res) => {
       const title = String(req.body?.title ?? "").trim();
       const body = String(req.body?.body ?? "").trim();
@@ -1117,6 +1728,11 @@ export function createApp({ store, config, otpDispatcher }) {
       }
       if (!VALID_NOTIFICATION_CATEGORIES.has(category)) {
         return res.status(400).json({ message: "Invalid notification category." });
+      }
+      if (SENSITIVE_PII_BROADCAST_REGEX.test(`${title} ${body}`)) {
+        return res.status(400).json({
+          message: "Broadcast cannot contain sensitive personal or credential data (OTP, PIN, password, A/C, ID numbers)."
+        });
       }
       await store.adminBroadcastNotification(
         { title, body, category },

@@ -331,3 +331,65 @@ CREATE INDEX IF NOT EXISTS idx_announcements_pinned_created ON announcements (is
 CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created ON admin_audit_logs (created_at DESC);
 
+-- 13. Platform App Config (Marquee, Banner, Support Links, Bid Limits, Maintenance, Referrals)
+CREATE TABLE IF NOT EXISTS app_config (
+    id                      VARCHAR(32) PRIMARY KEY DEFAULT 'default',
+    marquee_text            TEXT NOT NULL DEFAULT 'Minimum Bid ₹10 • Maximum Bid ₹10000 • Welcome to ROYAL CLUB PRO',
+    marquee_active          BOOLEAN NOT NULL DEFAULT TRUE,
+    home_banner_title       VARCHAR(120) NOT NULL DEFAULT 'ROYAL CLUB Pro',
+    home_banner_subtitle    VARCHAR(160) NOT NULL DEFAULT 'Welcome to Success',
+    app_version             VARCHAR(40) NOT NULL DEFAULT 'v1.0.0',
+    support_phone           VARCHAR(40) NOT NULL DEFAULT '+91 9172264511',
+    support_whatsapp        VARCHAR(40) NOT NULL DEFAULT '+91 9172264511',
+    support_telegram        VARCHAR(160) NOT NULL DEFAULT 'https://t.me/RoyalClubMatka',
+    support_email           VARCHAR(160) NOT NULL DEFAULT 'support@royalclubpro.com',
+    support_hours           VARCHAR(120) NOT NULL DEFAULT 'Mon – Sun • 08:00 AM – 11:30 PM IST (24/7 Priority Desk)',
+    min_bid                 INTEGER NOT NULL DEFAULT 10,
+    max_bid                 INTEGER NOT NULL DEFAULT 10000,
+    maintenance_mode        BOOLEAN NOT NULL DEFAULT FALSE,
+    maintenance_message     TEXT NOT NULL DEFAULT 'Scheduled maintenance in progress. Please try again shortly.',
+    referral_enabled        BOOLEAN NOT NULL DEFAULT TRUE,
+    referral_bonus_amount   NUMERIC(14, 2) NOT NULL DEFAULT 50.00,
+    referral_banner_text    TEXT NOT NULL DEFAULT 'Invite friends with your member code and earn referral rewards.',
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO app_config (id) VALUES ('default') ON CONFLICT (id) DO NOTHING;
+
+-- 14. Idempotent Upgrade Guards for Admin Operations (Users, Markets, Bids, Deposits, Withdrawals)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_name VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS blocked_reason TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS status_mode VARCHAR(32) NOT NULL DEFAULT 'RUNNING_NOW';
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS play_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+
+ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS admin_reply TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE bids ADD COLUMN IF NOT EXISTS market_id VARCHAR(32);
+ALTER TABLE bids ADD COLUMN IF NOT EXISTS payout_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00;
+ALTER TABLE bids ADD COLUMN IF NOT EXISTS settled_at TIMESTAMPTZ;
+ALTER TABLE bids ADD COLUMN IF NOT EXISTS settled_by VARCHAR(120) NOT NULL DEFAULT '';
+
+ALTER TABLE deposits ADD COLUMN IF NOT EXISTS reference_code VARCHAR(80) NOT NULL DEFAULT '';
+ALTER TABLE deposits ADD COLUMN IF NOT EXISTS proof_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE deposits ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE deposits ADD COLUMN IF NOT EXISTS reviewed_by VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE deposits ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS method VARCHAR(32) NOT NULL DEFAULT 'UPI';
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS payout_details TEXT NOT NULL DEFAULT '';
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS reviewed_by VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS idx_users_referral_code ON users (UPPER(referral_code)) WHERE referral_code IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_bids_user_created ON bids (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bids_market_status ON bids (market_name, status_label, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_deposits_status_created ON deposits (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_deposits_user_created ON deposits (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_withdrawals_status_created ON withdrawals (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_withdrawals_user_created ON withdrawals (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_passbook_user_created ON passbook_entries (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_passbook_type_created ON passbook_entries (transaction_type, created_at DESC);
+

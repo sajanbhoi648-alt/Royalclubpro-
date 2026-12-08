@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
@@ -195,6 +196,13 @@ fun RoyalVipDrawerContent(
                     selected = activeRoute == AppRoute.SupportRoute,
                     onClick = { onNavigate(AppRoute.SupportRoute) },
                     testTag = "drawer_support_center"
+                )
+                DrawerPeachMenuRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    label = "AI Assistant",
+                    selected = activeRoute == AppRoute.AiAssistantRoute,
+                    onClick = { onNavigate(AppRoute.AiAssistantRoute) },
+                    testTag = "drawer_ai_assistant"
                 )
                 DrawerPeachMenuRow(
                     icon = Icons.Outlined.AccountBalanceWallet,

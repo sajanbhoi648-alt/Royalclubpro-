@@ -3,6 +3,7 @@ package com.example.data.remote
 import com.example.domain.model.AuthSession
 import com.example.domain.model.MemberProfile
 import com.example.domain.model.MembershipTier
+import com.example.domain.model.PayoutDetails
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -179,6 +180,25 @@ object RenflairResponseParser {
             ?: dataObj?.dbl("wallet_balance", "walletBalance", "balance")
             ?: root.dbl("wallet_balance", "walletBalance", "balance")
         return profile to walletBalance
+    }
+
+    fun parsePayoutDetails(rawJson: String): PayoutDetails? {
+        val root = parseObject(rawJson) ?: return null
+        val dataObj = root.nested("data")
+        val userObj = root.nested("user")
+            ?: root.nested("member")
+            ?: dataObj?.nested("user")
+            ?: root
+        val payoutObj = userObj.nested("payout_details")
+            ?: root.nested("payout_details")
+            ?: return null
+        return PayoutDetails(
+            upiIdOrPhone = payoutObj.str("upi_id_or_phone", "upiIdOrPhone").orEmpty(),
+            accountHolderName = payoutObj.str("account_holder_name", "accountHolderName").orEmpty(),
+            bankAccountNumber = payoutObj.str("bank_account_number", "bankAccountNumber").orEmpty(),
+            ifscCode = payoutObj.str("ifsc_code", "ifscCode").orEmpty(),
+            bankName = payoutObj.str("bank_name", "bankName").orEmpty()
+        )
     }
 
     private fun extractMemberProfile(obj: JsonObject, fallbackIdentifier: String = ""): MemberProfile {

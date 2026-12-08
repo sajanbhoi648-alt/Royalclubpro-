@@ -62,6 +62,8 @@ async function runSeed() {
       ]
     );
 
+    await pool.query(`INSERT INTO app_config (id) VALUES ('default') ON CONFLICT (id) DO NOTHING`);
+
     const adminEmail = (process.env.BOOTSTRAP_ADMIN_EMAIL ?? "").trim().toLowerCase();
     const adminPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? "";
     const adminName = (process.env.BOOTSTRAP_ADMIN_NAME ?? "Royal Club Admin").trim();

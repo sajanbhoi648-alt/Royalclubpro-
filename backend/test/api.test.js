@@ -43,6 +43,30 @@ function createInMemoryStore() {
   const notifReads = new Set();
   const fcmTokens = [];
   const tickets = [];
+  const bids = [];
+  const deposits = [];
+  const withdrawals = [];
+  const passbookEntries = [];
+  let appConfig = {
+    marqueeText: "Minimum Bid ₹10 • Maximum Bid ₹10000 • Welcome to ROYAL CLUB PRO",
+    marqueeActive: true,
+    homeBannerTitle: "ROYAL CLUB Pro",
+    homeBannerSubtitle: "Welcome to Success",
+    appVersion: "v1.0.0",
+    supportPhone: "+91 9172264511",
+    supportWhatsapp: "+91 9172264511",
+    supportTelegram: "https://t.me/RoyalClubMatka",
+    supportEmail: "support@royalclubpro.com",
+    supportHours: "Mon – Sun • 08:00 AM – 11:30 PM IST (24/7 Priority Desk)",
+    minBid: 10,
+    maxBid: 10000,
+    maintenanceMode: false,
+    maintenanceMessage: "Scheduled maintenance in progress.",
+    referralEnabled: true,
+    referralBonusAmount: 50,
+    referralBannerText: "Invite friends with your member code.",
+    updatedAt: "08/12/2026 • 10:00 AM"
+  };
 
   const adminId = crypto.randomUUID();
   admins.set(adminId, {
@@ -55,6 +79,22 @@ function createInMemoryStore() {
     is_active: true,
     last_login_at: null
   });
+  const viewerId = crypto.randomUUID();
+  admins.set(viewerId, {
+    id: viewerId,
+    admin_id: "ADM-VIEW",
+    full_name: "Audit Viewer",
+    email: "viewer@royalclub.test",
+    password_hash: hashSecret("ViewerPass123!"),
+    role_label: "Viewer",
+    is_active: true,
+    last_login_at: null
+  });
+
+  markets.get("mkt-1").status_mode = "RUNNING_NOW";
+  markets.get("mkt-1").play_enabled = true;
+  markets.get("mkt-1").sort_order = 1;
+  markets.get("mkt-1").declared_at = "";
 
   return {
     async findUserByIdentifier(raw) {
@@ -124,12 +164,19 @@ function createInMemoryStore() {
         is_email_verified: false,
         is_phone_verified: isPhoneVerified,
         wallet_balance: 0,
+        upi_id_or_phone: "",
+        account_holder_name: "",
+        bank_account_number: "",
+        ifsc_code: "",
+        bank_name: "",
+        blocked_reason: "",
         mpin_hash: null,
         mpin_failed_attempts: 0,
         mpin_locked_out: false,
         failed_login_attempts: 0,
         login_locked_until: null,
-        last_active_at: new Date()
+        last_active_at: new Date(),
+        created_at: new Date()
       };
       users.set(id, user);
       settings.set(id, { biometricEnabled: false });
@@ -333,15 +380,21 @@ function createInMemoryStore() {
     },
 
     async getMarkets() {
-      return [...markets.values()].map((m) => ({
-        id: m.id,
-        marketName: m.market_name,
-        openTime: m.open_time,
-        closeTime: m.close_time,
-        resultDisplay: m.result_display,
-        isOpen: m.is_open,
-        chartRows: m.chart_rows
-      }));
+      return [...markets.values()]
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map((m) => ({
+          id: m.id,
+          marketName: m.market_name,
+          openTime: m.open_time,
+          closeTime: m.close_time,
+          resultDisplay: m.result_display,
+          isOpen: m.is_open,
+          statusMode: m.status_mode ?? "RUNNING_NOW",
+          playEnabled: m.play_enabled ?? m.is_open,
+          sortOrder: m.sort_order ?? 0,
+          declaredAt: m.declared_at ?? "",
+          chartRows: m.chart_rows
+        }));
     },
 
     async getAnnouncements() {
@@ -388,6 +441,7 @@ function createInMemoryStore() {
         priority,
         message,
         status: "OPEN",
+        adminReply: "",
         createdAt: "05/12/2026 • 10:05 AM"
       };
       tickets.unshift(t);
@@ -431,7 +485,40 @@ function createInMemoryStore() {
       }));
     },
 
-    async adminUpdateUserStatus(idOrMemberId, nextStatus, actorName) {
+    async adminListUsersDetailed(search = "", status = "") {
+      const q = search.toLowerCase();
+      return [...users.values()]
+        .filter((u) => {
+          const matchQ =
+            !q ||
+            u.full_name.toLowerCase().includes(q) ||
+            u.phone.toLowerCase().includes(q) ||
+            u.member_id.toLowerCase().includes(q) ||
+            (u.email ?? "").toLowerCase().includes(q);
+          const matchS = !status || u.status.toLowerCase() === status.toLowerCase();
+          return matchQ && matchS;
+        })
+        .map((u) => {
+          const uBids = bids.filter((b) => b.userId === u.id);
+          return {
+            id: u.id,
+            memberId: u.member_id,
+            fullName: u.full_name,
+            email: u.email ?? "",
+            phone: u.phone,
+            tier: u.tier,
+            status: u.status,
+            walletBalance: u.wallet_balance,
+            totalBidsCount: uBids.length,
+            totalBidAmount: uBids.reduce((s, b) => s + b.amount, 0),
+            referralCode: u.referral_code ?? "",
+            blockedReason: u.blocked_reason ?? "",
+            lastActive: "Just now"
+          };
+        });
+    },
+
+    async adminUpdateUserStatus(idOrMemberId, nextStatus, actorName, reason = "") {
       let target = null;
       for (const u of users.values()) {
         if (u.id === idOrMemberId || u.member_id === idOrMemberId) {
@@ -441,8 +528,14 @@ function createInMemoryStore() {
       }
       if (!target) return null;
       target.status = nextStatus;
-      target.status_label = nextStatus === "Suspended" ? "Suspended" : "Active Membership";
-      if (nextStatus === "Suspended") {
+      target.status_label =
+        nextStatus === "Blocked"
+          ? "Blocked"
+          : nextStatus === "Suspended"
+            ? "Suspended"
+            : "Active Membership";
+      target.blocked_reason = nextStatus === "Active" ? "" : reason;
+      if (nextStatus === "Suspended" || nextStatus === "Blocked") {
         await this.revokeAllUserSessions(target.id);
       }
       auditLogs.unshift({
@@ -454,24 +547,40 @@ function createInMemoryStore() {
       });
       return {
         id: target.id,
+        memberId: target.member_id,
         fullName: target.full_name,
+        email: target.email ?? "",
         phone: target.phone,
         tier: target.tier,
         status: target.status,
+        walletBalance: target.wallet_balance,
+        totalBidsCount: bids.filter((b) => b.userId === target.id).length,
+        totalBidAmount: bids.filter((b) => b.userId === target.id).reduce((s, b) => s + b.amount, 0),
+        referralCode: target.referral_code ?? "",
+        blockedReason: target.blocked_reason ?? "",
         lastActive: "Just now"
       };
     },
 
-    async adminUpdateMarket(marketId, { resultDisplay, isOpen }, actorName) {
+    async adminUpdateMarket(marketId, patch, actorName) {
       const m = markets.get(marketId);
       if (!m) return null;
-      m.result_display = resultDisplay;
-      m.is_open = isOpen;
-      m.chart_rows[0] = ["Dec 05", resultDisplay];
+      if (patch.marketName !== undefined) m.market_name = patch.marketName.toUpperCase();
+      if (patch.openTime !== undefined) m.open_time = patch.openTime;
+      if (patch.closeTime !== undefined) m.close_time = patch.closeTime;
+      if (patch.resultDisplay !== undefined) m.result_display = patch.resultDisplay;
+      if (patch.isOpen !== undefined) m.is_open = patch.isOpen;
+      if (patch.statusMode !== undefined) m.status_mode = patch.statusMode;
+      if (patch.playEnabled !== undefined) m.play_enabled = patch.playEnabled;
+      if (patch.sortOrder !== undefined) m.sort_order = patch.sortOrder;
+      if (patch.resultDisplay !== undefined) {
+        m.declared_at = "Dec 08 • 11:00 AM";
+        m.chart_rows[0] = ["Dec 05", patch.resultDisplay];
+      }
       auditLogs.unshift({
         id: generateId("AUD"),
         actor: actorName,
-        action: `Updated Market Result (${resultDisplay})`,
+        action: `Updated Market (${m.result_display})`,
         target: m.market_name,
         timestamp: "Just now"
       });
@@ -482,8 +591,498 @@ function createInMemoryStore() {
         closeTime: m.close_time,
         resultDisplay: m.result_display,
         isOpen: m.is_open,
+        statusMode: m.status_mode,
+        playEnabled: m.play_enabled,
+        sortOrder: m.sort_order,
+        declaredAt: m.declared_at,
         chartRows: m.chart_rows
       };
+    },
+
+    async adminCreateMarket({ marketName, openTime, closeTime, statusMode, playEnabled, isOpen, sortOrder }, actorName) {
+      for (const existing of markets.values()) {
+        if (existing.market_name.toUpperCase() === marketName.toUpperCase()) {
+          const err = new Error("Duplicate market");
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+      const id = `mkt-${generateId("M").toLowerCase()}`;
+      const m = {
+        id,
+        market_name: marketName.toUpperCase(),
+        open_time: openTime,
+        close_time: closeTime,
+        result_display: "--- - -- - ---",
+        is_open: Boolean(isOpen),
+        status_mode: statusMode ?? "RUNNING_NOW",
+        play_enabled: Boolean(playEnabled ?? true),
+        sort_order: Number(sortOrder ?? 99),
+        declared_at: "",
+        chart_rows: [["Dec 08", "--- - -- - ---"]]
+      };
+      markets.set(id, m);
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: "Created Market", target: m.market_name, timestamp: "Just now" });
+      return (await this.getMarkets()).find((x) => x.id === id);
+    },
+
+    async adminReorderMarkets(orderedIds, actorName) {
+      orderedIds.forEach((id, idx) => {
+        const m = markets.get(id);
+        if (m) m.sort_order = idx + 1;
+      });
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: "Reordered Markets", target: `${orderedIds.length} markets`, timestamp: "Just now" });
+      return this.getMarkets();
+    },
+
+    async adminUpdateMarketCharts(marketId, rowsInput, actorName) {
+      const m = markets.get(marketId);
+      if (!m) return null;
+      m.chart_rows = rowsInput.map((r) => [String(r.dateLabel).trim(), String(r.resultDisplay).trim()]);
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: `Updated Chart Rows (${m.chart_rows.length})`, target: m.market_name, timestamp: "Just now" });
+      return (await this.getMarkets()).find((x) => x.id === marketId);
+    },
+
+    async getAppConfig() {
+      return { ...appConfig };
+    },
+
+    async adminUpdateAppConfig(patch, actorName) {
+      appConfig = { ...appConfig, ...patch, updatedAt: "Just now" };
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: "Updated Platform Config", target: `minBid=${appConfig.minBid}`, timestamp: "Just now" });
+      return { ...appConfig };
+    },
+
+    async updateUserPayoutDetails(userId, details) {
+      const u = users.get(userId);
+      u.upi_id_or_phone = details.upiIdOrPhone ?? "";
+      u.account_holder_name = details.accountHolderName ?? "";
+      u.bank_account_number = details.bankAccountNumber ?? "";
+      u.ifsc_code = details.ifscCode ?? "";
+      u.bank_name = details.bankName ?? "";
+      return { ...details };
+    },
+
+    async listUserBids(userId) {
+      return bids.filter((b) => b.userId === userId);
+    },
+
+    async placeMemberBids(userId, { marketId, marketName, sessionLabel, bids: inputBids }) {
+      if (appConfig.maintenanceMode) {
+        const err = new Error(appConfig.maintenanceMessage);
+        err.statusCode = 503;
+        throw err;
+      }
+      const m = [...markets.values()].find((x) => x.id === marketId || x.market_name.toUpperCase() === marketName.toUpperCase());
+      if (!m) {
+        const err = new Error("Market not found.");
+        err.statusCode = 404;
+        throw err;
+      }
+      if (!m.is_open || !m.play_enabled || m.status_mode === "PAUSED" || m.status_mode === "CLOSED_FOR_TODAY") {
+        const err = new Error("Market closed for bidding.");
+        err.statusCode = 409;
+        throw err;
+      }
+      for (const b of inputBids) {
+        if (Number(b.amount) < appConfig.minBid || Number(b.amount) > appConfig.maxBid) {
+          const err = new Error(`Bid must be between ₹${appConfig.minBid} and ₹${appConfig.maxBid}`);
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+      const totalCost = inputBids.reduce((s, b) => s + Number(b.amount), 0);
+      const u = users.get(userId);
+      if (totalCost > u.wallet_balance) {
+        const err = new Error("Insufficient balance.");
+        err.statusCode = 400;
+        throw err;
+      }
+      const outBids = [];
+      const outPass = [];
+      for (const item of inputBids) {
+        const amt = Number(item.amount);
+        const before = u.wallet_balance;
+        const after = before - amt;
+        u.wallet_balance = after;
+        const bid = {
+          id: generateId("BID"),
+          userId,
+          marketId: m.id,
+          marketName: m.market_name,
+          sessionLabel,
+          referenceValue: String(item.number),
+          dateLabel: "08/12/2026 • 10:00 AM",
+          statusLabel: "PLACED",
+          gameType: item.gameType || "Single Digit",
+          numberValue: String(item.number),
+          amount: amt,
+          multiplier: Number(item.multiplier ?? 95),
+          payoutAmount: 0,
+          createdAt: "Just now"
+        };
+        bids.unshift(bid);
+        outBids.push(bid);
+        const p = {
+          id: generateId("TXN"),
+          userId,
+          title: `Bid (${m.market_name})`,
+          referenceCode: bid.id,
+          dateTimeLabel: "Just now",
+          categoryLabel: "DEBIT",
+          transactionType: "BID",
+          gameType: bid.gameType,
+          session: sessionLabel,
+          numberValue: bid.numberValue,
+          isDebit: true,
+          amount: amt,
+          balanceBefore: before,
+          balanceAfter: after
+        };
+        passbookEntries.unshift(p);
+        outPass.push(p);
+      }
+      return { walletBalance: u.wallet_balance, bids: outBids, passbookEntries: outPass };
+    },
+
+    async listUserDeposits(userId) {
+      return deposits.filter((d) => d.userId === userId);
+    },
+
+    async createMemberDeposit(userId, { amount, method, referenceCode = "", proofNote = "" }) {
+      const dep = {
+        id: generateId("DEP"),
+        userId,
+        method,
+        amount: Number(amount),
+        status: "PENDING",
+        referenceCode,
+        proofNote,
+        adminNote: "",
+        timestamp: "Just now"
+      };
+      deposits.unshift(dep);
+      return dep;
+    },
+
+    async listUserWithdrawals(userId) {
+      return withdrawals.filter((w) => w.userId === userId);
+    },
+
+    async createMemberWithdrawal(userId, { amount, method, destination }) {
+      const u = users.get(userId);
+      const amt = Number(amount);
+      if (amt > u.wallet_balance) {
+        const err = new Error("Insufficient balance.");
+        err.statusCode = 400;
+        throw err;
+      }
+      const before = u.wallet_balance;
+      const after = before - amt;
+      u.wallet_balance = after;
+      const w = {
+        id: generateId("WDR"),
+        userId,
+        destination,
+        method,
+        payoutDetails: `${method}: ${destination}`,
+        amount: amt,
+        status: "PENDING",
+        adminNote: "",
+        timestamp: "Just now"
+      };
+      withdrawals.unshift(w);
+      const p = {
+        id: generateId("TXN"),
+        userId,
+        title: "Withdrawal Request",
+        referenceCode: w.id,
+        dateTimeLabel: "Just now",
+        categoryLabel: "DEBIT",
+        transactionType: "WITHDRAWAL",
+        gameType: method,
+        session: "WALLET",
+        numberValue: w.id,
+        isDebit: true,
+        amount: amt,
+        balanceBefore: before,
+        balanceAfter: after
+      };
+      passbookEntries.unshift(p);
+      return { walletBalance: after, withdrawal: w, passbookEntry: p };
+    },
+
+    async listUserPassbook(userId) {
+      return passbookEntries.filter((p) => p.userId === userId);
+    },
+
+    async getUserReferralStats(userId) {
+      const u = users.get(userId);
+      const totalReferred = [...users.values()].filter(
+        (other) => other.referral_code && other.referral_code.toUpperCase() === u.member_id.toUpperCase()
+      ).length;
+      return {
+        referralCode: u.member_id,
+        totalReferred,
+        referralEnabled: appConfig.referralEnabled,
+        bonusAmount: appConfig.referralBonusAmount,
+        bannerText: appConfig.referralBannerText
+      };
+    },
+
+    async adminGetSummary() {
+      const allUsers = [...users.values()];
+      const pendDep = deposits.filter((d) => d.status === "PENDING");
+      const pendWdr = withdrawals.filter((w) => w.status === "PENDING");
+      const liveMkts = [...markets.values()].filter((m) => m.is_open && m.status_mode !== "PAUSED");
+      return {
+        totalUsers: allUsers.length,
+        activeUsers: allUsers.filter((u) => u.status === "Active").length,
+        totalWalletBalance: allUsers.reduce((s, u) => s + u.wallet_balance, 0),
+        pendingDepositsCount: pendDep.length,
+        pendingDepositsAmount: pendDep.reduce((s, d) => s + d.amount, 0),
+        pendingWithdrawalsCount: pendWdr.length,
+        pendingWithdrawalsAmount: pendWdr.reduce((s, w) => s + w.amount, 0),
+        todayBidsCount: bids.length,
+        todayBidsAmount: bids.reduce((s, b) => s + b.amount, 0),
+        liveMarketsCount: liveMkts.length,
+        totalMarketsCount: markets.size,
+        openSupportTicketsCount: tickets.filter((t) => t.status !== "RESOLVED").length
+      };
+    },
+
+    async adminListBids({ market = "", date = "", user = "", status = "" }) {
+      return bids
+        .map((b) => {
+          const u = users.get(b.userId);
+          return { ...b, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "", settledBy: b.settledBy ?? "" };
+        })
+        .filter((b) =>
+          (!market || b.marketName.toUpperCase().includes(market.toUpperCase())) &&
+          (!date || b.dateLabel.includes(date)) &&
+          (!user || b.userName.toLowerCase().includes(user.toLowerCase()) || b.memberId.toLowerCase().includes(user.toLowerCase())) &&
+          (!status || b.statusLabel.toUpperCase() === status.toUpperCase())
+        );
+    },
+
+    async adminSettleBid(bidId, { outcome, payoutAmount }, actorName) {
+      const b = bids.find((x) => x.id === bidId);
+      if (!b) return { notFound: true };
+      if (b.statusLabel !== "PLACED" && b.statusLabel !== "PENDING") return { conflict: "Already settled" };
+      const u = users.get(b.userId);
+      const payout =
+        outcome === "WON"
+          ? (payoutAmount ?? b.amount * b.multiplier)
+          : outcome === "REFUNDED"
+            ? b.amount
+            : 0;
+      if (payout > 0 && u) {
+        const before = u.wallet_balance;
+        u.wallet_balance += payout;
+        passbookEntries.unshift({
+          id: generateId("TXN"),
+          userId: u.id,
+          title: outcome === "WON" ? `Win Payout (${b.marketName})` : "Bid Refund",
+          referenceCode: b.id,
+          dateTimeLabel: "Just now",
+          categoryLabel: "CREDIT",
+          transactionType: outcome === "WON" ? "WIN" : "REFUND",
+          gameType: b.gameType,
+          session: b.sessionLabel,
+          numberValue: b.numberValue,
+          isDebit: false,
+          amount: payout,
+          balanceBefore: before,
+          balanceAfter: u.wallet_balance
+        });
+      }
+      b.statusLabel = outcome;
+      b.payoutAmount = payout;
+      b.settledBy = actorName;
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: `Settled Bid -> ${outcome}`, target: b.id, timestamp: "Just now" });
+      return { bid: { ...b, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "" } };
+    },
+
+    async adminBulkSettleMarketBids(marketIdOrName, { jodi }, actorName) {
+      const m = markets.get(marketIdOrName) ?? [...markets.values()].find((x) => x.market_name === marketIdOrName);
+      if (!m) return null;
+      let wonCount = 0;
+      let lostCount = 0;
+      let totalPayout = 0;
+      const targets = bids.filter((b) => b.marketName === m.market_name && (b.statusLabel === "PLACED" || b.statusLabel === "PENDING"));
+      for (const b of targets) {
+        const openD = jodi?.[0] ?? "";
+        const isWin = b.numberValue === openD || b.numberValue === jodi;
+        if (isWin) {
+          wonCount += 1;
+          const p = b.amount * b.multiplier;
+          totalPayout += p;
+          const u = users.get(b.userId);
+          const before = u.wallet_balance;
+          u.wallet_balance += p;
+          passbookEntries.unshift({
+            id: generateId("TXN"),
+            userId: u.id,
+            title: `Win Payout (${m.market_name})`,
+            referenceCode: b.id,
+            dateTimeLabel: "Just now",
+            categoryLabel: "CREDIT",
+            transactionType: "WIN",
+            gameType: b.gameType,
+            session: b.sessionLabel,
+            numberValue: b.numberValue,
+            isDebit: false,
+            amount: p,
+            balanceBefore: before,
+            balanceAfter: u.wallet_balance
+          });
+          b.statusLabel = "WON";
+          b.payoutAmount = p;
+        } else {
+          lostCount += 1;
+          b.statusLabel = "LOST";
+          b.payoutAmount = 0;
+        }
+      }
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: `Bulk Settled Bids (${wonCount}W/${lostCount}L)`, target: m.market_name, timestamp: "Just now" });
+      return { settledCount: targets.length, wonCount, lostCount, totalPayout };
+    },
+
+    async adminListDeposits({ status = "", search = "" }) {
+      return deposits
+        .map((d) => {
+          const u = users.get(d.userId);
+          return { ...d, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "", reviewedBy: d.reviewedBy ?? "" };
+        })
+        .filter((d) => (!status || d.status === status) && (!search || d.userName.toLowerCase().includes(search.toLowerCase()) || d.id.toLowerCase().includes(search.toLowerCase())));
+    },
+
+    async adminReviewDeposit(depositId, { action, adminNote = "" }, actorName) {
+      const d = deposits.find((x) => x.id === depositId);
+      if (!d) return { notFound: true };
+      if (d.status !== "PENDING") return { conflict: "Already reviewed" };
+      d.status = action === "APPROVE" ? "APPROVED" : "REJECTED";
+      d.adminNote = adminNote;
+      d.reviewedBy = actorName;
+      const u = users.get(d.userId);
+      if (d.status === "APPROVED" && u) {
+        const before = u.wallet_balance;
+        u.wallet_balance += d.amount;
+        passbookEntries.unshift({
+          id: generateId("TXN"),
+          userId: u.id,
+          title: `Deposit Approved (${d.method})`,
+          referenceCode: d.referenceCode || d.id,
+          dateTimeLabel: "Just now",
+          categoryLabel: "CREDIT",
+          transactionType: "DEPOSIT",
+          gameType: d.method,
+          session: "WALLET",
+          numberValue: d.id,
+          isDebit: false,
+          amount: d.amount,
+          balanceBefore: before,
+          balanceAfter: u.wallet_balance
+        });
+      }
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: `Deposit ${d.status} (₹${d.amount})`, target: d.id, timestamp: "Just now" });
+      return { deposit: { ...d, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "" } };
+    },
+
+    async adminListWithdrawals({ status = "", search = "" }) {
+      return withdrawals
+        .map((w) => {
+          const u = users.get(w.userId);
+          return { ...w, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "", reviewedBy: w.reviewedBy ?? "" };
+        })
+        .filter((w) => (!status || w.status === status) && (!search || w.userName.toLowerCase().includes(search.toLowerCase()) || w.id.toLowerCase().includes(search.toLowerCase())));
+    },
+
+    async adminReviewWithdrawal(withdrawalId, { action, adminNote = "" }, actorName) {
+      const w = withdrawals.find((x) => x.id === withdrawalId);
+      if (!w) return { notFound: true };
+      if (w.status !== "PENDING") return { conflict: "Already reviewed" };
+      w.status = action === "APPROVE" ? "APPROVED" : "REJECTED";
+      w.adminNote = adminNote;
+      w.reviewedBy = actorName;
+      const u = users.get(w.userId);
+      if (w.status === "REJECTED" && u) {
+        const before = u.wallet_balance;
+        u.wallet_balance += w.amount;
+        passbookEntries.unshift({
+          id: generateId("TXN"),
+          userId: u.id,
+          title: "Withdrawal Rejected Refund",
+          referenceCode: w.id,
+          dateTimeLabel: "Just now",
+          categoryLabel: "CREDIT",
+          transactionType: "REFUND",
+          gameType: w.method,
+          session: "WALLET",
+          numberValue: w.id,
+          isDebit: false,
+          amount: w.amount,
+          balanceBefore: before,
+          balanceAfter: u.wallet_balance
+        });
+      }
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: `Withdrawal ${w.status} (₹${w.amount})`, target: w.id, timestamp: "Just now" });
+      return { withdrawal: { ...w, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "" } };
+    },
+
+    async adminAdjustUserWallet(idOrMemberId, { direction, amount, reason }, actorName) {
+      const u = [...users.values()].find((x) => x.id === idOrMemberId || x.member_id === idOrMemberId);
+      if (!u) return { notFound: true };
+      const isDebit = direction === "DEBIT";
+      if (isDebit && amount > u.wallet_balance) return { invalid: `Cannot debit ₹${amount}` };
+      const before = u.wallet_balance;
+      const after = isDebit ? before - amount : before + amount;
+      u.wallet_balance = after;
+      const p = {
+        id: generateId("TXN"),
+        userId: u.id,
+        title: `Admin Adjustment: ${reason}`,
+        referenceCode: generateId("TXN"),
+        dateTimeLabel: "Just now",
+        categoryLabel: isDebit ? "DEBIT" : "CREDIT",
+        transactionType: "ADJUSTMENT",
+        gameType: "ADMIN",
+        session: "WALLET",
+        numberValue: actorName,
+        isDebit,
+        amount,
+        balanceBefore: before,
+        balanceAfter: after
+      };
+      passbookEntries.unshift(p);
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: `Wallet ${direction} ₹${amount}`, target: u.member_id, timestamp: "Just now" });
+      return { walletBalance: after, passbookEntry: p, userId: u.id, memberId: u.member_id };
+    },
+
+    async adminListPassbook({ type = "", search = "" }) {
+      return passbookEntries
+        .map((p) => {
+          const u = users.get(p.userId);
+          return { ...p, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "" };
+        })
+        .filter((p) => (!type || p.transactionType === type.toUpperCase()) && (!search || p.userName.toLowerCase().includes(search.toLowerCase()) || p.title.toLowerCase().includes(search.toLowerCase())));
+    },
+
+    async adminListSupportTickets() {
+      return tickets.map((t) => {
+        const u = users.get(t.userId);
+        return { ...t, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "" };
+      });
+    },
+
+    async adminUpdateSupportTicket(ticketId, { status, adminReply }, actorName) {
+      const t = tickets.find((x) => x.id === ticketId);
+      if (!t) return null;
+      if (status) t.status = status;
+      if (adminReply !== undefined) t.adminReply = adminReply;
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: `Updated Support Ticket -> ${t.status}`, target: ticketId, timestamp: "Just now" });
+      const u = users.get(t.userId);
+      return { ...t, memberId: u?.member_id ?? "", userName: u?.full_name ?? "", userPhone: u?.phone ?? "" };
     },
 
     async adminCreateAnnouncement({ title, summary, badge }, actorName) {
@@ -505,6 +1104,55 @@ function createInMemoryStore() {
         timestamp: "Just now"
       });
       return a;
+    },
+
+    async adminUpdateAnnouncement(announcementId, patch, actorName) {
+      const a = announcements.find((x) => x.id === announcementId);
+      if (!a) return null;
+      if (typeof patch.isPinned === "boolean") a.isPinned = patch.isPinned;
+      if (patch.title) a.title = patch.title;
+      if (patch.summary) {
+        a.summary = patch.summary;
+        a.fullContent = patch.summary;
+      }
+      if (patch.badge) a.badge = patch.badge;
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: "Updated Announcement", target: a.title, timestamp: "Just now" });
+      return { ...a };
+    },
+
+    async adminDeleteAnnouncement(announcementId, actorName) {
+      const idx = announcements.findIndex((x) => x.id === announcementId);
+      if (idx < 0) return false;
+      const [removed] = announcements.splice(idx, 1);
+      auditLogs.unshift({ id: generateId("AUD"), actor: actorName, action: "Deleted Announcement", target: removed.title, timestamp: "Just now" });
+      return true;
+    },
+
+    async adminGetReferralsOverview() {
+      const map = new Map();
+      for (const u of users.values()) {
+        if (!u.referral_code) continue;
+        const code = u.referral_code.toUpperCase();
+        map.set(code, (map.get(code) ?? 0) + 1);
+      }
+      const entries = [...map.entries()].map(([code, cnt]) => {
+        const ref = [...users.values()].find((x) => x.member_id.toUpperCase() === code);
+        return {
+          referrerCode: code,
+          referrerName: ref?.full_name ?? "Promo Code",
+          referrerMemberId: ref?.member_id ?? code,
+          referredCount: cnt,
+          latestJoinedAt: "Just now"
+        };
+      });
+      return {
+        referralEnabled: appConfig.referralEnabled,
+        referralBonusAmount: appConfig.referralBonusAmount,
+        referralBannerText: appConfig.referralBannerText,
+        totalReferredUsers: entries.reduce((s, e) => s + e.referredCount, 0),
+        activeReferrersCount: entries.length,
+        entries
+      };
     },
 
     async adminBroadcastNotification({ title, body, category }, actorName) {
@@ -810,4 +1458,206 @@ test("renflair OTP provider config & incorrect OTP returns Incorrect OTP Entered
   assert.equal(wrongVerify.status, 401);
   assert.equal(wrongVerify.json.message, "Incorrect OTP Entered");
 });
+
+test("complete admin panel workflows: role check, config, markets/charts, deposits, withdrawals, manual adjust, bids settlement, support reply, block user & audit logs", async () => {
+  const memberLogin = await api("/login.php", {
+    method: "POST",
+    body: { login_id: "9876543210", password: "NewPassword99!" }
+  });
+  assert.equal(memberLogin.status, 200);
+  const memberToken = memberLogin.json.token;
+
+  const adminLogin = await api("/admin/auth/login", {
+    method: "POST",
+    body: { adminEmail: "admin@royalclub.test", password: "AdminPass123!" }
+  });
+  assert.equal(adminLogin.status, 200);
+  const adminToken = adminLogin.json.accessToken;
+
+  const viewerLogin = await api("/admin/auth/login", {
+    method: "POST",
+    body: { adminEmail: "viewer@royalclub.test", password: "ViewerPass123!" }
+  });
+  assert.equal(viewerLogin.status, 200);
+  const viewerToken = viewerLogin.json.accessToken;
+
+  const viewerDenied = await api("/admin/config", {
+    method: "PUT",
+    token: viewerToken,
+    body: { minBid: 50 }
+  });
+  assert.equal(viewerDenied.status, 403);
+
+  const cfgRes = await api("/admin/config", {
+    method: "PUT",
+    token: adminToken,
+    body: {
+      marqueeText: "Live Bonus Active",
+      marqueeActive: true,
+      homeBannerTitle: "ROYAL CLUB PRO VIP",
+      appVersion: "v2.1.0",
+      supportWhatsapp: "+91 9999900000",
+      supportTelegram: "https://t.me/RoyalSupport",
+      minBid: 20,
+      maxBid: 5000
+    }
+  });
+  assert.equal(cfgRes.status, 200);
+  assert.equal(cfgRes.json.minBid, 20);
+  assert.equal(cfgRes.json.appVersion, "v2.1.0");
+
+  const publicCfg = await api("/app-config");
+  assert.equal(publicCfg.status, 200);
+  assert.equal(publicCfg.json.homeBannerTitle, "ROYAL CLUB PRO VIP");
+
+  const depReq = await api("/deposits", {
+    method: "POST",
+    token: memberToken,
+    body: { amount: 1500, method: "UPI", referenceCode: "UTR987654321", proofNote: "GPay ref" }
+  });
+  assert.equal(depReq.status, 201);
+  assert.equal(depReq.json.status, "PENDING");
+
+  const approveDep = await api(`/admin/deposits/${depReq.json.id}/review`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { action: "APPROVE", adminNote: "Verified bank UTR" }
+  });
+  assert.equal(approveDep.status, 200);
+  assert.equal(approveDep.json.status, "APPROVED");
+
+  const payoutSave = await api("/session/payout-details", {
+    method: "PUT",
+    token: memberToken,
+    body: { upiIdOrPhone: "karan@upi", accountHolderName: "Karan Singh" }
+  });
+  assert.equal(payoutSave.status, 200);
+
+  const wdrReq = await api("/withdrawals", {
+    method: "POST",
+    token: memberToken,
+    body: { amount: 500, method: "UPI", destination: "karan@upi" }
+  });
+  assert.equal(wdrReq.status, 201);
+  assert.equal(wdrReq.json.walletBalance, 1000);
+
+  const rejectWdr = await api(`/admin/withdrawals/${wdrReq.json.withdrawal.id}/review`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { action: "REJECT", adminNote: "UPI handle mismatch" }
+  });
+  assert.equal(rejectWdr.status, 200);
+  assert.equal(rejectWdr.json.status, "REJECTED");
+
+  const sessAfterRefund = await api("/session.php", { token: memberToken });
+  assert.equal(sessAfterRefund.json.user.wallet_balance, 1500);
+
+  const usersList = await api("/admin/users", { token: adminToken });
+  const karanUser = usersList.json.find((u) => u.phone === "9876543210");
+  assert.ok(karanUser);
+
+  const overdraft = await api(`/admin/users/${karanUser.id}/wallet-adjust`, {
+    method: "POST",
+    token: adminToken,
+    body: { direction: "DEBIT", amount: 9999, reason: "Test overdraft" }
+  });
+  assert.equal(overdraft.status, 400);
+
+  const creditAdj = await api(`/admin/users/${karanUser.id}/wallet-adjust`, {
+    method: "POST",
+    token: adminToken,
+    body: { direction: "CREDIT", amount: 250, reason: "Loyalty bonus" }
+  });
+  assert.equal(creditAdj.status, 200);
+  assert.equal(creditAdj.json.walletBalance, 1750);
+
+  const newMkt = await api("/admin/markets", {
+    method: "POST",
+    token: adminToken,
+    body: { marketName: "ROYAL NIGHT", openTime: "08:00 PM", closeTime: "10:00 PM", statusMode: "RUNNING_NOW", playEnabled: true, isOpen: true }
+  });
+  assert.equal(newMkt.status, 201);
+
+  const reorder = await api("/admin/markets/reorder", {
+    method: "PATCH",
+    token: adminToken,
+    body: { orderedIds: [newMkt.json.id, "mkt-1"] }
+  });
+  assert.equal(reorder.status, 200);
+  assert.equal(reorder.json[0].id, newMkt.json.id);
+
+  const chartEdit = await api(`/admin/markets/${newMkt.json.id}/charts`, {
+    method: "PUT",
+    token: adminToken,
+    body: { rows: [{ dateLabel: "Dec 08", resultDisplay: "145 - 05 - 230" }] }
+  });
+  assert.equal(chartEdit.status, 200);
+  assert.equal(chartEdit.json.chartRows[0][1], "145 - 05 - 230");
+
+  const lowBid = await api("/bids", {
+    method: "POST",
+    token: memberToken,
+    body: { marketId: newMkt.json.id, marketName: "ROYAL NIGHT", sessionLabel: "OPEN", bids: [{ gameType: "Single Digit", number: "0", amount: 10, multiplier: 95 }] }
+  });
+  assert.equal(lowBid.status, 400);
+
+  const validBid = await api("/bids", {
+    method: "POST",
+    token: memberToken,
+    body: { marketId: newMkt.json.id, marketName: "ROYAL NIGHT", sessionLabel: "OPEN", bids: [{ gameType: "Single Digit", number: "0", amount: 50, multiplier: 95 }] }
+  });
+  assert.equal(validBid.status, 201);
+  assert.equal(validBid.json.walletBalance, 1700);
+
+  const settleSummary = await api(`/admin/markets/${newMkt.json.id}/settle-bids`, {
+    method: "POST",
+    token: adminToken,
+    body: { openPanna: "145", jodi: "05", closePanna: "230", session: "OPEN" }
+  });
+  assert.equal(settleSummary.status, 200);
+  assert.equal(settleSummary.json.wonCount, 1);
+  assert.equal(settleSummary.json.totalPayout, 4750);
+
+  const summaryRes = await api("/admin/summary", { token: adminToken });
+  assert.equal(summaryRes.status, 200);
+  assert.ok(summaryRes.json.totalWalletBalance >= 6450);
+
+  const passbookRes = await api("/admin/passbook?type=WIN", { token: adminToken });
+  assert.equal(passbookRes.status, 200);
+  assert.ok(passbookRes.json.length >= 1);
+
+  const adminTickets = await api("/admin/support/tickets", { token: adminToken });
+  assert.equal(adminTickets.status, 200);
+  const tktId = adminTickets.json[0].id;
+  const replyRes = await api(`/admin/support/tickets/${tktId}`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { status: "RESOLVED", adminReply: "Your account tier is verified." }
+  });
+  assert.equal(replyRes.status, 200);
+  assert.equal(replyRes.json.adminReply, "Your account tier is verified.");
+
+  const piiBroadcast = await api("/admin/notifications/broadcast", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Alert", body: "User PIN: 1234", category: "SECURITY" }
+  });
+  assert.equal(piiBroadcast.status, 400);
+
+  const blockRes = await api(`/admin/users/${karanUser.id}/status`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { status: "Blocked", reason: "Policy violation" }
+  });
+  assert.equal(blockRes.status, 200);
+  assert.equal(blockRes.json.status, "Blocked");
+
+  const blockedSession = await api("/session.php", { token: memberToken });
+  assert.equal(blockedSession.status, 401);
+
+  const auditRes = await api("/admin/audit-logs", { token: adminToken });
+  assert.equal(auditRes.status, 200);
+  assert.ok(auditRes.json.length >= 8);
+});
+
 

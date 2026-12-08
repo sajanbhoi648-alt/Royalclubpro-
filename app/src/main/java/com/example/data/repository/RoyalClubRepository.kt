@@ -2,20 +2,35 @@ package com.example.data.repository
 
 import android.util.Log
 import com.example.data.network.NetworkMonitor
+import com.example.data.remote.AdminAnnouncementPatchDto
 import com.example.data.remote.AdminAnnouncementRequestDto
+import com.example.data.remote.AdminBulkSettleRequestDto
+import com.example.data.remote.AdminCreateMarketRequestDto
 import com.example.data.remote.AdminLoginRequestDto
 import com.example.data.remote.AdminMarketUpdateDto
 import com.example.data.remote.AdminNotificationBroadcastDto
+import com.example.data.remote.AdminReorderMarketsRequestDto
+import com.example.data.remote.AdminReviewFinanceRequestDto
+import com.example.data.remote.AdminSettleBidRequestDto
+import com.example.data.remote.AdminTicketUpdateRequestDto
+import com.example.data.remote.AdminUpdateChartsRequestDto
 import com.example.data.remote.AdminUserStatusUpdateDto
+import com.example.data.remote.AdminWalletAdjustRequestDto
+import com.example.data.remote.ChartRowInputDto
+import com.example.data.remote.CreateDepositRequestDto
+import com.example.data.remote.CreateWithdrawalRequestDto
 import com.example.data.remote.EmailLoginRequestDto
 import com.example.data.remote.FcmTokenSyncDto
+import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.remote.OtpAuthRequestDto
 import com.example.data.remote.OtpSessionManager
 import com.example.data.remote.OtpSessionVerifyResult
+import com.example.data.remote.PayoutDetailsDto
+import com.example.data.remote.PlaceBidLineDto
+import com.example.data.remote.PlaceBidsRequestDto
 import com.example.data.remote.RenflairResponseParser
 import com.example.data.remote.RenflairSmsClient
-import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.RoyalClubApiService
 import com.example.data.remote.SessionActionRequestDto
 import com.example.data.remote.SignupRequestDto
@@ -23,23 +38,42 @@ import com.example.data.remote.SupportTicketRequestDto
 import com.example.domain.model.AccountPreferences
 import com.example.domain.model.AdminAuditEntry
 import com.example.domain.model.AdminAuthSession
+import com.example.domain.model.AdminBidRecord
+import com.example.domain.model.AdminBulkSettleResult
+import com.example.domain.model.AdminDashboardSummary
+import com.example.domain.model.AdminDepositRecord
+import com.example.domain.model.AdminPassbookRecord
 import com.example.domain.model.AdminProfile
+import com.example.domain.model.AdminReferralOverview
+import com.example.domain.model.AdminSupportTicketRecord
 import com.example.domain.model.AdminUserRecord
+import com.example.domain.model.AdminWalletAdjustmentResult
+import com.example.domain.model.AdminWithdrawalRecord
 import com.example.domain.model.AnnouncementItem
 import com.example.domain.model.ApiError
 import com.example.domain.model.ApiResult
+import com.example.domain.model.AppRemoteConfig
 import com.example.domain.model.AuthInputValidator
 import com.example.domain.model.AuthSession
+import com.example.domain.model.BidReferenceItem
+import com.example.domain.model.DepositRecord
+import com.example.domain.model.DraftBidItem
 import com.example.domain.model.FaqItem
 import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
+import com.example.domain.model.MemberBidPlacementBundle
 import com.example.domain.model.MemberProfile
+import com.example.domain.model.MemberWithdrawalBundle
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
+import com.example.domain.model.PassbookReferenceItem
+import com.example.domain.model.PayoutDetails
+import com.example.domain.model.ReferralMemberStats
 import com.example.domain.model.SupportCategory
 import com.example.domain.model.SupportTicket
 import com.example.domain.model.TicketPriority
 import com.example.domain.model.TicketStatus
+import com.example.domain.model.WithdrawalRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -72,8 +106,33 @@ interface RoyalClubRepository {
     suspend fun verifyMpin(mpin: String): ApiResult<AuthSession>
     suspend fun updateMpin(mpin: String): ApiResult<String>
     suspend fun fetchProfile(): ApiResult<MemberProfile>
+    suspend fun fetchSessionSnapshot(): ApiResult<Pair<AuthSession, PayoutDetails?>>
     suspend fun updateProfile(fullName: String, email: String, phone: String): ApiResult<MemberProfile>
     suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit>
+    suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig>
+    suspend fun savePayoutDetails(details: PayoutDetails): ApiResult<PayoutDetails>
+    suspend fun fetchUserBids(): ApiResult<List<BidReferenceItem>>
+    suspend fun placeMemberBids(
+        marketId: String,
+        marketName: String,
+        sessionLabel: String,
+        bids: List<DraftBidItem>
+    ): ApiResult<MemberBidPlacementBundle>
+    suspend fun fetchUserDeposits(): ApiResult<List<DepositRecord>>
+    suspend fun createMemberDeposit(
+        amount: Double,
+        method: String,
+        referenceCode: String = "",
+        proofNote: String = ""
+    ): ApiResult<DepositRecord>
+    suspend fun fetchUserWithdrawals(): ApiResult<List<WithdrawalRecord>>
+    suspend fun createMemberWithdrawal(
+        amount: Double,
+        method: String,
+        destination: String
+    ): ApiResult<MemberWithdrawalBundle>
+    suspend fun fetchUserPassbook(): ApiResult<List<PassbookReferenceItem>>
+    suspend fun fetchUserReferralStats(): ApiResult<ReferralMemberStats>
     suspend fun fetchAnnouncements(): ApiResult<List<AnnouncementItem>>
     suspend fun fetchMarkets(): ApiResult<List<MarketScheduleItem>>
     suspend fun fetchNotifications(): ApiResult<List<NotificationItem>>
@@ -89,10 +148,67 @@ interface RoyalClubRepository {
     suspend fun fetchSupportTickets(): ApiResult<List<SupportTicket>>
     suspend fun adminLogin(adminEmail: String, password: String): ApiResult<AdminAuthSession>
     suspend fun adminLogout(): ApiResult<Unit>
-    suspend fun adminFetchUsers(): ApiResult<List<AdminUserRecord>>
-    suspend fun adminUpdateUserStatus(userId: String, status: String): ApiResult<AdminUserRecord>
+    suspend fun adminFetchSummary(): ApiResult<AdminDashboardSummary>
+    suspend fun adminFetchConfig(): ApiResult<AppRemoteConfig>
+    suspend fun adminUpdateConfig(config: AppRemoteConfig): ApiResult<AppRemoteConfig>
+    suspend fun adminFetchUsers(search: String = "", status: String = ""): ApiResult<List<AdminUserRecord>>
+    suspend fun adminUpdateUserStatus(userId: String, status: String, reason: String = ""): ApiResult<AdminUserRecord>
+    suspend fun adminAdjustUserWallet(userId: String, direction: String, amount: Double, reason: String): ApiResult<AdminWalletAdjustmentResult>
+    suspend fun adminCreateMarket(
+        marketName: String,
+        openTime: String,
+        closeTime: String,
+        statusMode: String = "RUNNING_NOW",
+        playEnabled: Boolean = true,
+        isOpen: Boolean = true,
+        sortOrder: Int = 99
+    ): ApiResult<MarketScheduleItem>
+    suspend fun adminReorderMarkets(orderedIds: List<String>): ApiResult<List<MarketScheduleItem>>
     suspend fun adminUpdateMarket(marketId: String, resultDisplay: String, isOpen: Boolean): ApiResult<MarketScheduleItem>
+    suspend fun adminUpdateMarketFull(
+        marketId: String,
+        marketName: String? = null,
+        openTime: String? = null,
+        closeTime: String? = null,
+        resultDisplay: String? = null,
+        isOpen: Boolean? = null,
+        statusMode: String? = null,
+        playEnabled: Boolean? = null,
+        sortOrder: Int? = null,
+        syncToChart: Boolean? = null
+    ): ApiResult<MarketScheduleItem>
+    suspend fun adminUpdateMarketCharts(marketId: String, rows: List<Pair<String, String>>): ApiResult<MarketScheduleItem>
+    suspend fun adminFetchBids(
+        market: String = "",
+        date: String = "",
+        user: String = "",
+        status: String = ""
+    ): ApiResult<List<AdminBidRecord>>
+    suspend fun adminSettleBid(bidId: String, outcome: String, payoutAmount: Double? = null): ApiResult<AdminBidRecord>
+    suspend fun adminBulkSettleMarketBids(
+        marketId: String,
+        openPanna: String,
+        jodi: String,
+        closePanna: String,
+        session: String = "ALL"
+    ): ApiResult<AdminBulkSettleResult>
+    suspend fun adminFetchDeposits(status: String = "", search: String = ""): ApiResult<List<AdminDepositRecord>>
+    suspend fun adminReviewDeposit(depositId: String, action: String, adminNote: String = ""): ApiResult<AdminDepositRecord>
+    suspend fun adminFetchWithdrawals(status: String = "", search: String = ""): ApiResult<List<AdminWithdrawalRecord>>
+    suspend fun adminReviewWithdrawal(withdrawalId: String, action: String, adminNote: String = ""): ApiResult<AdminWithdrawalRecord>
+    suspend fun adminFetchPassbook(type: String = "", search: String = ""): ApiResult<List<AdminPassbookRecord>>
+    suspend fun adminFetchReferrals(): ApiResult<AdminReferralOverview>
+    suspend fun adminFetchSupportTickets(): ApiResult<List<AdminSupportTicketRecord>>
+    suspend fun adminUpdateSupportTicket(ticketId: String, status: String? = null, adminReply: String? = null): ApiResult<AdminSupportTicketRecord>
     suspend fun adminCreateAnnouncement(title: String, summary: String, badge: String): ApiResult<AnnouncementItem>
+    suspend fun adminUpdateAnnouncement(
+        announcementId: String,
+        isPinned: Boolean? = null,
+        title: String? = null,
+        summary: String? = null,
+        badge: String? = null
+    ): ApiResult<AnnouncementItem>
+    suspend fun adminDeleteAnnouncement(announcementId: String): ApiResult<Unit>
     suspend fun adminBroadcastNotification(title: String, body: String, category: NotificationCategory): ApiResult<String>
     suspend fun adminFetchAuditLogs(): ApiResult<List<AdminAuditEntry>>
 }
@@ -271,9 +387,13 @@ class BackendRoyalClubRepository(
                 )
             }
             if (response.code() == 401 && isProtectedEndpoint) {
-                NetworkClientFactory.notifySessionExpired(
-                    (mapped as? ApiError.Unauthorized)?.message ?: "Session expired. Please sign in again."
-                )
+                val msg = (mapped as? ApiError.Unauthorized)?.message
+                    ?: "Session expired. Please sign in again."
+                if (rawRequest.url.encodedPath.contains("/admin/")) {
+                    NetworkClientFactory.notifyAdminSessionExpired(msg)
+                } else {
+                    NetworkClientFactory.notifySessionExpired(msg)
+                }
             }
             ApiResult.Error(mapped)
         }
@@ -883,7 +1003,8 @@ override suspend fun signup(
                     message = res.data.message,
                     status = TicketStatus.entries.firstOrNull { it.name == res.data.status }
                         ?: TicketStatus.OPEN,
-                    createdAt = res.data.createdAt
+                    createdAt = res.data.createdAt,
+                    adminReply = res.data.adminReply
                 )
             )
             is ApiResult.Error -> res
@@ -906,7 +1027,8 @@ override suspend fun signup(
                             message = dto.message,
                             status = TicketStatus.entries.firstOrNull { it.name == dto.status }
                                 ?: TicketStatus.OPEN,
-                            createdAt = dto.createdAt
+                            createdAt = dto.createdAt,
+                            adminReply = dto.adminReply
                         )
                     }
                 }
@@ -916,28 +1038,186 @@ override suspend fun signup(
         }
     }
 
+    override suspend fun fetchSessionSnapshot(): ApiResult<Pair<AuthSession, PayoutDetails?>> {
+        return when (val res = executeRawBackendCall(isProtectedEndpoint = true) { it.getSessionProfile() }) {
+            is ApiResult.Success -> {
+                val parsed = withContext(Dispatchers.Default) {
+                    val profilePair = RenflairResponseParser.parseSessionProfile(res.data)
+                    val payout = RenflairResponseParser.parsePayoutDetails(res.data)
+                    profilePair?.let { it to payout }
+                }
+                if (parsed != null) {
+                    val (profilePair, payout) = parsed
+                    ApiResult.Success(
+                        AuthSession(
+                            accessToken = NetworkClientFactory.resolveBearerTokenForPath("/session.php").orEmpty(),
+                            refreshToken = NetworkClientFactory.currentRefreshToken().orEmpty(),
+                            member = profilePair.first,
+                            walletBalance = profilePair.second
+                        ) to payout
+                    )
+                } else {
+                    ApiResult.Error(ApiError.Unauthorized("Session expired or unauthorized."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig> {
+        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.getAppConfig() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun savePayoutDetails(details: PayoutDetails): ApiResult<PayoutDetails> {
+        return when (
+            val res = executeBackendCall {
+                it.updatePayoutDetails(
+                    PayoutDetailsDto(
+                        upiIdOrPhone = details.upiIdOrPhone,
+                        accountHolderName = details.accountHolderName,
+                        bankAccountNumber = details.bankAccountNumber,
+                        ifscCode = details.ifscCode,
+                        bankName = details.bankName
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchUserBids(): ApiResult<List<BidReferenceItem>> {
+        return when (val res = executeBackendCall { it.getUserBids() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun placeMemberBids(
+        marketId: String,
+        marketName: String,
+        sessionLabel: String,
+        bids: List<DraftBidItem>
+    ): ApiResult<MemberBidPlacementBundle> {
+        val req = PlaceBidsRequestDto(
+            marketId = marketId,
+            marketName = marketName,
+            sessionLabel = sessionLabel,
+            bids = bids.map {
+                PlaceBidLineDto(
+                    gameType = it.typeLabel,
+                    number = it.number,
+                    amount = it.amount.toDouble(),
+                    multiplier = it.multiplier
+                )
+            }
+        )
+        return when (val res = executeBackendCall { it.placeMemberBids(req) }) {
+            is ApiResult.Success -> ApiResult.Success(
+                MemberBidPlacementBundle(
+                    walletBalance = res.data.walletBalance,
+                    bids = res.data.bids.map { it.toDomain() },
+                    passbookEntries = res.data.passbookEntries.map { it.toDomain() }
+                )
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchUserDeposits(): ApiResult<List<DepositRecord>> {
+        return when (val res = executeBackendCall { it.getUserDeposits() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun createMemberDeposit(
+        amount: Double,
+        method: String,
+        referenceCode: String,
+        proofNote: String
+    ): ApiResult<DepositRecord> {
+        return when (
+            val res = executeBackendCall {
+                it.createMemberDeposit(
+                    CreateDepositRequestDto(
+                        amount = amount,
+                        method = method,
+                        referenceCode = referenceCode,
+                        proofNote = proofNote
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchUserWithdrawals(): ApiResult<List<WithdrawalRecord>> {
+        return when (val res = executeBackendCall { it.getUserWithdrawals() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun createMemberWithdrawal(
+        amount: Double,
+        method: String,
+        destination: String
+    ): ApiResult<MemberWithdrawalBundle> {
+        return when (
+            val res = executeBackendCall {
+                it.createMemberWithdrawal(
+                    CreateWithdrawalRequestDto(amount = amount, method = method, destination = destination)
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                MemberWithdrawalBundle(
+                    walletBalance = res.data.walletBalance,
+                    withdrawal = res.data.withdrawal.toDomain(),
+                    passbookEntry = res.data.passbookEntry.toDomain()
+                )
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchUserPassbook(): ApiResult<List<PassbookReferenceItem>> {
+        return when (val res = executeBackendCall { it.getUserPassbook() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchUserReferralStats(): ApiResult<ReferralMemberStats> {
+        return when (val res = executeBackendCall { it.getUserReferralStats() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
     override suspend fun fetchMarkets(): ApiResult<List<MarketScheduleItem>> {
         return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.getMarkets() }) {
             is ApiResult.Success -> ApiResult.Success(
                 withContext(Dispatchers.Default) {
-                    val mapped = res.data.mapIndexed { idx, dto ->
-                        MarketDataSanitizer.sanitizeItem(
-                            MarketScheduleItem(
-                                id = dto.id.orEmpty(),
-                                marketName = dto.marketName.orEmpty(),
-                                openTime = dto.openTime.orEmpty(),
-                                closeTime = dto.closeTime.orEmpty(),
-                                resultDisplay = dto.resultDisplay.orEmpty(),
-                                isOpen = dto.isOpen ?: true,
-                                chartRows = dto.chartRows.orEmpty().mapNotNull { pair ->
-                                    if (pair == null || pair.size < 2) null
-                                    else (pair[0].orEmpty() to pair[1].orEmpty())
-                                }
-                            ),
-                            idx
-                        )
-                    }
-                    MarketDataSanitizer.sanitizeList(mapped)
+                    MarketDataSanitizer.sanitizeList(res.data.mapIndexed { idx, dto -> dto.toDomain(idx) })
                 }
             )
             is ApiResult.Error -> res
@@ -980,50 +1260,291 @@ override suspend fun signup(
         }
     }
 
-    override suspend fun adminFetchUsers(): ApiResult<List<AdminUserRecord>> {
-        return when (val res = executeBackendCall { it.adminGetUsers() }) {
-            is ApiResult.Success -> ApiResult.Success(
-                res.data.map {
-                    AdminUserRecord(it.id, it.fullName, it.phone, it.tier, it.status, it.lastActive)
-                }
-            )
+    override suspend fun adminFetchSummary(): ApiResult<AdminDashboardSummary> {
+        return when (val res = executeBackendCall { it.adminGetSummary() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
     }
 
-    override suspend fun adminUpdateUserStatus(userId: String, status: String): ApiResult<AdminUserRecord> {
-        return when (val res = executeBackendCall { it.adminUpdateUserStatus(userId, AdminUserStatusUpdateDto(status)) }) {
-            is ApiResult.Success -> {
-                val u = res.data
-                ApiResult.Success(AdminUserRecord(u.id, u.fullName, u.phone, u.tier, u.status, u.lastActive))
+    override suspend fun adminFetchConfig(): ApiResult<AppRemoteConfig> {
+        return when (val res = executeBackendCall { it.adminGetConfig() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminUpdateConfig(config: AppRemoteConfig): ApiResult<AppRemoteConfig> {
+        return when (val res = executeBackendCall { it.adminUpdateConfig(config.toDto()) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchUsers(search: String, status: String): ApiResult<List<AdminUserRecord>> {
+        return when (val res = executeBackendCall { it.adminGetUsers(search = search, status = status) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminUpdateUserStatus(userId: String, status: String, reason: String): ApiResult<AdminUserRecord> {
+        return when (
+            val res = executeBackendCall {
+                it.adminUpdateUserStatus(userId, AdminUserStatusUpdateDto(status = status, reason = reason))
             }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminAdjustUserWallet(
+        userId: String,
+        direction: String,
+        amount: Double,
+        reason: String
+    ): ApiResult<AdminWalletAdjustmentResult> {
+        return when (
+            val res = executeBackendCall {
+                it.adminAdjustUserWallet(
+                    userId,
+                    AdminWalletAdjustRequestDto(direction = direction, amount = amount, reason = reason)
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminCreateMarket(
+        marketName: String,
+        openTime: String,
+        closeTime: String,
+        statusMode: String,
+        playEnabled: Boolean,
+        isOpen: Boolean,
+        sortOrder: Int
+    ): ApiResult<MarketScheduleItem> {
+        return when (
+            val res = executeBackendCall {
+                it.adminCreateMarket(
+                    AdminCreateMarketRequestDto(
+                        marketName = marketName,
+                        openTime = openTime,
+                        closeTime = closeTime,
+                        statusMode = statusMode,
+                        playEnabled = playEnabled,
+                        isOpen = isOpen,
+                        sortOrder = sortOrder
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminReorderMarkets(orderedIds: List<String>): ApiResult<List<MarketScheduleItem>> {
+        return when (val res = executeBackendCall { it.adminReorderMarkets(AdminReorderMarketsRequestDto(orderedIds)) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.mapIndexed { i, dto -> dto.toDomain(i) })
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
     }
 
     override suspend fun adminUpdateMarket(marketId: String, resultDisplay: String, isOpen: Boolean): ApiResult<MarketScheduleItem> {
-        return when (val res = executeBackendCall { it.adminUpdateMarket(marketId, AdminMarketUpdateDto(resultDisplay, isOpen)) }) {
-            is ApiResult.Success -> {
-                val dto = res.data
-                ApiResult.Success(
-                    MarketDataSanitizer.sanitizeItem(
-                        MarketScheduleItem(
-                            id = dto.id.orEmpty().ifBlank { marketId },
-                            marketName = dto.marketName.orEmpty(),
-                            openTime = dto.openTime.orEmpty(),
-                            closeTime = dto.closeTime.orEmpty(),
-                            resultDisplay = dto.resultDisplay.orEmpty(),
-                            isOpen = dto.isOpen ?: isOpen,
-                            chartRows = dto.chartRows.orEmpty().mapNotNull { pair ->
-                                if (pair == null || pair.size < 2) null
-                                else (pair[0].orEmpty() to pair[1].orEmpty())
-                            }
-                        )
+        return adminUpdateMarketFull(marketId = marketId, resultDisplay = resultDisplay, isOpen = isOpen)
+    }
+
+    override suspend fun adminUpdateMarketFull(
+        marketId: String,
+        marketName: String?,
+        openTime: String?,
+        closeTime: String?,
+        resultDisplay: String?,
+        isOpen: Boolean?,
+        statusMode: String?,
+        playEnabled: Boolean?,
+        sortOrder: Int?,
+        syncToChart: Boolean?
+    ): ApiResult<MarketScheduleItem> {
+        return when (
+            val res = executeBackendCall {
+                it.adminUpdateMarket(
+                    marketId,
+                    AdminMarketUpdateDto(
+                        resultDisplay = resultDisplay,
+                        isOpen = isOpen,
+                        marketName = marketName,
+                        openTime = openTime,
+                        closeTime = closeTime,
+                        statusMode = statusMode,
+                        playEnabled = playEnabled,
+                        sortOrder = sortOrder,
+                        syncToChart = syncToChart
                     )
                 )
             }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminUpdateMarketCharts(
+        marketId: String,
+        rows: List<Pair<String, String>>
+    ): ApiResult<MarketScheduleItem> {
+        val req = AdminUpdateChartsRequestDto(
+            rows = rows.map { ChartRowInputDto(dateLabel = it.first, resultDisplay = it.second) }
+        )
+        return when (val res = executeBackendCall { it.adminUpdateMarketCharts(marketId, req) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchBids(
+        market: String,
+        date: String,
+        user: String,
+        status: String
+    ): ApiResult<List<AdminBidRecord>> {
+        return when (val res = executeBackendCall { it.adminGetBids(market, date, user, status) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminSettleBid(bidId: String, outcome: String, payoutAmount: Double?): ApiResult<AdminBidRecord> {
+        return when (
+            val res = executeBackendCall {
+                it.adminSettleBid(bidId, AdminSettleBidRequestDto(outcome = outcome, payoutAmount = payoutAmount))
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminBulkSettleMarketBids(
+        marketId: String,
+        openPanna: String,
+        jodi: String,
+        closePanna: String,
+        session: String
+    ): ApiResult<AdminBulkSettleResult> {
+        return when (
+            val res = executeBackendCall {
+                it.adminBulkSettleMarketBids(
+                    marketId,
+                    AdminBulkSettleRequestDto(openPanna, jodi, closePanna, session)
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchDeposits(status: String, search: String): ApiResult<List<AdminDepositRecord>> {
+        return when (val res = executeBackendCall { it.adminGetDeposits(status, search) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminReviewDeposit(
+        depositId: String,
+        action: String,
+        adminNote: String
+    ): ApiResult<AdminDepositRecord> {
+        return when (
+            val res = executeBackendCall {
+                it.adminReviewDeposit(depositId, AdminReviewFinanceRequestDto(action, adminNote))
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchWithdrawals(status: String, search: String): ApiResult<List<AdminWithdrawalRecord>> {
+        return when (val res = executeBackendCall { it.adminGetWithdrawals(status, search) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminReviewWithdrawal(
+        withdrawalId: String,
+        action: String,
+        adminNote: String
+    ): ApiResult<AdminWithdrawalRecord> {
+        return when (
+            val res = executeBackendCall {
+                it.adminReviewWithdrawal(withdrawalId, AdminReviewFinanceRequestDto(action, adminNote))
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchPassbook(type: String, search: String): ApiResult<List<AdminPassbookRecord>> {
+        return when (val res = executeBackendCall { it.adminGetPassbook(type, search) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchReferrals(): ApiResult<AdminReferralOverview> {
+        return when (val res = executeBackendCall { it.adminGetReferrals() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchSupportTickets(): ApiResult<List<AdminSupportTicketRecord>> {
+        return when (val res = executeBackendCall { it.adminGetSupportTickets() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminUpdateSupportTicket(
+        ticketId: String,
+        status: String?,
+        adminReply: String?
+    ): ApiResult<AdminSupportTicketRecord> {
+        return when (
+            val res = executeBackendCall {
+                it.adminUpdateSupportTicket(ticketId, AdminTicketUpdateRequestDto(status, adminReply))
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
@@ -1037,6 +1558,37 @@ override suspend fun signup(
                     AnnouncementItem(dto.id, dto.title, dto.summary, dto.fullContent, dto.badge, dto.timestamp, dto.isPinned)
                 )
             }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminUpdateAnnouncement(
+        announcementId: String,
+        isPinned: Boolean?,
+        title: String?,
+        summary: String?,
+        badge: String?
+    ): ApiResult<AnnouncementItem> {
+        return when (
+            val res = executeBackendCall {
+                it.adminUpdateAnnouncement(announcementId, AdminAnnouncementPatchDto(isPinned, title, summary, badge))
+            }
+        ) {
+            is ApiResult.Success -> {
+                val dto = res.data
+                ApiResult.Success(
+                    AnnouncementItem(dto.id, dto.title, dto.summary, dto.fullContent, dto.badge, dto.timestamp, dto.isPinned)
+                )
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminDeleteAnnouncement(announcementId: String): ApiResult<Unit> {
+        return when (val res = executeBackendCall { it.adminDeleteAnnouncement(announcementId) }) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }

@@ -5,10 +5,13 @@ import com.squareup.moshi.JsonClass
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 import retrofit2.http.Tag
 
 @JsonClass(generateAdapter = true)
@@ -128,6 +131,7 @@ data class SupportTicketDto(
     val priority: String,
     val message: String,
     val status: String,
+    val adminReply: String = "",
     val createdAt: String
 )
 
@@ -144,6 +148,10 @@ data class MarketScheduleDto(
     val closeTime: String? = null,
     val resultDisplay: String? = null,
     val isOpen: Boolean? = null,
+    val statusMode: String? = null,
+    val playEnabled: Boolean? = null,
+    val sortOrder: Int? = null,
+    val declaredAt: String? = null,
     val chartRows: List<List<String?>?>? = emptyList()
 )
 
@@ -175,18 +183,33 @@ data class AdminUserDto(
     val phone: String,
     val tier: String,
     val status: String,
-    val lastActive: String
+    val lastActive: String,
+    val memberId: String = "",
+    val email: String = "",
+    val walletBalance: Double = 0.0,
+    val totalBidsCount: Int = 0,
+    val totalBidAmount: Double = 0.0,
+    val referralCode: String = "",
+    val blockedReason: String = ""
 )
 
 @JsonClass(generateAdapter = true)
 data class AdminMarketUpdateDto(
-    val resultDisplay: String,
-    val isOpen: Boolean
+    val resultDisplay: String? = null,
+    val isOpen: Boolean? = null,
+    val marketName: String? = null,
+    val openTime: String? = null,
+    val closeTime: String? = null,
+    val statusMode: String? = null,
+    val playEnabled: Boolean? = null,
+    val sortOrder: Int? = null,
+    val syncToChart: Boolean? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class AdminUserStatusUpdateDto(
-    val status: String
+    val status: String,
+    val reason: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -252,6 +275,36 @@ interface RoyalClubApiService {
     @POST("support/tickets")
     suspend fun submitSupportTicket(@Body body: SupportTicketRequestDto): Response<SupportTicketDto>
 
+    @GET("app-config")
+    suspend fun getAppConfig(): Response<AppConfigDto>
+
+    @PUT("session/payout-details")
+    suspend fun updatePayoutDetails(@Body body: PayoutDetailsDto): Response<PayoutDetailsDto>
+
+    @GET("bids")
+    suspend fun getUserBids(): Response<List<MemberBidDto>>
+
+    @POST("bids")
+    suspend fun placeMemberBids(@Body body: PlaceBidsRequestDto): Response<PlaceBidsResponseDto>
+
+    @GET("deposits")
+    suspend fun getUserDeposits(): Response<List<MemberDepositDto>>
+
+    @POST("deposits")
+    suspend fun createMemberDeposit(@Body body: CreateDepositRequestDto): Response<MemberDepositDto>
+
+    @GET("withdrawals")
+    suspend fun getUserWithdrawals(): Response<List<MemberWithdrawalDto>>
+
+    @POST("withdrawals")
+    suspend fun createMemberWithdrawal(@Body body: CreateWithdrawalRequestDto): Response<MemberWithdrawalResponseDto>
+
+    @GET("passbook")
+    suspend fun getUserPassbook(): Response<List<MemberPassbookDto>>
+
+    @GET("referrals/stats")
+    suspend fun getUserReferralStats(): Response<ReferralMemberStatsDto>
+
     // Server-authorized Admin endpoints
     @POST("admin/auth/login")
     suspend fun adminLogin(@Body body: AdminLoginRequestDto): Response<AdminAuthResponseDto>
@@ -259,8 +312,20 @@ interface RoyalClubApiService {
     @POST("admin/auth/logout")
     suspend fun adminLogout(): Response<ApiMessageDto>
 
+    @GET("admin/summary")
+    suspend fun adminGetSummary(): Response<AdminDashboardSummaryDto>
+
+    @GET("admin/config")
+    suspend fun adminGetConfig(): Response<AppConfigDto>
+
+    @PUT("admin/config")
+    suspend fun adminUpdateConfig(@Body body: AppConfigDto): Response<AppConfigDto>
+
     @GET("admin/users")
-    suspend fun adminGetUsers(): Response<List<AdminUserDto>>
+    suspend fun adminGetUsers(
+        @Query("search") search: String = "",
+        @Query("status") status: String = ""
+    ): Response<List<AdminUserDto>>
 
     @PATCH("admin/users/{id}/status")
     suspend fun adminUpdateUserStatus(
@@ -268,14 +333,109 @@ interface RoyalClubApiService {
         @Body body: AdminUserStatusUpdateDto
     ): Response<AdminUserDto>
 
+    @POST("admin/users/{id}/wallet-adjust")
+    suspend fun adminAdjustUserWallet(
+        @Path("id") userId: String,
+        @Body body: AdminWalletAdjustRequestDto
+    ): Response<AdminWalletAdjustResponseDto>
+
+    @GET("admin/markets")
+    suspend fun adminGetMarkets(): Response<List<MarketScheduleDto>>
+
+    @POST("admin/markets")
+    suspend fun adminCreateMarket(@Body body: AdminCreateMarketRequestDto): Response<MarketScheduleDto>
+
+    @PATCH("admin/markets/reorder")
+    suspend fun adminReorderMarkets(@Body body: AdminReorderMarketsRequestDto): Response<List<MarketScheduleDto>>
+
     @PATCH("admin/markets/{id}")
     suspend fun adminUpdateMarket(
         @Path("id") marketId: String,
         @Body body: AdminMarketUpdateDto
     ): Response<MarketScheduleDto>
 
+    @PUT("admin/markets/{id}/charts")
+    suspend fun adminUpdateMarketCharts(
+        @Path("id") marketId: String,
+        @Body body: AdminUpdateChartsRequestDto
+    ): Response<MarketScheduleDto>
+
+    @GET("admin/bids")
+    suspend fun adminGetBids(
+        @Query("market") market: String = "",
+        @Query("date") date: String = "",
+        @Query("user") user: String = "",
+        @Query("status") status: String = ""
+    ): Response<List<AdminBidDto>>
+
+    @PATCH("admin/bids/{id}/settle")
+    suspend fun adminSettleBid(
+        @Path("id") bidId: String,
+        @Body body: AdminSettleBidRequestDto
+    ): Response<AdminBidDto>
+
+    @POST("admin/markets/{id}/settle-bids")
+    suspend fun adminBulkSettleMarketBids(
+        @Path("id") marketId: String,
+        @Body body: AdminBulkSettleRequestDto
+    ): Response<AdminBulkSettleResponseDto>
+
+    @GET("admin/deposits")
+    suspend fun adminGetDeposits(
+        @Query("status") status: String = "",
+        @Query("search") search: String = ""
+    ): Response<List<AdminDepositDto>>
+
+    @PATCH("admin/deposits/{id}/review")
+    suspend fun adminReviewDeposit(
+        @Path("id") depositId: String,
+        @Body body: AdminReviewFinanceRequestDto
+    ): Response<AdminDepositDto>
+
+    @GET("admin/withdrawals")
+    suspend fun adminGetWithdrawals(
+        @Query("status") status: String = "",
+        @Query("search") search: String = ""
+    ): Response<List<AdminWithdrawalDto>>
+
+    @PATCH("admin/withdrawals/{id}/review")
+    suspend fun adminReviewWithdrawal(
+        @Path("id") withdrawalId: String,
+        @Body body: AdminReviewFinanceRequestDto
+    ): Response<AdminWithdrawalDto>
+
+    @GET("admin/passbook")
+    suspend fun adminGetPassbook(
+        @Query("type") type: String = "",
+        @Query("search") search: String = ""
+    ): Response<List<AdminPassbookDto>>
+
+    @GET("admin/referrals")
+    suspend fun adminGetReferrals(): Response<AdminReferralOverviewDto>
+
+    @GET("admin/support/tickets")
+    suspend fun adminGetSupportTickets(): Response<List<AdminSupportTicketDto>>
+
+    @PATCH("admin/support/tickets/{id}")
+    suspend fun adminUpdateSupportTicket(
+        @Path("id") ticketId: String,
+        @Body body: AdminTicketUpdateRequestDto
+    ): Response<AdminSupportTicketDto>
+
+    @GET("admin/announcements")
+    suspend fun adminGetAnnouncements(): Response<List<AnnouncementDto>>
+
     @POST("admin/announcements")
     suspend fun adminCreateAnnouncement(@Body body: AdminAnnouncementRequestDto): Response<AnnouncementDto>
+
+    @PATCH("admin/announcements/{id}")
+    suspend fun adminUpdateAnnouncement(
+        @Path("id") announcementId: String,
+        @Body body: AdminAnnouncementPatchDto
+    ): Response<AnnouncementDto>
+
+    @DELETE("admin/announcements/{id}")
+    suspend fun adminDeleteAnnouncement(@Path("id") announcementId: String): Response<ApiMessageDto>
 
     @POST("admin/notifications/broadcast")
     suspend fun adminBroadcastNotification(@Body body: AdminNotificationBroadcastDto): Response<ApiMessageDto>

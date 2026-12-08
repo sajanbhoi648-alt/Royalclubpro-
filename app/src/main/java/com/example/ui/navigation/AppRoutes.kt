@@ -103,6 +103,9 @@ sealed interface AppRoute {
     data object AnnouncementsRoute : AppRoute
 
     @Serializable
+    data object AiAssistantRoute : AppRoute
+
+    @Serializable
     data object MarketResultsRoute : AppRoute
 
     @Serializable
