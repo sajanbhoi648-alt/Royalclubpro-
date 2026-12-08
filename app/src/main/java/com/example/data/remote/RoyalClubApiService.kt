@@ -138,13 +138,13 @@ data class ApiMessageDto(
 
 @JsonClass(generateAdapter = true)
 data class MarketScheduleDto(
-    val id: String,
-    val marketName: String,
-    val openTime: String,
-    val closeTime: String,
-    val resultDisplay: String,
-    val isOpen: Boolean,
-    val chartRows: List<List<String>> = emptyList()
+    val id: String? = null,
+    val marketName: String? = null,
+    val openTime: String? = null,
+    val closeTime: String? = null,
+    val resultDisplay: String? = null,
+    val isOpen: Boolean? = null,
+    val chartRows: List<List<String?>?>? = emptyList()
 )
 
 @JsonClass(generateAdapter = true)

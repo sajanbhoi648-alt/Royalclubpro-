@@ -31,6 +31,7 @@ import com.example.domain.model.ApiResult
 import com.example.domain.model.AuthInputValidator
 import com.example.domain.model.AuthSession
 import com.example.domain.model.FaqItem
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.MemberProfile
 import com.example.domain.model.NotificationCategory
@@ -919,19 +920,24 @@ override suspend fun signup(
         return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.getMarkets() }) {
             is ApiResult.Success -> ApiResult.Success(
                 withContext(Dispatchers.Default) {
-                    res.data.map { dto ->
-                        MarketScheduleItem(
-                            id = dto.id,
-                            marketName = dto.marketName,
-                            openTime = dto.openTime,
-                            closeTime = dto.closeTime,
-                            resultDisplay = dto.resultDisplay,
-                            isOpen = dto.isOpen,
-                            chartRows = dto.chartRows.mapNotNull { pair ->
-                                if (pair.size >= 2) pair[0] to pair[1] else null
-                            }
+                    val mapped = res.data.mapIndexed { idx, dto ->
+                        MarketDataSanitizer.sanitizeItem(
+                            MarketScheduleItem(
+                                id = dto.id.orEmpty(),
+                                marketName = dto.marketName.orEmpty(),
+                                openTime = dto.openTime.orEmpty(),
+                                closeTime = dto.closeTime.orEmpty(),
+                                resultDisplay = dto.resultDisplay.orEmpty(),
+                                isOpen = dto.isOpen ?: true,
+                                chartRows = dto.chartRows.orEmpty().mapNotNull { pair ->
+                                    if (pair == null || pair.size < 2) null
+                                    else (pair[0].orEmpty() to pair[1].orEmpty())
+                                }
+                            ),
+                            idx
                         )
                     }
+                    MarketDataSanitizer.sanitizeList(mapped)
                 }
             )
             is ApiResult.Error -> res
@@ -1002,16 +1008,19 @@ override suspend fun signup(
             is ApiResult.Success -> {
                 val dto = res.data
                 ApiResult.Success(
-                    MarketScheduleItem(
-                        id = dto.id,
-                        marketName = dto.marketName,
-                        openTime = dto.openTime,
-                        closeTime = dto.closeTime,
-                        resultDisplay = dto.resultDisplay,
-                        isOpen = dto.isOpen,
-                        chartRows = dto.chartRows.mapNotNull { pair ->
-                            if (pair.size >= 2) pair[0] to pair[1] else null
-                        }
+                    MarketDataSanitizer.sanitizeItem(
+                        MarketScheduleItem(
+                            id = dto.id.orEmpty().ifBlank { marketId },
+                            marketName = dto.marketName.orEmpty(),
+                            openTime = dto.openTime.orEmpty(),
+                            closeTime = dto.closeTime.orEmpty(),
+                            resultDisplay = dto.resultDisplay.orEmpty(),
+                            isOpen = dto.isOpen ?: isOpen,
+                            chartRows = dto.chartRows.orEmpty().mapNotNull { pair ->
+                                if (pair == null || pair.size < 2) null
+                                else (pair[0].orEmpty() to pair[1].orEmpty())
+                            }
+                        )
                     )
                 )
             }

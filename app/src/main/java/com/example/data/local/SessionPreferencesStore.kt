@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AccountPreferences
 import com.example.domain.model.AnnouncementItem
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
@@ -32,30 +33,33 @@ private val Context.royalPrefsDataStore: DataStore<Preferences> by preferencesDa
 
 @Serializable
 data class CachedChartRow(
-    val dateLabel: String,
-    val resultRaw: String
+    val dateLabel: String = "",
+    val resultRaw: String = ""
 )
 
 @Serializable
 data class CachedMarketItem(
-    val id: String,
-    val marketName: String,
-    val openTime: String,
-    val closeTime: String,
-    val resultDisplay: String,
-    val isOpen: Boolean,
+    val id: String = "",
+    val marketName: String = "",
+    val openTime: String = "",
+    val closeTime: String = "",
+    val resultDisplay: String = "",
+    val isOpen: Boolean = true,
     val chartRows: List<CachedChartRow> = emptyList(),
     val declaredAt: String = ""
 ) {
-    fun toDomain(): MarketScheduleItem = MarketScheduleItem(
-        id = id,
-        marketName = marketName,
-        openTime = openTime,
-        closeTime = closeTime,
-        resultDisplay = resultDisplay,
-        isOpen = isOpen,
-        chartRows = chartRows.map { it.dateLabel to it.resultRaw },
-        declaredAt = declaredAt
+    fun toDomain(fallbackIndex: Int = 0): MarketScheduleItem = MarketDataSanitizer.sanitizeItem(
+        MarketScheduleItem(
+            id = id,
+            marketName = marketName,
+            openTime = openTime,
+            closeTime = closeTime,
+            resultDisplay = resultDisplay,
+            isOpen = isOpen,
+            chartRows = chartRows.map { it.dateLabel to it.resultRaw },
+            declaredAt = declaredAt
+        ),
+        fallbackIndex
     )
 
     companion object {
@@ -158,7 +162,10 @@ data class RestoredDashboardCache(
 
 class SessionPreferencesStore(private val context: Context) {
 
-    private val cacheJson = Json { ignoreUnknownKeys = true }
+    private val cacheJson = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     private object Keys {
         val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
@@ -201,8 +208,11 @@ class SessionPreferencesStore(private val context: Context) {
             withContext(Dispatchers.Default) {
                 val payload = cacheJson.decodeFromString<CachedDashboardPayload>(raw)
                 val userMatches = !expectedUserId.isNullOrBlank() && payload.cachedUserId == expectedUserId
+                val restoredMarkets = MarketDataSanitizer.sanitizeList(
+                    payload.markets.mapIndexed { idx, item -> item.toDomain(idx) }
+                )
                 RestoredDashboardCache(
-                    markets = payload.markets.map { it.toDomain() },
+                    markets = restoredMarkets,
                     announcements = payload.announcements.map { it.toDomain() },
                     notifications = if (userMatches) payload.notifications.map { it.toDomain() } else emptyList(),
                     walletBalance = if (userMatches) payload.walletBalance else null
@@ -224,9 +234,10 @@ class SessionPreferencesStore(private val context: Context) {
         walletBalance: Double?
     ) {
         val encoded = withContext(Dispatchers.Default) {
+            val safeMarkets = MarketDataSanitizer.sanitizeList(markets)
             val payload = CachedDashboardPayload(
                 cachedUserId = userId?.takeIf { it.isNotBlank() },
-                markets = markets.take(40).map { CachedMarketItem.fromDomain(it) },
+                markets = safeMarkets.take(40).map { CachedMarketItem.fromDomain(it) },
                 announcements = announcements.take(30).map { CachedAnnouncementItem.fromDomain(it) },
                 notifications = if (!userId.isNullOrBlank()) {
                     notifications.take(50).map { CachedNotificationItem.fromDomain(it) }

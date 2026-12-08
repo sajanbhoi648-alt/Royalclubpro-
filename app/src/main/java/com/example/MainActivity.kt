@@ -84,6 +84,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.domain.model.ApiError
+import com.example.domain.model.MarketDataSanitizer
 import com.example.ui.components.OfflineErrorScreen
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RcpLogoBadge
@@ -385,7 +386,15 @@ fun RoyalClubProApp(
     }
     var showAppUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var showInviteDrawerDialog by rememberSaveable { mutableStateOf(false) }
-    var chartModalMarket by remember { mutableStateOf<MarketScheduleItem?>(null) }
+    var chartModalMarketId by rememberSaveable { mutableStateOf<String?>(null) }
+    val safeMarkets = remember(uiState.markets) {
+        MarketDataSanitizer.sanitizeList(uiState.markets)
+    }
+    val chartModalMarket = remember(chartModalMarketId, safeMarkets) {
+        chartModalMarketId?.let { id ->
+            safeMarkets.firstOrNull { it.id == id } ?: safeMarkets.firstOrNull()
+        }
+    }
 
     // Ensure firebaseUid keeps active listeners healthy after unlock without bypassing MPIN lock
     LaunchedEffect(firebaseUid, uiState.isSessionChecking, uiState.isAuthenticated) {
@@ -442,7 +451,8 @@ fun RoyalClubProApp(
         if (uiState.isSessionChecking) return@LaunchedEffect
 
         val isMpinSetup = dest.hasRoute<AppRoute.MpinRoute>() &&
-            navBackStackEntry?.toRoute<AppRoute.MpinRoute>()?.isSetupMode == true
+            runCatching { navBackStackEntry?.toRoute<AppRoute.MpinRoute>()?.isSetupMode == true }
+                .getOrDefault(false)
 
         val isProtectedMemberRoute =
             dest.hasRoute<AppRoute.DashboardRoute>() ||
@@ -527,9 +537,26 @@ fun RoyalClubProApp(
         }
     }
 
+    fun safeNavigateSingleTop(route: AppRoute) {
+        runCatching {
+            navController.navigate(route) { launchSingleTop = true }
+        }.onFailure { err ->
+            Log.w(MAIN_ACTIVITY_TAG, "Navigation failed safely for $route: ${err.message}")
+        }
+    }
+
+    fun safePopBackStack(): Boolean {
+        return runCatching {
+            navController.popBackStack()
+        }.getOrElse { err ->
+            Log.w(MAIN_ACTIVITY_TAG, "popBackStack failed safely: ${err.message}")
+            false
+        }
+    }
+
     fun navigateFromDrawer(route: AppRoute) {
         coroutineScope.launch { drawerState.close() }
-        navController.navigate(route) { launchSingleTop = true }
+        safeNavigateSingleTop(route)
     }
 
     fun handleSignOut() {
@@ -592,7 +619,7 @@ fun RoyalClubProApp(
                     onNavigate = ::navigateFromDrawer,
                     onOpenCharts = {
                         coroutineScope.launch { drawerState.close() }
-                        chartModalMarket = uiState.markets.firstOrNull()
+                        chartModalMarketId = safeMarkets.firstOrNull()?.id
                     },
                     onCheckAppUpdate = {
                         coroutineScope.launch { drawerState.close() }
@@ -807,7 +834,12 @@ fun RoyalClubProApp(
                             }
 
                             composable<AppRoute.OtpVerificationRoute> { entry ->
-                                val args = entry.toRoute<AppRoute.OtpVerificationRoute>()
+                                val args = remember(entry) {
+                                    runCatching { entry.toRoute<AppRoute.OtpVerificationRoute>() }
+                                        .getOrElse {
+                                            AppRoute.OtpVerificationRoute(contact = "", flowType = "PHONE_LOGIN")
+                                        }
+                                }
                                 OtpVerificationScreen(
                                     contact = args.contact,
                                     flowType = args.flowType,
@@ -871,7 +903,10 @@ fun RoyalClubProApp(
                             }
 
                             composable<AppRoute.MpinRoute> { entry ->
-                                val args = entry.toRoute<AppRoute.MpinRoute>()
+                                val args = remember(entry) {
+                                    runCatching { entry.toRoute<AppRoute.MpinRoute>() }
+                                        .getOrElse { AppRoute.MpinRoute(isSetupMode = false) }
+                                }
                                 val linkedLabel = uiState.memberProfile?.let { member ->
                                     member.email.ifBlank { member.phone.ifBlank { member.fullName } }
                                 }
@@ -974,17 +1009,20 @@ fun RoyalClubProApp(
                                     onOpenGameRates = { navController.navigate(AppRoute.GameRatesRoute) },
                                     onOpenMarketResults = { navController.navigate(AppRoute.MarketResultsRoute) },
                                     onOpenMarketCharts = { market ->
-                                        chartModalMarket = market
+                                        chartModalMarketId = market.id.ifBlank { safeMarkets.firstOrNull()?.id }
                                     },
                                     onOpenMarketPlay = { market ->
                                         if (market.isOpen) {
-                                            viewModel.openMarketPlayPage(market.id)
-                                            navController.navigate(
-                                                AppRoute.MarketPlayRoute(
-                                                    marketId = market.id,
-                                                    screenId = SCREEN_MARKET_PLAY
+                                            val targetId = market.id.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
+                                            if (targetId.isNotBlank()) {
+                                                viewModel.openMarketPlayPage(targetId)
+                                                safeNavigateSingleTop(
+                                                    AppRoute.MarketPlayRoute(
+                                                        marketId = targetId,
+                                                        screenId = SCREEN_MARKET_PLAY
+                                                    )
                                                 )
-                                            )
+                                            }
                                         } else {
                                             viewModel.showMarketClosedPopup(market)
                                         }
@@ -1011,24 +1049,27 @@ fun RoyalClubProApp(
                                     onRefresh = viewModel::refreshDashboardData,
                                     onDismissError = viewModel::clearError,
                                     onOpenMarketCharts = { market ->
-                                        chartModalMarket = market
+                                        chartModalMarketId = market.id.ifBlank { safeMarkets.firstOrNull()?.id }
                                     },
                                     onOpenMarketPlay = { market ->
                                         if (market.isOpen) {
-                                            viewModel.openMarketPlayPage(market.id)
-                                            navController.navigate(
-                                                AppRoute.MarketPlayRoute(
-                                                    marketId = market.id,
-                                                    screenId = SCREEN_MARKET_PLAY
+                                            val targetId = market.id.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
+                                            if (targetId.isNotBlank()) {
+                                                viewModel.openMarketPlayPage(targetId)
+                                                safeNavigateSingleTop(
+                                                    AppRoute.MarketPlayRoute(
+                                                        marketId = targetId,
+                                                        screenId = SCREEN_MARKET_PLAY
+                                                    )
                                                 )
-                                            )
+                                            }
                                         } else {
                                             viewModel.showMarketClosedPopup(market)
                                         }
                                     },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
-                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onBack = { navController.popBackStack() }
+                                    onOpenNotifications = { safeNavigateSingleTop(AppRoute.NotificationsRoute) },
+                                    onBack = { if (!safePopBackStack()) navigateToDashboardClearingAuth() }
                                 )
                             }
 
@@ -1037,24 +1078,27 @@ fun RoyalClubProApp(
                                     uiState = uiState,
                                     onOpenMarketPlay = { market ->
                                         if (market.isOpen) {
-                                            viewModel.openMarketPlayPage(market.id)
-                                            navController.navigate(
-                                                AppRoute.MarketPlayRoute(
-                                                    marketId = market.id,
-                                                    screenId = SCREEN_MARKET_PLAY
+                                            val targetId = market.id.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
+                                            if (targetId.isNotBlank()) {
+                                                viewModel.openMarketPlayPage(targetId)
+                                                safeNavigateSingleTop(
+                                                    AppRoute.MarketPlayRoute(
+                                                        marketId = targetId,
+                                                        screenId = SCREEN_MARKET_PLAY
+                                                    )
                                                 )
-                                            )
+                                            }
                                         } else {
                                             viewModel.showMarketClosedPopup(market)
                                         }
                                     },
                                     onOpenMarketCharts = { market ->
-                                        chartModalMarket = market
+                                        chartModalMarketId = market.id.ifBlank { safeMarkets.firstOrNull()?.id }
                                     },
-                                    onOpenMarketResults = { navController.navigate(AppRoute.MarketResultsRoute) },
+                                    onOpenMarketResults = { safeNavigateSingleTop(AppRoute.MarketResultsRoute) },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
-                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onBack = { navController.popBackStack() }
+                                    onOpenNotifications = { safeNavigateSingleTop(AppRoute.NotificationsRoute) },
+                                    onBack = { if (!safePopBackStack()) navigateToDashboardClearingAuth() }
                                 )
                             }
 
@@ -1068,26 +1112,47 @@ fun RoyalClubProApp(
                             }
 
                             composable<AppRoute.MarketChartsRoute> { entry ->
-                                val args = entry.toRoute<AppRoute.MarketChartsRoute>()
+                                val args = remember(entry) {
+                                    runCatching { entry.toRoute<AppRoute.MarketChartsRoute>() }
+                                        .getOrElse {
+                                            AppRoute.MarketChartsRoute(
+                                                marketId = uiState.selectedPlayMarketId.ifBlank {
+                                                    safeMarkets.firstOrNull()?.id.orEmpty()
+                                                },
+                                                initialTab = 0
+                                            )
+                                        }
+                                }
                                 MarketChartsScreen(
                                     uiState = uiState,
                                     initialMarketId = args.marketId,
                                     initialTab = args.initialTab,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { if (!safePopBackStack()) navigateToDashboardClearingAuth() }
                                 )
                             }
 
                             composable<AppRoute.MarketPlayRoute> { entry ->
-                                val args = entry.toRoute<AppRoute.MarketPlayRoute>()
+                                val args = remember(entry) {
+                                    runCatching { entry.toRoute<AppRoute.MarketPlayRoute>() }
+                                        .getOrElse {
+                                            AppRoute.MarketPlayRoute(
+                                                marketId = uiState.selectedPlayMarketId.ifBlank {
+                                                    safeMarkets.firstOrNull()?.id.orEmpty()
+                                                },
+                                                screenId = SCREEN_MARKET_PLAY
+                                            )
+                                        }
+                                }
                                 buildMarketPlayPage(
                                     uiState = uiState,
                                     initialMarketId = args.marketId,
                                     onOpenModeDetail = { marketId, modeIndex ->
                                         val safeIdx = clampModeIndex(modeIndex)
-                                        viewModel.openModeDetailScreen(marketId, safeIdx)
-                                        navController.navigate(
+                                        val safeId = marketId.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
+                                        viewModel.openModeDetailScreen(safeId, safeIdx)
+                                        safeNavigateSingleTop(
                                             AppRoute.ModeDetailRoute(
-                                                marketId = marketId,
+                                                marketId = safeId,
                                                 modeIndex = safeIdx,
                                                 screenId = SCREEN_MODE_DETAIL
                                             )
@@ -1095,13 +1160,24 @@ fun RoyalClubProApp(
                                     },
                                     onMarketClosed = viewModel::showMarketClosedPopup,
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
-                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onBack = { navController.popBackStack() }
+                                    onOpenNotifications = { safeNavigateSingleTop(AppRoute.NotificationsRoute) },
+                                    onBack = { if (!safePopBackStack()) navigateToDashboardClearingAuth() }
                                 )
                             }
 
                             composable<AppRoute.ModeDetailRoute> { entry ->
-                                val args = entry.toRoute<AppRoute.ModeDetailRoute>()
+                                val args = remember(entry) {
+                                    runCatching { entry.toRoute<AppRoute.ModeDetailRoute>() }
+                                        .getOrElse {
+                                            AppRoute.ModeDetailRoute(
+                                                marketId = uiState.selectedPlayMarketId.ifBlank {
+                                                    safeMarkets.firstOrNull()?.id.orEmpty()
+                                                },
+                                                modeIndex = clampModeIndex(uiState.selectedModeIndex),
+                                                screenId = SCREEN_MODE_DETAIL
+                                            )
+                                        }
+                                }
                                 buildDedicatedModeDetailScreen(
                                     uiState = uiState,
                                     marketId = args.marketId,
@@ -1115,8 +1191,8 @@ fun RoyalClubProApp(
                                         viewModel.showValidationPopup("Check Bid Input", msg)
                                     },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
-                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onBack = { navController.popBackStack() }
+                                    onOpenNotifications = { safeNavigateSingleTop(AppRoute.NotificationsRoute) },
+                                    onBack = { if (!safePopBackStack()) navigateToDashboardClearingAuth() }
                                 )
                             }
 
@@ -1488,23 +1564,24 @@ fun RoyalClubProApp(
             }
         }
         chartModalMarket?.let { selectedMarket ->
+            val safeMarketId = selectedMarket.id.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
             ChartsSelectionModal(
                 marketName = selectedMarket.marketName,
-                onDismiss = { chartModalMarket = null },
+                onDismiss = { chartModalMarketId = null },
                 onSelectJodi = {
-                    chartModalMarket = null
-                    navController.navigate(
-                        AppRoute.MarketChartsRoute(marketId = selectedMarket.id, initialTab = 0)
-                    ) {
-                        launchSingleTop = true
+                    chartModalMarketId = null
+                    if (safeMarketId.isNotBlank()) {
+                        safeNavigateSingleTop(
+                            AppRoute.MarketChartsRoute(marketId = safeMarketId, initialTab = 0)
+                        )
                     }
                 },
                 onSelectPanna = {
-                    chartModalMarket = null
-                    navController.navigate(
-                        AppRoute.MarketChartsRoute(marketId = selectedMarket.id, initialTab = 1)
-                    ) {
-                        launchSingleTop = true
+                    chartModalMarketId = null
+                    if (safeMarketId.isNotBlank()) {
+                        safeNavigateSingleTop(
+                            AppRoute.MarketChartsRoute(marketId = safeMarketId, initialTab = 1)
+                        )
                     }
                 }
             )

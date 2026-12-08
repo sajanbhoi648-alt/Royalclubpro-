@@ -44,7 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.GameModeDirectory
+import com.example.domain.model.LiveMarketResultSummary
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
+import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.LiveResultPillBox
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
@@ -79,6 +82,9 @@ fun GameTimingScreen(
     onOpenNotifications: () -> Unit,
     onBack: () -> Unit
 ) {
+    val safeMarkets = remember(uiState.markets) {
+        MarketDataSanitizer.sanitizeList(uiState.markets)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -141,7 +147,7 @@ fun GameTimingScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "${uiState.markets.size} Official Markets • Live Open & Close Windows",
+                                text = "${safeMarkets.size} Official Markets • Live Open & Close Windows",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.8f)
                             )
@@ -179,12 +185,16 @@ fun GameTimingScreen(
             }
 
             items(
-                items = uiState.markets,
+                items = safeMarkets,
                 key = { it.id },
                 contentType = { "market_timing_card" }
             ) { market ->
                 val isLive = market.isOpen
-                val resultSummary = remember(market) { market.liveResultSummary() }
+                val resultSummary = remember(market) {
+                    runCatching { market.liveResultSummary() }.getOrElse {
+                        LiveMarketResultSummary("---", "--", "---", ResultDeclarationStatus.PENDING, "Awaiting declaration")
+                    }
+                }
                 Card(
                     modifier = Modifier
                         .widthIn(max = 820.dp)

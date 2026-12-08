@@ -138,58 +138,82 @@ data class MarketScheduleItem(
     val declaredAt: String = ""
 ) {
     fun parsedChartEntries(): List<MarketChartEntry> {
-        return chartRows.map { (date, raw) ->
-            val parts = raw.split("-").map { it.trim() }
-            MarketChartEntry(
-                dateLabel = date,
-                openPanna = parts.getOrElse(0) { "***" },
-                jodi = parts.getOrElse(1) { "**" },
-                closePanna = parts.getOrElse(2) { "***" }
-            )
-        }
+        return runCatching {
+            val safeRows: List<Pair<String, String>> = chartRows.orEmpty()
+            safeRows.mapNotNull { row ->
+                val rawDate = (row.first as String?)?.trim().orEmpty()
+                val rawVal = (row.second as String?)?.trim().orEmpty()
+                if (rawDate.isBlank() && rawVal.isBlank()) {
+                    null
+                } else {
+                    val parts = rawVal.split("-").map { it.trim() }
+                    MarketChartEntry(
+                        dateLabel = rawDate.ifBlank { "--" },
+                        openPanna = parts.getOrElse(0) { "***" }.ifBlank { "***" },
+                        jodi = parts.getOrElse(1) { "**" }.ifBlank { "**" },
+                        closePanna = parts.getOrElse(2) { "***" }.ifBlank { "***" }
+                    )
+                }
+            }
+        }.getOrElse { emptyList() }
     }
 
     fun liveResultSummary(
         rawOverride: String? = null,
         timestampOverride: String? = null
     ): LiveMarketResultSummary {
-        val raw = (rawOverride ?: resultDisplay).trim()
-        val parts = raw.split("-").map { it.trim() }
-        val rawOpen = parts.getOrNull(0).orEmpty()
-        val rawJodi = parts.getOrNull(1).orEmpty()
-        val rawClose = parts.getOrNull(2).orEmpty()
+        return runCatching {
+            val safeResult = (resultDisplay as String?).orEmpty()
+            val safeOpenTime = (openTime as String?).orEmpty().ifBlank { "--:--" }
+            val safeCloseTime = (closeTime as String?).orEmpty().ifBlank { "--:--" }
+            val safeDeclaredAt = (declaredAt as String?).orEmpty()
 
-        fun isPlaceholder(token: String): Boolean =
-            token.isBlank() || token.all { it == '*' || it == '-' || it == '?' }
+            val raw = (rawOverride ?: safeResult).trim()
+            val parts = raw.split("-").map { it.trim() }
+            val rawOpen = parts.getOrNull(0).orEmpty()
+            val rawJodi = parts.getOrNull(1).orEmpty()
+            val rawClose = parts.getOrNull(2).orEmpty()
 
-        val openPanna = if (isPlaceholder(rawOpen)) "---" else rawOpen
-        val jodi = if (isPlaceholder(rawJodi)) "--" else rawJodi
-        val closePanna = if (isPlaceholder(rawClose)) "---" else rawClose
+            fun isPlaceholder(token: String): Boolean =
+                token.isBlank() || token.all { it == '*' || it == '-' || it == '?' }
 
-        val hasOpenDigits = openPanna.any { it.isDigit() }
-        val hasCloseDigits = closePanna.any { it.isDigit() }
+            val openPanna = if (isPlaceholder(rawOpen)) "---" else rawOpen
+            val jodi = if (isPlaceholder(rawJodi)) "--" else rawJodi
+            val closePanna = if (isPlaceholder(rawClose)) "---" else rawClose
 
-        val status = when {
-            hasOpenDigits && hasCloseDigits -> ResultDeclarationStatus.DECLARED
-            hasOpenDigits -> ResultDeclarationStatus.OPEN_DECLARED
-            else -> ResultDeclarationStatus.PENDING
+            val hasOpenDigits = openPanna.any { it.isDigit() }
+            val hasCloseDigits = closePanna.any { it.isDigit() }
+
+            val status = when {
+                hasOpenDigits && hasCloseDigits -> ResultDeclarationStatus.DECLARED
+                hasOpenDigits -> ResultDeclarationStatus.OPEN_DECLARED
+                else -> ResultDeclarationStatus.PENDING
+            }
+
+            val resolvedTimestamp = when {
+                !timestampOverride.isNullOrBlank() -> timestampOverride
+                status == ResultDeclarationStatus.PENDING -> "Awaiting declaration"
+                safeDeclaredAt.isNotBlank() -> safeDeclaredAt
+                status == ResultDeclarationStatus.OPEN_DECLARED -> "Open declared • $safeOpenTime"
+                else -> "Declared • $safeCloseTime"
+            }
+
+            LiveMarketResultSummary(
+                openPanna = openPanna,
+                jodi = jodi,
+                closePanna = closePanna,
+                status = status,
+                declaredTimestamp = resolvedTimestamp
+            )
+        }.getOrElse {
+            LiveMarketResultSummary(
+                openPanna = "---",
+                jodi = "--",
+                closePanna = "---",
+                status = ResultDeclarationStatus.PENDING,
+                declaredTimestamp = "Awaiting declaration"
+            )
         }
-
-        val resolvedTimestamp = when {
-            !timestampOverride.isNullOrBlank() -> timestampOverride
-            status == ResultDeclarationStatus.PENDING -> "Awaiting declaration"
-            declaredAt.isNotBlank() -> declaredAt
-            status == ResultDeclarationStatus.OPEN_DECLARED -> "Open declared • $openTime"
-            else -> "Declared • $closeTime"
-        }
-
-        return LiveMarketResultSummary(
-            openPanna = openPanna,
-            jodi = jodi,
-            closePanna = closePanna,
-            status = status,
-            declaredTimestamp = resolvedTimestamp
-        )
     }
 
     fun matchesBoardFilter(filter: MarketBoardFilter): Boolean {
@@ -204,14 +228,54 @@ data class MarketScheduleItem(
     }
 
     fun inferTimeWindow(): MarketTimeWindow {
-        val upper = marketName.uppercase()
-        val timeUpper = openTime.uppercase()
+        val upper = (marketName as String?).orEmpty().uppercase()
+        val timeUpper = (openTime as String?).orEmpty().uppercase()
         return when {
             upper.contains("MORNING") || upper == "SRIDEVI" -> MarketTimeWindow.MORNING
             upper.contains("NIGHT") || upper == "MAIN BAZAR" -> MarketTimeWindow.NIGHT
             timeUpper.contains("AM") -> MarketTimeWindow.MORNING
             else -> MarketTimeWindow.DAY
         }
+    }
+}
+
+object MarketDataSanitizer {
+    fun sanitizeItem(raw: MarketScheduleItem, fallbackIndex: Int = 0): MarketScheduleItem {
+        val safeId = (raw.id as String?).orEmpty().trim().ifBlank { "mkt-fallback-$fallbackIndex" }
+        val safeName = (raw.marketName as String?).orEmpty().trim().ifBlank { "MARKET ${fallbackIndex + 1}" }
+        val safeOpen = (raw.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
+        val safeClose = (raw.closeTime as String?).orEmpty().trim().ifBlank { "--:--" }
+        val safeResult = (raw.resultDisplay as String?).orEmpty().trim().ifBlank { "--- - -- - ---" }
+        val safeDeclaredAt = (raw.declaredAt as String?).orEmpty().trim()
+        val rawRows: List<Pair<String, String>> = (raw.chartRows as List<Pair<String, String>>?).orEmpty()
+        val safeRows = rawRows.mapNotNull { entry ->
+            val d = (entry.first as String?)?.trim().orEmpty()
+            val v = (entry.second as String?)?.trim().orEmpty()
+            if (d.isBlank() && v.isBlank()) null else d to v
+        }
+        return MarketScheduleItem(
+            id = safeId,
+            marketName = safeName,
+            openTime = safeOpen,
+            closeTime = safeClose,
+            resultDisplay = safeResult,
+            isOpen = raw.isOpen,
+            chartRows = safeRows,
+            declaredAt = safeDeclaredAt
+        )
+    }
+
+    fun sanitizeList(items: List<MarketScheduleItem>?): List<MarketScheduleItem> {
+        if (items.isNullOrEmpty()) return emptyList()
+        val seenIds = HashSet<String>(items.size)
+        val result = ArrayList<MarketScheduleItem>(items.size)
+        items.forEachIndexed { idx, raw ->
+            val clean = sanitizeItem(raw, idx)
+            if (seenIds.add(clean.id)) {
+                result.add(clean)
+            }
+        }
+        return result
     }
 }
 

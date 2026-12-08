@@ -35,6 +35,7 @@ import com.example.domain.model.DepositRecord
 import com.example.domain.model.DraftBidItem
 import com.example.domain.model.FaqItem
 import com.example.domain.model.GameModeInfo
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.MemberProfile
 import com.example.domain.model.MembershipTier
@@ -51,6 +52,7 @@ import com.example.domain.model.WithdrawalRecord
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -251,28 +253,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _authActionSuccessEvent = MutableStateFlow<String?>(null)
     val authActionSuccessEvent: StateFlow<String?> = _authActionSuccessEvent.asStateFlow()
 
+    private val safeCoroutineHandler = CoroutineExceptionHandler { _, throwable ->
+        if (throwable is CancellationException) return@CoroutineExceptionHandler
+        Log.e(VIEWMODEL_TAG, "Unhandled coroutine exception safely intercepted: ${throwable.message}", throwable)
+        _state.update {
+            it.copy(
+                isSessionChecking = false,
+                isLoading = false,
+                isRefreshing = false
+            )
+        }
+    }
+
     init {
         NotificationChannelHelper.ensureChannelsCreated(application)
 
         NetworkClientFactory.setTokensUpdatedListener { accessToken, refreshToken ->
-            viewModelScope.launch {
+            viewModelScope.launch(safeCoroutineHandler) {
                 runCatching { sessionVault.updateMemberTokens(accessToken, refreshToken) }
             }
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(safeCoroutineHandler) {
             NetworkClientFactory.sessionExpiredEvents.collect { reason ->
-                if (_state.value.isAuthenticated || _state.value.hasPersistedUnlockSession) {
-                    forceSessionExpiredLogout(reason)
+                runCatching {
+                    if (_state.value.isAuthenticated || _state.value.hasPersistedUnlockSession) {
+                        forceSessionExpiredLogout(reason)
+                    }
+                }.onFailure { err ->
+                    if (err is CancellationException) throw err
+                    Log.w(VIEWMODEL_TAG, "sessionExpiredEvents collect error: ${err.message}")
                 }
             }
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(safeCoroutineHandler) {
             restorePersistedSession()
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(safeCoroutineHandler) {
             FcmSyncBridge.latestToken.collect { token ->
                 try {
                     preferencesStore.updateFcmToken(token)
@@ -288,7 +307,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(safeCoroutineHandler) {
             FcmSyncBridge.incomingNotifications.collect { incoming ->
                 try {
                     if (_state.value.isAuthenticated) {
@@ -327,11 +346,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val firebaseUser = safeFirebaseUser(getApplication())
             val expectedCacheUid = stored.sessionUserId ?: stored.member?.memberId ?: firebaseUser?.uid
-            val dashboardCache = preferencesStore.readDashboardCache(expectedCacheUid)
-            if (dashboardCache.markets.isNotEmpty() || dashboardCache.announcements.isNotEmpty() || dashboardCache.notifications.isNotEmpty() || dashboardCache.walletBalance != null) {
+            val dashboardCache = runCatching {
+                preferencesStore.readDashboardCache(expectedCacheUid)
+            }.getOrNull()
+            if (dashboardCache != null &&
+                (dashboardCache.markets.isNotEmpty() || dashboardCache.announcements.isNotEmpty() || dashboardCache.notifications.isNotEmpty() || dashboardCache.walletBalance != null)
+            ) {
+                val safeCachedMarkets = MarketDataSanitizer.sanitizeList(dashboardCache.markets)
                 _state.update { current ->
                     current.copy(
-                        markets = if (dashboardCache.markets.isNotEmpty()) dashboardCache.markets else current.markets,
+                        markets = if (safeCachedMarkets.isNotEmpty()) safeCachedMarkets else current.markets,
                         announcements = if (dashboardCache.announcements.isNotEmpty()) dashboardCache.announcements else current.announcements,
                         notifications = if (dashboardCache.notifications.isNotEmpty()) dashboardCache.notifications else current.notifications,
                         walletBalance = dashboardCache.walletBalance ?: current.walletBalance
@@ -684,18 +708,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 lastSyncedLabel = "Syncing Cloud Firestore..."
             )
         }
-        viewModelScope.launch {
-            sessionVault.saveMemberSession(
-                accessToken = "",
-                refreshToken = "",
-                authProvider = "GOOGLE_FIREBASE",
-                userId = uid,
-                member = initialProfile
-            )
-            preferencesStore.updateLastMemberId(initialProfile.memberId)
+        viewModelScope.launch(safeCoroutineHandler) {
+            runCatching {
+                sessionVault.saveMemberSession(
+                    accessToken = "",
+                    refreshToken = "",
+                    authProvider = "GOOGLE_FIREBASE",
+                    userId = uid,
+                    member = initialProfile
+                )
+                preferencesStore.updateLastMemberId(initialProfile.memberId)
+            }
         }
-        firestoreSyncJob = viewModelScope.launch {
-            val initResult = firestoreRepo.ensureUserAccountInitialized(user)
+        firestoreSyncJob = viewModelScope.launch(safeCoroutineHandler) {
+            val initResult = runCatching {
+                firestoreRepo.ensureUserAccountInitialized(user)
+            }.getOrElse { Result.failure(it) }
             initResult.onFailure { err ->
                 val apiErr = ApiError.ServerError(
                     500,
@@ -713,85 +741,93 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeUserAccount(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync account") }
                     .collect { doc ->
-                        if (doc != null) {
-                            val profile = doc.toMemberProfile()
-                            _state.update { current ->
-                                current.copy(
-                                    memberProfile = profile,
-                                    walletBalance = doc.walletBalance,
-                                    payoutDetails = doc.toPayoutDetails(),
-                                    lastSyncedLabel = "Cloud Firestore Live"
+                        try {
+                            if (doc != null) {
+                                val profile = doc.toMemberProfile()
+                                _state.update { current ->
+                                    current.copy(
+                                        memberProfile = profile,
+                                        walletBalance = doc.walletBalance,
+                                        payoutDetails = doc.toPayoutDetails(),
+                                        lastSyncedLabel = "Cloud Firestore Live"
+                                    )
+                                }
+                                sessionVault.saveMemberSession(
+                                    accessToken = "",
+                                    refreshToken = "",
+                                    authProvider = "GOOGLE_FIREBASE",
+                                    userId = uid,
+                                    member = profile
                                 )
+                                if (doc.appLanguage.isNotBlank() && doc.appLanguage != uiState.value.preferences.appLanguage) {
+                                    preferencesStore.setAppLanguage(doc.appLanguage)
+                                }
                             }
-                            sessionVault.saveMemberSession(
-                                accessToken = "",
-                                refreshToken = "",
-                                authProvider = "GOOGLE_FIREBASE",
-                                userId = uid,
-                                member = profile
-                            )
-                            if (doc.appLanguage.isNotBlank() && doc.appLanguage != uiState.value.preferences.appLanguage) {
-                                preferencesStore.setAppLanguage(doc.appLanguage)
-                            }
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (t: Throwable) {
+                            Log.w(VIEWMODEL_TAG, "Account collector error: ${t.message}")
                         }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeBids(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync bids") }
                     .collect { bids ->
                         _state.update { it.copy(bidsReference = bids) }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observePassbook(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync passbook") }
                     .collect { entries ->
                         _state.update { it.copy(passbookReference = entries) }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeDeposits(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync deposits") }
                     .collect { items ->
                         _state.update { it.copy(deposits = items) }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeWithdrawals(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync withdrawals") }
                     .collect { items ->
                         _state.update { it.copy(withdrawals = items) }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeSupportTickets(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync support tickets") }
                     .collect { items ->
                         _state.update { it.copy(supportTickets = items) }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeNotifications(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync notifications") }
                     .collect { items ->
                         _state.update { it.copy(notifications = items) }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeMarkets(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync markets") }
                     .collect { items ->
-                        if (items.isNotEmpty()) {
-                            _state.update { it.copy(markets = items) }
+                        val sanitized = runCatching { MarketDataSanitizer.sanitizeList(items) }
+                            .getOrDefault(emptyList())
+                        if (sanitized.isNotEmpty()) {
+                            _state.update { it.copy(markets = sanitized) }
                         }
                     }
             }
-            launch {
+            launch(safeCoroutineHandler) {
                 firestoreRepo.observeAnnouncements(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync announcements") }
                     .collect { items ->
@@ -1763,121 +1799,138 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshDashboardData() {
         if (dashboardRefreshJob?.isActive == true) return
-        dashboardRefreshJob = viewModelScope.launch {
-            _state.update { it.copy(isRefreshing = true, activeError = null) }
-            val online = networkMonitor.refreshConnectivity() && !_state.value.simulatedOfflineMode
-            if (!online) {
-                _state.update {
-                    it.copy(isRefreshing = false, activeError = ApiError.NetworkOffline)
+        dashboardRefreshJob = viewModelScope.launch(safeCoroutineHandler) {
+            try {
+                _state.update { it.copy(isRefreshing = true, activeError = null) }
+                val online = networkMonitor.refreshConnectivity() && !_state.value.simulatedOfflineMode
+                if (!online) {
+                    _state.update {
+                        it.copy(isRefreshing = false, activeError = ApiError.NetworkOffline)
+                    }
+                    return@launch
                 }
-                return@launch
-            }
 
-            if (!RoyalClubApiConfig.isConfigured) {
-                val nowTime = shortTimeFormat.get()?.format(Date()).orEmpty()
+                if (!RoyalClubApiConfig.isConfigured) {
+                    val nowTime = shortTimeFormat.get()?.format(Date()).orEmpty()
+                    _state.update {
+                        it.copy(
+                            isRefreshing = false,
+                            lastSyncedLabel = if (it.firebaseUserId != null) {
+                                "Firestore Synced • $nowTime"
+                            } else {
+                                "Market Schedule • $nowTime"
+                            },
+                            transientMessage = "Latest market schedule synced."
+                        )
+                    }
+                    return@launch
+                }
+
+                val hasToken = NetworkClientFactory.hasActiveToken()
+                val (profileRes, annRes, notifRes, marketsRes) = coroutineScope {
+                    val profileDeferred = if (hasToken) async { repository.fetchProfile() } else null
+                    val annDeferred = async { repository.fetchAnnouncements() }
+                    val notifDeferred = if (hasToken) async { repository.fetchNotifications() } else null
+                    val marketsDeferred = async { repository.fetchMarkets() }
+                    DashboardFetchBundle(
+                        profile = profileDeferred?.await(),
+                        announcements = annDeferred.await(),
+                        notifications = notifDeferred?.await(),
+                        markets = marketsDeferred.await()
+                    )
+                }
+
+                var updatedMarketsForCache: List<MarketScheduleItem> = emptyList()
+                var updatedAnnouncementsForCache: List<AnnouncementItem> = emptyList()
+                var updatedNotificationsForCache: List<NotificationItem> = emptyList()
+                var updatedBalanceForCache: Double? = null
+                var updatedUserIdForCache: String? = null
+
+                _state.update { current ->
+                    var error: ApiError? = null
+                    val nextProfile = when (profileRes) {
+                        is ApiResult.Success -> profileRes.data
+                        is ApiResult.Error -> {
+                            error = profileRes.error
+                            current.memberProfile
+                        }
+                        else -> current.memberProfile
+                    }
+                    val nextWalletBalance = (profileRes as? ApiResult.Success)
+                        ?.data?.referenceBadgeValue?.toDoubleOrNull()
+                        ?.takeIf { it > 0.0 || current.walletBalance == 0.0 }
+                        ?: current.walletBalance
+                    val nextAnns = when (annRes) {
+                        is ApiResult.Success -> annRes.data
+                        is ApiResult.Error -> {
+                            if (error == null && (annRes.error as? ApiError.ServerError)?.code != 404) {
+                                error = annRes.error
+                            }
+                            current.announcements
+                        }
+                        is ApiResult.Loading -> current.announcements
+                    }
+                    val nextNotifs = when (notifRes) {
+                        is ApiResult.Success -> notifRes.data
+                        is ApiResult.Error -> {
+                            if (error == null && (notifRes.error as? ApiError.ServerError)?.code != 404) {
+                                error = notifRes.error
+                            }
+                            current.notifications
+                        }
+                        else -> current.notifications
+                    }
+                    val nextMarkets = when (marketsRes) {
+                        is ApiResult.Success -> {
+                            val clean = MarketDataSanitizer.sanitizeList(marketsRes.data)
+                            if (clean.isNotEmpty()) clean else MarketDataSanitizer.sanitizeList(current.markets)
+                        }
+                        is ApiResult.Error -> MarketDataSanitizer.sanitizeList(current.markets)
+                        is ApiResult.Loading -> MarketDataSanitizer.sanitizeList(current.markets)
+                    }
+
+                    updatedMarketsForCache = nextMarkets
+                    updatedAnnouncementsForCache = nextAnns
+                    updatedNotificationsForCache = nextNotifs
+                    updatedBalanceForCache = nextWalletBalance
+                    updatedUserIdForCache = nextProfile?.memberId ?: current.firebaseUserId
+
+                    current.copy(
+                        isRefreshing = false,
+                        memberProfile = nextProfile,
+                        walletBalance = nextWalletBalance,
+                        announcements = nextAnns,
+                        notifications = nextNotifs,
+                        markets = nextMarkets,
+                        activeError = error,
+                        systemPopup = error?.let {
+                            apiErrorToPopup(it, "Sync Failed") { refreshDashboardData() }
+                        } ?: current.systemPopup,
+                        lastSyncedLabel = if (error == null) "Live Synced" else current.lastSyncedLabel
+                    )
+                }
+
+                if (updatedMarketsForCache.isNotEmpty() || updatedAnnouncementsForCache.isNotEmpty() || updatedNotificationsForCache.isNotEmpty()) {
+                    runCatching {
+                        preferencesStore.saveDashboardCache(
+                            userId = updatedUserIdForCache,
+                            markets = updatedMarketsForCache,
+                            announcements = updatedAnnouncementsForCache,
+                            notifications = updatedNotificationsForCache,
+                            walletBalance = updatedBalanceForCache
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w(VIEWMODEL_TAG, "refreshDashboardData failed safely: ${t.message}")
                 _state.update {
                     it.copy(
                         isRefreshing = false,
-                        lastSyncedLabel = if (it.firebaseUserId != null) {
-                            "Firestore Synced • $nowTime"
-                        } else {
-                            "Market Schedule • $nowTime"
-                        },
-                        transientMessage = "Latest market schedule synced."
+                        activeError = ApiError.ServerError(500, t.message ?: "Unable to sync dashboard.")
                     )
                 }
-                return@launch
-            }
-
-            val hasToken = NetworkClientFactory.hasActiveToken()
-            val (profileRes, annRes, notifRes, marketsRes) = coroutineScope {
-                val profileDeferred = if (hasToken) async { repository.fetchProfile() } else null
-                val annDeferred = async { repository.fetchAnnouncements() }
-                val notifDeferred = if (hasToken) async { repository.fetchNotifications() } else null
-                val marketsDeferred = async { repository.fetchMarkets() }
-                DashboardFetchBundle(
-                    profile = profileDeferred?.await(),
-                    announcements = annDeferred.await(),
-                    notifications = notifDeferred?.await(),
-                    markets = marketsDeferred.await()
-                )
-            }
-
-            var updatedMarketsForCache: List<MarketScheduleItem> = emptyList()
-            var updatedAnnouncementsForCache: List<AnnouncementItem> = emptyList()
-            var updatedNotificationsForCache: List<NotificationItem> = emptyList()
-            var updatedBalanceForCache: Double? = null
-            var updatedUserIdForCache: String? = null
-
-            _state.update { current ->
-                var error: ApiError? = null
-                val nextProfile = when (profileRes) {
-                    is ApiResult.Success -> profileRes.data
-                    is ApiResult.Error -> {
-                        error = profileRes.error
-                        current.memberProfile
-                    }
-                    else -> current.memberProfile
-                }
-                val nextWalletBalance = (profileRes as? ApiResult.Success)
-                    ?.data?.referenceBadgeValue?.toDoubleOrNull()
-                    ?.takeIf { it > 0.0 || current.walletBalance == 0.0 }
-                    ?: current.walletBalance
-                val nextAnns = when (annRes) {
-                    is ApiResult.Success -> annRes.data
-                    is ApiResult.Error -> {
-                        if (error == null && (annRes.error as? ApiError.ServerError)?.code != 404) {
-                            error = annRes.error
-                        }
-                        current.announcements
-                    }
-                    is ApiResult.Loading -> current.announcements
-                }
-                val nextNotifs = when (notifRes) {
-                    is ApiResult.Success -> notifRes.data
-                    is ApiResult.Error -> {
-                        if (error == null && (notifRes.error as? ApiError.ServerError)?.code != 404) {
-                            error = notifRes.error
-                        }
-                        current.notifications
-                    }
-                    else -> current.notifications
-                }
-                val nextMarkets = when (marketsRes) {
-                    is ApiResult.Success -> if (marketsRes.data.isNotEmpty()) marketsRes.data else current.markets
-                    is ApiResult.Error -> current.markets
-                    is ApiResult.Loading -> current.markets
-                }
-
-                updatedMarketsForCache = nextMarkets
-                updatedAnnouncementsForCache = nextAnns
-                updatedNotificationsForCache = nextNotifs
-                updatedBalanceForCache = nextWalletBalance
-                updatedUserIdForCache = nextProfile?.memberId ?: current.firebaseUserId
-
-                current.copy(
-                    isRefreshing = false,
-                    memberProfile = nextProfile,
-                    walletBalance = nextWalletBalance,
-                    announcements = nextAnns,
-                    notifications = nextNotifs,
-                    markets = nextMarkets,
-                    activeError = error,
-                    systemPopup = error?.let {
-                        apiErrorToPopup(it, "Sync Failed") { refreshDashboardData() }
-                    } ?: current.systemPopup,
-                    lastSyncedLabel = if (error == null) "Live Synced" else current.lastSyncedLabel
-                )
-            }
-
-            if (updatedMarketsForCache.isNotEmpty() || updatedAnnouncementsForCache.isNotEmpty() || updatedNotificationsForCache.isNotEmpty()) {
-                preferencesStore.saveDashboardCache(
-                    userId = updatedUserIdForCache,
-                    markets = updatedMarketsForCache,
-                    announcements = updatedAnnouncementsForCache,
-                    notifications = updatedNotificationsForCache,
-                    walletBalance = updatedBalanceForCache
-                )
             }
         }
     }
@@ -2119,12 +2172,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        viewModelScope.launch {
+        viewModelScope.launch(safeCoroutineHandler) {
             when (val res = repository.adminUpdateMarket(marketId, resultDisplay, isOpen)) {
                 is ApiResult.Success -> {
+                    val sanitizedUpdated = MarketDataSanitizer.sanitizeItem(res.data)
                     _state.update { current ->
                         current.copy(
-                            markets = current.markets.map { if (it.id == marketId) res.data else it },
+                            markets = MarketDataSanitizer.sanitizeList(
+                                current.markets.map { if (it.id == marketId) sanitizedUpdated else it }
+                            ),
                             transientMessage = "Market display updated on server."
                         )
                     }

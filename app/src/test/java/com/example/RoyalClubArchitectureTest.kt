@@ -3,12 +3,14 @@ package com.example
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.repository.RoyalClubPreviewCatalog
 import com.example.domain.model.AdminSection
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
 import com.example.domain.model.SupportTicket
 import com.example.domain.model.SupportCategory
 import com.example.domain.model.TicketPriority
+import com.example.ui.screens.play.buildWeeklyChartRows
 import com.example.ui.viewmodel.NotificationFilter
 import com.example.ui.viewmodel.RoyalClubUiState
 import org.junit.Assert.assertEquals
@@ -159,5 +161,101 @@ class RoyalClubArchitectureTest {
         }
         assertTrue(declaredTodayCount > 0)
         assertTrue(declaredTodayCount < RoyalClubPreviewCatalog.previewMarkets.size)
+    }
+
+    @Test
+    fun buildWeeklyChartRowsHandlesAllMarketsAndExtremeHashesSafely() {
+        val edgeMarkets = RoyalClubPreviewCatalog.previewMarkets + listOf(
+            MarketScheduleItem(
+                id = "",
+                marketName = "BLANK ID MARKET",
+                openTime = "10:00 AM",
+                closeTime = "11:00 AM",
+                resultDisplay = "--- - -- - ---",
+                isOpen = true
+            ),
+            MarketScheduleItem(
+                id = "polygenelubricants", // Known String with Int.MIN_VALUE hashCode
+                marketName = "MIN INT HASH MARKET",
+                openTime = "12:00 PM",
+                closeTime = "01:00 PM",
+                resultDisplay = "123 - 68 - 459",
+                isOpen = false,
+                chartRows = listOf("" to "", "Bad" to "xyz-??", "Today" to "123 - 68 - 459")
+            )
+        )
+
+        edgeMarkets.forEach { market ->
+            val rows = buildWeeklyChartRows(market)
+            assertEquals("Expected 18 weekly rows for ${market.id}", 18, rows.size)
+            rows.forEach { week ->
+                assertEquals(7, week.days.size)
+                assertTrue(week.startDate.isNotBlank())
+                assertTrue(week.endDate.isNotBlank())
+                week.days.forEach { cell ->
+                    assertTrue(cell.openPanna.isNotBlank())
+                    assertTrue(cell.jodi.isNotBlank())
+                    assertTrue(cell.closePanna.isNotBlank())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun marketDataSanitizerDeduplicatesIdsAndRepairsBlankFields() {
+        val raw = listOf(
+            MarketScheduleItem(
+                id = "  ",
+                marketName = "  ",
+                openTime = "",
+                closeTime = "",
+                resultDisplay = "",
+                isOpen = true,
+                chartRows = listOf("  " to "  ", "Today" to "128 - 14 - 356")
+            ),
+            MarketScheduleItem(
+                id = "mkt-dup",
+                marketName = "First Copy",
+                openTime = "10:00 AM",
+                closeTime = "11:00 AM",
+                resultDisplay = "128 - 14 - 356",
+                isOpen = true
+            ),
+            MarketScheduleItem(
+                id = "mkt-dup",
+                marketName = "Duplicate Copy",
+                openTime = "10:00 AM",
+                closeTime = "11:00 AM",
+                resultDisplay = "999 - 88 - 777",
+                isOpen = false
+            )
+        )
+
+        val cleaned = MarketDataSanitizer.sanitizeList(raw)
+        assertEquals(2, cleaned.size)
+        assertEquals("mkt-fallback-0", cleaned[0].id)
+        assertEquals("MARKET 1", cleaned[0].marketName)
+        assertEquals("--:--", cleaned[0].openTime)
+        assertEquals("--- - -- - ---", cleaned[0].resultDisplay)
+        assertEquals(1, cleaned[0].chartRows.size)
+        assertEquals("mkt-dup", cleaned[1].id)
+        assertEquals("First Copy", cleaned[1].marketName)
+    }
+
+    @Test
+    fun marketScheduleItemHandlesMalformedInputsWithoutThrowing() {
+        val weird = MarketScheduleItem(
+            id = "weird",
+            marketName = "WEIRD",
+            openTime = "",
+            closeTime = "",
+            resultDisplay = "---only---dashes---",
+            isOpen = true,
+            chartRows = listOf("Mon" to "---", "Tue" to "")
+        )
+        val summary = weird.liveResultSummary()
+        val parsed = weird.parsedChartEntries()
+        assertTrue(summary.formattedDisplay.isNotBlank())
+        assertEquals(2, parsed.size)
     }
 }

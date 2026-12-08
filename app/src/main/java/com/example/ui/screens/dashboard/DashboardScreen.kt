@@ -87,7 +87,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.model.LiveMarketResultSummary
 import com.example.domain.model.MarketBoardFilter
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
@@ -157,6 +159,9 @@ fun DashboardScreen(
     }
 
     val marketListState = rememberLazyListState()
+    val safeMarkets = remember(uiState.markets) {
+        MarketDataSanitizer.sanitizeList(uiState.markets)
+    }
 
     Column(
         modifier = Modifier
@@ -401,14 +406,14 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (uiState.markets.isEmpty() && uiState.isRefreshing) {
+                if (safeMarkets.isEmpty() && uiState.isRefreshing) {
                     item(key = "markets_loading_skeleton", contentType = "skeleton") {
                         RoyalSkeletonList(
                             count = 5,
                             contentPadding = PaddingValues(vertical = 2.dp)
                         )
                     }
-                } else if (uiState.markets.isEmpty()) {
+                } else if (safeMarkets.isEmpty()) {
                     item(key = "no_markets_empty", contentType = "empty_state") {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -439,7 +444,7 @@ fun DashboardScreen(
                     }
                 } else {
                     items(
-                        items = uiState.markets,
+                        items = safeMarkets,
                         key = { it.id },
                         contentType = { "market_card" }
                     ) { market ->
@@ -647,16 +652,36 @@ private fun RoyalMarketCard(
     onOpenChart: () -> Unit,
     onOpenPlay: () -> Unit
 ) {
-    val resultSummary = remember(market.resultDisplay, market.declaredAt, market.openTime, market.closeTime) {
-        market.liveResultSummary()
+    val safeName = remember(market.marketName) {
+        (market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
+    }
+    val safeOpenTime = remember(market.openTime) {
+        (market.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
+    }
+    val safeCloseTime = remember(market.closeTime) {
+        (market.closeTime as String?).orEmpty().trim().ifBlank { "--:--" }
+    }
+    val safeRawResult = remember(market.resultDisplay) {
+        (market.resultDisplay as String?).orEmpty().trim()
     }
 
-    val formattedResult = remember(market.resultDisplay, resultSummary) {
-        val raw = market.resultDisplay.trim()
-        if (raw.isBlank() || raw.all { it == '*' || it == '-' || it == ' ' || it == '_' }) {
+    val resultSummary = remember(safeRawResult, market.declaredAt, safeOpenTime, safeCloseTime) {
+        runCatching { market.liveResultSummary() }.getOrElse {
+            LiveMarketResultSummary(
+                openPanna = "---",
+                jodi = "--",
+                closePanna = "---",
+                status = ResultDeclarationStatus.PENDING,
+                declaredTimestamp = "Awaiting declaration"
+            )
+        }
+    }
+
+    val formattedResult = remember(safeRawResult, resultSummary) {
+        if (safeRawResult.isBlank() || safeRawResult.all { it == '*' || it == '-' || it == ' ' || it == '_' }) {
             "***_**_***"
         } else {
-            raw
+            safeRawResult
         }
     }
 
@@ -713,7 +738,7 @@ private fun RoyalMarketCard(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = market.marketName.uppercase(),
+                    text = safeName.uppercase(),
                     style = RoyalMarketTitleStyle.copy(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -748,7 +773,7 @@ private fun RoyalMarketCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Open Bids: ${market.openTime}",
+                        text = "Open Bids: $safeOpenTime",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontSize = 10.sp,
@@ -767,7 +792,7 @@ private fun RoyalMarketCard(
                         color = WarmDivider
                     )
                     Text(
-                        text = "Close Bids: ${market.closeTime}",
+                        text = "Close Bids: $safeCloseTime",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontSize = 10.sp,

@@ -7,6 +7,7 @@ import com.example.domain.model.AdminProfile
 import com.example.domain.model.AnnouncementItem
 import com.example.domain.model.BidReferenceItem
 import com.example.domain.model.DepositRecord
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.MemberProfile
 import com.example.domain.model.MembershipTier
@@ -260,28 +261,32 @@ data class FirestoreNotificationDoc(
 @Keep
 @IgnoreExtraProperties
 data class FirestoreMarketDoc(
-    @DocumentId val id: String = "",
-    val marketName: String = "",
-    val openTime: String = "",
-    val closeTime: String = "",
-    val resultDisplay: String = "",
-    val openStatus: Boolean = true,
-    val chartRows: List<String> = emptyList(),
+    @DocumentId val id: String? = null,
+    val marketName: String? = null,
+    val openTime: String? = null,
+    val closeTime: String? = null,
+    val resultDisplay: String? = null,
+    val openStatus: Boolean? = null,
+    val chartRows: List<String?>? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
-    fun toDomain(): MarketScheduleItem = MarketScheduleItem(
-        id = id,
-        marketName = marketName,
-        openTime = openTime,
-        closeTime = closeTime,
-        resultDisplay = resultDisplay,
-        isOpen = openStatus,
-        chartRows = chartRows.mapNotNull { entry ->
-            val idx = entry.indexOf('|')
-            if (idx <= 0) null else entry.substring(0, idx) to entry.substring(idx + 1)
-        }
-    )
+    fun toDomain(fallbackIndex: Int = 0): MarketScheduleItem {
+        val raw = MarketScheduleItem(
+            id = id.orEmpty(),
+            marketName = marketName.orEmpty(),
+            openTime = openTime.orEmpty(),
+            closeTime = closeTime.orEmpty(),
+            resultDisplay = resultDisplay.orEmpty(),
+            isOpen = openStatus ?: true,
+            chartRows = chartRows.orEmpty().mapNotNull { entry ->
+                val cleanEntry = entry ?: return@mapNotNull null
+                val idx = cleanEntry.indexOf('|')
+                if (idx <= 0) null else cleanEntry.substring(0, idx) to cleanEntry.substring(idx + 1)
+            }
+        )
+        return MarketDataSanitizer.sanitizeItem(raw, fallbackIndex)
+    }
 }
 
 @Keep
@@ -456,8 +461,15 @@ class FirebaseFirestoreRepository(
         return firestore.collection("markets")
             .snapshots()
             .map { snapshot ->
-                snapshot.toObjects(FirestoreMarketDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    .map { it.toDomain() }
+                val rawItems = snapshot.documents.mapIndexedNotNull { idx, doc ->
+                    runCatching {
+                        doc.toObject(
+                            FirestoreMarketDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )?.toDomain(idx)
+                    }.getOrNull()
+                }
+                MarketDataSanitizer.sanitizeList(rawItems)
             }
             .catch { error ->
                 handleStreamError(error, OperationType.LIST, path, userId)

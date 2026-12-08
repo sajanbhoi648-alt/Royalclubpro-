@@ -74,9 +74,9 @@ import com.example.ui.viewmodel.RoyalClubUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.abs
 
-private data class WeeklyChartCell(
+
+internal data class WeeklyChartCell(
     val openPanna: String,
     val jodi: String,
     val closePanna: String,
@@ -84,7 +84,7 @@ private data class WeeklyChartCell(
     val isPending: Boolean = false
 )
 
-private data class WeeklyChartRow(
+internal data class WeeklyChartRow(
     val startDate: String,
     val endDate: String,
     val days: List<WeeklyChartCell>
@@ -97,6 +97,7 @@ fun ChartsSelectionModal(
     onSelectJodi: () -> Unit,
     onSelectPanna: () -> Unit
 ) {
+    val safeMarketName = (marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(22.dp),
@@ -131,7 +132,7 @@ fun ChartsSelectionModal(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = marketName,
+                            text = safeMarketName,
                             style = RoyalMarketTitleStyle.copy(
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -284,7 +285,8 @@ fun MarketChartsScreen(
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
 
     val market: MarketScheduleItem? = remember(uiState.markets, initialMarketId) {
-        uiState.markets.firstOrNull { it.id == initialMarketId } ?: uiState.markets.firstOrNull()
+        val safeMarkets = com.example.domain.model.MarketDataSanitizer.sanitizeList(uiState.markets)
+        safeMarkets.firstOrNull { it.id == initialMarketId } ?: safeMarkets.firstOrNull()
     }
 
     val weeklyRows = remember(market) {
@@ -293,7 +295,7 @@ fun MarketChartsScreen(
 
     val headerTitle = if (market != null) {
         val chartType = if (selectedTab == 0) "Jodi Chart" else "Panel Chart"
-        "${market.marketName} $chartType"
+        "${market.marketName.ifBlank { "Market" }} $chartType"
     } else {
         "Panel Chart"
     }
@@ -423,17 +425,32 @@ fun MarketChartsScreen(
                         }
 
                         // Table Rows: Crisp white rows with thin light gray borders
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag(if (selectedTab == 0) "jodi_chart_table" else "panel_chart_table"),
-                            contentPadding = PaddingValues(bottom = 16.dp)
-                        ) {
-                            itemsIndexed(
-                                items = weeklyRows,
-                                key = { _, week -> week.startDate },
-                                contentType = { _, _ -> if (selectedTab == 0) "jodi_week_row" else "panel_week_row" }
-                            ) { index, week ->
+                        if (weeklyRows.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Chart data is currently unavailable for this market.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = SecondaryText,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag(if (selectedTab == 0) "jodi_chart_table" else "panel_chart_table"),
+                                contentPadding = PaddingValues(bottom = 16.dp)
+                            ) {
+                                itemsIndexed(
+                                    items = weeklyRows,
+                                    key = { index, week -> "${index}_${week.startDate}" },
+                                    contentType = { _, _ -> if (selectedTab == 0) "jodi_week_row" else "panel_week_row" }
+                                ) { index, week ->
                                 val rowHeight = if (selectedTab == 0) 44.dp else 42.dp
                                 Row(
                                     modifier = Modifier
@@ -517,6 +534,7 @@ fun MarketChartsScreen(
                                     HorizontalDivider(color = WarmDivider, thickness = 0.8.dp)
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -660,68 +678,74 @@ private val SINGLE_PANNAS = listOf(
     "127", "136", "145", "190", "235", "280", "370", "389", "460", "479", "569", "578"
 )
 
-private fun buildWeeklyChartRows(market: MarketScheduleItem): List<WeeklyChartRow> {
-    val singlePannas = SINGLE_PANNAS
-    val parsed = market.parsedChartEntries()
-    val seedBase = abs(market.id.hashCode())
-    val isoFmt = chartIsoDateFormat.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
+internal fun buildWeeklyChartRows(market: MarketScheduleItem): List<WeeklyChartRow> {
+    return runCatching {
+        val singlePannas = SINGLE_PANNAS
+        val pannaCount = singlePannas.size
+        val parsed = market.parsedChartEntries()
+        // Use unsigned 31-bit Long arithmetic so Int overflow / Int.MIN_VALUE can never produce negative indices
+        val seedBase = (market.id as String?).orEmpty().hashCode().toLong() and 0x7fff_ffffL
+        val isoFmt = chartIsoDateFormat.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
-    // 18 weeks from 2026-08-03 (Mon) to 2026-12-06 (Sun)
-    val startCal = Calendar.getInstance().apply {
-        set(2026, Calendar.AUGUST, 3, 0, 0, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-
-    val totalWeeks = 18
-    return (0 until totalWeeks).map { weekIdx ->
-        val weekStart = isoFmt.format(startCal.time)
-        val endCal = (startCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 6) }
-        val weekEnd = isoFmt.format(endCal.time)
-
-        val days = (0..6).map { dayIdx ->
-            // Inject real market chartRows into the latest week so published results align
-            val isLatestWeek = weekIdx == totalWeeks - 1
-            if (isLatestWeek && dayIdx == 0 && parsed.isNotEmpty()) {
-                val latest = parsed.first()
-                makeCell(latest.openPanna, latest.jodi, latest.closePanna)
-            } else if (isLatestWeek && dayIdx in 1..3 && parsed.size > dayIdx) {
-                val entry = parsed[dayIdx]
-                makeCell(entry.openPanna, entry.jodi, entry.closePanna)
-            } else {
-                val hash = abs(seedBase * 31 + weekIdx * 97 + dayIdx * 13)
-                val isHolidaySun = dayIdx == 6 && (hash % 4 == 0)
-                if (isHolidaySun) {
-                    WeeklyChartCell(
-                        openPanna = "***",
-                        jodi = "**",
-                        closePanna = "***",
-                        isHighlightedRed = false,
-                        isPending = true
-                    )
-                } else {
-                    val openPanna = singlePannas[hash % singlePannas.size]
-                    val closePanna = singlePannas[(hash * 7 + 19) % singlePannas.size]
-                    val openDigit = openPanna.sumOf { it.digitToInt() } % 10
-                    val closeDigit = closePanna.sumOf { it.digitToInt() } % 10
-                    val jodi = "$openDigit$closeDigit"
-                    makeCell(openPanna, jodi, closePanna)
-                }
-            }
+        // 18 weeks from 2026-08-03 (Mon) to 2026-12-06 (Sun)
+        val startCal = Calendar.getInstance().apply {
+            set(2026, Calendar.AUGUST, 3, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
         }
 
-        startCal.add(Calendar.DAY_OF_YEAR, 7)
-        WeeklyChartRow(
-            startDate = weekStart,
-            endDate = weekEnd,
-            days = days
-        )
-    }
+        val totalWeeks = 18
+        (0 until totalWeeks).map { weekIdx ->
+            val weekStart = isoFmt.format(startCal.time)
+            val endCal = (startCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 6) }
+            val weekEnd = isoFmt.format(endCal.time)
+
+            val days = (0..6).map { dayIdx ->
+                // Inject real market chartRows into the latest week so published results align
+                val isLatestWeek = weekIdx == totalWeeks - 1
+                if (isLatestWeek && dayIdx == 0 && parsed.isNotEmpty()) {
+                    val latest = parsed.first()
+                    makeCell(latest.openPanna, latest.jodi, latest.closePanna)
+                } else if (isLatestWeek && dayIdx in 1..3 && parsed.size > dayIdx) {
+                    val entry = parsed[dayIdx]
+                    makeCell(entry.openPanna, entry.jodi, entry.closePanna)
+                } else {
+                    val rawHash = (seedBase * 31L + weekIdx * 97L + dayIdx * 13L) and 0x7fff_ffffL
+                    val isHolidaySun = dayIdx == 6 && (rawHash % 4L == 0L)
+                    if (isHolidaySun) {
+                        WeeklyChartCell(
+                            openPanna = "***",
+                            jodi = "**",
+                            closePanna = "***",
+                            isHighlightedRed = false,
+                            isPending = true
+                        )
+                    } else {
+                        val openIdx = Math.floorMod(rawHash, pannaCount.toLong()).toInt()
+                        val closeIdx = Math.floorMod(rawHash * 7L + 19L, pannaCount.toLong()).toInt()
+                        val openPanna = singlePannas[openIdx]
+                        val closePanna = singlePannas[closeIdx]
+                        val openDigit = openPanna.sumOf { ch -> ch.digitToIntOrNull() ?: 0 } % 10
+                        val closeDigit = closePanna.sumOf { ch -> ch.digitToIntOrNull() ?: 0 } % 10
+                        val jodi = "$openDigit$closeDigit"
+                        makeCell(openPanna, jodi, closePanna)
+                    }
+                }
+            }
+
+            startCal.add(Calendar.DAY_OF_YEAR, 7)
+            WeeklyChartRow(
+                startDate = weekStart,
+                endDate = weekEnd,
+                days = days
+            )
+        }
+    }.getOrElse { emptyList() }
 }
 
 private fun makeCell(openPanna: String, jodi: String, closePanna: String): WeeklyChartCell {
-    val cleanOpen = openPanna.trim().ifBlank { "***" }
-    val cleanJodi = jodi.trim().ifBlank { "**" }
-    val cleanClose = closePanna.trim().ifBlank { "***" }
+    val cleanOpen = (openPanna as String?).orEmpty().trim().ifBlank { "***" }
+    val cleanJodi = (jodi as String?).orEmpty().trim().ifBlank { "**" }
+    val cleanClose = (closePanna as String?).orEmpty().trim().ifBlank { "***" }
     val isPending = cleanJodi.contains('*') || cleanJodi.contains('-')
     val isRed = !isPending && GameModeDirectory.RED_JODIS.contains(cleanJodi)
     return WeeklyChartCell(

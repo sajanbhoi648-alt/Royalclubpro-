@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.repository.RoyalClubPreviewCatalog
 import com.example.domain.model.LiveMarketResultSummary
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
@@ -100,7 +101,7 @@ fun MarketResultsScreen(
     val selectedDate = dateOptions.getOrElse(selectedDateIndex) { dateOptions.first() }
 
     val marketRows = remember(uiState.markets, selectedDate) {
-        uiState.markets.map { market ->
+        MarketDataSanitizer.sanitizeList(uiState.markets).map { market ->
             market to resolveSummaryForDate(market, selectedDate)
         }
     }
@@ -291,21 +292,31 @@ private fun resolveSummaryForDate(
     market: MarketScheduleItem,
     dateOption: ResultDateOption
 ): LiveMarketResultSummary {
-    if (dateOption.dayOffset == 0) {
-        return market.liveResultSummary()
-    }
-    val archived = market.chartRows.firstOrNull {
-        it.first.equals(dateOption.keyLabel, ignoreCase = true)
-    }
-    return if (archived != null) {
-        market.liveResultSummary(
-            rawOverride = archived.second,
-            timestampOverride = "${dateOption.keyLabel} • ${market.closeTime}"
-        )
-    } else {
-        market.liveResultSummary(
-            rawOverride = "*** - ** - ***",
-            timestampOverride = "${dateOption.keyLabel} • Not available"
+    return runCatching {
+        if (dateOption.dayOffset == 0) {
+            return@runCatching market.liveResultSummary()
+        }
+        val archived = market.chartRows.firstOrNull {
+            it.first.equals(dateOption.keyLabel, ignoreCase = true)
+        }
+        if (archived != null) {
+            market.liveResultSummary(
+                rawOverride = archived.second,
+                timestampOverride = "${dateOption.keyLabel} • ${market.closeTime}"
+            )
+        } else {
+            market.liveResultSummary(
+                rawOverride = "*** - ** - ***",
+                timestampOverride = "${dateOption.keyLabel} • Not available"
+            )
+        }
+    }.getOrElse {
+        LiveMarketResultSummary(
+            openPanna = "---",
+            jodi = "--",
+            closePanna = "---",
+            status = ResultDeclarationStatus.PENDING,
+            declaredTimestamp = "Awaiting declaration"
         )
     }
 }
