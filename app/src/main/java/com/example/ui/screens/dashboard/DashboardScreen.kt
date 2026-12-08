@@ -220,8 +220,171 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Scrollable Main Content (Hero Banner, Quick Action Pills, Contact Row, Filter/Search, Market Cards)
-        // Uses weight(1f) + bottom contentPadding for smooth scrolling with zero blank box or bottom nav clipping
+        // 3. Pinned Home Header Sections (Hero Banner, Quick Action Pills, Contact & Telegram Row)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 820.dp)
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 6.dp)
+                .testTag("home_pinned_header_sections"),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (uiState.activeError != null) {
+                ApiErrorBanner(
+                    error = uiState.activeError,
+                    onDismiss = onDismissError,
+                    onRetry = onRefresh
+                )
+            }
+
+            // Brand Hero Banner: Light gold/cream with Crown, ROYAL CLUB Pro, italic "Welcome to Success"
+            RoyalBrandHeroBanner(
+                onClick = onOpenMarketResults
+            )
+
+            // Quick Action Pills Row: Add Funds, Withdrawal, Invite
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("quick_actions_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HomeGradientQuickPill(
+                    label = "Add Funds",
+                    icon = Icons.Outlined.AccountBalance,
+                    onClick = onOpenAddFunds,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_add_funds_button")
+                )
+                HomeGradientQuickPill(
+                    label = "Withdrawal",
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    onClick = onOpenWithdrawal,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_withdrawal_button")
+                )
+                HomeGradientQuickPill(
+                    label = "Invite",
+                    icon = Icons.Outlined.GroupAdd,
+                    onClick = { showInviteModal = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_invite_button")
+                )
+            }
+
+            // Contact & Telegram Row: WhatsApp "+91 9172264511" left; Telegram "t.me/RoyalClubMatka" right
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = CardBackground,
+                border = BorderStroke(1.dp, WarmOutline),
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("contact_telegram_row")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                launchExternalUrl(
+                                    context = context,
+                                    url = "https://wa.me/919172264511?text=Hello%20Royal%20Club%20Pro",
+                                    onFallback = {
+                                        onExternalLaunchFallback("WhatsApp unavailable. Number: +91 9172264511")
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .testTag("home_whatsapp_link")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(WhatsAppGreen),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                contentDescription = "WhatsApp Support",
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                        Text(
+                            text = "+91 9172264511",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.5.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MainText,
+                            maxLines = 1
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                launchExternalUrl(
+                                    context = context,
+                                    url = "https://t.me/RoyalClubMatka",
+                                    onFallback = {
+                                        onExternalLaunchFallback("Telegram unavailable: t.me/RoyalClubMatka")
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .testTag("home_telegram_link")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(TelegramBlue),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = "Telegram Channel",
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = "t.me/RoyalClubMatka",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.5.sp
+                            ),
+                            color = TelegramBlue,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Scrollable Market Cards List ONLY (weight(1f) keeps all header & footer sections pinned)
         Box(
             modifier = Modifier
                 .widthIn(max = 820.dp)
@@ -233,168 +396,10 @@ fun DashboardScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("live_markets_scroll_list"),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (uiState.activeError != null) {
-                    item(key = "home_error_banner") {
-                        ApiErrorBanner(
-                            error = uiState.activeError,
-                            onDismiss = onDismissError,
-                            onRetry = onRefresh
-                        )
-                    }
-                }
-
-                // Brand Hero Banner: Light gold/cream with Crown, ROYAL CLUB Pro, italic "Welcome to Success"
-                item(key = "brand_hero_banner") {
-                    RoyalBrandHeroBanner(
-                        onClick = onOpenMarketResults
-                    )
-                }
-
-                // Quick Action Pills Row: Add Funds, Withdrawal, Invite
-                item(key = "quick_actions_row") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        HomeGradientQuickPill(
-                            label = "Add Funds",
-                            icon = Icons.Outlined.AccountBalance,
-                            onClick = onOpenAddFunds,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("home_add_funds_button")
-                        )
-                        HomeGradientQuickPill(
-                            label = "Withdrawal",
-                            icon = Icons.Outlined.AccountBalanceWallet,
-                            onClick = onOpenWithdrawal,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("home_withdrawal_button")
-                        )
-                        HomeGradientQuickPill(
-                            label = "Invite",
-                            icon = Icons.Outlined.GroupAdd,
-                            onClick = { showInviteModal = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("home_invite_button")
-                        )
-                    }
-                }
-
-                // Contact & Telegram Row: WhatsApp "+91 9172264511" left; Telegram "t.me/RoyalClubMatka" right
-                item(key = "contact_telegram_row") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = CardBackground,
-                        border = BorderStroke(1.dp, WarmOutline),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        launchExternalUrl(
-                                            context = context,
-                                            url = "https://wa.me/919172264511?text=Hello%20Royal%20Club%20Pro",
-                                            onFallback = {
-                                                onExternalLaunchFallback("WhatsApp unavailable. Number: +91 9172264511")
-                                            }
-                                        )
-                                    }
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    .testTag("home_whatsapp_link")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(WhatsAppGreen),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                        contentDescription = "WhatsApp Support",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
-                                Text(
-                                    text = "+91 9172264511",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.5.sp,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = MainText,
-                                    maxLines = 1
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        launchExternalUrl(
-                                            context = context,
-                                            url = "https://t.me/RoyalClubMatka",
-                                            onFallback = {
-                                                onExternalLaunchFallback("Telegram unavailable: t.me/RoyalClubMatka")
-                                            }
-                                        )
-                                    }
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    .testTag("home_telegram_link")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(TelegramBlue),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.Send,
-                                        contentDescription = "Telegram Channel",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                }
-                                Text(
-                                    text = "t.me/RoyalClubMatka",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.5.sp
-                                    ),
-                                    color = TelegramBlue,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Market Cards List
                 if (uiState.markets.isEmpty()) {
                     item(key = "no_markets_empty") {
                         Card(
