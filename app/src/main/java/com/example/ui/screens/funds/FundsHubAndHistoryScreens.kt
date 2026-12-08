@@ -1,5 +1,6 @@
 package com.example.ui.screens.funds
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,7 +104,7 @@ fun FundsHubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_funds_hub")
     ) {
         RoyalVipStickyBar(
@@ -192,7 +193,7 @@ fun WithdrawalScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_withdrawals")
     ) {
         RoyalVipStickyBar(
@@ -214,9 +215,8 @@ fun WithdrawalScreen(
                 modifier = Modifier.widthIn(max = 640.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (uiState.activeError != null) {
-                    ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
-                }
+                // Withdrawal errors are already presented in the system popup dialog,
+                // so no duplicate inline banner is shown here.
 
                 RoyalWalletSummaryCard(
                     userName = member?.fullName.orEmpty(),
@@ -479,7 +479,7 @@ fun AddBankDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_add_bank_details")
     ) {
         RoyalVipStickyBar(
@@ -565,7 +565,7 @@ fun AddUpiDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_add_upi_details")
     ) {
         RoyalVipStickyBar(
@@ -640,7 +640,7 @@ fun FundDepositHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_deposit_history")
     ) {
         RoyalVipStickyBar(
@@ -729,7 +729,7 @@ fun FundWithdrawHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_withdraw_history")
     ) {
         RoyalVipStickyBar(

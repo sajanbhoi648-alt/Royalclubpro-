@@ -1,5 +1,6 @@
 package com.example.ui.screens.settings
 
+import com.example.ui.components.cinematicBackground
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -126,7 +127,7 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_settings")
     ) {
         RoyalVipStickyBar(

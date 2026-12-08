@@ -1,5 +1,6 @@
 package com.example.ui.screens.legal
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -106,7 +107,7 @@ private fun LegalDocumentScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MainBackground)
+                .cinematicBackground()
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally

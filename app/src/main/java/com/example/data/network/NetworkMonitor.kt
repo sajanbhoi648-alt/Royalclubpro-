@@ -36,12 +36,15 @@ class NetworkMonitor(context: Context) {
             network: Network,
             networkCapabilities: NetworkCapabilities
         ) {
-            val validated = try {
-                networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val reachesInternet = try {
+                networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                    networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             } catch (_: Throwable) {
                 true
             }
-            _isOnline.value = validated
+            // A single network losing internet capability must not mark the whole device offline
+            // (e.g. Wi-Fi with a captive portal while mobile data is still usable).
+            _isOnline.value = reachesInternet || checkCurrentConnectivity()
         }
     }
 
@@ -69,13 +72,26 @@ class NetworkMonitor(context: Context) {
     private fun checkCurrentConnectivity(): Boolean {
         val cm = connectivityManager ?: return true
         return try {
-            val activeNetwork = cm.activeNetwork ?: return false
-            val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return false
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val activeNetwork = cm.activeNetwork
+            if (activeNetwork != null && networkReachesInternet(cm, activeNetwork)) return true
+            // Phones often keep a Wi-Fi network (captive portal / no internet) as the default
+            // network while mobile data works fine. Accept any internet-capable network so a
+            // false "offline" reading never blocks a login or data request.
+            cm.allNetworks.any { network -> networkReachesInternet(cm, network) }
         } catch (t: Throwable) {
             Log.w(TAG, "Connectivity check failed: ${t.message}")
             true
         }
+    }
+
+    private fun networkReachesInternet(cm: ConnectivityManager, network: Network): Boolean {
+        val capabilities = try {
+            cm.getNetworkCapabilities(network)
+        } catch (_: Throwable) {
+            null
+        } ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     fun unregister() {

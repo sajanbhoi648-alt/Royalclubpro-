@@ -10,7 +10,7 @@ services:
     runtime: node
     plan: free
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm run seed && npm start
     healthCheckPath: /health
     envVars:
@@ -38,6 +38,8 @@ services:
         value: none
       - key: RENFLAIR_API_KEY
         sync: false
+      - key: RENFLAIR_SMS_URL
+        value: https://sms.renflair.in/V1.php
       - key: OTP_SMS_WEBHOOK_URL
         sync: false
       - key: OTP_SMS_WEBHOOK_SECRET

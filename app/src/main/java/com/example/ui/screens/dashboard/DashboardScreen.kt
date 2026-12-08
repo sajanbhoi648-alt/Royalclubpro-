@@ -93,8 +93,11 @@ import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.components.CinematicBackdrop
+import com.example.ui.components.CinematicVariant
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalCrownIcon
+import com.example.ui.components.RoyalPulseDot
 import com.example.ui.components.RoyalSkeletonList
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BannerCream
@@ -116,6 +119,7 @@ import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalHeroGradient
 import com.example.ui.theme.RoyalMarketTitleStyle
 import com.example.ui.theme.RoyalNumericStyle
 import com.example.ui.theme.SecondaryText
@@ -163,13 +167,21 @@ fun DashboardScreen(
         MarketDataSanitizer.sanitizeList(uiState.markets)
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
-            .testTag("home_dashboard_screen"),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .testTag("home_dashboard_screen")
     ) {
+        CinematicBackdrop(
+            modifier = Modifier.fillMaxSize(),
+            variant = CinematicVariant.LIGHT,
+            particleCount = 16
+        )
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         // 1. Sticky Top Bar: Hamburger, Crown-"R" badge, "ROYAL CLUB PRO", Wallet balance, Refresh icon
         RoyalVipStickyBar(
             title = "ROYAL CLUB PRO",
@@ -451,11 +463,13 @@ fun DashboardScreen(
                         RoyalMarketCard(
                             market = market,
                             onOpenChart = { onOpenMarketCharts(market) },
-                            onOpenPlay = { onOpenMarketPlay(market) }
+                            onOpenPlay = { onOpenMarketPlay(market) },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
             }
+        }
         }
     }
 
@@ -516,35 +530,49 @@ private fun RoyalBrandHeroBanner(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BannerCream,
-        border = BorderStroke(1.dp, GoldOutline.copy(alpha = 0.7f)),
-        shadowElevation = 2.dp,
+        shape = RoundedCornerShape(22.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.38f)),
+        shadowElevation = 7.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .testTag("home_brand_hero_banner")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+                .background(RoyalHeroGradient)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            RoyalCrownIcon(
-                modifier = Modifier
-                    .width(34.dp)
-                    .height(22.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.Start) {
+            Surface(
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.55f)),
+                modifier = Modifier.size(46.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    RoyalCrownIcon(
+                        modifier = Modifier
+                            .width(26.dp)
+                            .height(18.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.Start
+            ) {
                 Text(
                     text = buildAnnotatedString {
                         withStyle(
                             SpanStyle(
-                                color = DarkPurple,
+                                color = Color.White,
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -553,7 +581,7 @@ private fun RoyalBrandHeroBanner(
                         }
                         withStyle(
                             SpanStyle(
-                                color = CrownPink,
+                                color = BrightGold,
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -561,9 +589,9 @@ private fun RoyalBrandHeroBanner(
                             append("Pro")
                         }
                     },
-                    fontSize = 16.5.sp,
+                    fontSize = 17.sp,
                     lineHeight = 22.sp,
-                    letterSpacing = 0.4.sp,
+                    letterSpacing = 0.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -575,9 +603,29 @@ private fun RoyalBrandHeroBanner(
                         fontSize = 14.5.sp,
                         lineHeight = 19.sp
                     ),
-                    color = VioletGradientStart,
+                    color = Color.White.copy(alpha = 0.82f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            Surface(
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+            ) {
+                Text(
+                    text = "RESULTS",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.5.sp,
+                        letterSpacing = 1.1.sp
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
             }
         }
@@ -650,7 +698,8 @@ private fun HomeGradientQuickPill(
 private fun RoyalMarketCard(
     market: MarketScheduleItem,
     onOpenChart: () -> Unit,
-    onOpenPlay: () -> Unit
+    onOpenPlay: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val safeName = remember(market.marketName) {
         (market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
@@ -698,12 +747,12 @@ private fun RoyalMarketCard(
     }
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("market_card_${market.id}"),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = CardBackground,
-        border = BorderStroke(1.dp, if (market.isOpen) GoldOutline.copy(alpha = 0.7f) else WarmOutline),
+        border = BorderStroke(1.dp, if (market.isOpen) GoldOutline.copy(alpha = 0.5f) else WarmOutline),
         shadowElevation = 2.dp
     ) {
         Row(
@@ -821,19 +870,27 @@ private fun RoyalMarketCard(
                     .padding(horizontal = 4.dp, vertical = 2.dp)
                     .testTag("market_play_button_${market.id}")
             ) {
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = InterFontFamily,
-                        fontSize = 9.5.sp,
-                        lineHeight = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = statusColor,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (market.isOpen) {
+                        RoyalPulseDot(color = statusColor, dotSize = 5.dp)
+                    }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontSize = 9.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = statusColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 Spacer(Modifier.height(4.dp))
 

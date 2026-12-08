@@ -340,9 +340,13 @@ class BackendRoyalClubRepository(
         isProtectedEndpoint: Boolean = true,
         call: suspend (RoyalClubApiService) -> Response<T>
     ): ApiResult<T> {
-        if (simulateOffline || !networkMonitor.refreshConnectivity()) {
+        if (simulateOffline) {
             return ApiResult.Error(ApiError.NetworkOffline)
         }
+        // Keep the UI connectivity flag fresh, but never block the request on it: a stale or
+        // conservative reading must not turn a working connection into "You appear to be offline".
+        // A genuinely unreachable server is mapped to [ApiError.NetworkOffline] below.
+        networkMonitor.refreshConnectivity()
         val api = apiProvider()
             ?: return ApiResult.Error(
                 ApiError.BackendNotConfigured(
@@ -402,7 +406,19 @@ class BackendRoyalClubRepository(
         ApiResult.Error(ApiError.ServerError(504, "Server request timed out. Please check your connection and retry."))
     } catch (e: IOException) {
         safeLogError("Network I/O failure", e)
-        ApiResult.Error(ApiError.NetworkOffline)
+        // Only report "offline" when the device really has no usable network. Otherwise the
+        // backend itself could not be reached (cold start, DNS, TLS), which is a different
+        // problem and should tell the user to retry instead of blaming their connection.
+        if (!networkMonitor.refreshConnectivity()) {
+            ApiResult.Error(ApiError.NetworkOffline)
+        } else {
+            ApiResult.Error(
+                ApiError.ServerError(
+                    0,
+                    "Could not reach the ROYAL CLUB PRO server. Check your internet connection and tap Retry."
+                )
+            )
+        }
     } catch (e: Exception) {
         safeLogError("Unexpected network failure", e)
         ApiResult.Error(ApiError.ServerError(500, e.localizedMessage ?: "Unexpected network error."))
@@ -524,9 +540,13 @@ override suspend fun signup(
 }
 
     private suspend fun sendViaRenflairDirect(phoneNumber: String): ApiResult<String> {
-        if (simulateOffline || !networkMonitor.refreshConnectivity()) {
+        if (simulateOffline) {
             return ApiResult.Error(ApiError.NetworkOffline)
         }
+        // Keep the UI connectivity flag fresh, but never block the request on it: a stale or
+        // conservative reading must not turn a working connection into "You appear to be offline".
+        // A genuinely unreachable server is mapped to [ApiError.NetworkOffline] below.
+        networkMonitor.refreshConnectivity()
         val cleanPhone = phoneNumber.trim()
         val (otp, targetPhone) = otpSessionManager.issueOtpForPhone(cleanPhone)
         return when (val sendRes = renflairSmsClient.sendOtpSms(phone = targetPhone, otp = otp)) {

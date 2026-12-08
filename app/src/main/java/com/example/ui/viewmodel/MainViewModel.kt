@@ -559,7 +559,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissSystemPopup() {
         pendingBidRequest = null
         pendingRetryAction = null
-        _state.update { it.copy(systemPopup = null) }
+        // The popup already showed this error, so clear the inline banner state with it
+        // instead of leaving a duplicate error card on the screen behind it.
+        _state.update { it.copy(systemPopup = null, activeError = null) }
     }
 
     fun retryFailedSystemPopup() {

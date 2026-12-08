@@ -943,7 +943,7 @@ private fun GoldAddBidButton(onClick: () -> Unit) {
         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(
-            text = "+ ADD BID",
+            text = "ADD BID",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
         )
     }

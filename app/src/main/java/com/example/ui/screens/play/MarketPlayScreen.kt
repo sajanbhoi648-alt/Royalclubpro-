@@ -1,5 +1,6 @@
 package com.example.ui.screens.play
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,7 +91,7 @@ fun buildMarketPlayPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_market_play")
     ) {
         RoyalVipStickyBar(
@@ -107,7 +108,7 @@ fun buildMarketPlayPage(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(MainBackground)
+                .cinematicBackground()
         ) {
             val columnCount = when {
                 maxWidth >= 840.dp -> 4

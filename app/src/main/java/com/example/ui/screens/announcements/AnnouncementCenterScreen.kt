@@ -1,5 +1,6 @@
 package com.example.ui.screens.announcements
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -154,7 +155,7 @@ fun AnnouncementCenterScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MainBackground)
+                .cinematicBackground()
                 .padding(padding)
                 .testTag("announcement_center_screen"),
             horizontalAlignment = Alignment.CenterHorizontally

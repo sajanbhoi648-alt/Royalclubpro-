@@ -31,7 +31,7 @@ Production Node.js (Express + PostgreSQL) backend matching every endpoint, heade
 4. In the Render environment prompt (or **Environment** tab after creation), set:
    - `BOOTSTRAP_ADMIN_EMAIL`: your real admin login email
    - `BOOTSTRAP_ADMIN_PASSWORD`: strong password (8+ chars)
-   - For Phone OTP / Forgot Password SMS delivery, set `OTP_PROVIDER` (`webhook`, `twilio`, or `fast2sms`) and the matching provider credentials.
+   - For Phone OTP / Forgot Password SMS delivery, set `OTP_PROVIDER` (`renflair`, `webhook`, `twilio`, or `fast2sms`) and the matching provider credentials (`RENFLAIR_API_KEY` + optional `RENFLAIR_SMS_URL`, `OTP_SMS_WEBHOOK_URL` + `OTP_SMS_WEBHOOK_SECRET`, `TWILIO_*`, or `FAST2SMS_API_KEY`).
 5. Wait for the deploy to pass `/health`. On startup, `npm run seed && npm start` creates all tables, initial market schedules, and your admin account automatically.
 
 ### Option B: Manual Render Web Service + PostgreSQL
@@ -39,7 +39,7 @@ Production Node.js (Express + PostgreSQL) backend matching every endpoint, heade
 2. **Create Web Service**: Render Dashboard -> **New +** -> **Web Service** -> connect repo:
    - **Root Directory**: `backend`
    - **Runtime**: `Node`
-   - **Build Command**: `npm install`
+   - **Build Command**: `npm ci`
    - **Start Command**: `npm run seed && npm start`
    - **Health Check Path**: `/health`
 3. **Environment Variables** on the Web Service:

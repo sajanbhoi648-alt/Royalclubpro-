@@ -276,7 +276,7 @@ fun RoyalVipStickyBar(
 ) {
     Surface(
         color = HeaderPeach,
-        shadowElevation = 0.dp,
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -557,9 +557,9 @@ fun RoyalCard(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         border = BorderStroke(1.dp, borderColor)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -655,20 +655,20 @@ fun RoyalPrimaryButton(
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .shadow(
-                elevation = if (enabled && !isLoading) 4.dp else 0.dp,
-                shape = RoundedCornerShape(26.dp),
+                elevation = if (enabled && !isLoading) 6.dp else 0.dp,
+                shape = RoundedCornerShape(16.dp),
                 ambientColor = MagentaGradientEnd,
                 spotColor = VioletGradientStart
             )
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(buttonBrush),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
             contentColor = contentColor,
@@ -867,12 +867,12 @@ fun RoyalGoldButton(
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = RoyalGold,
             contentColor = DarkPurple
@@ -915,12 +915,12 @@ fun RoyalOutlinedButton(
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.2.dp, if (enabled) borderColor else WarmOutline),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = CardBackground,
@@ -998,7 +998,7 @@ fun RoyalTextField(
         singleLine = singleLine,
         minLines = minLines,
         isError = isError,
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MagentaGradientEnd,
             unfocusedBorderColor = WarmOutline,
@@ -1051,7 +1051,7 @@ fun RoyalAuthTextField(
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MagentaGradientEnd,
-            unfocusedBorderColor = Color(0xFFD9D9D9),
+            unfocusedBorderColor = WarmOutline,
             focusedContainerColor = AuthInputFill,
             unfocusedContainerColor = AuthInputFill,
             cursorColor = NavyGradientStart,
@@ -1550,7 +1550,7 @@ fun OfflineErrorScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {

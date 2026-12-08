@@ -58,7 +58,8 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 Log.e(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
-    } catch (e: Exception) {
-        Log.e(TAG, "Failed to initialize Firebase App Check", e)
+    } catch (t: Throwable) {
+        // Never let optional App Check setup take the app down during launch.
+        Log.e(TAG, "Failed to initialize Firebase App Check", t)
     }
 }

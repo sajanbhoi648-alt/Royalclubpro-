@@ -78,17 +78,19 @@ object NetworkClientFactory {
         OkHttpClient.Builder()
             .connectionPool(sharedConnectionPool)
             .dispatcher(sharedDispatcher)
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
+            // The Render backend can take 20-50s to wake from idle, so allow a generous read
+            // window instead of failing the very first login after the app has been unused.
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }
 
     private val refreshOkHttpClient: OkHttpClient by lazy {
         baseOkHttpClient.newBuilder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
             .build()
     }
 

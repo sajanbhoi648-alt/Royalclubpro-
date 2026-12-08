@@ -1,5 +1,6 @@
 package com.example.ui.screens.auth
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -116,7 +117,7 @@ fun OtpVerificationScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MainBackground)
+                .cinematicBackground()
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally

@@ -1,5 +1,6 @@
 package com.example.ui.screens.support
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -91,7 +92,7 @@ fun FaqScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MainBackground)
+                .cinematicBackground()
                 .padding(padding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

@@ -1,5 +1,6 @@
 package com.example.ui.screens.auth
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -82,7 +83,7 @@ fun ForgotPasswordScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .systemBarsPadding(),
         contentAlignment = Alignment.Center
     ) {

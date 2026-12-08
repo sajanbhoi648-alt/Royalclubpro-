@@ -1,5 +1,6 @@
 package com.example.ui.screens.play
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -303,7 +304,7 @@ fun MarketChartsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .navigationBarsPadding()
             .testTag("market_charts_screen"),
         horizontalAlignment = Alignment.CenterHorizontally

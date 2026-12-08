@@ -1,5 +1,6 @@
 package com.example.ui.screens.notifications
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -153,7 +154,7 @@ fun NotificationCenterScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MainBackground)
+                .cinematicBackground()
                 .padding(padding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

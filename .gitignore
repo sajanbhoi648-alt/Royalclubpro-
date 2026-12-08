@@ -17,3 +17,7 @@ local.properties
 .env
 debug.keystore
 *-debug.log
+
+# Release signing material (never commit)
+/my-upload-key.jks
+/release-keystore.properties

@@ -1,5 +1,6 @@
 package com.example.ui.screens.play
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -152,7 +153,7 @@ fun buildDedicatedModeDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_mode_detail")
     ) {
         RoyalVipStickyBar(
@@ -192,103 +193,7 @@ fun buildDedicatedModeDetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. Purple Banner + Gold Payout Pill + Live Market Result
-                Surface(
-                    modifier = Modifier
-                        .widthIn(max = 760.dp)
-                        .fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = 4.dp,
-                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.55f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(RoyalButtonGradient)
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = selectedMarket.marketName.uppercase(),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = MontserratFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${mode.name} • Open: ${selectedMarket.openTime} • Close: ${selectedMarket.closeTime}",
-                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (selectedMarket.isOpen) EmeraldContainer else RoseContainer
-                                ) {
-                                    Text(
-                                        text = if (selectedMarket.isOpen) "● LIVE OPEN" else "● MARKET CLOSED",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            lineHeight = 13.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        ),
-                                        color = if (selectedMarket.isOpen) EmeraldSuccess else RoseError,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.width(8.dp))
-
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = BrightGold
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "PAYOUT",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                                        color = DarkPurple,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = mode.rateLabel,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = InterFontFamily,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = DarkPurple,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-
-                        BannerLiveResultBox(
-                            summary = selectedMarket.liveResultSummary(),
-                            modifier = Modifier.testTag("mode_detail_live_result_banner")
-                        )
-                    }
-                }
-
-                // 2. Date/Time + Session Toggles + Mode Inputs Card
+                // 1. Date/Time + Session Toggles + Mode Inputs Card
                 RoyalCard(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
@@ -546,65 +451,6 @@ fun buildDedicatedModeDetailScreen(
                     }
                 }
 
-                // 4. Prev / Next Mode Navigation
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 760.dp)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            val prev = clampModeIndex(
-                                if (safeIndex == 0) GameModeDirectory.GAME_MODES.lastIndex else safeIndex - 1
-                            )
-                            activeModeIndex = prev
-                            onModeChanged(prev)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .testTag("mode_detail_prev_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, WarmOutline)
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "Prev Mode",
-                            color = PrimaryPurple,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            val next = clampModeIndex(
-                                if (safeIndex == GameModeDirectory.GAME_MODES.lastIndex) 0 else safeIndex + 1
-                            )
-                            activeModeIndex = next
-                            onModeChanged(next)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .testTag("mode_detail_next_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, WarmOutline)
-                    ) {
-                        Text(
-                            text = "Next Mode",
-                            color = PrimaryPurple,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(16.dp))
-                    }
-                }
             }
 
             // 5. Sticky Bottom Summary Bar
@@ -654,7 +500,7 @@ fun buildDedicatedModeDetailScreen(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
                             contentColor = if (selectedMarket.isOpen) Color.White else RoseError
@@ -662,7 +508,7 @@ fun buildDedicatedModeDetailScreen(
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                         modifier = Modifier
                             .height(48.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(ctaBrush)
                             .testTag("place_bid_submit_button")
                     ) {

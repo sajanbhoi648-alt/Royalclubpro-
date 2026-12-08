@@ -1,5 +1,6 @@
 package com.example.ui.screens.funds
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -91,7 +92,7 @@ fun MyBidsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_my_bids")
     ) {
         RoyalVipStickyBar(
@@ -165,7 +166,7 @@ fun BidHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_bid_history")
     ) {
         RoyalVipStickyBar(
@@ -470,7 +471,7 @@ fun PassbookScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .testTag("screen_passbook")
     ) {
         RoyalVipStickyBar(

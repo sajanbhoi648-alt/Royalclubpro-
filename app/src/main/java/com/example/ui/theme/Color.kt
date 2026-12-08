@@ -4,15 +4,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ROYAL CLUB PRO Warm Peach & Navy-to-Magenta Design System Tokens
-val MainBackground = Color(0xFFF9C593)       // Soft Peach / Warm Apricot Screen Canvas
-val HeaderPeach = Color(0xFFF9C593)          // Warm Apricot Sticky Header Canvas
-val DrawerPeach = Color(0xFFF5C69A)          // Soft Peach Drawer Background
-val DrawerActivePeach = Color(0xFFE9AE77)    // Slightly Darker Warm Peach Active Drawer Row
-val TickerPeach = Color(0xFFFFE6CE)          // Soft Apricot / Cream Highlight Strip
-val BannerCream = Color(0xFFFFF4DC)          // Light Gold / Cream Brand Hero Banner
+val MainBackground = Color(0xFFFDF8F2)       // Warm Ivory Screen Canvas (calm premium base)
+val HeaderPeach = Color(0xFFFFF5EA)          // Soft Cream Sticky Header Canvas
+val DrawerPeach = Color(0xFFFFFBF6)          // Near-White Warm Drawer Background
+val DrawerActivePeach = Color(0xFFFBE9D8)    // Muted Apricot Active Drawer Row
+val TickerPeach = Color(0xFFFFF3E3)          // Soft Apricot / Cream Highlight Strip
+val BannerCream = Color(0xFFFFFAF1)          // Light Gold / Cream Brand Hero Banner
 val CardBackground = Color(0xFFFFFFFF)       // Crisp Pure White Card & Row Surface
-val SoftBackground = Color(0xFFFFF6EA)       // Soft Warm Cream Nested Cell Surface
-val AuthInputFill = Color(0xFFECECEC)        // Light Off-White/Gray Auth Input Fill
+val SoftBackground = Color(0xFFFDF6EE)       // Soft Warm Cream Nested Cell Surface
+val AuthInputFill = Color(0xFFFFFFFF)        // Clean White Auth Input Fill
 val DarkSlateCard = Color(0xFF232732)        // Dark Slate/Charcoal Ticker & Wallet Header
 
 val NavyGradientStart = Color(0xFF0B1F7A)    // Deep Navy / Royal Blue Gradient Start
@@ -36,6 +36,22 @@ val RoyalMutedButtonGradient = Brush.horizontalGradient(
     colors = listOf(Color(0xFF9C7B90), Color(0xFFC25C8E))
 )
 
+// Calm warm canvas wash used by auth / full-screen surfaces so large areas read
+// as a soft gradient instead of a flat saturated block.
+val RoyalCanvasBrush = Brush.verticalGradient(
+    colors = listOf(Color(0xFFFFFCF8), Color(0xFFFDF6EE), Color(0xFFFBF0E4))
+)
+
+// Luminous gold accent used for premium hero banners and crest rings.
+val RoyalGoldGradient = Brush.linearGradient(
+    colors = listOf(BrightGold, RoyalGold)
+)
+
+// Deep brand gradient used for high-emphasis hero surfaces (dark on ivory canvas).
+val RoyalHeroGradient = Brush.linearGradient(
+    colors = listOf(PrimaryPurple, VioletGradientStart, MagentaGradientEnd)
+)
+
 val RoyalBadgeBorderGradient = Brush.linearGradient(
     colors = listOf(CrownRed, CrownPinkBright)
 )
@@ -44,8 +60,8 @@ val MainText = Color(0xFF1E1E24)             // High-Contrast Dark Charcoal Ink
 val SecondaryText = Color(0xFF5D616E)        // Muted Slate Gray for Timestamps & Captions
 
 // Card Borders & Shadows
-val WarmOutline = Color(0xFFEAD2B8)          // Subtle Warm Peach-Ivory Card Border
-val WarmDivider = Color(0xFFECECEE)          // Crisp Thin Light Gray Divider
+val WarmOutline = Color(0xFFF0E3D6)          // Hairline Warm Ivory Card Border
+val WarmDivider = Color(0xFFF3EBE3)          // Crisp Thin Warm Divider
 val GoldOutline = Color(0xFFF59E0B)          // Amber-Gold Accent Border
 val VipShadowTint = Color(0x1A0B1F7A)        // Subtle Navy Elevation Shadow Tint
 

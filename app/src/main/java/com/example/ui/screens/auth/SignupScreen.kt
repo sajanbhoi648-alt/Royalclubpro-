@@ -1,5 +1,6 @@
 package com.example.ui.screens.auth
 
+import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -105,7 +106,7 @@ fun SignupScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MainBackground)
+            .cinematicBackground()
             .systemBarsPadding(),
         contentAlignment = Alignment.Center
     ) {

@@ -167,7 +167,8 @@ class MainActivity : FragmentActivity() {
         configureAppCheck(this, intent)
         runCatching { enableEdgeToEdge() }
             .onFailure { Log.w(MAIN_ACTIVITY_TAG, "enableEdgeToEdge warning: ${it.message}") }
-        configureCoilImageLoader(applicationContext)
+        runCatching { configureCoilImageLoader(applicationContext) }
+            .onFailure { Log.w(MAIN_ACTIVITY_TAG, "Coil image loader setup skipped: ${it.message}", it) }
 
         val startNotifications = runCatching {
             intent?.getStringExtra("navigate_to") == "notifications"

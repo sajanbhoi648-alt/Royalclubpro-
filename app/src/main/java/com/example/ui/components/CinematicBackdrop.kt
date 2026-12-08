@@ -1,0 +1,405 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.ui.theme.BrightGold
+import com.example.ui.theme.RoyalGold
+import kotlin.math.PI
+import kotlin.math.sin
+
+/**
+ * Ambient cinematic backdrop shared by the whole app.
+ *
+ * [CinematicVariant.DARK] is the high-contrast variant used by splash / login surfaces
+ * (deep navy-violet-magenta wash, rotating light sweep, gold dust, vignette).
+ * [CinematicVariant.LIGHT] is the subtle warm variant used behind content screens so the
+ * canvas keeps a slow living gradient without hurting text contrast.
+ */
+enum class CinematicVariant { DARK, LIGHT }
+
+private data class BackdropParticle(
+    val xFraction: Float,
+    val radius: Float,
+    val speed: Float,
+    val phase: Float
+)
+
+private fun backdropParticles(count: Int): List<BackdropParticle> = List(count) { index ->
+    BackdropParticle(
+        xFraction = ((index * 37) % 100) / 100f,
+        radius = 1.1f + (index % 4) * 0.85f,
+        speed = 0.32f + (index % 5) * 0.10f,
+        phase = ((index * 53) % 100) / 100f
+    )
+}
+
+private val darkBackdropBrush = Brush.verticalGradient(
+    0.0f to Color(0xFF0B0620),
+    0.28f to Color(0xFF241046),
+    0.58f to Color(0xFF6A0F4D),
+    0.82f to Color(0xFF8E1988),
+    1.0f to Color(0xFF0B0620)
+)
+
+private val lightBackdropBrush = Brush.verticalGradient(
+    0.0f to Color(0xFFFFFCF8),
+    0.42f to Color(0xFFFDF6EE),
+    0.78f to Color(0xFFFBEFE2),
+    1.0f to Color(0xFFFDF7F0)
+)
+
+@Composable
+fun CinematicBackdrop(
+    modifier: Modifier = Modifier,
+    variant: CinematicVariant = CinematicVariant.DARK,
+    particleCount: Int = 24,
+    animated: Boolean = true
+) {
+    val transition = rememberInfiniteTransition(label = "cinematic_backdrop")
+    val flow by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = if (animated) 1f else 0.001f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 16000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "backdrop_flow"
+    )
+    val breathe by transition.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "backdrop_breathe"
+    )
+
+    val particles = backdropParticles(particleCount)
+
+    Canvas(modifier = modifier) {
+        val isDark = variant == CinematicVariant.DARK
+        val focus = Offset(size.width / 2f, size.height * 0.3f)
+
+        drawRect(brush = if (isDark) darkBackdropBrush else lightBackdropBrush)
+
+        if (isDark) {
+            rotate(degrees = flow * 360f, pivot = focus) {
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        0.0f to Color.Transparent,
+                        0.10f to Color.White.copy(alpha = 0.05f),
+                        0.22f to Color.Transparent,
+                        0.58f to Color.White.copy(alpha = 0.04f),
+                        0.70f to Color.Transparent
+                    ),
+                    radius = size.maxDimension * 0.8f,
+                    center = focus
+                )
+            }
+        }
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = if (isDark) {
+                    listOf(
+                        BrightGold.copy(alpha = 0.26f * breathe),
+                        RoyalGold.copy(alpha = 0.09f),
+                        Color.Transparent
+                    )
+                } else {
+                    listOf(
+                        RoyalGold.copy(alpha = 0.10f * breathe),
+                        Color.Transparent
+                    )
+                },
+                center = focus,
+                radius = size.minDimension * 0.5f
+            ),
+            radius = size.minDimension * 0.5f,
+            center = focus
+        )
+
+        // Slow drifting secondary glow on the opposite corner for depth.
+        val driftX = size.width * (0.78f + 0.06f * sin(breathe * PI.toFloat()))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    (if (isDark) Color(0xFFD9167A) else Color(0xFFF6C84C)).copy(
+                        alpha = if (isDark) 0.22f else 0.12f
+                    ),
+                    Color.Transparent
+                ),
+                center = Offset(driftX, size.height * 0.88f),
+                radius = size.minDimension * 0.62f
+            ),
+            radius = size.minDimension * 0.62f,
+            center = Offset(driftX, size.height * 0.88f)
+        )
+
+        particles.forEach { particle ->
+            val progress = ((flow * particle.speed) + particle.phase) % 1f
+            val y = size.height * (1.04f - progress * 1.12f)
+            val drift = sin(progress * 5.5f * PI.toFloat()) * 11f * density
+            val alpha = if (isDark) {
+                (0.18f * (1f - progress)).coerceAtLeast(0.012f)
+            } else {
+                (0.10f * (1f - progress)).coerceAtLeast(0.008f)
+            }
+            drawCircle(
+                color = (if (isDark) Color(0xFFFFE6B4) else RoyalGold).copy(alpha = alpha),
+                radius = particle.radius * density,
+                center = Offset(size.width * particle.xFraction + drift, y)
+            )
+        }
+
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = if (isDark) {
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                } else {
+                    listOf(Color.Transparent, Color(0xFF8A5A2B).copy(alpha = 0.07f))
+                },
+                center = focus,
+                radius = size.maxDimension * 0.95f
+            )
+        )
+    }
+}
+
+/**
+ * Drop-in replacement for a flat `background(Color)` call: paints the living cinematic canvas
+ * (slow gradient drift, breathing brand glow, floating gold dust) behind any screen content.
+ * Only the draw phase is invalidated per frame, so scrolling stays smooth.
+ */
+@Composable
+fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LIGHT): Modifier {
+    val transition = rememberInfiniteTransition(label = "cinematic_screen_canvas")
+    val flow by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 19000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "screen_canvas_flow"
+    )
+    val breathe by transition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "screen_canvas_breathe"
+    )
+
+    val isDark = variant == CinematicVariant.DARK
+    val dust = backdropParticles(14)
+
+    return this.drawBehind {
+        drawRect(brush = if (isDark) darkBackdropBrush else lightBackdropBrush)
+
+        val wave = sin(flow * 2f * PI.toFloat())
+        val glowCenter = Offset(
+            size.width * (0.5f + 0.28f * wave),
+            size.height * 0.16f
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    (if (isDark) BrightGold else RoyalGold).copy(
+                        alpha = (if (isDark) 0.20f else 0.11f) * breathe
+                    ),
+                    Color.Transparent
+                ),
+                center = glowCenter,
+                radius = size.minDimension * 0.65f
+            ),
+            radius = size.minDimension * 0.65f,
+            center = glowCenter
+        )
+
+        val lowerGlow = Offset(
+            size.width * (0.5f - 0.30f * wave),
+            size.height * 0.94f
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    (if (isDark) Color(0xFFD9167A) else Color(0xFFF6C84C)).copy(
+                        alpha = if (isDark) 0.16f else 0.09f
+                    ),
+                    Color.Transparent
+                ),
+                center = lowerGlow,
+                radius = size.minDimension * 0.7f
+            ),
+            radius = size.minDimension * 0.7f,
+            center = lowerGlow
+        )
+
+        dust.forEach { particle ->
+            val progress = ((flow * particle.speed) + particle.phase) % 1f
+            val y = size.height * (1.04f - progress * 1.12f)
+            val drift = sin(progress * 5.5f * PI.toFloat()) * 9f * density
+            drawCircle(
+                color = (if (isDark) Color(0xFFFFE6B4) else RoyalGold).copy(
+                    alpha = (if (isDark) 0.16f else 0.09f) * (1f - progress)
+                ),
+                radius = particle.radius * density,
+                center = Offset(size.width * particle.xFraction + drift, y)
+            )
+        }
+    }
+}
+
+/**
+ * 3D-style crest medallion: layered rings, depth shading, perspective tilt and a moving
+ * specular sheen across the logo. [intro] runs 0..1 for the entrance transition.
+ */
+@Composable
+fun CinematicCrestMedallion(
+    modifier: Modifier = Modifier,
+    logoSize: Dp = 158.dp,
+    intro: Float = 1f,
+    breathe: Float = 1f,
+    tilt: Float = 0f,
+    shine: Float = 0f
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.graphicsLayer {
+            val entranceScale = 0.84f + 0.16f * intro
+            scaleX = entranceScale * breathe
+            scaleY = entranceScale * breathe
+            rotationY = tilt * 12f
+            rotationX = tilt * -6f
+            cameraDistance = 16f * density
+            translationY = (1f - intro) * 64f
+            alpha = intro
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .size(logoSize + 40.dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            BrightGold.copy(alpha = 0.28f),
+                            RoyalGold.copy(alpha = 0.08f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .size(logoSize)
+                .clip(CircleShape)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_launcher_crest),
+                contentDescription = "Royal Club Pro crest",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(52.dp)
+                    .graphicsLayer {
+                        rotationZ = 18f
+                        translationX = shine * 240.dp.toPx()
+                    }
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.42f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(logoSize)
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.16f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.16f)
+                        )
+                    )
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .size(logoSize + 12.dp)
+                .border(
+                    width = 2.dp,
+                    brush = Brush.sweepGradient(
+                        listOf(
+                            BrightGold.copy(alpha = 0.95f),
+                            Color.White.copy(alpha = 0.35f),
+                            RoyalGold.copy(alpha = 0.9f),
+                            BrightGold.copy(alpha = 0.95f)
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .size(logoSize + 26.dp)
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.18f),
+                    shape = CircleShape
+                )
+        )
+    }
+}
