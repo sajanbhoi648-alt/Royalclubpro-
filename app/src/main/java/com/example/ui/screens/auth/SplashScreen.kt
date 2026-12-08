@@ -62,6 +62,7 @@ import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.RoyalGold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class SplashTarget {
@@ -115,14 +116,18 @@ fun SplashScreen(
     var hasNavigated by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        logoScale.animateTo(1f, animationSpec = spring(dampingRatio = 0.65f, stiffness = 260f))
-        contentAlpha.animateTo(1f, animationSpec = tween(420))
+        launch {
+            logoScale.animateTo(1f, animationSpec = spring(dampingRatio = 0.68f, stiffness = 320f))
+        }
+        launch {
+            contentAlpha.animateTo(1f, animationSpec = tween(280))
+        }
     }
 
     LaunchedEffect(Unit) {
         if (hasNavigated) return@LaunchedEffect
         // Short branded intro dwell; avoids restarting timers when flows emit
-        delay(650L)
+        delay(380L)
         if (latestSessionChecking) {
             withTimeoutOrNull(2500L) {
                 snapshotFlow { latestSessionChecking }.first { !it }

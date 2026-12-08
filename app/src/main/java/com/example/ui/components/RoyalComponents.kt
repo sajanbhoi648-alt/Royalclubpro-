@@ -773,10 +773,12 @@ fun RoyalGradientPillButton(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.5.sp,
-                    letterSpacing = 0.4.sp
+                    lineHeight = 15.sp,
+                    letterSpacing = 0.35.sp
                 ),
                 color = Color.White.copy(alpha = if (enabled) 1f else 0.75f),
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             if (trailingIcon != null) {
                 Spacer(Modifier.width(4.dp))
@@ -1276,14 +1278,17 @@ fun ProModalDialog(
                         text = title,
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = MontserratFontFamily,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 24.sp
                         ),
-                        color = MainText
+                        color = MainText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
                         text = description,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = SecondaryText
                     )
 
@@ -1309,7 +1314,13 @@ fun ProModalDialog(
                                     contentColor = SecondaryText
                                 )
                             ) {
-                                Text(cancelText, color = SecondaryText, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = cancelText,
+                                    color = SecondaryText,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                         Button(
@@ -1329,8 +1340,12 @@ fun ProModalDialog(
                         ) {
                             Text(
                                 text = confirmText.uppercase(),
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.6.sp
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.6.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1605,16 +1620,22 @@ fun SectionHeader(
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.25.sp
+                letterSpacing = 0.2.sp,
+                lineHeight = 22.sp
             ),
-            color = MainText
+            color = MainText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
         if (actionLabel != null && onActionClick != null) {
             TextButton(onClick = onActionClick) {
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = PrimaryPurple
+                    color = PrimaryPurple,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1885,12 +1906,14 @@ fun ResultStatusBadge(
             Text(
                 text = status.label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.3.sp
                 ),
                 color = fg,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -2249,9 +2272,12 @@ fun RoyalSystemPopupDialog(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp
+                                fontSize = 17.sp,
+                                lineHeight = 22.sp
                             ),
                             color = MainText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -2376,3 +2402,96 @@ fun RoyalSystemPopupDialog(
         }
     }
 }
+
+@Composable
+fun RoyalSkeletonCard(
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "royal_skeleton_pulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.38f,
+        targetValue = 0.78f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "royal_skeleton_alpha"
+    )
+    val barColor = WarmDivider.copy(alpha = alpha)
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = CardBackground,
+        border = BorderStroke(1.dp, WarmOutline),
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(barColor)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.58f)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(barColor)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.38f)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(barColor)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.74f)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(barColor)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(barColor)
+            )
+        }
+    }
+}
+
+@Composable
+fun RoyalSkeletonList(
+    count: Int = 4,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(contentPadding)
+            .testTag("royal_skeleton_list"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        repeat(count) {
+            RoyalSkeletonCard()
+        }
+    }
+}
+

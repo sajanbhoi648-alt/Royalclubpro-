@@ -149,10 +149,12 @@ fun RoyalVipDrawerContent(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = SecondaryText,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -293,7 +295,9 @@ fun RoyalVipDrawerContent(
                         Text(
                             text = "WhatsApp Support",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MainText
+                            color = MainText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "+91 9172264511",
@@ -301,7 +305,9 @@ fun RoyalVipDrawerContent(
                                 fontFamily = InterFontFamily,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = SecondaryText
+                            color = SecondaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -346,7 +352,8 @@ private fun DrawerPeachMenuRow(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp
                 ),
                 color = if (selected) NavyGradientStart else MainText,
                 maxLines = 1,
@@ -361,7 +368,9 @@ private fun DrawerPeachMenuRow(
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = DarkPurple
+                    color = DarkPurple,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (!badgeText.isNullOrBlank()) {
@@ -370,6 +379,8 @@ private fun DrawerPeachMenuRow(
                         text = badgeText,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = DarkPurple,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }

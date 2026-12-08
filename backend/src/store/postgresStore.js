@@ -48,7 +48,12 @@ function mapMarketRow(market, chartRows) {
   };
 }
 
+const READ_CACHE_TTL_MS = 10_000;
+
 export function createPostgresStore(pool) {
+  let marketsCache = { data: null, expiresAt: 0 };
+  let announcementsCache = { data: null, expiresAt: 0 };
+
   return {
     async findUserByIdentifier(rawIdentifier) {
       const clean = String(rawIdentifier ?? "").trim();
@@ -451,25 +456,33 @@ export function createPostgresStore(pool) {
     },
 
     async getMarkets() {
-      const { rows: markets } = await pool.query(
-        `SELECT * FROM markets ORDER BY sort_order ASC, id ASC`
-      );
-      const { rows: charts } = await pool.query(
-        `SELECT * FROM market_chart_rows ORDER BY sort_order ASC, id ASC`
-      );
+      const now = Date.now();
+      if (marketsCache.data && now < marketsCache.expiresAt) {
+        return marketsCache.data;
+      }
+      const [{ rows: markets }, { rows: charts }] = await Promise.all([
+        pool.query(`SELECT * FROM markets ORDER BY sort_order ASC, id ASC`),
+        pool.query(`SELECT * FROM market_chart_rows ORDER BY sort_order ASC, id ASC`)
+      ]);
       const byMarket = new Map();
       for (const c of charts) {
         if (!byMarket.has(c.market_id)) byMarket.set(c.market_id, []);
         byMarket.get(c.market_id).push(c);
       }
-      return markets.map((m) => mapMarketRow(m, byMarket.get(m.id) ?? []));
+      const mapped = markets.map((m) => mapMarketRow(m, byMarket.get(m.id) ?? []));
+      marketsCache = { data: mapped, expiresAt: Date.now() + READ_CACHE_TTL_MS };
+      return mapped;
     },
 
     async getAnnouncements() {
+      const now = Date.now();
+      if (announcementsCache.data && now < announcementsCache.expiresAt) {
+        return announcementsCache.data;
+      }
       const { rows } = await pool.query(
-        `SELECT * FROM announcements ORDER BY is_pinned DESC, created_at DESC`
+        `SELECT * FROM announcements ORDER BY is_pinned DESC, created_at DESC LIMIT 100`
       );
-      return rows.map((r) => ({
+      const mapped = rows.map((r) => ({
         id: r.id,
         title: r.title,
         summary: r.summary,
@@ -478,6 +491,8 @@ export function createPostgresStore(pool) {
         timestamp: formatTimestampLabel(r.created_at),
         isPinned: Boolean(r.is_pinned)
       }));
+      announcementsCache = { data: mapped, expiresAt: Date.now() + READ_CACHE_TTL_MS };
+      return mapped;
     },
 
     async getNotificationsForUser(userId) {
@@ -487,7 +502,8 @@ export function createPostgresStore(pool) {
          LEFT JOIN notification_reads nr
            ON nr.notification_id = n.id AND nr.user_id = $1
          WHERE n.user_id IS NULL OR n.user_id = $1
-         ORDER BY n.created_at DESC`,
+         ORDER BY n.created_at DESC
+         LIMIT 100`,
         [userId]
       );
       return rows.map((r) => ({
@@ -530,7 +546,7 @@ export function createPostgresStore(pool) {
 
     async getSupportTicketsForUser(userId) {
       const { rows } = await pool.query(
-        `SELECT * FROM support_tickets WHERE user_id = $1 ORDER BY created_at DESC`,
+        `SELECT * FROM support_tickets WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
         [userId]
       );
       return rows.map((r) => ({
@@ -574,16 +590,15 @@ export function createPostgresStore(pool) {
     },
 
     async createAdminSession({ adminPk, accessTokenHash, expiresAt }) {
-      await pool.query(
-        `UPDATE admins SET last_login_at = NOW() WHERE id = $1`,
-        [adminPk]
-      );
-      await pool.query(
-        `INSERT INTO admin_sessions (admin_pk, access_token_hash, expires_at)
-         VALUES ($1, $2, $3)`,
-        [adminPk, accessTokenHash, expiresAt]
-      );
-      const { rows } = await pool.query(`SELECT * FROM admins WHERE id = $1`, [adminPk]);
+      const [, , { rows }] = await Promise.all([
+        pool.query(`UPDATE admins SET last_login_at = NOW() WHERE id = $1`, [adminPk]),
+        pool.query(
+          `INSERT INTO admin_sessions (admin_pk, access_token_hash, expires_at)
+           VALUES ($1, $2, $3)`,
+          [adminPk, accessTokenHash, expiresAt]
+        ),
+        pool.query(`SELECT * FROM admins WHERE id = $1`, [adminPk])
+      ]);
       return rows[0];
     },
 
@@ -614,7 +629,8 @@ export function createPostgresStore(pool) {
       const { rows } = await pool.query(
         `SELECT id, member_id, full_name, phone, tier, status, last_active_at
          FROM users
-         ORDER BY created_at DESC`
+         ORDER BY created_at DESC
+         LIMIT 200`
       );
       return rows.map((u) => ({
         id: u.id,
@@ -715,6 +731,7 @@ export function createPostgresStore(pool) {
           ]
         );
         await client.query("COMMIT");
+        marketsCache = { data: null, expiresAt: 0 };
         return mapMarketRow(market, chartRows);
       } catch (err) {
         await client.query("ROLLBACK");
@@ -726,16 +743,19 @@ export function createPostgresStore(pool) {
 
     async adminCreateAnnouncement({ title, summary, badge }, actorName) {
       const id = generateId("ANN");
-      const { rows } = await pool.query(
-        `INSERT INTO announcements (id, title, summary, full_content, badge, is_pinned)
-         VALUES ($1, $2, $3, $4, $5, FALSE)
-         RETURNING *`,
-        [id, title, summary, summary, badge || "ADMIN"]
-      );
-      await pool.query(
-        `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
-        [generateId("AUD"), actorName, "Published Announcement", title]
-      );
+      const [{ rows }] = await Promise.all([
+        pool.query(
+          `INSERT INTO announcements (id, title, summary, full_content, badge, is_pinned)
+           VALUES ($1, $2, $3, $4, $5, FALSE)
+           RETURNING *`,
+          [id, title, summary, summary, badge || "ADMIN"]
+        ),
+        pool.query(
+          `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
+          [generateId("AUD"), actorName, "Published Announcement", title]
+        )
+      ]);
+      announcementsCache = { data: null, expiresAt: 0 };
       const r = rows[0];
       return {
         id: r.id,
@@ -751,15 +771,17 @@ export function createPostgresStore(pool) {
     async adminBroadcastNotification({ title, body, category }, actorName) {
       const id = generateId("NTF");
       const now = new Date();
-      await pool.query(
-        `INSERT INTO notifications (id, user_id, title, description, category, date_label, time_label)
-         VALUES ($1, NULL, $2, $3, $4, $5, $6)`,
-        [id, title, body, category, formatDateLabel(now), formatTimeLabel(now)]
-      );
-      await pool.query(
-        `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
-        [generateId("AUD"), actorName, `Broadcast Notification (${category})`, title]
-      );
+      await Promise.all([
+        pool.query(
+          `INSERT INTO notifications (id, user_id, title, description, category, date_label, time_label)
+           VALUES ($1, NULL, $2, $3, $4, $5, $6)`,
+          [id, title, body, category, formatDateLabel(now), formatTimeLabel(now)]
+        ),
+        pool.query(
+          `INSERT INTO admin_audit_logs (id, actor, action, target) VALUES ($1, $2, $3, $4)`,
+          [generateId("AUD"), actorName, `Broadcast Notification (${category})`, title]
+        )
+      ]);
       return id;
     },
 

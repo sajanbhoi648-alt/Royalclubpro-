@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import { promisify } from "node:util";
+
+const scryptAsync = promisify(crypto.scrypt);
 
 export const MAX_MPIN_ATTEMPTS = 5;
 export const MAX_LOGIN_ATTEMPTS = 5;
@@ -13,15 +16,18 @@ export function hashSecret(plainText) {
   return `scrypt$${salt}$${derived}`;
 }
 
-export function verifySecret(plainText, storedHash) {
-  if (typeof plainText !== "string" || typeof storedHash !== "string") {
-    return false;
-  }
-  if (!storedHash.startsWith("scrypt$")) {
-    return false;
+export async function hashSecretAsync(plainText) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = await scryptAsync(plainText, salt, 64);
+  return `scrypt$${salt}$${Buffer.from(derived).toString("hex")}`;
+}
+
+function parseScryptHash(storedHash) {
+  if (typeof storedHash !== "string" || !storedHash.startsWith("scrypt$")) {
+    return null;
   }
   const parts = storedHash.split("$");
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return null;
   const [, salt, expectedHex] = parts;
   if (
     !salt ||
@@ -29,14 +35,36 @@ export function verifySecret(plainText, storedHash) {
     expectedHex.length % 2 !== 0 ||
     !/^[0-9a-f]+$/i.test(expectedHex)
   ) {
+    return null;
+  }
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  if (expectedBuf.length === 0) return null;
+  return { salt, expectedBuf };
+}
+
+export function verifySecret(plainText, storedHash) {
+  if (typeof plainText !== "string") return false;
+  const parsed = parseScryptHash(storedHash);
+  if (!parsed) return false;
+  try {
+    const candidateBuf = crypto.scryptSync(plainText, parsed.salt, parsed.expectedBuf.length);
+    if (candidateBuf.length !== parsed.expectedBuf.length) return false;
+    return crypto.timingSafeEqual(parsed.expectedBuf, candidateBuf);
+  } catch {
     return false;
   }
+}
+
+export async function verifySecretAsync(plainText, storedHash) {
+  if (typeof plainText !== "string") return false;
+  const parsed = parseScryptHash(storedHash);
+  if (!parsed) return false;
   try {
-    const expectedBuf = Buffer.from(expectedHex, "hex");
-    if (expectedBuf.length === 0) return false;
-    const candidateBuf = crypto.scryptSync(plainText, salt, expectedBuf.length);
-    if (candidateBuf.length !== expectedBuf.length) return false;
-    return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+    const candidateBuf = Buffer.from(
+      await scryptAsync(plainText, parsed.salt, parsed.expectedBuf.length)
+    );
+    if (candidateBuf.length !== parsed.expectedBuf.length) return false;
+    return crypto.timingSafeEqual(parsed.expectedBuf, candidateBuf);
   } catch {
     return false;
   }

@@ -226,8 +226,10 @@ fun buildDedicatedModeDetailScreen(
                                 )
                                 Text(
                                     text = "${mode.name} • Open: ${selectedMarket.openTime} • Close: ${selectedMarket.closeTime}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Surface(
@@ -238,9 +240,12 @@ fun buildDedicatedModeDetailScreen(
                                         text = if (selectedMarket.isOpen) "● LIVE OPEN" else "● MARKET CLOSED",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 10.sp,
+                                            lineHeight = 13.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         ),
                                         color = if (selectedMarket.isOpen) EmeraldSuccess else RoseError,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                     )
                                 }
@@ -259,7 +264,8 @@ fun buildDedicatedModeDetailScreen(
                                     Text(
                                         text = "PAYOUT",
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                                        color = DarkPurple
+                                        color = DarkPurple,
+                                        maxLines = 1
                                     )
                                     Text(
                                         text = mode.rateLabel,
@@ -268,7 +274,8 @@ fun buildDedicatedModeDetailScreen(
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFeatureSettings = "tnum"
                                         ),
-                                        color = DarkPurple
+                                        color = DarkPurple,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -563,7 +570,13 @@ fun buildDedicatedModeDetailScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Prev Mode", color = PrimaryPurple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(
+                            text = "Prev Mode",
+                            color = PrimaryPurple,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     OutlinedButton(
@@ -581,7 +594,13 @@ fun buildDedicatedModeDetailScreen(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, WarmOutline)
                     ) {
-                        Text("Next Mode", color = PrimaryPurple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(
+                            text = "Next Mode",
+                            color = PrimaryPurple,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Spacer(Modifier.width(5.dp))
                         Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(16.dp))
                     }
@@ -650,7 +669,8 @@ fun buildDedicatedModeDetailScreen(
                         Text(
                             text = if (selectedMarket.isOpen) "PLACE BID" else "MARKET CLOSED",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -680,6 +700,8 @@ private fun SessionChip(
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium
             ),
             color = if (selected) DarkPurple else SecondaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
@@ -691,7 +713,8 @@ private fun SummaryStat(label: String, value: String, highlight: Boolean = false
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = SecondaryText
+            color = SecondaryText,
+            maxLines = 1
         )
         Text(
             text = value,
@@ -702,7 +725,8 @@ private fun SummaryStat(label: String, value: String, highlight: Boolean = false
                 fontFeatureSettings = "tnum"
             ),
             color = if (highlight) PrimaryPurple else MainText,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

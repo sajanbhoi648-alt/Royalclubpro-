@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -249,20 +248,24 @@ private fun ChartTileOptionCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp
                 ),
                 color = Color.White,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.5.sp
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp
                 ),
                 color = Color.White.copy(alpha = 0.88f),
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -373,7 +376,8 @@ fun MarketChartsScreen(
                                         fontSize = 13.sp
                                     ),
                                     color = if (isActive) Color.White else MainText,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -397,8 +401,8 @@ fun MarketChartsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(NavyGradientStart)
-                                .height(IntrinsicSize.Min),
+                                .height(36.dp)
+                                .background(NavyGradientStart),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ChartHeaderCell(
@@ -408,7 +412,8 @@ fun MarketChartsScreen(
                             listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN").forEach { day ->
                                 VerticalDivider(
                                     color = Color.White.copy(alpha = 0.22f),
-                                    thickness = 0.8.dp
+                                    thickness = 0.8.dp,
+                                    modifier = Modifier.fillMaxHeight()
                                 )
                                 ChartHeaderCell(
                                     text = day,
@@ -424,12 +429,17 @@ fun MarketChartsScreen(
                                 .testTag(if (selectedTab == 0) "jodi_chart_table" else "panel_chart_table"),
                             contentPadding = PaddingValues(bottom = 16.dp)
                         ) {
-                            itemsIndexed(weeklyRows) { index, week ->
+                            itemsIndexed(
+                                items = weeklyRows,
+                                key = { _, week -> week.startDate },
+                                contentType = { _, _ -> if (selectedTab == 0) "jodi_week_row" else "panel_week_row" }
+                            ) { index, week ->
+                                val rowHeight = if (selectedTab == 0) 44.dp else 42.dp
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(CardBackground)
-                                        .height(IntrinsicSize.Min),
+                                        .height(rowHeight)
+                                        .background(CardBackground),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     // Left Date Range Cell
@@ -437,7 +447,7 @@ fun MarketChartsScreen(
                                         modifier = Modifier
                                             .weight(1.45f)
                                             .fillMaxHeight()
-                                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                                            .padding(horizontal = 2.dp, vertical = 4.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
                                     ) {
@@ -480,7 +490,11 @@ fun MarketChartsScreen(
                                     }
 
                                     week.days.forEach { cell ->
-                                        VerticalDivider(color = WarmDivider, thickness = 0.8.dp)
+                                        VerticalDivider(
+                                            color = WarmDivider,
+                                            thickness = 0.8.dp,
+                                            modifier = Modifier.fillMaxHeight()
+                                        )
                                         if (selectedTab == 0) {
                                             JodiDayCell(
                                                 cell = cell,
@@ -629,11 +643,28 @@ private fun PanelDayCell(
     }
 }
 
+private val chartIsoDateFormat = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.US)
+}
+
+private val SINGLE_PANNAS = listOf(
+    "128", "137", "146", "236", "245", "290", "380", "470", "489", "560", "579", "678",
+    "129", "138", "147", "156", "237", "246", "345", "390", "480", "570", "589", "679",
+    "120", "139", "148", "157", "238", "247", "256", "346", "490", "580", "670", "689",
+    "130", "149", "158", "167", "239", "248", "257", "347", "356", "590", "680", "789",
+    "140", "159", "168", "230", "249", "258", "267", "348", "357", "456", "690", "780",
+    "123", "150", "169", "178", "240", "259", "268", "349", "358", "367", "457", "790",
+    "124", "160", "179", "250", "269", "278", "340", "359", "368", "458", "467", "890",
+    "125", "134", "170", "189", "260", "279", "350", "369", "378", "459", "468", "567",
+    "126", "135", "180", "234", "270", "289", "360", "379", "450", "469", "478", "568",
+    "127", "136", "145", "190", "235", "280", "370", "389", "460", "479", "569", "578"
+)
+
 private fun buildWeeklyChartRows(market: MarketScheduleItem): List<WeeklyChartRow> {
-    val singlePannas = rememberSinglePannaLookup()
+    val singlePannas = SINGLE_PANNAS
     val parsed = market.parsedChartEntries()
     val seedBase = abs(market.id.hashCode())
-    val isoFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val isoFmt = chartIsoDateFormat.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     // 18 weeks from 2026-08-03 (Mon) to 2026-12-06 (Sun)
     val startCal = Calendar.getInstance().apply {
@@ -699,20 +730,5 @@ private fun makeCell(openPanna: String, jodi: String, closePanna: String): Weekl
         closePanna = cleanClose,
         isHighlightedRed = isRed,
         isPending = isPending
-    )
-}
-
-private fun rememberSinglePannaLookup(): List<String> {
-    return listOf(
-        "128", "137", "146", "236", "245", "290", "380", "470", "489", "560", "579", "678",
-        "129", "138", "147", "156", "237", "246", "345", "390", "480", "570", "589", "679",
-        "120", "139", "148", "157", "238", "247", "256", "346", "490", "580", "670", "689",
-        "130", "149", "158", "167", "239", "248", "257", "347", "356", "590", "680", "789",
-        "140", "159", "168", "230", "249", "258", "267", "348", "357", "456", "690", "780",
-        "123", "150", "169", "178", "240", "259", "268", "349", "358", "367", "457", "790",
-        "124", "160", "179", "250", "269", "278", "340", "359", "368", "458", "467", "890",
-        "125", "134", "170", "189", "260", "279", "350", "369", "378", "459", "468", "567",
-        "126", "135", "180", "234", "270", "289", "360", "379", "450", "469", "478", "568",
-        "127", "136", "145", "190", "235", "280", "370", "389", "460", "479", "569", "578"
     )
 }

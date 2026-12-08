@@ -93,6 +93,7 @@ import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalCrownIcon
+import com.example.ui.components.RoyalSkeletonList
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BannerCream
 import com.example.ui.theme.BrightGold
@@ -400,8 +401,15 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (uiState.markets.isEmpty()) {
-                    item(key = "no_markets_empty") {
+                if (uiState.markets.isEmpty() && uiState.isRefreshing) {
+                    item(key = "markets_loading_skeleton", contentType = "skeleton") {
+                        RoyalSkeletonList(
+                            count = 5,
+                            contentPadding = PaddingValues(vertical = 2.dp)
+                        )
+                    }
+                } else if (uiState.markets.isEmpty()) {
+                    item(key = "no_markets_empty", contentType = "empty_state") {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
@@ -430,24 +438,16 @@ fun DashboardScreen(
                         }
                     }
                 } else {
-                    items(uiState.markets, key = { it.id }) { market ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateItem(
-                                    fadeInSpec = tween(220),
-                                    placementSpec = spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
-                                )
-                        ) {
-                            RoyalMarketCard(
-                                market = market,
-                                onOpenChart = { onOpenMarketCharts(market) },
-                                onOpenPlay = { onOpenMarketPlay(market) }
-                            )
-                        }
+                    items(
+                        items = uiState.markets,
+                        key = { it.id },
+                        contentType = { "market_card" }
+                    ) { market ->
+                        RoyalMarketCard(
+                            market = market,
+                            onOpenChart = { onOpenMarketCharts(market) },
+                            onOpenPlay = { onOpenMarketPlay(market) }
+                        )
                     }
                 }
             }
@@ -557,7 +557,10 @@ private fun RoyalBrandHeroBanner(
                         }
                     },
                     fontSize = 16.5.sp,
-                    letterSpacing = 0.5.sp
+                    lineHeight = 22.sp,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "Welcome to Success",
@@ -567,7 +570,9 @@ private fun RoyalBrandHeroBanner(
                         fontSize = 14.5.sp,
                         lineHeight = 19.sp
                     ),
-                    color = VioletGradientStart
+                    color = VioletGradientStart,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -645,13 +650,6 @@ private fun RoyalMarketCard(
     val resultSummary = remember(market.resultDisplay, market.declaredAt, market.openTime, market.closeTime) {
         market.liveResultSummary()
     }
-    val playInteraction = remember { MutableInteractionSource() }
-    val playPressed by playInteraction.collectIsPressedAsState()
-    val playScale by animateFloatAsState(
-        targetValue = if (playPressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "market_play_scale"
-    )
 
     val formattedResult = remember(market.resultDisplay, resultSummary) {
         val raw = market.resultDisplay.trim()
@@ -731,10 +729,12 @@ private fun RoyalMarketCard(
                     style = RoyalNumericStyle.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
+                        lineHeight = 18.sp,
                         letterSpacing = 0.25.sp
                     ),
                     color = NavyGradientStart,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("market_result_box_${market.id}")
                 )
 
@@ -744,7 +744,7 @@ private fun RoyalMarketCard(
                         .clip(RoundedCornerShape(6.dp))
                         .clickable(onClick = onOpenChart)
                         .testTag("market_schedule_results_${market.id}"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -752,11 +752,14 @@ private fun RoyalMarketCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontSize = 10.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.Medium,
                             fontFeatureSettings = "tnum"
                         ),
                         color = SecondaryText,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Text(
                         text = "•",
@@ -768,12 +771,14 @@ private fun RoyalMarketCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontSize = 10.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.Medium,
                             fontFeatureSettings = "tnum"
                         ),
                         color = SecondaryText,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }
@@ -786,16 +791,8 @@ private fun RoyalMarketCard(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .widthIn(min = 84.dp)
-                    .graphicsLayer {
-                        scaleX = playScale
-                        scaleY = playScale
-                    }
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(
-                        interactionSource = playInteraction,
-                        indication = null,
-                        onClick = onOpenPlay
-                    )
+                    .clickable(onClick = onOpenPlay)
                     .padding(horizontal = 4.dp, vertical = 2.dp)
                     .testTag("market_play_button_${market.id}")
             ) {
@@ -804,11 +801,13 @@ private fun RoyalMarketCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 9.5.sp,
+                        lineHeight = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = statusColor,
                     textAlign = TextAlign.Center,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Spacer(Modifier.height(4.dp))
@@ -832,7 +831,6 @@ private fun RoyalMarketCard(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .shadow(3.dp, CircleShape, ambientColor = MagentaGradientEnd, spotColor = NavyGradientStart)
                             .clip(CircleShape)
                             .background(RoyalButtonGradient),
                         contentAlignment = Alignment.Center
@@ -853,10 +851,12 @@ private fun RoyalMarketCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 10.sp,
+                        lineHeight = 13.sp,
                         fontWeight = FontWeight.Medium
                     ),
                     color = if (market.isOpen) PrimaryPurple else SecondaryText,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

@@ -15,7 +15,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import coil.Coil
+import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -160,6 +163,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         runCatching { enableEdgeToEdge() }
             .onFailure { Log.w(MAIN_ACTIVITY_TAG, "enableEdgeToEdge warning: ${it.message}") }
+        configureCoilImageLoader(applicationContext)
 
         val startNotifications = runCatching {
             intent?.getStringExtra("navigate_to") == "notifications"
@@ -232,6 +236,32 @@ class MainActivity : FragmentActivity() {
                 ?: t::class.java.simpleName
             StartupBootState.Failed(detail)
         }
+    }
+}
+
+private var coilConfigured = false
+
+private fun configureCoilImageLoader(appContext: android.content.Context) {
+    if (coilConfigured) return
+    synchronized(MainActivity::class.java) {
+        if (coilConfigured) return
+        val loader = ImageLoader.Builder(appContext)
+            .memoryCache {
+                MemoryCache.Builder(appContext)
+                    .maxSizePercent(0.20)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(appContext.cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(25L * 1024L * 1024L)
+                    .build()
+            }
+            .crossfade(true)
+            .allowHardware(true)
+            .build()
+        Coil.setImageLoader(loader)
+        coilConfigured = true
     }
 }
 
@@ -612,38 +642,22 @@ fun RoyalClubProApp(
                             enterTransition = {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
-                                    initialOffset = { (it * 0.18f).toInt() }
-                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                                    scaleIn(
-                                        initialScale = 0.97f,
-                                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                                    )
+                                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                    initialOffset = { (it * 0.12f).toInt() }
+                                ) + fadeIn(tween(150, easing = FastOutSlowInEasing))
                             },
                             exitTransition = {
-                                slideOutOfContainer(
-                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
-                                    targetOffset = { (it * 0.12f).toInt() }
-                                ) + fadeOut(tween(180))
+                                fadeOut(tween(130, easing = FastOutSlowInEasing))
                             },
                             popEnterTransition = {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
-                                    initialOffset = { (it * 0.18f).toInt() }
-                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                                    scaleIn(
-                                        initialScale = 0.97f,
-                                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                                    )
+                                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                    initialOffset = { (it * 0.12f).toInt() }
+                                ) + fadeIn(tween(150, easing = FastOutSlowInEasing))
                             },
                             popExitTransition = {
-                                slideOutOfContainer(
-                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
-                                    targetOffset = { (it * 0.12f).toInt() }
-                                ) + fadeOut(tween(180))
+                                fadeOut(tween(130, easing = FastOutSlowInEasing))
                             }
                         ) {
                             composable<AppRoute.SplashRoute> {

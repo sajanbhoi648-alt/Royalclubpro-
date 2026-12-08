@@ -18,6 +18,8 @@ async function start() {
   const server = app.listen(config.port, "0.0.0.0", () => {
     console.log(`[royal-club-pro-backend] Listening on port ${config.port}`);
   });
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   const shutdown = async () => {
     server.close();

@@ -126,7 +126,7 @@ fun MarketResultsScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (uiState.activeError != null) {
-                item(key = "results_error") {
+                item(key = "results_error", contentType = "results_error") {
                     Box(modifier = Modifier.widthIn(max = 820.dp)) {
                         ApiErrorBanner(
                             error = uiState.activeError,
@@ -138,7 +138,7 @@ fun MarketResultsScreen(
             }
 
             // Date Picker Row: "Select Date :" on left, white rounded date pill on right
-            item(key = "results_date_selector") {
+            item(key = "results_date_selector", contentType = "results_date_selector") {
                 Row(
                     modifier = Modifier
                         .widthIn(max = 820.dp)
@@ -209,7 +209,11 @@ fun MarketResultsScreen(
             }
 
             // Market Result Rows: White rounded rows with market name left & formatted/masked result right
-            items(marketRows, key = { it.first.id }) { (market, summary) ->
+            items(
+                items = marketRows,
+                key = { it.first.id },
+                contentType = { "market_result_row" }
+            ) { (market, summary) ->
                 val resultText = if (summary.status == ResultDeclarationStatus.PENDING) {
                     "***_**_***"
                 } else {
@@ -248,8 +252,14 @@ fun MarketResultsScreen(
                             )
                             Text(
                                 text = "${market.openTime} - ${market.closeTime}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                color = SecondaryText
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 14.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = SecondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -259,16 +269,18 @@ fun MarketResultsScreen(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
+                                lineHeight = 18.sp,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = NavyGradientStart,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
 
-            item(key = "results_bottom_spacer") {
+            item(key = "results_bottom_spacer", contentType = "spacer") {
                 Spacer(Modifier.height(12.dp))
             }
         }

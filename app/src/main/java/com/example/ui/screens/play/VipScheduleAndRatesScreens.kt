@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,7 +101,7 @@ fun GameTimingScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            item(key = "timing_banner") {
+            item(key = "timing_banner", contentType = "timing_banner") {
                 Surface(
                     modifier = Modifier
                         .widthIn(max = 820.dp)
@@ -177,9 +178,13 @@ fun GameTimingScreen(
                 }
             }
 
-            items(uiState.markets, key = { it.id }) { market ->
+            items(
+                items = uiState.markets,
+                key = { it.id },
+                contentType = { "market_timing_card" }
+            ) { market ->
                 val isLive = market.isOpen
-                val resultSummary = market.liveResultSummary()
+                val resultSummary = remember(market) { market.liveResultSummary() }
                 Card(
                     modifier = Modifier
                         .widthIn(max = 820.dp)
@@ -317,7 +322,7 @@ fun GameRatesScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            item(key = "rates_banner") {
+            item(key = "rates_banner", contentType = "rates_banner") {
                 Surface(
                     modifier = Modifier
                         .widthIn(max = 820.dp)
@@ -366,7 +371,11 @@ fun GameRatesScreen(
                 }
             }
 
-            items(GameModeDirectory.GAME_MODES, key = { it.index }) { mode ->
+            items(
+                items = GameModeDirectory.GAME_MODES,
+                key = { it.index },
+                contentType = { "game_rate_card" }
+            ) { mode ->
                 Card(
                     modifier = Modifier
                         .widthIn(max = 820.dp)

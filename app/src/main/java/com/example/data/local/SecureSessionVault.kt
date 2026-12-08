@@ -15,9 +15,11 @@ import com.example.domain.model.MemberProfile
 import com.example.domain.model.MembershipTier
 import com.example.domain.model.UserRole
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -337,6 +339,8 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
 
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    @Volatile
+    private var cachedRecord: StoredSessionRecord? = null
 
     private object Keys {
         val ENCRYPTED_SESSION = stringPreferencesKey("encrypted_session_blob")
@@ -391,9 +395,12 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
     }
 
     override suspend fun saveMpinForUser(userId: String, mpin: String) {
+        val saltedHash = withContext(Dispatchers.Default) {
+            MpinSecurityHasher.hashMpin(mpin, userId)
+        }
         updateSession { current ->
             current.copy(
-                saltedMpinHash = MpinSecurityHasher.hashMpin(mpin, userId),
+                saltedMpinHash = saltedHash,
                 mpinUserId = userId,
                 mpinFailedAttempts = 0,
                 mpinLockedOut = false
@@ -411,7 +418,10 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
         if (hash.isNullOrBlank() || boundUid != userId) {
             return@withLock MpinVerifyOutcome.NotConfigured
         }
-        if (MpinSecurityHasher.verifyMpin(mpin, userId, hash)) {
+        val verified = withContext(Dispatchers.Default) {
+            MpinSecurityHasher.verifyMpin(mpin, userId, hash)
+        }
+        if (verified) {
             writeSessionLocked(current.copy(mpinFailedAttempts = 0, mpinLockedOut = false))
             MpinVerifyOutcome.Verified
         } else {
@@ -484,12 +494,15 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
 
     override suspend fun clearAll() {
         mutex.withLock {
-            try {
-                context.royalSecureSessionDataStore.edit { it.clear() }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (t: Throwable) {
-                Log.w(TAG, "Secure session clearAll failed: ${t.message}")
+            cachedRecord = StoredSessionRecord()
+            withContext(Dispatchers.IO) {
+                try {
+                    context.royalSecureSessionDataStore.edit { it.clear() }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Secure session clearAll failed: ${t.message}")
+                }
             }
         }
     }
@@ -503,30 +516,41 @@ class AndroidKeystoreSessionVault(private val context: Context) : SessionVault {
     }
 
     private suspend fun readSessionLocked(): StoredSessionRecord {
-        return try {
-            val encrypted = context.royalSecureSessionDataStore.data.first()[Keys.ENCRYPTED_SESSION]
-                ?: return StoredSessionRecord()
-            val plain = decrypt(encrypted)
-            json.decodeFromString<StoredSessionRecord>(plain)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            Log.w(TAG, "Secure session read failed, returning empty session: ${t.message}")
-            StoredSessionRecord()
+        cachedRecord?.let { return it }
+        return withContext(Dispatchers.IO) {
+            try {
+                val encrypted = context.royalSecureSessionDataStore.data.first()[Keys.ENCRYPTED_SESSION]
+                val decoded = if (encrypted == null) {
+                    StoredSessionRecord()
+                } else {
+                    val plain = decrypt(encrypted)
+                    json.decodeFromString<StoredSessionRecord>(plain)
+                }
+                cachedRecord = decoded
+                decoded
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w(TAG, "Secure session read failed, returning empty session: ${t.message}")
+                StoredSessionRecord()
+            }
         }
     }
 
     private suspend fun writeSessionLocked(record: StoredSessionRecord) {
-        try {
-            val plain = json.encodeToString(record)
-            val encrypted = encrypt(plain)
-            context.royalSecureSessionDataStore.edit { prefs ->
-                prefs[Keys.ENCRYPTED_SESSION] = encrypted
+        cachedRecord = record
+        withContext(Dispatchers.IO) {
+            try {
+                val plain = json.encodeToString(record)
+                val encrypted = encrypt(plain)
+                context.royalSecureSessionDataStore.edit { prefs ->
+                    prefs[Keys.ENCRYPTED_SESSION] = encrypted
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w(TAG, "Secure session write failed: ${t.message}")
             }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            Log.w(TAG, "Secure session write failed: ${t.message}")
         }
     }
 

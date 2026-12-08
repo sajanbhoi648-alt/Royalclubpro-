@@ -228,7 +228,7 @@ fun BidHistoryScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (uiState.activeError != null) {
-                item(key = "bids_error") {
+                item(key = "bids_error", contentType = "error_banner") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
                     }
@@ -236,7 +236,7 @@ fun BidHistoryScreen(
             }
 
             if (uiState.bidsReference.isNotEmpty()) {
-                item(key = "bids_repeat_row") {
+                item(key = "bids_repeat_row", contentType = "repeat_bid_action") {
                     Row(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
@@ -254,7 +254,7 @@ fun BidHistoryScreen(
             }
 
             if (pageItems.isEmpty()) {
-                item(key = "empty_bids") {
+                item(key = "empty_bids", contentType = "empty_state") {
                     RoyalCard(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
@@ -271,7 +271,11 @@ fun BidHistoryScreen(
                     }
                 }
             } else {
-                items(pageItems, key = { it.id }) { bid ->
+                items(
+                    items = pageItems,
+                    key = { it.id },
+                    contentType = { "bid_history_card" }
+                ) { bid ->
                     val isWin = bid.statusLabel.contains("WIN", ignoreCase = true) ||
                         bid.statusLabel.contains("WON", ignoreCase = true)
                     val isPlaced = bid.statusLabel.equals("PLACED", ignoreCase = true) ||
@@ -280,8 +284,7 @@ fun BidHistoryScreen(
                     Card(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
-                            .fillMaxWidth()
-                            .animateItem(),
+                            .fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = CardBackground),
                         border = BorderStroke(1.dp, WarmOutline),
@@ -400,7 +403,7 @@ fun BidHistoryScreen(
                     }
                 }
 
-                item(key = "bids_pagination") {
+                item(key = "bids_pagination", contentType = "pagination") {
                     RoyalPaginationBar(
                         currentPage = safePage,
                         totalPages = totalPages,
@@ -486,7 +489,7 @@ fun PassbookScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (pageEntries.isEmpty()) {
-                item(key = "empty_passbook") {
+                item(key = "empty_passbook", contentType = "empty_state") {
                     RoyalCard(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
@@ -503,7 +506,11 @@ fun PassbookScreen(
                     }
                 }
             } else {
-                items(pageEntries, key = { it.id }) { entry ->
+                items(
+                    items = pageEntries,
+                    key = { it.id },
+                    contentType = { "passbook_entry_card" }
+                ) { entry ->
                     var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
                     val amountColor = if (entry.isDebit) RoseError else EmeraldSuccess
                     val signedAmount = "${if (entry.isDebit) "- " else "+ "}₹${formatMoney(entry.amount)}"
@@ -511,8 +518,7 @@ fun PassbookScreen(
                     Card(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
-                            .fillMaxWidth()
-                            .animateItem(),
+                            .fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = CardBackground),
                         border = BorderStroke(1.dp, WarmOutline),
@@ -635,7 +641,7 @@ fun PassbookScreen(
                     }
                 }
 
-                item(key = "passbook_pagination") {
+                item(key = "passbook_pagination", contentType = "pagination") {
                     RoyalPaginationBar(
                         currentPage = safePage,
                         totalPages = totalPages,

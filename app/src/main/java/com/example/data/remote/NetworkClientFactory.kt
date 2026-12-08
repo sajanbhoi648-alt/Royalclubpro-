@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.Authenticator
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -33,6 +35,13 @@ object NetworkClientFactory {
     private var onTokensRefreshed: ((accessToken: String, refreshToken: String) -> Unit)? = null
 
     private val refreshLock = Any()
+    private val serviceLock = Any()
+
+    @Volatile
+    private var cachedBaseUrl: String? = null
+
+    @Volatile
+    private var cachedApiService: RoyalClubApiService? = null
 
     private val _sessionExpiredEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val sessionExpiredEvents: SharedFlow<String> = _sessionExpiredEvents.asSharedFlow()
@@ -40,6 +49,43 @@ object NetworkClientFactory {
     internal val moshi: Moshi by lazy {
         Moshi.Builder()
             .addLast(KotlinJsonAdapterFactory())
+            .build()
+    }
+
+    private val sharedConnectionPool: ConnectionPool by lazy {
+        ConnectionPool(8, 5, TimeUnit.MINUTES)
+    }
+
+    private val sharedDispatcher: Dispatcher by lazy {
+        Dispatcher().apply {
+            maxRequests = 32
+            maxRequestsPerHost = 12
+        }
+    }
+
+    private val sharedLoggingInterceptor: HttpLoggingInterceptor by lazy {
+        HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+            redactHeader("Authorization")
+            redactHeader("Cookie")
+        }
+    }
+
+    private val baseOkHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(sharedConnectionPool)
+            .dispatcher(sharedDispatcher)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    private val refreshOkHttpClient: OkHttpClient by lazy {
+        baseOkHttpClient.newBuilder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
             .build()
     }
 
@@ -127,91 +173,93 @@ object NetworkClientFactory {
         val baseUrl = RoyalClubApiConfig.BASE_URL
         if (baseUrl.isBlank()) return null
 
-        val logging = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.HEADERS else HttpLoggingInterceptor.Level.NONE
-            redactHeader("Authorization")
-            redactHeader("Cookie")
+        val existing = cachedApiService
+        if (existing != null && cachedBaseUrl == baseUrl) {
+            return existing
         }
 
-        val tokenAuthenticator = object : Authenticator {
-            override fun authenticate(route: Route?, response: Response): Request? {
-                val path = response.request.url.encodedPath
-                if (!isProtectedPath(path) || path.lowercase().contains("/admin/")) {
-                    return null
-                }
-                if (response.request.tag(String::class.java) == "verify_mpin") {
-                    return null
-                }
-                if (responseCount(response) >= 2) {
-                    notifySessionExpired()
-                    return null
-                }
+        return synchronized(serviceLock) {
+            val rechecked = cachedApiService
+            if (rechecked != null && cachedBaseUrl == baseUrl) {
+                return@synchronized rechecked
+            }
 
-                val requestAuthHeader = response.request.header("Authorization")
-                synchronized(refreshLock) {
-                    val latestToken = cachedToken
-                    if (!latestToken.isNullOrBlank() && requestAuthHeader != "Bearer $latestToken") {
-                        return response.request.newBuilder()
-                            .header("Authorization", "Bearer $latestToken")
-                            .build()
+            val tokenAuthenticator = object : Authenticator {
+                override fun authenticate(route: Route?, response: Response): Request? {
+                    val path = response.request.url.encodedPath
+                    if (!isProtectedPath(path) || path.lowercase().contains("/admin/")) {
+                        return null
                     }
-
-                    val refresh = cachedRefreshToken
-                    if (refresh.isNullOrBlank()) {
+                    if (response.request.tag(String::class.java) == "verify_mpin") {
+                        return null
+                    }
+                    if (responseCount(response) >= 2) {
                         notifySessionExpired()
                         return null
                     }
 
-                    val refreshed = performBlockingTokenRefresh(baseUrl, refresh)
-                    if (refreshed != null) {
-                        setAuthToken(refreshed.first, refreshed.second)
-                        onTokensRefreshed?.invoke(refreshed.first, refreshed.second)
-                        return response.request.newBuilder()
-                            .header("Authorization", "Bearer ${refreshed.first}")
-                            .build()
-                    } else {
-                        notifySessionExpired()
-                        return null
+                    val requestAuthHeader = response.request.header("Authorization")
+                    synchronized(refreshLock) {
+                        val latestToken = cachedToken
+                        if (!latestToken.isNullOrBlank() && requestAuthHeader != "Bearer $latestToken") {
+                            return response.request.newBuilder()
+                                .header("Authorization", "Bearer $latestToken")
+                                .build()
+                        }
+
+                        val refresh = cachedRefreshToken
+                        if (refresh.isNullOrBlank()) {
+                            notifySessionExpired()
+                            return null
+                        }
+
+                        val refreshed = performBlockingTokenRefresh(baseUrl, refresh)
+                        if (refreshed != null) {
+                            setAuthToken(refreshed.first, refreshed.second)
+                            onTokensRefreshed?.invoke(refreshed.first, refreshed.second)
+                            return response.request.newBuilder()
+                                .header("Authorization", "Bearer ${refreshed.first}")
+                                .build()
+                        } else {
+                            notifySessionExpired()
+                            return null
+                        }
                     }
                 }
             }
-        }
 
-        val okHttpClient = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
-            .authenticator(tokenAuthenticator)
-            .addInterceptor { chain ->
-                val original = chain.request()
-                val requestBuilder = original.newBuilder()
-                    .addHeader("Accept", "application/json")
-                val token = resolveBearerTokenForPath(original.url.encodedPath)
-                if (!token.isNullOrBlank()) {
-                    requestBuilder.header("Authorization", "Bearer $token")
+            val okHttpClient = baseOkHttpClient.newBuilder()
+                .authenticator(tokenAuthenticator)
+                .addInterceptor { chain ->
+                    val original = chain.request()
+                    val requestBuilder = original.newBuilder()
+                        .addHeader("Accept", "application/json")
+                    val token = resolveBearerTokenForPath(original.url.encodedPath)
+                    if (!token.isNullOrBlank()) {
+                        requestBuilder.header("Authorization", "Bearer $token")
+                    }
+                    chain.proceed(requestBuilder.build())
                 }
-                chain.proceed(requestBuilder.build())
-            }
-            .addInterceptor(logging)
-            .build()
+                .addInterceptor(sharedLoggingInterceptor)
+                .build()
 
-        return Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .client(okHttpClient)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(RoyalClubApiService::class.java)
+            val created = Retrofit.Builder()
+                .baseUrl(baseUrl)
+                .client(okHttpClient)
+                .addConverterFactory(MoshiConverterFactory.create(moshi))
+                .build()
+                .create(RoyalClubApiService::class.java)
+
+            cachedBaseUrl = baseUrl
+            cachedApiService = created
+            created
+        }
     }
 
     private fun performBlockingTokenRefresh(baseUrl: String, refreshToken: String): Pair<String, String>? {
         return try {
             val payload = """{"action":"refresh","refresh_token":"${refreshToken.replace("\"", "")}"}"""
                 .toRequestBody("application/json; charset=utf-8".toMediaType())
-
-            val refreshClient = OkHttpClient.Builder()
-                .connectTimeout(12, TimeUnit.SECONDS)
-                .readTimeout(12, TimeUnit.SECONDS)
-                .build()
 
             val request = Request.Builder()
                 .url("${baseUrl.trimEnd('/')}/session.php")
@@ -224,7 +272,7 @@ object NetworkClientFactory {
                 }
                 .build()
 
-            refreshClient.newCall(request).execute().use { resp ->
+            refreshOkHttpClient.newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) return null
                 val raw = resp.body?.string() ?: return null
                 val parsed = RenflairResponseParser.parseAuthSession(raw)

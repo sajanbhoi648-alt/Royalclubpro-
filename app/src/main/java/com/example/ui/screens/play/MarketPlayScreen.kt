@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -165,13 +163,13 @@ fun buildMarketPlayPage(
                 ) {
                     items(
                         items = rows,
-                        key = { row -> row.joinToString("-") { it.index.toString() } }
+                        key = { row -> row.joinToString("-") { it.index.toString() } },
+                        contentType = { "game_mode_row" }
                     ) { rowItems ->
                         Row(
                             modifier = Modifier
                                 .widthIn(max = 840.dp)
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
+                                .fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             rowItems.forEach { mode ->
@@ -186,7 +184,7 @@ fun buildMarketPlayPage(
                                     },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .fillMaxHeight()
+                                        .height(186.dp)
                                 )
                             }
                             repeat(columnCount - rowItems.size) {
@@ -195,7 +193,7 @@ fun buildMarketPlayPage(
                         }
                     }
 
-                    item(key = "bottom_spacer") {
+                    item(key = "bottom_spacer", contentType = "spacer") {
                         Spacer(Modifier.height(14.dp))
                     }
                 }
@@ -211,8 +209,10 @@ private fun VipGameModeCard(
     modifier: Modifier = Modifier
 ) {
     val style = mode.visualStyle
-    val gradient = Brush.horizontalGradient(listOf(style.gradientStart, style.gradientEnd))
-    val modeIcon = modeCategoryIcon(mode.category)
+    val gradient = remember(style.gradientStart, style.gradientEnd) {
+        Brush.horizontalGradient(listOf(style.gradientStart, style.gradientEnd))
+    }
+    val modeIcon = remember(mode.category) { modeCategoryIcon(mode.category) }
 
     Card(
         modifier = modifier
@@ -244,9 +244,12 @@ private fun VipGameModeCard(
                         text = style.badgeLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.sp,
+                            lineHeight = 12.sp,
                             fontWeight = FontWeight.ExtraBold
                         ),
                         color = style.gradientStart,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -261,21 +264,24 @@ private fun VipGameModeCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontSize = 10.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
                         color = MainText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .shadow(3.dp, CircleShape, ambientColor = style.gradientStart, spotColor = style.gradientStart)
+                    .size(46.dp)
+                    .shadow(2.dp, CircleShape, ambientColor = style.gradientStart, spotColor = style.gradientStart)
                     .clip(CircleShape)
                     .background(gradient),
                 contentAlignment = Alignment.Center
@@ -288,14 +294,15 @@ private fun VipGameModeCard(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = mode.name,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp
                     ),
                     color = MainText,
                     textAlign = TextAlign.Center,
@@ -309,18 +316,21 @@ private fun VipGameModeCard(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = SecondaryText
+                    color = SecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
+                    .height(36.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(gradient),
                 contentAlignment = Alignment.Center
@@ -335,7 +345,8 @@ private fun VipGameModeCard(
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.6.sp
                         ),
-                        color = Color.White
+                        color = Color.White,
+                        maxLines = 1
                     )
                     Spacer(Modifier.width(2.dp))
                     Icon(

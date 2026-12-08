@@ -246,6 +246,8 @@ fun AdminSmallActionButton(
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (isDanger) AdminColors.RoseText else AdminColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
         )
     }
@@ -367,6 +369,7 @@ fun AdminKpiCard(
                 Text(
                     text = value,
                     fontSize = 20.sp,
+                    lineHeight = 25.sp,
                     fontWeight = FontWeight.Bold,
                     color = AdminColors.TextPrimary,
                     maxLines = 1,
@@ -376,6 +379,7 @@ fun AdminKpiCard(
                 Text(
                     text = subtitle,
                     fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
                     color = AdminColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -414,6 +418,7 @@ fun AdminBadge(
             fontWeight = FontWeight.Bold,
             color = fg,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )
     }
@@ -880,7 +885,10 @@ fun AdminTopBar(
                     Text(
                         text = adminBadgeText,
                         fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = AdminColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }

@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,7 +51,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +62,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -80,6 +78,7 @@ import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalPulseDot
+import com.example.ui.components.RoyalSkeletonList
 import com.example.ui.components.RoyalTextField
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.BrightGold
@@ -112,11 +111,13 @@ fun AnnouncementCenterScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedBadge by rememberSaveable { mutableStateOf("ALL") }
     var selectedAnnouncement by remember { mutableStateOf<AnnouncementItem?>(null) }
-    var heroEntered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { heroEntered = true }
 
     val badges = remember(uiState.announcements) {
         listOf("ALL") + uiState.announcements.map { it.badge.uppercase() }.distinct()
+    }
+
+    val declaredCount = remember(uiState.markets) {
+        uiState.markets.count { it.liveResultSummary().status != ResultDeclarationStatus.PENDING }
     }
 
     val filtered = remember(uiState.announcements, searchQuery, selectedBadge) {
@@ -173,19 +174,6 @@ fun AnnouncementCenterScreen(
                         onRetry = onRefresh
                     )
                     if (onOpenMarketResults != null) {
-                        val declaredCount = uiState.markets.count {
-                            it.liveResultSummary().status != ResultDeclarationStatus.PENDING
-                        }
-                        AnimatedVisibility(
-                            visible = heroEntered,
-                            enter = fadeIn(tween(240)) + slideInVertically(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ),
-                                initialOffsetY = { -16 }
-                            )
-                        ) {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.65f)),
@@ -234,7 +222,9 @@ fun AnnouncementCenterScreen(
                                                         fontFamily = MontserratFontFamily,
                                                         fontWeight = FontWeight.Bold
                                                     ),
-                                                    color = Color.White
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                                 RoyalPulseDot(
                                                     color = BrightGold,
@@ -244,7 +234,9 @@ fun AnnouncementCenterScreen(
                                             Text(
                                                 text = "$declaredCount live declarations updated today",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = BrightGold
+                                                color = BrightGold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -262,7 +254,8 @@ fun AnnouncementCenterScreen(
                                                     fontFamily = InterFontFamily,
                                                     fontWeight = FontWeight.Bold
                                                 ),
-                                                color = DarkPurple
+                                                color = DarkPurple,
+                                                maxLines = 1
                                             )
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -274,7 +267,6 @@ fun AnnouncementCenterScreen(
                                     }
                                 }
                             }
-                        }
                     }
                     RoyalTextField(
                         value = searchQuery,
@@ -313,7 +305,12 @@ fun AnnouncementCenterScreen(
                     }
                 }
 
-                if (filtered.isEmpty()) {
+                if (filtered.isEmpty() && uiState.isRefreshing) {
+                    RoyalSkeletonList(
+                        count = 4,
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                    )
+                } else if (filtered.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -369,64 +366,27 @@ fun AnnouncementCenterScreen(
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        itemsIndexed(filtered, key = { _, it -> it.id }) { index, ann ->
-                            var cardVisible by remember(ann.id) { mutableStateOf(false) }
-                            LaunchedEffect(ann.id) { cardVisible = true }
+                        items(
+                            items = filtered,
+                            key = { it.id },
+                            contentType = { "announcement_card" }
+                        ) { ann ->
                             var expanded by remember(ann.id) { mutableStateOf(false) }
-                            val cardInteraction = remember(ann.id) { MutableInteractionSource() }
-                            val cardPressed by cardInteraction.collectIsPressedAsState()
-                            val cardScale by animateFloatAsState(
-                                targetValue = if (cardPressed) 0.98f else 1f,
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                                label = "ann_card_scale"
-                            )
                             val chevronRotation by animateFloatAsState(
                                 targetValue = if (expanded) 180f else 0f,
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                animationSpec = tween(160),
                                 label = "ann_chevron_rotation"
                             )
 
-                            AnimatedVisibility(
-                                visible = cardVisible,
-                                enter = fadeIn(tween(220, delayMillis = (index * 30).coerceAtMost(180))) +
-                                    slideInVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioLowBouncy,
-                                            stiffness = Spring.StiffnessMediumLow
-                                        ),
-                                        initialOffsetY = { 24 }
-                                    ),
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = tween(220),
-                                    placementSpec = spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
-                                )
+                            RoyalCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable(onClick = { selectedAnnouncement = ann })
+                                    .testTag("announcement_card_${ann.id}"),
+                                containerColor = if (ann.isPinned) SoftBackground else CardBackground,
+                                borderColor = if (ann.isPinned) RoyalGold else WarmOutline
                             ) {
-                                RoyalCard(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            scaleX = cardScale
-                                            scaleY = cardScale
-                                        }
-                                        .animateContentSize(
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        )
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable(
-                                            interactionSource = cardInteraction,
-                                            indication = null,
-                                            onClick = { selectedAnnouncement = ann }
-                                        )
-                                        .testTag("announcement_card_${ann.id}"),
-                                    containerColor = if (ann.isPinned) SoftBackground else CardBackground,
-                                    borderColor = if (ann.isPinned) RoyalGold else WarmOutline
-                                ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -490,7 +450,9 @@ fun AnnouncementCenterScreen(
                                                         fontSize = 9.5.sp,
                                                         fontFeatureSettings = "tnum"
                                                     ),
-                                                    color = SecondaryText
+                                                    color = SecondaryText,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
@@ -518,16 +480,20 @@ fun AnnouncementCenterScreen(
                                             text = ann.title,
                                             style = MaterialTheme.typography.titleSmall.copy(
                                                 fontFamily = MontserratFontFamily,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                lineHeight = 19.sp
                                             ),
-                                            color = MainText
+                                            color = MainText,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
                                     }
 
                                     Spacer(Modifier.height(6.dp))
                                     Text(
                                         text = if (expanded && ann.fullContent.isNotBlank()) ann.fullContent else ann.summary,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.5.sp),
                                         color = SecondaryText,
                                         maxLines = if (expanded) Int.MAX_VALUE else 3,
                                         overflow = TextOverflow.Ellipsis
@@ -572,9 +538,10 @@ fun AnnouncementCenterScreen(
                                         }
                                     }
                                 }
-                            }
                         }
-                        item { Spacer(Modifier.height(16.dp)) }
+                        item(key = "announcements_bottom_spacer", contentType = "spacer") {
+                            Spacer(Modifier.height(16.dp))
+                        }
                     }
                 }
             }

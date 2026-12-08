@@ -105,14 +105,28 @@ internal fun AdminDashboardPage(
         mutableStateOf(computeAnkSummary(uiState.markets, selectedSession))
     }
 
-    val kpis = remember(uiState) {
+    val openMarketsCount = remember(uiState.markets) { uiState.markets.count { it.isOpen } }
+    val openTicketCount = remember(uiState.supportTickets) { uiState.supportTickets.count { it.status != TicketStatus.RESOLVED } }
+    val unreadAlertsCount = remember(uiState.notifications) { uiState.notifications.count { !it.isRead } }
+
+    val kpis = remember(
+        uiState.markets.size,
+        openMarketsCount,
+        uiState.adminUsers.size,
+        uiState.announcements.size,
+        uiState.supportTickets.size,
+        openTicketCount,
+        unreadAlertsCount,
+        uiState.notifications.size,
+        uiState.adminAuditLogs.size
+    ) {
         listOf(
             KpiSummaryData("Total Markets", "${uiState.markets.size}", "Active schedules", "📊", 0, "markets-list", "Markets - Markets"),
             KpiSummaryData("Total Users", "${uiState.adminUsers.size}", "Registered members", "👥", 1, "users", "Users"),
-            KpiSummaryData("Open Markets", "${uiState.markets.count { it.isOpen }}", "Live open status", "🎯", 2, "markets-declare", "Markets - Declare Result"),
+            KpiSummaryData("Open Markets", "$openMarketsCount", "Live open status", "🎯", 2, "markets-declare", "Markets - Declare Result"),
             KpiSummaryData("Announcements", "${uiState.announcements.size}", "Published notices", "🏆", 3, "announcements", "App Data - Announcements"),
-            KpiSummaryData("Support Tickets", "${uiState.supportTickets.size}", "${uiState.supportTickets.count { it.status != TicketStatus.RESOLVED }} open in queue", "💬", 1, "support", "App Data - Support Queue"),
-            KpiSummaryData("Unread Alerts", "${uiState.notifications.count { !it.isRead }}", "${uiState.notifications.size} total alerts", "🔔", 2, "notifications", "Notifications"),
+            KpiSummaryData("Support Tickets", "${uiState.supportTickets.size}", "$openTicketCount open in queue", "💬", 1, "support", "App Data - Support Queue"),
+            KpiSummaryData("Unread Alerts", "$unreadAlertsCount", "${uiState.notifications.size} total alerts", "🔔", 2, "notifications", "Notifications"),
             KpiSummaryData("Audit Logs", "${uiState.adminAuditLogs.size}", "Recorded actions", "🛡", 0, "audit", "App Data - Audit Logs"),
             KpiSummaryData("Game Modes", "${GameModeDirectory.GAME_MODES.size}", "Informational modes", "🎮", 3, "game-types", "Game Types")
         )
@@ -123,7 +137,7 @@ internal fun AdminDashboardPage(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (statusBannerText != null) {
-            item {
+            item(key = "admin_status_banner", contentType = "status_banner") {
                 AdminNoticeBanner(
                     message = statusBannerText!!,
                     isError = false,
@@ -133,7 +147,7 @@ internal fun AdminDashboardPage(
         }
 
         // .kpi-grid (2 cols on compact, 4 cols on >= 768dp)
-        item {
+        item(key = "admin_kpi_grid", contentType = "kpi_grid") {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val cols = if (maxWidth >= 700.dp) 4 else 2
                 val rows = kpis.chunked(cols)
@@ -164,7 +178,7 @@ internal fun AdminDashboardPage(
         }
 
         // .panel-card: Market Time + Session + Get + Ank 0-9 Pastel Grid
-        item {
+        item(key = "admin_ank_panel", contentType = "ank_panel") {
             AdminPanelCard {
                 Text(
                     text = "Single Ank 0–9 Informational Summary",
@@ -305,7 +319,7 @@ internal fun AdminDashboardPage(
             }
         }
 
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_dash_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -415,15 +429,19 @@ internal fun AdminUsersPage(
             matchesStatus && matchesSearch
         }
     }
-    val totalPages = ((filtered.size + pageSize - 1) / pageSize).coerceAtLeast(1)
+    val totalPages = remember(filtered.size) {
+        ((filtered.size + pageSize - 1) / pageSize).coerceAtLeast(1)
+    }
     val safePage = currentPage.coerceIn(0, totalPages - 1)
-    val pageItems = filtered.drop(safePage * pageSize).take(pageSize)
+    val pageItems = remember(filtered, safePage) {
+        filtered.drop(safePage * pageSize).take(pageSize)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "admin_users_panel", contentType = "users_directory") {
             AdminPanelCard {
                 Text("Users Directory", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                 Spacer(Modifier.height(12.dp))
@@ -544,7 +562,7 @@ internal fun AdminUsersPage(
                 }
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_users_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -565,7 +583,7 @@ internal fun AdminMarketsPage(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "admin_markets_search", contentType = "search_header") {
             AdminPanelCard {
                 Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                 Spacer(Modifier.height(10.dp))
@@ -578,7 +596,11 @@ internal fun AdminMarketsPage(
                 )
             }
         }
-        items(filtered, key = { it.id }) { market ->
+        items(
+            items = filtered,
+            key = { it.id },
+            contentType = { "admin_market_card" }
+        ) { market ->
             AdminPanelCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -606,7 +628,7 @@ internal fun AdminMarketsPage(
                 }
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_markets_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -616,7 +638,7 @@ internal fun AdminGameTypesPage() {
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item {
+        item(key = "admin_gametypes_header", contentType = "header") {
             AdminPanelCard {
                 Text("Game Types Directory (18 Modes)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                 Spacer(Modifier.height(4.dp))
@@ -627,7 +649,11 @@ internal fun AdminGameTypesPage() {
                 )
             }
         }
-        items(GameModeDirectory.GAME_MODES, key = { it.index }) { mode ->
+        items(
+            items = GameModeDirectory.GAME_MODES,
+            key = { it.index },
+            contentType = { "admin_gametype_card" }
+        ) { mode ->
             AdminPanelCard(contentPadding = PaddingValues(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -644,7 +670,7 @@ internal fun AdminGameTypesPage() {
                 }
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_gametypes_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -657,7 +683,7 @@ internal fun AdminAnnouncementsPage(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "admin_ann_header", contentType = "header") {
             AdminPanelCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -672,7 +698,11 @@ internal fun AdminAnnouncementsPage(
                 }
             }
         }
-        items(uiState.announcements, key = { it.id }) { ann ->
+        items(
+            items = uiState.announcements,
+            key = { it.id },
+            contentType = { "admin_announcement_card" }
+        ) { ann ->
             AdminPanelCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -693,7 +723,7 @@ internal fun AdminAnnouncementsPage(
                 Text(ann.timestamp, fontSize = 11.5.sp, color = AdminColors.TextMuted)
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_ann_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -705,12 +735,13 @@ internal fun AdminNotificationsPage(
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(NotificationCategory.ANNOUNCEMENT) }
+    val recentNotifications = remember(uiState.notifications) { uiState.notifications.take(8) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "admin_notif_composer", contentType = "composer") {
             AdminPanelCard {
                 Text("Broadcast Notification", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                 Spacer(Modifier.height(10.dp))
@@ -759,7 +790,11 @@ internal fun AdminNotificationsPage(
                 )
             }
         }
-        items(uiState.notifications.take(8), key = { it.id }) { item ->
+        items(
+            items = recentNotifications,
+            key = { it.id },
+            contentType = { "admin_notification_card" }
+        ) { item ->
             AdminPanelCard(contentPadding = PaddingValues(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -779,7 +814,7 @@ internal fun AdminNotificationsPage(
                 Text("${item.dateLabel} • ${item.timeLabel}", fontSize = 11.sp, color = AdminColors.TextMuted)
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_notif_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -800,7 +835,7 @@ internal fun AdminSupportPage(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "admin_support_filters", contentType = "filter_chips") {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -822,13 +857,17 @@ internal fun AdminSupportPage(
             }
         }
         if (filtered.isEmpty()) {
-            item {
+            item(key = "admin_support_empty", contentType = "empty_state") {
                 AdminPanelCard {
                     Text("No support tickets match this filter.", fontSize = 13.sp, color = AdminColors.TextMuted)
                 }
             }
         } else {
-            items(filtered, key = { it.id }) { ticket ->
+            items(
+                items = filtered,
+                key = { it.id },
+                contentType = { "admin_support_card" }
+            ) { ticket ->
                 var replyDraft by rememberSaveable(ticket.id) { mutableStateOf(ticket.adminReply) }
                 AdminPanelCard {
                     Row(
@@ -897,7 +936,7 @@ internal fun AdminSupportPage(
                 }
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_support_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -910,7 +949,7 @@ internal fun AdminSettingsPage(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "admin_settings_card", contentType = "settings_card") {
             AdminPanelCard {
                 Text("Service Settings", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                 Spacer(Modifier.height(10.dp))
@@ -978,7 +1017,7 @@ internal fun AdminAuditPage(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "admin_audit_search", contentType = "search_header") {
             AdminPanelCard {
                 AdminInputField(
                     value = searchQuery,
@@ -989,7 +1028,11 @@ internal fun AdminAuditPage(
                 )
             }
         }
-        items(filtered, key = { it.id }) { log ->
+        items(
+            items = filtered,
+            key = { it.id },
+            contentType = { "admin_audit_card" }
+        ) { log ->
             AdminPanelCard(contentPadding = PaddingValues(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1004,7 +1047,7 @@ internal fun AdminAuditPage(
                 Text("Target: ${log.target}", fontSize = 12.sp, color = AdminColors.TextSecondary)
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(key = "admin_audit_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
     }
 }
 

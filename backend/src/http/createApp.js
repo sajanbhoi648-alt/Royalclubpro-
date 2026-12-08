@@ -1,3 +1,5 @@
+import crypto from "node:crypto";
+import zlib from "node:zlib";
 import express from "express";
 import {
   LOGIN_LOCK_MINUTES,
@@ -10,12 +12,12 @@ import {
   generateOtpCode,
   generateSaltHex,
   hashOtp,
-  hashSecret,
+  hashSecretAsync,
   hashToken,
   isValidEmail,
   normalizeContactKey,
   verifyOtpHash,
-  verifySecret
+  verifySecretAsync
 } from "../crypto/security.js";
 
 const VALID_NOTIFICATION_CATEGORIES = new Set(["ANNOUNCEMENT", "SECURITY", "ACCOUNT"]);
@@ -76,10 +78,59 @@ function asyncHandler(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
 
+function sendWithEtag(req, res, payload, cacheControl) {
+  const json = JSON.stringify(payload);
+  const etag = `"${crypto.createHash("sha1").update(json).digest("base64url")}"`;
+  res.setHeader("ETag", etag);
+  res.setHeader("Cache-Control", cacheControl);
+  if (req.get("if-none-match") === etag) {
+    return res.status(304).end();
+  }
+  const acceptEncoding = String(req.get("accept-encoding") ?? "").toLowerCase();
+  if (json.length >= 1024 && acceptEncoding.includes("gzip")) {
+    zlib.gzip(Buffer.from(json, "utf8"), (err, gz) => {
+      if (err) {
+        return res.status(200).type("application/json").send(json);
+      }
+      res.removeHeader("Content-Length");
+      res.setHeader("Content-Encoding", "gzip");
+      res.setHeader("Vary", "Accept-Encoding");
+      res.status(200).type("application/json").send(gz);
+    });
+    return;
+  }
+  return res.status(200).type("application/json").send(json);
+}
+
 export function createApp({ store, config, otpDispatcher }) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "256kb" }));
+
+  // Automatically gzip JSON responses >= 1KB when the client accepts gzip (e.g. OkHttp)
+  app.use((req, res, next) => {
+    const origJson = res.json.bind(res);
+    res.json = (body) => {
+      if (res.headersSent) return origJson(body);
+      const acceptEncoding = String(req.get("accept-encoding") ?? "").toLowerCase();
+      if (!acceptEncoding.includes("gzip")) {
+        return origJson(body);
+      }
+      const raw = JSON.stringify(body);
+      if (!raw || raw.length < 1024) {
+        return origJson(body);
+      }
+      zlib.gzip(Buffer.from(raw, "utf8"), (err, gz) => {
+        if (err) return origJson(body);
+        res.removeHeader("Content-Length");
+        res.setHeader("Content-Encoding", "gzip");
+        res.setHeader("Vary", "Accept-Encoding");
+        res.type("application/json").send(gz);
+      });
+      return res;
+    };
+    next();
+  });
 
   async function issueMemberSession(userId) {
     const accessToken = generateOpaqueToken("rcp_acc_");
@@ -189,7 +240,7 @@ export function createApp({ store, config, otpDispatcher }) {
         });
       }
 
-      if (!verifySecret(password, user.password_hash)) {
+      if (!(await verifySecretAsync(password, user.password_hash))) {
         const failureState = await store.recordLoginFailure(
           user.id,
           MAX_LOGIN_ATTEMPTS,
@@ -207,14 +258,17 @@ export function createApp({ store, config, otpDispatcher }) {
         });
       }
 
-      const cleanUser = (await store.clearLoginFailuresOnSuccess(user.id)) ?? user;
-      const { accessToken, refreshToken } = await issueMemberSession(cleanUser.id);
+      const [cleanUser, { accessToken, refreshToken }] = await Promise.all([
+        store.clearLoginFailuresOnSuccess(user.id),
+        issueMemberSession(user.id)
+      ]);
+      const resolvedUser = cleanUser ?? user;
 
       return res.status(200).json({
         success: true,
         token: accessToken,
         refresh_token: refreshToken,
-        user: formatMemberJson(cleanUser)
+        user: formatMemberJson(resolvedUser)
       });
     })
   );
@@ -275,7 +329,7 @@ export function createApp({ store, config, otpDispatcher }) {
         });
       }
 
-      const passwordHash = hashSecret(password);
+      const passwordHash = await hashSecretAsync(password);
       let user;
       try {
         user = await store.createUser({
@@ -568,7 +622,7 @@ export function createApp({ store, config, otpDispatcher }) {
         }
 
         await store.markOtpUsed(challenge.id);
-        await store.resetUserPassword(user.id, hashSecret(newPassword));
+        await store.resetUserPassword(user.id, await hashSecretAsync(newPassword));
         return res.status(200).json({
           success: true,
           message: "Password reset complete. Sign in with your new password."
@@ -683,7 +737,7 @@ export function createApp({ store, config, otpDispatcher }) {
             message: "Enter a 4-digit numeric MPIN."
           });
         }
-        await store.setUserMpin(session.user_id, hashSecret(mpin));
+        await store.setUserMpin(session.user_id, await hashSecretAsync(mpin));
         return res.status(200).json({
           success: true,
           message: "4-digit MPIN saved."
@@ -710,7 +764,7 @@ export function createApp({ store, config, otpDispatcher }) {
             message: "MPIN is not configured for this account yet."
           });
         }
-        if (!verifySecret(mpin, session.mpin_hash)) {
+        if (!(await verifySecretAsync(mpin, session.mpin_hash))) {
           const failureState = await store.recordMpinFailure(session.user_id, MAX_MPIN_ATTEMPTS);
           if (failureState.mpin_locked_out) {
             return res.status(423).json({
@@ -725,16 +779,18 @@ export function createApp({ store, config, otpDispatcher }) {
           });
         }
 
-        await store.resetMpinFailures(session.user_id);
         const nextAccess = generateOpaqueToken("rcp_acc_");
         const nextRefresh = generateOpaqueToken("rcp_ref_");
-        await store.rotateUserSessionTokens({
-          sessionId: session.id,
-          accessTokenHash: hashToken(nextAccess),
-          refreshTokenHash: hashToken(nextRefresh),
-          accessExpiresAt: new Date(Date.now() + config.accessTokenTtlSeconds * 1000),
-          refreshExpiresAt: new Date(Date.now() + config.refreshTokenTtlDays * 86_400 * 1000)
-        });
+        await Promise.all([
+          store.resetMpinFailures(session.user_id),
+          store.rotateUserSessionTokens({
+            sessionId: session.id,
+            accessTokenHash: hashToken(nextAccess),
+            refreshTokenHash: hashToken(nextRefresh),
+            accessExpiresAt: new Date(Date.now() + config.accessTokenTtlSeconds * 1000),
+            refreshExpiresAt: new Date(Date.now() + config.refreshTokenTtlDays * 86_400 * 1000)
+          })
+        ]);
         return res.status(200).json({
           success: true,
           token: nextAccess,
@@ -820,18 +876,18 @@ export function createApp({ store, config, otpDispatcher }) {
   // =========================================================================
   app.get(
     "/markets",
-    asyncHandler(async (_req, res) => {
+    asyncHandler(async (req, res) => {
       const markets = await store.getMarkets();
-      return res.status(200).json(markets);
+      return sendWithEtag(req, res, markets, "public, no-cache");
     })
   );
 
   app.get(
     "/announcements",
     asyncHandler(requireMemberAuth),
-    asyncHandler(async (_req, res) => {
+    asyncHandler(async (req, res) => {
       const items = await store.getAnnouncements();
-      return res.status(200).json(items);
+      return sendWithEtag(req, res, items, "private, no-cache");
     })
   );
 
@@ -933,22 +989,24 @@ export function createApp({ store, config, otpDispatcher }) {
       }
 
       const admin = await store.findAdminByEmail(adminEmail);
-      if (!admin || !admin.is_active || !verifySecret(password, admin.password_hash)) {
+      if (!admin || !admin.is_active || !(await verifySecretAsync(password, admin.password_hash))) {
         return res.status(401).json({ message: "Invalid administrator email or password." });
       }
 
       const accessToken = generateOpaqueToken("rcp_adm_");
       const expiresAt = new Date(Date.now() + config.adminTokenTtlHours * 3_600 * 1000);
-      const updatedAdmin = await store.createAdminSession({
-        adminPk: admin.id,
-        accessTokenHash: hashToken(accessToken),
-        expiresAt
-      });
-      await store.recordAdminAudit({
-        actor: updatedAdmin.full_name,
-        action: "Admin Sign In",
-        target: updatedAdmin.email
-      });
+      const [updatedAdmin] = await Promise.all([
+        store.createAdminSession({
+          adminPk: admin.id,
+          accessTokenHash: hashToken(accessToken),
+          expiresAt
+        }),
+        store.recordAdminAudit({
+          actor: admin.full_name,
+          action: "Admin Sign In",
+          target: admin.email
+        })
+      ]);
 
       return res.status(200).json({
         accessToken,
@@ -961,12 +1019,14 @@ export function createApp({ store, config, otpDispatcher }) {
     "/admin/auth/logout",
     asyncHandler(requireAdminAuth),
     asyncHandler(async (req, res) => {
-      await store.revokeAdminSession(hashToken(req.rawAdminToken));
-      await store.recordAdminAudit({
-        actor: req.admin.full_name,
-        action: "Admin Sign Out",
-        target: req.admin.email
-      });
+      await Promise.all([
+        store.revokeAdminSession(hashToken(req.rawAdminToken)),
+        store.recordAdminAudit({
+          actor: req.admin.full_name,
+          action: "Admin Sign Out",
+          target: req.admin.email
+        })
+      ]);
       return res.status(200).json({ message: "Signed out of Admin Console." });
     })
   );

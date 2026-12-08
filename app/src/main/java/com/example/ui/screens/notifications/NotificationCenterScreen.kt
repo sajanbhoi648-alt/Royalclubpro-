@@ -35,7 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,7 +56,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -83,6 +81,7 @@ import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalPulseDot
+import com.example.ui.components.RoyalSkeletonList
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
@@ -198,7 +197,9 @@ fun NotificationCenterScreen(
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = DarkPurple
+                                    color = DarkPurple,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Surface(
@@ -216,6 +217,7 @@ fun NotificationCenterScreen(
                                         fontSize = 10.sp
                                     ),
                                     color = CardBackground,
+                                    maxLines = 1,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -267,7 +269,12 @@ fun NotificationCenterScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                if (items.isEmpty()) {
+                if (items.isEmpty() && uiState.isRefreshing) {
+                    RoyalSkeletonList(
+                        count = 4,
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                    )
+                } else if (items.isEmpty()) {
                     EmptyNotificationsView(
                         hasOtherItems = uiState.notifications.isNotEmpty(),
                         onShowAll = { onSelectFilter(NotificationFilter.ALL) },
@@ -279,39 +286,22 @@ fun NotificationCenterScreen(
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        itemsIndexed(items, key = { _, it -> it.id }) { index, notification ->
-                            var cardVisible by remember(notification.id) { mutableStateOf(false) }
-                            LaunchedEffect(notification.id) {
-                                cardVisible = true
-                            }
-                            AnimatedVisibility(
-                                visible = cardVisible,
-                                enter = fadeIn(tween(220, delayMillis = (index * 30).coerceAtMost(180))) +
-                                    slideInVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioLowBouncy,
-                                            stiffness = Spring.StiffnessMediumLow
-                                        ),
-                                        initialOffsetY = { 24 }
-                                    ),
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = tween(220),
-                                    placementSpec = spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
-                                )
-                            ) {
-                                NotificationCard(
-                                    item = notification,
-                                    onClick = {
-                                        onMarkRead(notification.id)
-                                        selectedNotification = notification.copy(isRead = true)
-                                    }
-                                )
-                            }
+                        items(
+                            items = items,
+                            key = { it.id },
+                            contentType = { "notification_card" }
+                        ) { notification ->
+                            NotificationCard(
+                                item = notification,
+                                onClick = {
+                                    onMarkRead(notification.id)
+                                    selectedNotification = notification.copy(isRead = true)
+                                }
+                            )
                         }
-                        item { Spacer(Modifier.height(16.dp)) }
+                        item(key = "notifications_bottom_spacer", contentType = "spacer") {
+                            Spacer(Modifier.height(16.dp))
+                        }
                     }
                 }
             }
@@ -351,16 +341,9 @@ private fun NotificationCard(
     onClick: () -> Unit
 ) {
     var expanded by remember(item.id) { mutableStateOf(false) }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(
-        targetValue = if (pressed) 0.98f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "notification_card_scale"
-    )
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        animationSpec = tween(160),
         label = "notification_chevron_rotation"
     )
     val (icon, iconBg, iconTint) = when (item.category) {
@@ -369,39 +352,17 @@ private fun NotificationCard(
         NotificationCategory.ACCOUNT -> Triple(Icons.Outlined.ManageAccounts, PurpleContainer, PrimaryPurple)
     }
 
-    val animatedBg by animateColorAsState(
-        targetValue = if (item.isRead) CardBackground else SoftBackground,
-        animationSpec = tween(260),
-        label = "notification_card_bg"
-    )
-    val animatedBorder by animateColorAsState(
-        targetValue = if (item.isRead) WarmOutline else GoldOutline,
-        animationSpec = tween(260),
-        label = "notification_card_border"
-    )
+    val cardBg = if (item.isRead) CardBackground else SoftBackground
+    val cardBorder = if (item.isRead) WarmOutline else GoldOutline
 
     RoyalCard(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-            }
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
             .clip(RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .testTag("notification_card_${item.id}"),
-        containerColor = animatedBg,
-        borderColor = animatedBorder,
+        containerColor = cardBg,
+        borderColor = cardBorder,
         contentPadding = PaddingValues(15.dp)
     ) {
         Row(
@@ -476,14 +437,17 @@ private fun NotificationCard(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = MontserratFontFamily,
-                        fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.ExtraBold
+                        fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.ExtraBold,
+                        lineHeight = 19.sp
                     ),
-                    color = MainText
+                    color = MainText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = item.description,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.5.sp),
                     color = SecondaryText,
                     maxLines = if (expanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis
@@ -517,7 +481,9 @@ private fun NotificationCard(
                                     fontSize = 9.5.sp,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = SecondaryText
+                                color = SecondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

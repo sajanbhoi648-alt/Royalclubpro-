@@ -52,6 +52,8 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -203,6 +205,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BackendRoyalClubRepository(networkMonitor)
     private val firestoreRepo = FirebaseFirestoreRepository(application)
     private var firestoreSyncJob: Job? = null
+    private var dashboardRefreshJob: Job? = null
+    private var adminRefreshJob: Job? = null
     private var otpCooldownJob: Job? = null
     private var resetOtpCooldownJob: Job? = null
 
@@ -321,6 +325,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 AccountPreferences()
             }
 
+            val firebaseUser = safeFirebaseUser(getApplication())
+            val expectedCacheUid = stored.sessionUserId ?: stored.member?.memberId ?: firebaseUser?.uid
+            val dashboardCache = preferencesStore.readDashboardCache(expectedCacheUid)
+            if (dashboardCache.markets.isNotEmpty() || dashboardCache.announcements.isNotEmpty() || dashboardCache.notifications.isNotEmpty() || dashboardCache.walletBalance != null) {
+                _state.update { current ->
+                    current.copy(
+                        markets = if (dashboardCache.markets.isNotEmpty()) dashboardCache.markets else current.markets,
+                        announcements = if (dashboardCache.announcements.isNotEmpty()) dashboardCache.announcements else current.announcements,
+                        notifications = if (dashboardCache.notifications.isNotEmpty()) dashboardCache.notifications else current.notifications,
+                        walletBalance = dashboardCache.walletBalance ?: current.walletBalance
+                    )
+                }
+            }
+
             // Restore admin token if backend configured
             if (RoyalClubApiConfig.isConfigured && !stored.adminToken.isNullOrBlank()) {
                 NetworkClientFactory.setAdminToken(stored.adminToken)
@@ -337,52 +355,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             // Restore member session strictly from verified backend tokens or Firebase Auth
-            val firebaseUser = safeFirebaseUser(getApplication())
             if (RoyalClubApiConfig.isConfigured && (!stored.accessToken.isNullOrBlank() || !stored.refreshToken.isNullOrBlank())) {
                 NetworkClientFactory.setAuthToken(stored.accessToken, stored.refreshToken)
-                val profileRes = withTimeoutOrNull(STARTUP_SESSION_PROBE_TIMEOUT_MS) {
-                    repository.fetchProfile()
-                }
-                when (profileRes) {
-                    is ApiResult.Success -> {
-                        val hasLock = (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
-                        _state.update {
-                            it.copy(
-                                isSessionChecking = false,
-                                isAuthenticated = !hasLock,
-                                hasPersistedUnlockSession = true,
-                                pendingQuickUnlock = hasLock,
-                                memberProfile = profileRes.data,
-                                mpinFailedAttempts = stored.mpinFailedAttempts,
-                                mpinLockedOut = stored.mpinLockedOut,
-                                lastSyncedLabel = "Session Restored"
-                            )
-                        }
-                        if (!hasLock) {
-                            refreshDashboardData()
-                        }
+                if (stored.member != null && !stored.accessToken.isNullOrBlank() && !stored.mpinLockedOut) {
+                    applyCachedBackendSnapshot(stored, prefs, triggerBackgroundRefresh = true)
+                } else {
+                    val profileRes = withTimeoutOrNull(STARTUP_SESSION_PROBE_TIMEOUT_MS) {
+                        repository.fetchProfile()
                     }
-                    is ApiResult.Error -> {
-                        if (profileRes.error is ApiError.Unauthorized) {
-                            sessionVault.clearMemberSessionOnly()
-                            NetworkClientFactory.clearAuthToken()
-                            preferencesStore.clearSession()
+                    when (profileRes) {
+                        is ApiResult.Success -> {
+                            val hasLock = (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
                             _state.update {
                                 it.copy(
                                     isSessionChecking = false,
-                                    isAuthenticated = false,
-                                    hasPersistedUnlockSession = false,
-                                    pendingQuickUnlock = false,
-                                    activeError = profileRes.error
+                                    isAuthenticated = !hasLock,
+                                    hasPersistedUnlockSession = true,
+                                    pendingQuickUnlock = hasLock,
+                                    memberProfile = profileRes.data,
+                                    walletBalance = profileRes.data.referenceBadgeValue.toDoubleOrNull() ?: it.walletBalance,
+                                    mpinFailedAttempts = stored.mpinFailedAttempts,
+                                    mpinLockedOut = stored.mpinLockedOut,
+                                    lastSyncedLabel = "Session Restored"
                                 )
                             }
-                        } else {
-                            applyCachedBackendSnapshot(stored, prefs)
+                            if (!hasLock) {
+                                refreshDashboardData()
+                            }
                         }
-                    }
-                    null, is ApiResult.Loading -> {
-                        // Startup network probe timed out (e.g. cold start); use cached snapshot if valid
-                        applyCachedBackendSnapshot(stored, prefs, triggerBackgroundRefresh = true)
+                        is ApiResult.Error -> {
+                            if (profileRes.error is ApiError.Unauthorized) {
+                                sessionVault.clearMemberSessionOnly()
+                                NetworkClientFactory.clearAuthToken()
+                                preferencesStore.clearSession()
+                                _state.update {
+                                    it.copy(
+                                        isSessionChecking = false,
+                                        isAuthenticated = false,
+                                        hasPersistedUnlockSession = false,
+                                        pendingQuickUnlock = false,
+                                        activeError = profileRes.error
+                                    )
+                                }
+                            } else {
+                                applyCachedBackendSnapshot(stored, prefs)
+                            }
+                        }
+                        null, is ApiResult.Loading -> {
+                            // Startup network probe timed out (e.g. cold start); use cached snapshot if valid
+                            applyCachedBackendSnapshot(stored, prefs, triggerBackgroundRefresh = true)
+                        }
                     }
                 }
             } else if (firebaseUser != null) {
@@ -925,14 +947,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun refreshAdminConsoleData() {
         if (!RoyalClubApiConfig.isConfigured || !NetworkClientFactory.hasActiveAdminToken()) return
-        viewModelScope.launch {
-            val usersRes = repository.adminFetchUsers()
-            val auditRes = repository.adminFetchAuditLogs()
-            _state.update { current ->
-                current.copy(
-                    adminUsers = (usersRes as? ApiResult.Success)?.data ?: current.adminUsers,
-                    adminAuditLogs = (auditRes as? ApiResult.Success)?.data ?: current.adminAuditLogs
-                )
+        if (adminRefreshJob?.isActive == true) return
+        adminRefreshJob = viewModelScope.launch {
+            coroutineScope {
+                val usersDeferred = async { repository.adminFetchUsers() }
+                val auditDeferred = async { repository.adminFetchAuditLogs() }
+                val usersRes = usersDeferred.await()
+                val auditRes = auditDeferred.await()
+                _state.update { current ->
+                    current.copy(
+                        adminUsers = (usersRes as? ApiResult.Success)?.data ?: current.adminUsers,
+                        adminAuditLogs = (auditRes as? ApiResult.Success)?.data ?: current.adminAuditLogs
+                    )
+                }
             }
         }
     }
@@ -1735,7 +1762,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshDashboardData() {
-        viewModelScope.launch {
+        if (dashboardRefreshJob?.isActive == true) return
+        dashboardRefreshJob = viewModelScope.launch {
             _state.update { it.copy(isRefreshing = true, activeError = null) }
             val online = networkMonitor.refreshConnectivity() && !_state.value.simulatedOfflineMode
             if (!online) {
@@ -1746,7 +1774,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             if (!RoyalClubApiConfig.isConfigured) {
-                val nowTime = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
+                val nowTime = shortTimeFormat.get()?.format(Date()).orEmpty()
                 _state.update {
                     it.copy(
                         isRefreshing = false,
@@ -1761,14 +1789,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-            val profileRes = if (NetworkClientFactory.hasActiveToken()) {
-                repository.fetchProfile()
-            } else {
-                null
+            val hasToken = NetworkClientFactory.hasActiveToken()
+            val (profileRes, annRes, notifRes, marketsRes) = coroutineScope {
+                val profileDeferred = if (hasToken) async { repository.fetchProfile() } else null
+                val annDeferred = async { repository.fetchAnnouncements() }
+                val notifDeferred = if (hasToken) async { repository.fetchNotifications() } else null
+                val marketsDeferred = async { repository.fetchMarkets() }
+                DashboardFetchBundle(
+                    profile = profileDeferred?.await(),
+                    announcements = annDeferred.await(),
+                    notifications = notifDeferred?.await(),
+                    markets = marketsDeferred.await()
+                )
             }
-            val annRes = repository.fetchAnnouncements()
-            val notifRes = repository.fetchNotifications()
-            val marketsRes = repository.fetchMarkets()
+
+            var updatedMarketsForCache: List<MarketScheduleItem> = emptyList()
+            var updatedAnnouncementsForCache: List<AnnouncementItem> = emptyList()
+            var updatedNotificationsForCache: List<NotificationItem> = emptyList()
+            var updatedBalanceForCache: Double? = null
+            var updatedUserIdForCache: String? = null
 
             _state.update { current ->
                 var error: ApiError? = null
@@ -1802,13 +1841,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         current.notifications
                     }
-                    is ApiResult.Loading -> current.notifications
+                    else -> current.notifications
                 }
                 val nextMarkets = when (marketsRes) {
                     is ApiResult.Success -> if (marketsRes.data.isNotEmpty()) marketsRes.data else current.markets
                     is ApiResult.Error -> current.markets
                     is ApiResult.Loading -> current.markets
                 }
+
+                updatedMarketsForCache = nextMarkets
+                updatedAnnouncementsForCache = nextAnns
+                updatedNotificationsForCache = nextNotifs
+                updatedBalanceForCache = nextWalletBalance
+                updatedUserIdForCache = nextProfile?.memberId ?: current.firebaseUserId
 
                 current.copy(
                     isRefreshing = false,
@@ -1824,8 +1869,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     lastSyncedLabel = if (error == null) "Live Synced" else current.lastSyncedLabel
                 )
             }
+
+            if (updatedMarketsForCache.isNotEmpty() || updatedAnnouncementsForCache.isNotEmpty() || updatedNotificationsForCache.isNotEmpty()) {
+                preferencesStore.saveDashboardCache(
+                    userId = updatedUserIdForCache,
+                    markets = updatedMarketsForCache,
+                    announcements = updatedAnnouncementsForCache,
+                    notifications = updatedNotificationsForCache,
+                    walletBalance = updatedBalanceForCache
+                )
+            }
         }
     }
+
+    private data class DashboardFetchBundle(
+        val profile: ApiResult<MemberProfile>?,
+        val announcements: ApiResult<List<AnnouncementItem>>,
+        val notifications: ApiResult<List<NotificationItem>>?,
+        val markets: ApiResult<List<MarketScheduleItem>>
+    )
 
     fun updateProfileDetails(fullName: String, email: String, phone: String) {
         if (fullName.isBlank() || (email.isNotBlank() && !email.contains("@"))) {
@@ -3037,8 +3099,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun currentTimestampLabel(): String {
-        val fmt = SimpleDateFormat("dd/MM/yyyy • hh:mm a", Locale.US)
-        return fmt.format(Date())
+        return fullTimestampFormat.get()?.format(Date()).orEmpty()
     }
 
     private fun formatBalanceRaw(value: Double): String {
@@ -3070,6 +3131,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun forceSessionExpiredLogout(reason: String) {
+        dashboardRefreshJob?.cancel()
+        adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
         stopFirestoreListenersBeforeSignOut()
@@ -3091,6 +3154,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut() {
         val refreshToken = NetworkClientFactory.currentRefreshToken()
+        dashboardRefreshJob?.cancel()
+        adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
         pendingBidRequest = null
@@ -3129,5 +3194,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val VIEWMODEL_TAG = "MainViewModel"
         const val STARTUP_SESSION_PROBE_TIMEOUT_MS = 2_500L
+        val shortTimeFormat = object : ThreadLocal<SimpleDateFormat>() {
+            override fun initialValue(): SimpleDateFormat = SimpleDateFormat("hh:mm a", Locale.US)
+        }
+        val fullTimestampFormat = object : ThreadLocal<SimpleDateFormat>() {
+            override fun initialValue(): SimpleDateFormat = SimpleDateFormat("dd/MM/yyyy • hh:mm a", Locale.US)
+        }
     }
 }

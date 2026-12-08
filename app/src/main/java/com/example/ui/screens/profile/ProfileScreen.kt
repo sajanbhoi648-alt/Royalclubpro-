@@ -54,11 +54,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.example.R
 import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
@@ -155,9 +160,20 @@ fun ProfileScreen(
                                 }
                                 .testTag("profile_avatar_picker")
                         ) {
-                            if (!member?.localAvatarUri.isNullOrBlank()) {
+                            val avatarUri = member?.localAvatarUri
+                            if (!avatarUri.isNullOrBlank()) {
+                                val context = LocalContext.current
+                                val avatarRequest = remember(context, avatarUri) {
+                                    ImageRequest.Builder(context)
+                                        .data(avatarUri)
+                                        .size(256)
+                                        .crossfade(true)
+                                        .memoryCachePolicy(CachePolicy.ENABLED)
+                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                        .build()
+                                }
                                 AsyncImage(
-                                    model = member.localAvatarUri,
+                                    model = avatarRequest,
                                     contentDescription = "Member Avatar",
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -203,7 +219,9 @@ fun ProfileScreen(
                                     fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = MainText
+                                color = MainText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -213,7 +231,9 @@ fun ProfileScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = PrimaryPurple
+                                color = PrimaryPurple,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -344,7 +364,9 @@ private fun VerificationChip(label: String, verified: Boolean) {
             Text(
                 text = if (verified) "$label Verified" else "$label Unverified",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (verified) EmeraldSuccess else SecondaryText
+                color = if (verified) EmeraldSuccess else SecondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -382,8 +404,20 @@ private fun ProfileActionRow(
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MainText)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MainText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SecondaryText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Text("›", style = MaterialTheme.typography.headlineSmall, color = SecondaryText)
         }

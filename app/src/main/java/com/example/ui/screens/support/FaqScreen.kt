@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,14 +66,16 @@ fun FaqScreen(
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
     var expandedId by rememberSaveable { mutableStateOf<String?>(faqs.firstOrNull()?.id) }
 
-    val categories = listOf("All", "Account", "Security", "Notifications", "Membership")
+    val categories = FAQ_CATEGORIES
 
-    val filteredFaqs = faqs.filter { item ->
-        val matchesCategory = selectedCategory == "All" || item.category.equals(selectedCategory, ignoreCase = true)
-        val matchesQuery = searchQuery.isBlank() ||
-            item.question.contains(searchQuery, ignoreCase = true) ||
-            item.answer.contains(searchQuery, ignoreCase = true)
-        matchesCategory && matchesQuery
+    val filteredFaqs = remember(faqs, searchQuery, selectedCategory) {
+        faqs.filter { item ->
+            val matchesCategory = selectedCategory == "All" || item.category.equals(selectedCategory, ignoreCase = true)
+            val matchesQuery = searchQuery.isBlank() ||
+                item.question.contains(searchQuery, ignoreCase = true) ||
+                item.answer.contains(searchQuery, ignoreCase = true)
+            matchesCategory && matchesQuery
+        }
     }
 
     Scaffold(
@@ -142,7 +145,7 @@ fun FaqScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (filteredFaqs.isEmpty()) {
-                        item {
+                        item(key = "faq_empty", contentType = "faq_empty") {
                             RoyalCard(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = "No matching help articles found.",
@@ -158,7 +161,11 @@ fun FaqScreen(
                             }
                         }
                     } else {
-                        items(filteredFaqs, key = { it.id }) { item ->
+                        items(
+                            items = filteredFaqs,
+                            key = { it.id },
+                            contentType = { "faq_item" }
+                        ) { item ->
                             val isExpanded = expandedId == item.id
                             RoyalCard(
                                 modifier = Modifier
@@ -217,7 +224,7 @@ fun FaqScreen(
                         }
                     }
 
-                    item {
+                    item(key = "faq_support_footer", contentType = "faq_support_footer") {
                         Spacer(Modifier.height(6.dp))
                         RoyalCard(contentPadding = PaddingValues(18.dp)) {
                             Text(
@@ -246,3 +253,5 @@ fun FaqScreen(
         }
     }
 }
+
+private val FAQ_CATEGORIES = listOf("All", "Account", "Security", "Notifications", "Membership")

@@ -658,7 +658,7 @@ fun FundDepositHistoryScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (pageItems.isEmpty()) {
-                item(key = "empty_deposits") {
+                item(key = "empty_deposits", contentType = "empty_state") {
                     RoyalCard(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
@@ -675,7 +675,11 @@ fun FundDepositHistoryScreen(
                     }
                 }
             } else {
-                items(pageItems, key = { it.id }) { dep ->
+                items(
+                    items = pageItems,
+                    key = { it.id },
+                    contentType = { "fund_history_card" }
+                ) { dep ->
                     val isRejected = dep.status.contains("REJECT", ignoreCase = true) ||
                         dep.status.contains("FAIL", ignoreCase = true)
                     FundHistoryCard(
@@ -690,7 +694,7 @@ fun FundDepositHistoryScreen(
                     )
                 }
 
-                item(key = "deposits_pagination") {
+                item(key = "deposits_pagination", contentType = "pagination") {
                     RoyalPaginationBar(
                         currentPage = safePage,
                         totalPages = totalPages,
@@ -743,7 +747,7 @@ fun FundWithdrawHistoryScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (pageItems.isEmpty()) {
-                item(key = "empty_withdrawals") {
+                item(key = "empty_withdrawals", contentType = "empty_state") {
                     RoyalCard(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
@@ -760,7 +764,11 @@ fun FundWithdrawHistoryScreen(
                     }
                 }
             } else {
-                items(pageItems, key = { it.id }) { wdr ->
+                items(
+                    items = pageItems,
+                    key = { it.id },
+                    contentType = { "fund_history_card" }
+                ) { wdr ->
                     val isRejected = wdr.status.contains("REJECT", ignoreCase = true) ||
                         wdr.status.contains("FAIL", ignoreCase = true)
                     val isDone = wdr.status.equals("COMPLETED", ignoreCase = true) ||
@@ -782,7 +790,7 @@ fun FundWithdrawHistoryScreen(
                     )
                 }
 
-                item(key = "withdrawals_pagination") {
+                item(key = "withdrawals_pagination", contentType = "pagination") {
                     RoyalPaginationBar(
                         currentPage = safePage,
                         totalPages = totalPages,

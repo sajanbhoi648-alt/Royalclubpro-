@@ -319,3 +319,15 @@ CREATE TABLE IF NOT EXISTS withdrawals (
     timestamp_label VARCHAR(64) NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 12. Performance Indexes for High-Frequency Queries
+CREATE INDEX IF NOT EXISTS idx_users_lower_email ON users (LOWER(email)) WHERE email IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_users_lower_username ON users (LOWER(username)) WHERE username IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_active_access ON user_sessions (access_expires_at) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_markets_sort_order ON markets (sort_order ASC, id ASC);
+CREATE INDEX IF NOT EXISTS idx_market_chart_rows_market_sort ON market_chart_rows (market_id, sort_order ASC, id ASC);
+CREATE INDEX IF NOT EXISTS idx_announcements_pinned_created ON announcements (is_pinned DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created ON admin_audit_logs (created_at DESC);
+
