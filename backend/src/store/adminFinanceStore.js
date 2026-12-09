@@ -1207,11 +1207,11 @@ export function createAdminFinanceStore({
 
         const { rows: updated } = await client.query(
           `UPDATE withdrawals
-           SET status = $2,
+           SET status = $2::varchar,
                admin_note = $3,
                reviewed_by = $4,
                reviewed_at = NOW(),
-               refunded_at = CASE WHEN $2 = 'REJECTED' THEN NOW() ELSE refunded_at END
+               refunded_at = CASE WHEN $2::varchar = 'REJECTED'::varchar THEN NOW() ELSE refunded_at END
            WHERE id = $1
            RETURNING *`,
           [withdrawalId, nextStatus, adminNote, actorName]
