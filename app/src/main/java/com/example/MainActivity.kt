@@ -92,7 +92,6 @@ import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalAnimatedSnackbarHost
 import com.example.ui.components.RoyalBottomNavBar
 import com.example.ui.components.RoyalCard
-import com.example.ui.components.RoyalLiveAlertOverlay
 import com.example.ui.components.RoyalNavigationRail
 import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPrimaryButton
@@ -244,6 +243,13 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val openedFromAlert = intent.action == "OPEN_ROYAL_ALERTS" ||
+            intent.getStringExtra("navigate_to") != null ||
+            intent.hasExtra("type") || intent.hasExtra("click_action")
+        if (openedFromAlert) {
+            // Recreate so the new intent is read and navigation happens.
+            runCatching { recreate() }
+        }
     }
 
     override fun onStop() {
@@ -1652,10 +1658,5 @@ fun RoyalClubProApp(
             )
         }
 
-        RoyalLiveAlertOverlay(
-            alert = uiState.liveAlert,
-            onDismiss = viewModel::dismissLiveAlert,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
     }
 }

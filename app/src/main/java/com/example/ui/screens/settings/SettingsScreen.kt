@@ -276,6 +276,31 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
+                        TextButton(
+                            onClick = {
+                                val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm != null && !pm.isIgnoringBatteryOptimizations(context.packageName)) {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                                .setData(android.net.Uri.parse("package:${context.packageName}"))
+                                        )
+                                    }
+                                } else {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                "Allow notifications when app is closed",
+                                color = PrimaryPurple,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(10.dp))

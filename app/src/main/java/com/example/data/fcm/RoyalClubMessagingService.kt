@@ -87,19 +87,20 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             )
         )
 
-        // When a screen is already open, the in-app banner posts the notification
-        // itself. Do not post a second copy.
+        // When a screen is already open, the in-app live alert posts the system
+        // notification itself. Do not post a second copy.
         if (AppVisibilityTracker.isVisible) return
 
         val channelId = if (category == NotificationCategory.SECURITY) {
             getString(R.string.fcm_security_channel_id)
         } else {
-            getString(R.string.fcm_default_channel_id)
+            NotificationChannelHelper.LIVE_CHANNEL_ID
         }
 
+        val navigateTo = message.data["navigate_to"] ?: "notifications"
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("navigate_to", "notifications")
+            putExtra("navigate_to", navigateTo)
         }
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -116,9 +117,10 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVibrate(longArrayOf(0, 250, 150, 250))
-            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVibrate(longArrayOf(0, 320, 160, 320))
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .build()
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

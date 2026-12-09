@@ -22,6 +22,11 @@ object NotificationChannelHelper {
             val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 ?: return
 
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             val topChannel = NotificationChannel(
                 appContext.getString(R.string.fcm_default_channel_id),
                 appContext.getString(R.string.fcm_top_channel_name),
@@ -30,6 +35,9 @@ object NotificationChannelHelper {
                 description = "Result declarations, important notices, and club announcements shown at the top of the screen."
                 enableVibration(true)
                 enableLights(true)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setShowBadge(true)
+                setSound(soundUri, audioAttrs)
             }
 
             val securityChannel = NotificationChannel(
@@ -40,6 +48,9 @@ object NotificationChannelHelper {
                 description = "Critical sign-in alerts, MPIN updates, and device security notices."
                 enableVibration(true)
                 enableLights(true)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setShowBadge(true)
+                setSound(soundUri, audioAttrs)
             }
 
             val liveChannel = NotificationChannel(

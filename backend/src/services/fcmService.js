@@ -129,18 +129,20 @@ export function createFcmService({ pool, config = {} }) {
 
   async function sendLegacy({ tokens, title, body, data }) {
     if (!serverKey) return { ok: false, sent: 0, failed: 0, error: "FCM_SERVER_KEY is not configured." };
+    const legacyData = (() => {
+      const payload = stringData(data, { click_action: clickAction, title, body });
+      if (!payload.navigate_to) payload.navigate_to = "notifications";
+      return payload;
+    })();
     const legacyNotification = {
       title,
       body,
       sound: "default",
       channel_id: androidChannelId,
-      click_action: clickAction
+      click_action: clickAction,
+      icon: "ic_notification_crown",
+      color: "#FF3B137A"
     };
-    const legacyData = (() => {
-      const payload = stringData(data, { click_action: clickAction });
-      if (!payload.navigate_to) payload.navigate_to = "notifications";
-      return payload;
-    })();
     const payload = tokens && tokens.length > 0
       ? { registration_ids: tokens.slice(0, 1000), notification: legacyNotification, data: legacyData, priority: "high" }
       : { to: `/topics/${broadcastTopic}`, notification: legacyNotification, data: legacyData, priority: "high" };
@@ -162,7 +164,7 @@ export function createFcmService({ pool, config = {} }) {
     const message = {
       notification: { title, body },
       data: (() => {
-        const payload = stringData(data, { click_action: clickAction });
+        const payload = stringData(data, { click_action: clickAction, title, body });
         if (!payload.navigate_to) payload.navigate_to = "notifications";
         return payload;
       })(),
@@ -170,6 +172,8 @@ export function createFcmService({ pool, config = {} }) {
         priority: "HIGH",
         ttl: "86400s",
         notification: {
+          title,
+          body,
           channel_id: androidChannelId,
           sound: "default",
           click_action: clickAction,
