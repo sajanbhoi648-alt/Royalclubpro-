@@ -972,7 +972,8 @@ function bindMarketForm() {
       else await api("/admin/markets", { method: "POST", body });
       toast(id ? "Market saved." : "Market created.");
       state.markets = null;
-      loadMarketsRoute(state.route.split("/")[1], state.route.startsWith("starline") ? "starline" : "");
+      state.editingMarketId = "";
+      render();
     } catch (err) {
       toast(err.message, true);
     }
@@ -986,12 +987,61 @@ function bindMarketForm() {
 }
 
 async function loadMarketsRoute(sub, type = "") {
+  if (sub === "markets") return loadManageMarkets(type);
   if (sub === "results") return loadResults(type);
   if (sub === "predictor") return loadPredictor(type);
   if (sub === "win-history") return loadWinHistory(type);
   if (sub === "digit-bid-load") return loadDigitBidLoad();
   if (sub === "charts") return loadChartEditor(type);
   return loadMarketRecords(type);
+}
+
+async function loadManageMarkets(type = "") {
+  const all = await ensureMarkets();
+  const list = all.filter((m) => !type || (m.marketType || "regular") === type);
+  const editing = list.find((m) => m.id === state.editingMarketId) || null;
+  const label = type === "starline" ? "StarLine Market" : "Market";
+
+  $("content").innerHTML =
+    panel(editing ? "Edit " + label + ": " + editing.marketName : "Create New " + label, marketForm(editing || { marketType: type || "regular" })) +
+    panel(
+      (type === "starline" ? "StarLine " : "") + "Markets (" + list.length + ")",
+      table(
+        [
+          "Market Name",
+          "Type",
+          "Open Time",
+          "Close Time",
+          "Game Status",
+          "Open Result",
+          "Close Result",
+          "Sat",
+          "Sun",
+          "Action"
+        ],
+        list.map((m) => [
+          esc(m.marketName),
+          esc(m.marketType || "regular"),
+          esc(m.openTime),
+          esc(m.closeTime),
+          esc(m.gameStatus || (m.isOpen ? "OPEN" : "CLOSE")),
+          esc(m.openResult || "---"),
+          esc(m.closeResult || "---"),
+          esc(m.saturdayOpen === false ? "NO" : "YES"),
+          esc(m.sundayOpen === false ? "NO" : "YES"),
+          '<button class="btn small" data-edit-market="' + esc(m.id) + '">Edit</button>'
+        ]),
+        "No markets yet. Use the form above to create one."
+      )
+    );
+
+  bindMarketForm();
+  $("content").querySelectorAll("[data-edit-market]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.editingMarketId = btn.dataset.editMarket;
+      loadManageMarkets(type).catch(showError);
+    });
+  });
 }
 
 async function loadMarketRecords(type = "") {
