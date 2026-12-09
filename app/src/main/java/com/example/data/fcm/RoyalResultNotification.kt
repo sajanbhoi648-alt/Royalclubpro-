@@ -22,6 +22,7 @@ object RoyalResultNotification {
         contentIntent: PendingIntent?
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_result_compact)
+        views.setTextViewText(R.id.notification_app, appName(context))
         views.setTextViewText(R.id.notification_market, safeMarket(marketName))
         views.setTextViewText(R.id.notification_result, safeResult(resultText))
         views.setTextViewText(R.id.notification_time, timeText.trim())
@@ -40,6 +41,7 @@ object RoyalResultNotification {
         contentIntent: PendingIntent?
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_result_card)
+        views.setTextViewText(R.id.notification_app, appName(context))
         views.setTextViewText(R.id.notification_market, safeMarket(marketName))
         views.setTextViewText(R.id.notification_result, safeResult(resultText))
         views.setTextViewText(R.id.notification_time, timeText.trim())
@@ -57,6 +59,9 @@ object RoyalResultNotification {
         }
         return views
     }
+
+    private fun appName(context: Context): String =
+        context.getString(R.string.app_name).trim().uppercase(Locale.US)
 
     private fun safeMarket(marketName: String): String =
         marketName.trim().uppercase(Locale.US).ifBlank { "ROYAL CLUB PRO" }

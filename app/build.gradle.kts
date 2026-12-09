@@ -16,9 +16,11 @@ android {
   defaultConfig {
     applicationId = "com.aistudio.royalclubpro.kxrmpz"
     minSdk = 24
-    targetSdk = 36
-    versionCode = 21
-    versionName = "1.21"
+    // Kept at 30 so the result notification uses the whole area. Android 12+
+    // adds a grey system template around custom views for apps that target 31+.
+    targetSdk = 30
+    versionCode = 22
+    versionName = "1.22"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -63,6 +65,11 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+  lint {
+    // The app is installed from our website, not Google Play, so the low
+    // targetSdk set above is on purpose. Keep it out of the fatal checks.
+    disable += "ExpiredTargetSdkVersion"
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {

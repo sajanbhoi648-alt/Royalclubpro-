@@ -60,6 +60,10 @@ class ResultNotificationCardTest {
     )
 
     assertEquals(
+      "ROYAL CLUB PRO",
+      view.findViewById<TextView>(R.id.notification_app).text.toString()
+    )
+    assertEquals(
       "ANMOL MORNING",
       view.findViewById<TextView>(R.id.notification_market).text.toString()
     )
@@ -101,6 +105,10 @@ class ResultNotificationCardTest {
       )
     )
 
+    assertEquals(
+      "ROYAL CLUB PRO",
+      view.findViewById<TextView>(R.id.notification_app).text.toString()
+    )
     assertEquals(
       "ANMOL MORNING",
       view.findViewById<TextView>(R.id.notification_market).text.toString()

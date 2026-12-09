@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Closed row for a declared market result push notification.
-     The icon and app name come from the system header, so this row has no logo. -->
+<!-- Closed view of a declared market result push notification.
+     The app is a legacy notification target, so this layout is the whole
+     notification: no separate system header. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/notification_result_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_notification_result_card"
     android:orientation="vertical"
-    android:paddingStart="14dp"
-    android:paddingTop="4dp"
-    android:paddingEnd="14dp"
-    android:paddingBottom="4dp">
+    android:paddingStart="16dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -19,17 +20,17 @@
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/notification_market"
+            android:id="@+id/notification_app"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.06"
+            android:letterSpacing="0.08"
             android:maxLines="1"
-            android:text="KALYAN NIGHT"
-            android:textColor="#FFD81E2C"
-            android:textSize="13sp"
+            android:text="ROYAL CLUB PRO"
+            android:textColor="#FF17122B"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
@@ -40,8 +41,22 @@
             android:fontFamily="sans-serif"
             android:text="11:47 PM"
             android:textColor="#FF6B657D"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/notification_market"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.06"
+        android:maxLines="1"
+        android:text="KALYAN NIGHT"
+        android:textColor="#FFD81E2C"
+        android:textSize="14sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/notification_result"
@@ -54,6 +69,6 @@
         android:maxLines="1"
         android:text="799-51-128"
         android:textColor="#FF17122B"
-        android:textSize="19sp"
+        android:textSize="21sp"
         android:textStyle="bold" />
 </LinearLayout>
