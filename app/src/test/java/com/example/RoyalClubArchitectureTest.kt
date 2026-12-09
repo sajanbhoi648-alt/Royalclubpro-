@@ -1,7 +1,6 @@
 package com.example
 
 import com.example.data.remote.NetworkClientFactory
-import com.example.data.repository.RoyalClubPreviewCatalog
 import com.example.domain.model.AdminSection
 import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
@@ -96,7 +95,7 @@ class RoyalClubArchitectureTest {
         assertEquals(0.0, state.walletBalance, 0.001)
         assertEquals(1, state.unreadNotificationCount)
         assertEquals(listOf("1"), state.filteredNotifications.map { it.id })
-        assertTrue(RoyalClubPreviewCatalog.previewMarkets.isNotEmpty())
+        assertTrue(state.markets.isEmpty())
     }
 
     @Test
@@ -156,16 +155,29 @@ class RoyalClubArchitectureTest {
         assertEquals("--- - -- - ---", pending.formattedDisplay)
         assertEquals("Awaiting declaration", pending.declaredTimestamp)
 
-        val declaredTodayCount = RoyalClubPreviewCatalog.previewMarkets.count {
+        val boardMarkets = listOf(
+            MarketScheduleItem(
+                id = "m1", marketName = "ANMOL MORNING", openTime = "10:20 AM", closeTime = "12:00 PM",
+                resultDisplay = "128 - 49 - 359", isOpen = false
+            ),
+            MarketScheduleItem(
+                id = "m2", marketName = "TIME BAZAAR", openTime = "01:00 PM", closeTime = "03:00 PM",
+                resultDisplay = "480 - 2* - ***", isOpen = true
+            ),
+            MarketScheduleItem(
+                id = "m3", marketName = "MAIN BAZAR", openTime = "09:45 PM", closeTime = "12:05 AM",
+                resultDisplay = "*** - ** - ***", isOpen = false
+            )
+        )
+        val declaredTodayCount = boardMarkets.count {
             it.matchesBoardFilter(com.example.domain.model.MarketBoardFilter.DECLARED_TODAY)
         }
-        assertTrue(declaredTodayCount > 0)
-        assertTrue(declaredTodayCount < RoyalClubPreviewCatalog.previewMarkets.size)
+        assertEquals(2, declaredTodayCount)
     }
 
     @Test
     fun buildWeeklyChartRowsHandlesAllMarketsAndExtremeHashesSafely() {
-        val edgeMarkets = RoyalClubPreviewCatalog.previewMarkets + listOf(
+        val edgeMarkets = listOf(
             MarketScheduleItem(
                 id = "",
                 marketName = "BLANK ID MARKET",
@@ -181,13 +193,19 @@ class RoyalClubArchitectureTest {
                 closeTime = "01:00 PM",
                 resultDisplay = "123 - 68 - 459",
                 isOpen = false,
-                chartRows = listOf("" to "", "Bad" to "xyz-??", "Today" to "123 - 68 - 459")
+                chartRows = listOf("" to "", "Bad" to "xyz-??", "Dec 01" to "123 - 68 - 459")
             )
         )
 
         edgeMarkets.forEach { market ->
             val rows = buildWeeklyChartRows(market)
-            assertEquals("Expected 18 weekly rows for ${market.id}", 18, rows.size)
+            // A market without admin chart rows must show no chart, never fabricated history.
+            if (market.chartRows.isEmpty()) {
+                assertTrue(rows.isEmpty())
+            } else {
+                assertTrue(rows.isNotEmpty())
+            }
+            assertTrue(rows.size <= 18)
             rows.forEach { week ->
                 assertEquals(7, week.days.size)
                 assertTrue(week.startDate.isNotBlank())

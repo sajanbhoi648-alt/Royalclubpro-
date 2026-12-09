@@ -87,6 +87,10 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             )
         )
 
+        // When a screen is already open, the in-app banner posts the notification
+        // itself. Do not post a second copy.
+        if (AppVisibilityTracker.isVisible) return
+
         val channelId = if (category == NotificationCategory.SECURITY) {
             getString(R.string.fcm_security_channel_id)
         } else {

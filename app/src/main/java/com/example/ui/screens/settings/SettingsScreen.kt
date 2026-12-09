@@ -2,7 +2,9 @@ package com.example.ui.screens.settings
 
 import com.example.ui.components.cinematicBackground
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -258,6 +260,21 @@ fun SettingsScreen(
                                     Text("Allow", color = PrimaryPurple, fontWeight = FontWeight.Bold)
                                 }
                             }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        TextButton(
+                            onClick = {
+                                val openSettings = Intent(
+                                    Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                                ).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                runCatching { context.startActivity(openSettings) }
+                            }
+                        ) {
+                            Text(
+                                "Open phone notification settings",
+                                color = PrimaryPurple,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
 

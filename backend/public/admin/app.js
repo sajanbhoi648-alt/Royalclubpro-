@@ -66,10 +66,7 @@ const NAV = [
       ["starline/win-history", "Win History"]
     ]
   },
-  {
-    title: "Setup",
-    items: [["game-types", "Game Types"], ["sub-admins", "Sub Admins"], ["change-password", "Change Password"]]
-  }
+    { title: "Setup", items: [["game-types", "Game Types"], ["sub-admins", "Sub Admins"], ["push-setup", "Push Setup"], ["change-password", "Change Password"]] }
 ];
 
 const ROUTE_TITLES = {};
@@ -518,7 +515,8 @@ function render() {
     starline: () => loadMarketsRoute(sub, "starline"),
     "game-types": loadGameTypes,
     "sub-admins": loadSubAdmins,
-    "change-password": loadChangePassword
+    "change-password": loadChangePassword,
+    "push-setup": loadPushSetup
   };
   const loader = loaders[page];
   if (!loader) {
@@ -1549,11 +1547,15 @@ async function loadNotifications() {
   $("notifForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      await api("/admin/notifications/send", {
+      const response = await api("/admin/notifications/send", {
         method: "POST",
         body: { title: $("notifTitle").value.trim(), description: $("notifBody").value.trim() }
       });
-      toast("Notification sent to all users.");
+      const push = response && response.push;
+      const msg = push
+        ? "Notification saved. Push: " + (push.sent || 0) + " sent" + (push.error ? " (" + push.error + ")" : "") + "."
+        : "Notification saved.";
+      toast(msg, !push || !push.ok);
       loadNotifications();
     } catch (err) {
       toast(err.message, true);
@@ -1569,6 +1571,65 @@ async function loadNotifications() {
         toast(err.message, true);
       }
     });
+  });
+}
+
+/* ----------------------------------------------------------- push setup */
+
+async function loadPushSetup() {
+  const status = await api("/admin/push/settings");
+  const line = status.configured
+    ? "Push is ready. Source: " + esc(status.source) + ". Project: " + esc(status.projectId) + ". Registered devices: " + esc(status.devices) + "."
+    : "Push is not set up yet. Follow the steps below.";
+  $("content").innerHTML =
+    panel(
+      "Push Status",
+      '<p class="' + (status.configured ? "ok" : "error") + '">' + line + "</p>" +
+        '<p class="muted">Channel: ' + esc(status.channelId || "rcp_live_alerts") + " | Topic: " + esc(status.topic || "royal_club_all") + "</p>" +
+        (status.lastError ? '<p class="error">Last error: ' + esc(status.lastError) + "</p>" : "")
+    ) +
+    panel(
+      "Set Up Push (one time)",
+      '<p class="muted">1. Open the Firebase console for this project. 2. Go to Project settings, then Service accounts. 3. Click Generate new private key and download the JSON file. 4. Open that file, copy all of its text, and paste it below. 5. Click Save, then click Send Test Push.</p>' +
+        '<form id="pushForm" class="form-grid">' +
+        field("Firebase project id (optional)", textInput("pushProjectId", status.projectId || "")) +
+        field("Service account JSON", '<textarea id="pushJson" rows="8" placeholder="{ &quot;type&quot;: &quot;service_account&quot;, ... }"></textarea>') +
+        '<div class="form-actions">' +
+        '<button class="btn primary" type="submit">Save</button>' +
+        '<button class="btn secondary" type="button" id="pushTestBtn">Send Test Push</button>' +
+        "</div>" +
+        "</form>" +
+        '<p id="pushResult" class="muted"></p>'
+    );
+
+  $("pushForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const response = await api("/admin/push/settings", {
+        method: "PUT",
+        body: { serviceAccountJson: $("pushJson").value.trim(), projectId: $("pushProjectId").value.trim() }
+      });
+      toast("Push settings saved.");
+      const result = response && response.status ? response.status : null;
+      if (result) {
+        $("pushResult").textContent = result.configured ? "Push is now ready." : "Push is still not ready.";
+      }
+      loadPushSetup();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $("pushTestBtn").addEventListener("click", async () => {
+    try {
+      const response = await api("/admin/push/test", { method: "POST" });
+      const push = response && response.push;
+      const msg = push ? "Sent: " + (push.sent || 0) + ", failed: " + (push.failed || 0) + (push.error ? " (" + push.error + ")" : "") : (response.message || "Done.");
+      $("pushResult").textContent = msg;
+      toast(msg, !(push && push.ok));
+    } catch (err) {
+      toast(err.message, true);
+    }
   });
 }
 

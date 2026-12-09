@@ -208,7 +208,8 @@ class SessionPreferencesStore(private val context: Context) {
                 ?: return@withContext RestoredDashboardCache()
             withContext(Dispatchers.Default) {
                 val payload = cacheJson.decodeFromString<CachedDashboardPayload>(raw)
-                if (payload.cacheVersion < 2) return@withContext RestoredDashboardCache()
+                // Version 3 drops the old built-in demo market cache written by earlier builds.
+                if (payload.cacheVersion < 3) return@withContext RestoredDashboardCache()
                 val userMatches = !expectedUserId.isNullOrBlank() && payload.cachedUserId == expectedUserId
                 val restoredMarkets = MarketDataSanitizer.sanitizeList(
                     payload.markets.mapIndexed { idx, item -> item.toDomain(idx) }
@@ -248,7 +249,7 @@ class SessionPreferencesStore(private val context: Context) {
                 },
                 walletBalance = if (!userId.isNullOrBlank()) walletBalance else null,
                 updatedAtMs = System.currentTimeMillis(),
-                cacheVersion = 2
+                cacheVersion = 3
             )
             cacheJson.encodeToString(payload)
         }

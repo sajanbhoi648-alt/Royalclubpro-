@@ -65,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,6 +91,9 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.LiveMarketResultSummary
 import com.example.domain.model.MarketBoardFilter
 import com.example.domain.model.MarketDataSanitizer
+import com.example.domain.model.MarketLiveClock
+import com.example.domain.model.MarketLivePhase
+import com.example.domain.model.MarketLiveStatus
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
@@ -734,14 +738,30 @@ private fun RoyalMarketCard(
         }
     }
 
+    // Live clock: the card shows the real open/close state without a refresh.
+    val nowTick by produceState(initialValue = System.currentTimeMillis(), safeOpenTime, safeCloseTime) {
+        while (true) {
+            value = System.currentTimeMillis()
+            kotlinx.coroutines.delay(15_000L)
+        }
+    }
+    val liveStatus = remember(nowTick, safeOpenTime, safeCloseTime) {
+        runCatching { MarketLiveClock.status(safeOpenTime, safeCloseTime, nowTick) }
+            .getOrElse { MarketLiveStatus(MarketLivePhase.CLOSED, "Timing not set") }
+    }
+
     val isRunningForClose = market.isOpen && resultSummary.status == ResultDeclarationStatus.OPEN_DECLARED
     val statusText = when {
         !market.isOpen -> "Closed for Today"
-        isRunningForClose -> "Running for close"
-        else -> "Running now"
+        liveStatus.phase == MarketLivePhase.UPCOMING -> liveStatus.label
+        liveStatus.phase == MarketLivePhase.CLOSED -> "Closed • opens ${safeOpenTime}"
+        isRunningForClose -> "${liveStatus.label} • close running"
+        else -> liveStatus.label
     }
     val statusColor = when {
         !market.isOpen -> SecondaryText
+        liveStatus.phase == MarketLivePhase.UPCOMING -> RoyalGold
+        liveStatus.phase == MarketLivePhase.CLOSED -> SecondaryText
         isRunningForClose -> VioletGradientStart
         else -> EmeraldSuccess
     }

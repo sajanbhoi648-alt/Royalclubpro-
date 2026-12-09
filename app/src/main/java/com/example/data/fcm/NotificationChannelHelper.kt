@@ -3,11 +3,16 @@ package com.example.data.fcm
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import android.util.Log
 import com.example.R
 
 object NotificationChannelHelper {
+
+    /** Channel used for every admin notice, announcement and new result. */
+    const val LIVE_CHANNEL_ID = "rcp_live_alerts"
 
     fun ensureChannelsCreated(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -37,7 +42,27 @@ object NotificationChannelHelper {
                 enableLights(true)
             }
 
-            manager.createNotificationChannels(listOf(topChannel, securityChannel))
+            val liveChannel = NotificationChannel(
+                appContext.getString(R.string.fcm_live_channel_id),
+                appContext.getString(R.string.fcm_live_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Market results, club notices and announcements, shown as a banner at the top of the screen."
+                enableVibration(true)
+                enableLights(true)
+                vibrationPattern = longArrayOf(0, 320, 160, 320)
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setShowBadge(true)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            }
+
+            manager.createNotificationChannels(listOf(topChannel, securityChannel, liveChannel))
         } catch (t: Throwable) {
             Log.w("NotificationChannels", "Channel setup skipped: ${t.message}")
         }

@@ -59,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.credentials.CredentialManager
+import com.example.data.fcm.AppVisibilityTracker
 import com.example.data.firebase.ensureFirebaseInitialized
 import com.example.data.firebase.safeAuthStateFlow
 import com.example.data.firebase.safeFirebaseAuth
@@ -91,6 +92,7 @@ import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalAnimatedSnackbarHost
 import com.example.ui.components.RoyalBottomNavBar
 import com.example.ui.components.RoyalCard
+import com.example.ui.components.RoyalLiveAlertOverlay
 import com.example.ui.components.RoyalNavigationRail
 import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPrimaryButton
@@ -171,7 +173,10 @@ class MainActivity : FragmentActivity() {
             .onFailure { Log.w(MAIN_ACTIVITY_TAG, "Coil image loader setup skipped: ${it.message}", it) }
 
         val startNotifications = runCatching {
-            intent?.getStringExtra("navigate_to") == "notifications"
+            val openedFromAlert = intent?.action == "OPEN_ROYAL_ALERTS"
+            val wantsNotifications = intent?.getStringExtra("navigate_to") == "notifications"
+            val hasPushData = intent?.hasExtra("type") == true || intent?.hasExtra("click_action") == true
+            openedFromAlert || wantsNotifications || hasPushData
         }.getOrDefault(false)
 
         setContent {
@@ -228,6 +233,22 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppVisibilityTracker.isVisible = true
+    }
+
+    /** A push alert was tapped while the app was already open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    override fun onStop() {
+        AppVisibilityTracker.isVisible = false
+        super.onStop()
     }
 
     private fun initializeStartupDependencies(appContext: android.content.Context): StartupBootState {
@@ -1630,5 +1651,11 @@ fun RoyalClubProApp(
                 onRetry = viewModel::retryFailedSystemPopup
             )
         }
+
+        RoyalLiveAlertOverlay(
+            alert = uiState.liveAlert,
+            onDismiss = viewModel::dismissLiveAlert,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }

@@ -666,78 +666,73 @@ private val chartIsoDateFormat = ThreadLocal.withInitial {
     SimpleDateFormat("yyyy-MM-dd", Locale.US)
 }
 
-private val SINGLE_PANNAS = listOf(
-    "128", "137", "146", "236", "245", "290", "380", "470", "489", "560", "579", "678",
-    "129", "138", "147", "156", "237", "246", "345", "390", "480", "570", "589", "679",
-    "120", "139", "148", "157", "238", "247", "256", "346", "490", "580", "670", "689",
-    "130", "149", "158", "167", "239", "248", "257", "347", "356", "590", "680", "789",
-    "140", "159", "168", "230", "249", "258", "267", "348", "357", "456", "690", "780",
-    "123", "150", "169", "178", "240", "259", "268", "349", "358", "367", "457", "790",
-    "124", "160", "179", "250", "269", "278", "340", "359", "368", "458", "467", "890",
-    "125", "134", "170", "189", "260", "279", "350", "369", "378", "459", "468", "567",
-    "126", "135", "180", "234", "270", "289", "360", "379", "450", "469", "478", "568",
-    "127", "136", "145", "190", "235", "280", "370", "389", "460", "479", "569", "578"
-)
+private val chartEntryDateFormat = ThreadLocal.withInitial {
+    SimpleDateFormat("MMM dd", Locale.US).apply { isLenient = false }
+}
 
-internal fun buildWeeklyChartRows(market: MarketScheduleItem): List<WeeklyChartRow> {
+private const val MAX_CHART_WEEKS = 18
+
+/** Parses an admin chart date label like "Dec 09" into a calendar day. Returns null for unknown labels. */
+private fun parseChartEntryDate(rawLabel: String): Calendar? {
+    val label = rawLabel.trim()
+    if (label.isBlank()) return null
     return runCatching {
-        val singlePannas = SINGLE_PANNAS
-        val pannaCount = singlePannas.size
-        val parsed = market.parsedChartEntries()
-        // Use unsigned 31-bit Long arithmetic so Int overflow / Int.MIN_VALUE can never produce negative indices
-        val seedBase = (market.id as String?).orEmpty().hashCode().toLong() and 0x7fff_ffffL
-        val isoFmt = chartIsoDateFormat.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
-
-        // 18 weeks from 2026-08-03 (Mon) to 2026-12-06 (Sun)
-        val startCal = Calendar.getInstance().apply {
-            set(2026, Calendar.AUGUST, 3, 0, 0, 0)
+        val format = chartEntryDateFormat.get() ?: return null
+        val parsed = format.parse(label) ?: return null
+        val day = Calendar.getInstance().apply {
+            time = parsed
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
+        val now = Calendar.getInstance()
+        day.set(Calendar.YEAR, now.get(Calendar.YEAR))
+        if (day.after(now)) day.add(Calendar.YEAR, -1)
+        day
+    }.getOrNull()
+}
 
-        val totalWeeks = 18
-        (0 until totalWeeks).map { weekIdx ->
-            val weekStart = isoFmt.format(startCal.time)
-            val endCal = (startCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 6) }
-            val weekEnd = isoFmt.format(endCal.time)
+/**
+ * Builds the weekly chart from the result rows that the admin panel published for this market.
+ * It never generates placeholder results: a day without a published row stays pending.
+ */
+internal fun buildWeeklyChartRows(market: MarketScheduleItem): List<WeeklyChartRow> {
+    return runCatching {
+        val isoFmt = chartIsoDateFormat.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val entriesByWeek = java.util.TreeMap<Long, MutableMap<Int, WeeklyChartCell>>()
 
-            val days = (0..6).map { dayIdx ->
-                // Inject real market chartRows into the latest week so published results align
-                val isLatestWeek = weekIdx == totalWeeks - 1
-                if (isLatestWeek && dayIdx == 0 && parsed.isNotEmpty()) {
-                    val latest = parsed.first()
-                    makeCell(latest.openPanna, latest.jodi, latest.closePanna)
-                } else if (isLatestWeek && dayIdx in 1..3 && parsed.size > dayIdx) {
-                    val entry = parsed[dayIdx]
-                    makeCell(entry.openPanna, entry.jodi, entry.closePanna)
-                } else {
-                    val rawHash = (seedBase * 31L + weekIdx * 97L + dayIdx * 13L) and 0x7fff_ffffL
-                    val isHolidaySun = dayIdx == 6 && (rawHash % 4L == 0L)
-                    if (isHolidaySun) {
-                        WeeklyChartCell(
-                            openPanna = "***",
-                            jodi = "**",
-                            closePanna = "***",
-                            isHighlightedRed = false,
-                            isPending = true
-                        )
-                    } else {
-                        val openIdx = Math.floorMod(rawHash, pannaCount.toLong()).toInt()
-                        val closeIdx = Math.floorMod(rawHash * 7L + 19L, pannaCount.toLong()).toInt()
-                        val openPanna = singlePannas[openIdx]
-                        val closePanna = singlePannas[closeIdx]
-                        val openDigit = openPanna.sumOf { ch -> ch.digitToIntOrNull() ?: 0 } % 10
-                        val closeDigit = closePanna.sumOf { ch -> ch.digitToIntOrNull() ?: 0 } % 10
-                        val jodi = "$openDigit$closeDigit"
-                        makeCell(openPanna, jodi, closePanna)
-                    }
-                }
+        market.parsedChartEntries().forEach { entry ->
+            val day = parseChartEntryDate(entry.dateLabel) ?: return@forEach
+            val dayOfWeek = (day.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Monday = 0 ... Sunday = 6
+            val weekStart = (day.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, -dayOfWeek)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
             }
+            val weekCells = entriesByWeek.getOrPut(weekStart.timeInMillis) { mutableMapOf() }
+            weekCells[dayOfWeek] = makeCell(entry.openPanna, entry.jodi, entry.closePanna)
+        }
 
-            startCal.add(Calendar.DAY_OF_YEAR, 7)
+        if (entriesByWeek.isEmpty()) return emptyList()
+
+        val pendingCell = WeeklyChartCell(
+            openPanna = "***",
+            jodi = "**",
+            closePanna = "***",
+            isHighlightedRed = false,
+            isPending = true
+        )
+
+        entriesByWeek.entries.toList().takeLast(MAX_CHART_WEEKS).map { (weekStartMillis, weekCells) ->
+            val startCal = Calendar.getInstance().apply { timeInMillis = weekStartMillis }
+            val endCal = (startCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 6) }
             WeeklyChartRow(
-                startDate = weekStart,
-                endDate = weekEnd,
-                days = days
+                startDate = isoFmt.format(startCal.time),
+                endDate = isoFmt.format(endCal.time),
+                days = (0..6).map { weekCells[it] ?: pendingCell }
             )
         }
     }.getOrElse { emptyList() }

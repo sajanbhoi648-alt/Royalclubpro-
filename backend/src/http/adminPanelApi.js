@@ -1204,6 +1204,74 @@ export function registerAdminPanelRoutes(app, deps) {
     })
   );
 
+  /* ----------------------------------------------------------- push setup */
+
+  app.get(
+    "/admin/push/settings",
+    ...guarded,
+    asyncHandler(async (_req, res) => {
+      const status = fcmService && typeof fcmService.status === "function"
+        ? await fcmService.status()
+        : { configured: Boolean(fcmService && fcmService.isConfigured && fcmService.isConfigured()), source: "unknown", projectId: "", topic: "royal_club_all", channelId: "rcp_live_alerts", devices: 0, lastError: "" };
+      return res.status(200).json(status);
+    })
+  );
+
+  app.put(
+    "/admin/push/settings",
+    ...guardedWrite,
+    asyncHandler(async (req, res) => {
+      const raw = String(req.body?.serviceAccountJson ?? "").trim();
+      const projectId = String(req.body?.projectId ?? "").trim();
+      if (!raw) return res.status(400).json({ message: "Paste the Firebase service account JSON." });
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (_err) {
+        return res.status(400).json({ message: "The service account text is not valid JSON." });
+      }
+      if (!parsed.client_email || !parsed.private_key) {
+        return res.status(400).json({ message: "The service account JSON must contain client_email and private_key." });
+      }
+      const payload = { serviceAccountJson: raw, projectId: projectId || parsed.project_id || "" };
+      await db(
+        `INSERT INTO app_settings (section, data, updated_at) VALUES ('push', $1::jsonb, NOW())
+         ON CONFLICT (section) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [JSON.stringify(payload)]
+      );
+      if (fcmService && typeof fcmService.refresh === "function") {
+        try {
+          await fcmService.refresh();
+        } catch (_err) {
+          /* ignore */
+        }
+      }
+      await store.recordAdminAudit({
+        actor: req.admin.full_name,
+        action: "Updated Push Settings",
+        target: "push"
+      });
+      const status = fcmService && typeof fcmService.status === "function"
+        ? await fcmService.status()
+        : { configured: true };
+      return res.status(200).json({ message: "Push settings saved.", status });
+    })
+  );
+
+  app.post(
+    "/admin/push/test",
+    ...guardedWrite,
+    asyncHandler(async (req, res) => {
+      if (!fcmService) return res.status(400).json({ message: "Push service is not available." });
+      const result = await fcmService.sendToAllUsers({
+        title: "ROYAL CLUB PRO test alert",
+        body: "This is a test push from the admin panel. If you see this on your phone, push is working.",
+        data: { type: "notification" }
+      });
+      return res.status(200).json({ message: result.ok ? "Test push sent." : "Test push failed.", push: result });
+    })
+  );
+
   /* ----------------------------------------------------------- sub admins */
 
   app.get(

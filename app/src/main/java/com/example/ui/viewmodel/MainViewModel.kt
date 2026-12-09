@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.fcm.FcmSyncBridge
+import com.example.data.fcm.LiveAlertNotifier
 import com.example.data.fcm.NotificationChannelHelper
 import com.example.data.firebase.FirebaseFirestoreRepository
 import com.example.data.firebase.safeFirebaseAuth
@@ -36,6 +37,7 @@ import com.example.domain.model.DepositRecord
 import com.example.domain.model.DraftBidItem
 import com.example.domain.model.FaqItem
 import com.example.domain.model.GameModeInfo
+import com.example.domain.model.LiveAlert
 import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.MemberProfile
@@ -147,7 +149,7 @@ data class RoyalClubUiState(
     val transientMessage: String? = null,
     val memberProfile: MemberProfile? = null,
     val announcements: List<AnnouncementItem> = emptyList(),
-    val markets: List<MarketScheduleItem> = RoyalClubPreviewCatalog.previewMarkets,
+    val markets: List<MarketScheduleItem> = emptyList(),
     val walletBalance: Double = 0.0,
     val bidsReference: List<BidReferenceItem> = emptyList(),
     val passbookReference: List<PassbookReferenceItem> = emptyList(),
@@ -163,7 +165,7 @@ data class RoyalClubUiState(
     val preferences: AccountPreferences = AccountPreferences(),
     val lastSyncedLabel: String = "Not synced yet",
     val backendConfigured: Boolean = RoyalClubApiConfig.isConfigured,
-    val selectedPlayMarketId: String = RoyalClubPreviewCatalog.previewMarkets.firstOrNull()?.id.orEmpty(),
+    val selectedPlayMarketId: String = "",
     val selectedModeIndex: Int = 0,
     val firebaseUserId: String? = null,
     val isAdminAuthenticated: Boolean = false,
@@ -179,7 +181,8 @@ data class RoyalClubUiState(
     val activePaymentOrder: PaymentOrder? = null,
     val isPaymentProcessing: Boolean = false,
     val adminPaymentGateways: List<AdminPaymentGateway> = emptyList(),
-    val systemPopup: SystemPopup? = null
+    val systemPopup: SystemPopup? = null,
+    val liveAlert: LiveAlert? = null
 ) {
     val walletDisplay: String
         get() {
@@ -217,6 +220,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var firestoreSyncJob: Job? = null
     private var dashboardRefreshJob: Job? = null
     private var dashboardAutoRefreshJob: Job? = null
+
+    /* Live alerts: admin notices, announcements and new results. */
+    private val pendingLiveAlerts = ArrayDeque<LiveAlert>()
+    private val seenNotificationIds = HashSet<String>()
+    private val seenAnnouncementIds = HashSet<String>()
+    private val lastMarketResults = HashMap<String, String>()
+    private var liveAlertsPrimed = false
     private var adminRefreshJob: Job? = null
     private var otpCooldownJob: Job? = null
     private var resetOtpCooldownJob: Job? = null
@@ -321,6 +331,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+        // Every time a member signs in, send the current device token to the server
+        // again. A token made before login is never sent otherwise.
+        viewModelScope.launch(safeCoroutineHandler) {
+            var wasAuthenticated = false
+            _state.collect { snapshot ->
+                if (snapshot.isAuthenticated && !wasAuthenticated) {
+                    syncDevicePushToken()
+                }
+                wasAuthenticated = snapshot.isAuthenticated
+            }
+        }
+
         viewModelScope.launch(safeCoroutineHandler) {
             FcmSyncBridge.incomingNotifications.collect { incoming ->
                 try {
@@ -328,6 +350,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _state.update { current ->
                             current.copy(notifications = listOf(incoming) + current.notifications)
                         }
+                        seenNotificationIds.add(incoming.id)
+                        enqueueLiveAlert(LiveAlert.fromNotification(incoming))
                         refreshDashboardData()
                     }
                 } catch (ce: CancellationException) {
@@ -336,6 +360,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     Log.w(VIEWMODEL_TAG, "FCM notification receive error: ${t.message}")
                 }
             }
+        }
+    }
+
+    /**
+     * Reads the current Firebase token, joins the broadcast topic and saves the
+     * token on the server. This keeps background pushes coming after a restart.
+     */
+    private fun syncDevicePushToken() {
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                .addOnCompleteListener { task ->
+                    val token = if (task.isSuccessful) task.result else null
+                    if (token.isNullOrBlank()) return@addOnCompleteListener
+                    viewModelScope.launch(safeCoroutineHandler) {
+                        runCatching {
+                            preferencesStore.updateFcmToken(token)
+                            runCatching {
+                                com.google.firebase.messaging.FirebaseMessaging.getInstance()
+                                    .subscribeToTopic("royal_club_all")
+                            }
+                            if (RoyalClubApiConfig.isConfigured && NetworkClientFactory.hasActiveToken()) {
+                                val topics = buildSelectedTopics(_state.value.preferences)
+                                repository.syncFcmToken(token, topics)
+                            }
+                        }.onFailure { err ->
+                            Log.w(VIEWMODEL_TAG, "Device token sync error: ${err.message}")
+                        }
+                    }
+                }
+        }.onFailure { err ->
+            Log.w(VIEWMODEL_TAG, "Device token read error: ${err.message}")
         }
     }
 
@@ -841,7 +896,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     .collect { items ->
                         val sanitized = runCatching { MarketDataSanitizer.sanitizeList(items) }
                             .getOrDefault(emptyList())
-                        if (sanitized.isNotEmpty()) {
+                        // The backend admin panel is the source of truth. Firestore only fills an empty board.
+                        if (sanitized.isNotEmpty() && _state.value.markets.isEmpty()) {
                             _state.update { it.copy(markets = sanitized) }
                         }
                     }
@@ -850,7 +906,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 firestoreRepo.observeAnnouncements(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync announcements") }
                     .collect { items ->
-                        _state.update { it.copy(announcements = items) }
+                        // Backend announcements win; Firestore is only a fallback for an empty board.
+                        if (items.isNotEmpty() && _state.value.announcements.isEmpty()) {
+                            _state.update { it.copy(announcements = items) }
+                        }
                     }
             }
         }
@@ -1906,11 +1965,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         else -> current.notifications
                     }
                     val nextMarkets = when (marketsRes) {
-                        is ApiResult.Success -> {
-                            val clean = MarketDataSanitizer.sanitizeList(marketsRes.data)
-                            if (clean.isNotEmpty()) clean else MarketDataSanitizer.sanitizeList(current.markets)
+                        // The admin panel is the only source of truth: use exactly what the server sends,
+                        // even when the list is empty. Never substitute built-in demo markets.
+                        is ApiResult.Success -> MarketDataSanitizer.sanitizeList(marketsRes.data)
+                        is ApiResult.Error -> {
+                            if (error == null && (marketsRes.error as? ApiError.ServerError)?.code != 404) {
+                                error = marketsRes.error
+                            }
+                            MarketDataSanitizer.sanitizeList(current.markets)
                         }
-                        is ApiResult.Error -> MarketDataSanitizer.sanitizeList(current.markets)
                         is ApiResult.Loading -> MarketDataSanitizer.sanitizeList(current.markets)
                     }
 
@@ -1935,7 +1998,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
 
-                if (updatedMarketsForCache.isNotEmpty() || updatedAnnouncementsForCache.isNotEmpty() || updatedNotificationsForCache.isNotEmpty()) {
+                val marketsSyncedFromServer = marketsRes is ApiResult.Success
+                syncLiveAlerts(
+                    nextAnnouncements = updatedAnnouncementsForCache,
+                    nextNotifications = updatedNotificationsForCache,
+                    nextMarkets = updatedMarketsForCache
+                )
+                if (marketsSyncedFromServer || updatedAnnouncementsForCache.isNotEmpty() || updatedNotificationsForCache.isNotEmpty()) {
                     runCatching {
                         preferencesStore.saveDashboardCache(
                             userId = updatedUserIdForCache,
@@ -1960,11 +2029,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun syncLiveAlerts(
+        nextAnnouncements: List<AnnouncementItem>,
+        nextNotifications: List<NotificationItem>,
+        nextMarkets: List<MarketScheduleItem>
+    ) {
+        val fresh = ArrayList<LiveAlert>()
+        nextAnnouncements.forEach { item ->
+            if (seenAnnouncementIds.add(item.id) && liveAlertsPrimed) {
+                fresh += LiveAlert.fromAnnouncement(item)
+            }
+        }
+        nextNotifications.forEach { item ->
+            if (seenNotificationIds.add(item.id) && liveAlertsPrimed) {
+                fresh += LiveAlert.fromNotification(item)
+            }
+        }
+        nextMarkets.forEach { market ->
+            val current = market.resultDisplay.trim()
+            val previous = lastMarketResults.put(market.id, current)
+            val declared = current.isNotBlank() && current.any { it.isDigit() }
+            if (liveAlertsPrimed && previous != null && previous != current && declared) {
+                fresh += LiveAlert.fromResult(market)
+            }
+        }
+
+        if (!liveAlertsPrimed) {
+            // First sync after login only records the current state.
+            liveAlertsPrimed = true
+            return
+        }
+        fresh.forEach { enqueueLiveAlert(it) }
+    }
+
+    private fun enqueueLiveAlert(alert: LiveAlert) {
+        if (pendingLiveAlerts.size >= 5) return
+        if (_state.value.liveAlert?.id == alert.id) return
+        // Also post it to the phone notification shade, so the member sees it
+        // even when the app is closed.
+        runCatching { LiveAlertNotifier.show(getApplication(), alert) }
+        pendingLiveAlerts.addLast(alert)
+        _state.update { current ->
+            if (current.liveAlert == null) current.copy(liveAlert = pendingLiveAlerts.removeFirstOrNull()) else current
+        }
+    }
+
+    /** Called by the banner when its time is over or the member closes it. */
+    fun dismissLiveAlert() {
+        _state.update { current ->
+            current.copy(liveAlert = pendingLiveAlerts.removeFirstOrNull())
+        }
+    }
+
     private fun startDashboardAutoRefresh() {
         dashboardAutoRefreshJob?.cancel()
         dashboardAutoRefreshJob = viewModelScope.launch(safeCoroutineHandler) {
             while (true) {
-                delay(30_000)
+                delay(15_000)
                 if (_state.value.isAuthenticated && RoyalClubApiConfig.isConfigured) {
                     refreshDashboardData()
                 }

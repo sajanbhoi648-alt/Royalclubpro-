@@ -36,6 +36,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Tap on a push alert opens the app here. -->
+            <intent-filter>
+                <action android:name="OPEN_ROYAL_ALERTS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <service
@@ -54,7 +59,7 @@
             android:resource="@color/royal_purple_primary" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="@string/fcm_default_channel_id" />
+            android:value="rcp_live_alerts" />
     </application>
 
 </manifest>
