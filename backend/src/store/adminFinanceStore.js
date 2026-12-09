@@ -191,7 +191,7 @@ export function createAdminFinanceStore({
         return configCache.data;
       }
       const cfg = await ensureAppConfigRow(pool);
-      configCache = { data: cfg, expiresAt: now + 10_000 };
+      configCache = { data: cfg, expiresAt: now + 0 };
       return cfg;
     },
 
@@ -284,7 +284,7 @@ export function createAdminFinanceStore({
         );
         await client.query("COMMIT");
         const mapped = mapAppConfigRow(rows[0]);
-        configCache = { data: mapped, expiresAt: Date.now() + 10_000 };
+        configCache = { data: mapped, expiresAt: Date.now() + 0 };
         return mapped;
       } catch (err) {
         await client.query("ROLLBACK");

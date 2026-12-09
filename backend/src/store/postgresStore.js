@@ -17,7 +17,7 @@ function formatDateLabel(date = new Date()) {
   return `${day}/${month}/${year}`;
 }
 
-const READ_CACHE_TTL_MS = 10_000;
+const READ_CACHE_TTL_MS = 0;
 
 export function createPostgresStore(pool) {
   let marketsCache = { data: null, expiresAt: 0 };

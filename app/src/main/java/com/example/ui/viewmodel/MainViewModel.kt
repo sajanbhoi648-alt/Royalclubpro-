@@ -216,6 +216,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val firestoreRepo = FirebaseFirestoreRepository(application)
     private var firestoreSyncJob: Job? = null
     private var dashboardRefreshJob: Job? = null
+    private var dashboardAutoRefreshJob: Job? = null
     private var adminRefreshJob: Job? = null
     private var otpCooldownJob: Job? = null
     private var resetOtpCooldownJob: Job? = null
@@ -413,6 +414,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             }
                             if (!hasLock) {
                                 refreshDashboardData()
+                                startDashboardAutoRefresh()
                             }
                         }
                         is ApiResult.Error -> {
@@ -531,6 +533,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (triggerBackgroundRefresh && hasValidSnapshot && !hasLock) {
             refreshDashboardData()
+            startDashboardAutoRefresh()
         }
     }
 
@@ -845,6 +848,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
             }
         }
+        startDashboardAutoRefresh()
     }
 
     private fun handleFlowFailure(error: Throwable, fallback: String) {
@@ -923,6 +927,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     refreshDashboardData()
+                    startDashboardAutoRefresh()
                     onAuthenticated()
                 }
                 is ApiResult.Error -> {
@@ -1091,6 +1096,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                         refreshDashboardData()
+                        startDashboardAutoRefresh()
                         onAuthenticated()
                     } else {
                         if (session.accessToken.isNotBlank()) {
@@ -1350,6 +1356,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     if (!isVerifyOnly) {
                         refreshDashboardData()
+                        startDashboardAutoRefresh()
                     }
                     onVerified()
                 }
@@ -1633,6 +1640,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 )
                             }
                             refreshDashboardData()
+                            startDashboardAutoRefresh()
                             onSuccess()
                         }
                         is ApiResult.Error -> {
@@ -1774,6 +1782,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                         refreshDashboardData()
+                        startDashboardAutoRefresh()
                         onUnlocked()
                     }
                     is ApiResult.Error -> {
@@ -1943,6 +1952,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    private fun startDashboardAutoRefresh() {
+        dashboardAutoRefreshJob?.cancel()
+        dashboardAutoRefreshJob = viewModelScope.launch(safeCoroutineHandler) {
+            while (true) {
+                delay(30_000)
+                if (_state.value.isAuthenticated && RoyalClubApiConfig.isConfigured) {
+                    refreshDashboardData()
+                }
+            }
+        }
+    }
+
+    private fun stopDashboardAutoRefresh() {
+        dashboardAutoRefreshJob?.cancel()
+        dashboardAutoRefreshJob = null
     }
 
     private data class DashboardFetchBundle(
@@ -3409,6 +3435,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun forceSessionExpiredLogout(reason: String) {
         dashboardRefreshJob?.cancel()
+        dashboardAutoRefreshJob?.cancel()
         adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
@@ -3432,6 +3459,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun signOut() {
         val refreshToken = NetworkClientFactory.currentRefreshToken()
         dashboardRefreshJob?.cancel()
+        dashboardAutoRefreshJob?.cancel()
         adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
