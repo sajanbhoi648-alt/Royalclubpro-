@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+import path from "node:path";
 import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import {
   LOGIN_LOCK_MINUTES,
@@ -2075,6 +2077,19 @@ export function createApp({ store, config, otpDispatcher }) {
       return res.status(200).json(logs);
     })
   );
+
+  // ---------------------------------------------------------------------
+  // 7. WEB ADMIN CONSOLE (static page served by this same server)
+  // ---------------------------------------------------------------------
+  const adminWebDir = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "..",
+    "public",
+    "admin"
+  );
+  app.use("/admin-web", express.static(adminWebDir, { index: "index.html", maxAge: "1m" }));
+  app.get("/admin-web", (_req, res) => res.redirect(301, "/admin-web/"));
 
   app.use((err, req, res, _next) => {
     const errorCode = err?.code

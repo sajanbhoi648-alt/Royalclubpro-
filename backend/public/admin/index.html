@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Royal Club Pro — Admin Console</title>
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="loginView" class="login-wrap" hidden>
+    <form id="loginForm" class="login-card">
+      <div class="brand-badge">RC</div>
+      <h1>Royal Club Pro</h1>
+      <p class="muted">Admin Console</p>
+      <label>Admin Email
+        <input id="adminEmail" type="email" autocomplete="username" placeholder="admin@example.com" required />
+      </label>
+      <label>Password
+        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Your password" required />
+      </label>
+      <button type="submit" class="btn primary" id="loginBtn">Sign In</button>
+      <p id="loginError" class="error" hidden></p>
+    </form>
+  </div>
+
+  <div id="appView" class="app" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge small">RC</div>
+        <div>
+          <div class="brand-name">Royal Club Pro</div>
+          <div class="muted tiny">Admin Console</div>
+        </div>
+      </div>
+      <nav id="nav"></nav>
+      <button id="logoutBtn" class="btn ghost full">Sign Out</button>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h2 id="pageTitle">Dashboard</h2>
+        <div class="who">
+          <span id="adminName"></span>
+          <button id="refreshBtn" class="btn small">Refresh</button>
+        </div>
+      </header>
+      <section id="content" class="content"></section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>
