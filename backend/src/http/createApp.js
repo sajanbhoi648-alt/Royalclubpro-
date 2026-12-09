@@ -1700,7 +1700,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
           pushResult = await resolvedFcmService.sendToAllUsers({
             title: `${updated.marketName} Result Declared`,
             body: `${updated.marketName} ${updated.declaredAt ? `• ${updated.declaredAt}` : ""} — ${updated.resultDisplay}`.trim(),
-            data: { type: "result", market: updated.marketName, result: updated.resultDisplay }
+            data: { type: "result", market: updated.marketName, result: updated.resultDisplay, navigate_to: "dashboard" }
           });
         } catch (err) {
           pushResult = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };

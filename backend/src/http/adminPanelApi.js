@@ -834,6 +834,19 @@ export function registerAdminPanelRoutes(app, deps) {
         }
       }
 
+      let push = null;
+      if (fcmService) {
+        try {
+          push = await fcmService.sendToAllUsers({
+            title: `${market.market_name} ${session} Result Declared`,
+            body: display,
+            data: { type: "result", market: market.market_name, session, result: display, navigate_to: "dashboard" }
+          });
+        } catch (err) {
+          push = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };
+        }
+      }
+
       return res.status(200).json({
         message: "Result declared.",
         resultDisplay: display,
@@ -852,7 +865,8 @@ export function registerAdminPanelRoutes(app, deps) {
           amount: toNumber(w.amount),
           winAmount: toNumber(w.amount) * toNumber(w.multiplier, 95)
         })),
-        settle: settleResult
+        settle: settleResult,
+        push
       });
     })
   );

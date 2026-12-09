@@ -136,7 +136,11 @@ export function createFcmService({ pool, config = {} }) {
       channel_id: androidChannelId,
       click_action: clickAction
     };
-    const legacyData = stringData(data, { click_action: clickAction, navigate_to: "notifications" });
+    const legacyData = (() => {
+      const payload = stringData(data, { click_action: clickAction });
+      if (!payload.navigate_to) payload.navigate_to = "notifications";
+      return payload;
+    })();
     const payload = tokens && tokens.length > 0
       ? { registration_ids: tokens.slice(0, 1000), notification: legacyNotification, data: legacyData, priority: "high" }
       : { to: `/topics/${broadcastTopic}`, notification: legacyNotification, data: legacyData, priority: "high" };
@@ -157,7 +161,11 @@ export function createFcmService({ pool, config = {} }) {
   async function sendOne(creds, target, title, body, data) {
     const message = {
       notification: { title, body },
-      data: stringData(data, { click_action: clickAction, navigate_to: "notifications" }),
+      data: (() => {
+        const payload = stringData(data, { click_action: clickAction });
+        if (!payload.navigate_to) payload.navigate_to = "notifications";
+        return payload;
+      })(),
       android: {
         priority: "HIGH",
         ttl: "86400s",

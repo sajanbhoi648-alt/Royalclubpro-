@@ -422,7 +422,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (dashboardCache != null &&
                 (dashboardCache.markets.isNotEmpty() || dashboardCache.announcements.isNotEmpty() || dashboardCache.notifications.isNotEmpty() || dashboardCache.walletBalance != null)
             ) {
-                val safeCachedMarkets = MarketDataSanitizer.sanitizeList(dashboardCache.markets)
+                // Do not restore stale result numbers from the cache: keep schedule/times,
+                // but show the pending placeholder until fresh backend data arrives.
+                val safeCachedMarkets = MarketDataSanitizer.sanitizeList(
+                    dashboardCache.markets.map { it.copy(resultDisplay = "", chartRows = emptyList(), declaredAt = "") }
+                )
                 _state.update { current ->
                     current.copy(
                         markets = if (safeCachedMarkets.isNotEmpty()) safeCachedMarkets else current.markets,
