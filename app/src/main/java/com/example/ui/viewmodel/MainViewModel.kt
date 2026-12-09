@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.fcm.FcmSyncBridge
-import com.example.data.fcm.LiveAlertNotifier
 import com.example.data.fcm.NotificationChannelHelper
 import com.example.data.firebase.FirebaseFirestoreRepository
 import com.example.data.firebase.safeFirebaseAuth
@@ -2069,9 +2068,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun enqueueLiveAlert(alert: LiveAlert) {
         if (pendingLiveAlerts.size >= 5) return
         if (_state.value.liveAlert?.id == alert.id) return
-        // Also post it to the phone notification shade, so the member sees it
-        // even when the app is closed.
-        runCatching { LiveAlertNotifier.show(getApplication(), alert) }
+        // System notifications are posted by RoyalClubMessagingService (foreground)
+        // or auto-displayed by FCM (background/killed), so do not post a second
+        // copy here. This avoids duplicate notifications per event.
         pendingLiveAlerts.addLast(alert)
         _state.update { current ->
             if (current.liveAlert == null) current.copy(liveAlert = pendingLiveAlerts.removeFirstOrNull()) else current

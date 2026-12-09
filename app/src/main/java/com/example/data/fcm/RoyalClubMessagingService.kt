@@ -87,14 +87,16 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             )
         )
 
-        // When a screen is already open, the in-app live alert posts the system
-        // notification itself. Do not post a second copy.
-        if (AppVisibilityTracker.isVisible) return
+        // In the foreground we post the system notification ourselves (FCM does
+        // not auto-display notification messages while the app is open). In the
+        // background/killed state the system auto-displays the notification
+        // message, so posting again here would create a duplicate.
+        if (!AppVisibilityTracker.isVisible) return
 
         val channelId = if (category == NotificationCategory.SECURITY) {
             getString(R.string.fcm_security_channel_id)
         } else {
-            NotificationChannelHelper.LIVE_CHANNEL_ID
+            getString(R.string.fcm_default_channel_id)
         }
 
         val navigateTo = message.data["navigate_to"] ?: "notifications"

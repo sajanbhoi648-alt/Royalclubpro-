@@ -69,7 +69,7 @@ export function createFcmService({ pool, config = {} }) {
     "royal_club_all";
   // Android channel created by the app. High importance, so the phone shows a
   // banner at the top of the screen even when the app is closed.
-  const androidChannelId = String(process.env.FCM_ANDROID_CHANNEL_ID || "rcp_live_alerts").trim();
+  const androidChannelId = String(process.env.FCM_ANDROID_CHANNEL_ID || "rcp_top_alerts").trim();
   const clickAction = "OPEN_ROYAL_ALERTS";
 
   function invalidateDb() {
