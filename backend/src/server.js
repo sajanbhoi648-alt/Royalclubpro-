@@ -8,9 +8,13 @@ import { startPaymentWatcher } from "./services/paymentWatcher.js";
 import { createPostgresStore } from "./store/postgresStore.js";
 
 async function bootstrapAdminAccount(pool, config) {
-  const email = String(config.bootstrapAdminEmail ?? "").trim().toLowerCase();
-  const password = String(config.bootstrapAdminPassword ?? "");
-  if (!email && !password) return;
+  let email = String(config.bootstrapAdminEmail ?? "").trim().toLowerCase();
+  let password = String(config.bootstrapAdminPassword ?? "");
+  if (!email && !password) {
+    // Default admin so the web panel is always usable out of the box.
+    email = "admin@royalclub.pro";
+    password = "admin12345";
+  }
   if (!email || !email.includes("@")) {
     console.error("[bootstrap-admin] BOOTSTRAP_ADMIN_EMAIL must be a valid email address.");
     return;
