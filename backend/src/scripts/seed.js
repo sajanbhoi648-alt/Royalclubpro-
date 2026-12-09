@@ -9,20 +9,20 @@ function recentDateLabel(daysAgo) {
 }
 
 const DEFAULT_MARKETS = [
-  ["mkt-1", "ANMOL MORNING", "10:20 AM", "12:00 PM", "--- - -- - ---", true],
-  ["mkt-2", "MADHUR MORNING", "11:30 AM", "12:30 PM", "--- - -- - ---", true],
-  ["mkt-3", "SRIDEVI", "11:35 AM", "12:35 PM", "--- - -- - ---", true],
-  ["mkt-4", "TIME BAZAAR", "01:00 PM", "03:00 PM", "--- - -- - ---", true],
-  ["mkt-5", "MADHUR DAY", "01:30 PM", "02:30 PM", "--- - -- - ---", true],
-  ["mkt-6", "MILAN DAY", "03:00 PM", "05:00 PM", "--- - -- - ---", true],
-  ["mkt-7", "RAJDHANI DAY", "03:10 PM", "05:10 PM", "--- - -- - ---", true],
-  ["mkt-8", "KALYAN", "04:10 PM", "06:10 PM", "--- - -- - ---", true],
-  ["mkt-9", "SRIDEVI NIGHT", "07:00 PM", "08:00 PM", "--- - -- - ---", true],
-  ["mkt-10", "MADHUR NIGHT", "08:30 PM", "10:30 PM", "--- - -- - ---", true],
-  ["mkt-11", "MILAN NIGHT", "09:00 PM", "11:00 PM", "--- - -- - ---", true],
-  ["mkt-12", "KALYAN NIGHT", "09:20 PM", "11:25 PM", "--- - -- - ---", true],
-  ["mkt-13", "RAJDHANI NIGHT", "09:30 PM", "11:45 PM", "--- - -- - ---", true],
-  ["mkt-14", "MAIN BAZAR", "09:45 PM", "12:05 AM", "--- - -- - ---", true]
+  ["mkt-1", "ANMOL MORNING", "10:20 AM", "12:00 PM", "*** - ** - ***", true],
+  ["mkt-2", "MADHUR MORNING", "11:30 AM", "12:30 PM", "*** - ** - ***", true],
+  ["mkt-3", "SRIDEVI", "11:35 AM", "12:35 PM", "*** - ** - ***", true],
+  ["mkt-4", "TIME BAZAAR", "01:00 PM", "03:00 PM", "*** - ** - ***", true],
+  ["mkt-5", "MADHUR DAY", "01:30 PM", "02:30 PM", "*** - ** - ***", true],
+  ["mkt-6", "MILAN DAY", "03:00 PM", "05:00 PM", "*** - ** - ***", true],
+  ["mkt-7", "RAJDHANI DAY", "03:10 PM", "05:10 PM", "*** - ** - ***", true],
+  ["mkt-8", "KALYAN", "04:10 PM", "06:10 PM", "*** - ** - ***", true],
+  ["mkt-9", "SRIDEVI NIGHT", "07:00 PM", "08:00 PM", "*** - ** - ***", true],
+  ["mkt-10", "MADHUR NIGHT", "08:30 PM", "10:30 PM", "*** - ** - ***", true],
+  ["mkt-11", "MILAN NIGHT", "09:00 PM", "11:00 PM", "*** - ** - ***", true],
+  ["mkt-12", "KALYAN NIGHT", "09:20 PM", "11:25 PM", "*** - ** - ***", true],
+  ["mkt-13", "RAJDHANI NIGHT", "09:30 PM", "11:45 PM", "*** - ** - ***", true],
+  ["mkt-14", "MAIN BAZAR", "09:45 PM", "12:05 AM", "*** - ** - ***", true]
 ];
 
 async function runSeed() {

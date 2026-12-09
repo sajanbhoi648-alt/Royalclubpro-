@@ -717,9 +717,9 @@ private fun RoyalMarketCard(
     val resultSummary = remember(safeRawResult, market.declaredAt, safeOpenTime, safeCloseTime) {
         runCatching { market.liveResultSummary() }.getOrElse {
             LiveMarketResultSummary(
-                openPanna = "---",
-                jodi = "--",
-                closePanna = "---",
+                openPanna = "***",
+                jodi = "**",
+                closePanna = "***",
                 status = ResultDeclarationStatus.PENDING,
                 declaredTimestamp = "Awaiting declaration"
             )

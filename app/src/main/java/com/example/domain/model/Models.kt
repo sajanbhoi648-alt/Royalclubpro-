@@ -182,9 +182,9 @@ data class MarketScheduleItem(
             fun isPlaceholder(token: String): Boolean =
                 token.isBlank() || token.all { it == '*' || it == '-' || it == '?' }
 
-            val openPanna = if (isPlaceholder(rawOpen)) "---" else rawOpen
-            val jodi = if (isPlaceholder(rawJodi)) "--" else rawJodi
-            val closePanna = if (isPlaceholder(rawClose)) "---" else rawClose
+            val openPanna = if (isPlaceholder(rawOpen)) "***" else rawOpen
+            val jodi = if (isPlaceholder(rawJodi)) "**" else rawJodi
+            val closePanna = if (isPlaceholder(rawClose)) "***" else rawClose
 
             val hasOpenDigits = openPanna.any { it.isDigit() }
             val hasCloseDigits = closePanna.any { it.isDigit() }
@@ -212,9 +212,9 @@ data class MarketScheduleItem(
             )
         }.getOrElse {
             LiveMarketResultSummary(
-                openPanna = "---",
-                jodi = "--",
-                closePanna = "---",
+                openPanna = "***",
+                jodi = "**",
+                closePanna = "***",
                 status = ResultDeclarationStatus.PENDING,
                 declaredTimestamp = "Awaiting declaration"
             )
@@ -250,7 +250,7 @@ object MarketDataSanitizer {
         val safeName = (raw.marketName as String?).orEmpty().trim().ifBlank { "MARKET ${fallbackIndex + 1}" }
         val safeOpen = (raw.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
         val safeClose = (raw.closeTime as String?).orEmpty().trim().ifBlank { "--:--" }
-        val safeResult = (raw.resultDisplay as String?).orEmpty().trim().ifBlank { "--- - -- - ---" }
+        val safeResult = (raw.resultDisplay as String?).orEmpty().trim().ifBlank { "*** - ** - ***" }
         val safeDeclaredAt = (raw.declaredAt as String?).orEmpty().trim()
         val rawRows: List<Pair<String, String>> = (raw.chartRows as List<Pair<String, String>>?).orEmpty()
         val safeRows = rawRows.mapNotNull { entry ->

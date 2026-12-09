@@ -150,7 +150,8 @@ data class CachedDashboardPayload(
     val announcements: List<CachedAnnouncementItem> = emptyList(),
     val notifications: List<CachedNotificationItem> = emptyList(),
     val walletBalance: Double? = null,
-    val updatedAtMs: Long = 0L
+    val updatedAtMs: Long = 0L,
+    val cacheVersion: Int = 0
 )
 
 data class RestoredDashboardCache(
@@ -178,7 +179,7 @@ class SessionPreferencesStore(private val context: Context) {
         val FCM_TOKEN_PREVIEW = stringPreferencesKey("fcm_token_preview")
         val LOCAL_AVATAR_URI = stringPreferencesKey("local_avatar_uri")
         val LAST_MEMBER_ID = stringPreferencesKey("last_member_id")
-        val DASHBOARD_CACHE_JSON = stringPreferencesKey("dashboard_display_cache_v1")
+        val DASHBOARD_CACHE_JSON = stringPreferencesKey("dashboard_display_cache_v2")
     }
 
     val preferencesFlow: Flow<AccountPreferences> = context.royalPrefsDataStore.data
@@ -207,6 +208,7 @@ class SessionPreferencesStore(private val context: Context) {
                 ?: return@withContext RestoredDashboardCache()
             withContext(Dispatchers.Default) {
                 val payload = cacheJson.decodeFromString<CachedDashboardPayload>(raw)
+                if (payload.cacheVersion < 2) return@withContext RestoredDashboardCache()
                 val userMatches = !expectedUserId.isNullOrBlank() && payload.cachedUserId == expectedUserId
                 val restoredMarkets = MarketDataSanitizer.sanitizeList(
                     payload.markets.mapIndexed { idx, item -> item.toDomain(idx) }
@@ -245,7 +247,8 @@ class SessionPreferencesStore(private val context: Context) {
                     emptyList()
                 },
                 walletBalance = if (!userId.isNullOrBlank()) walletBalance else null,
-                updatedAtMs = System.currentTimeMillis()
+                updatedAtMs = System.currentTimeMillis(),
+                cacheVersion = 2
             )
             cacheJson.encodeToString(payload)
         }

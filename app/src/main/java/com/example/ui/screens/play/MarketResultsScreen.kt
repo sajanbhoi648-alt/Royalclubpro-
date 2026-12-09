@@ -313,9 +313,9 @@ private fun resolveSummaryForDate(
         }
     }.getOrElse {
         LiveMarketResultSummary(
-            openPanna = "---",
-            jodi = "--",
-            closePanna = "---",
+            openPanna = "***",
+            jodi = "**",
+            closePanna = "***",
             status = ResultDeclarationStatus.PENDING,
             declaredTimestamp = "Awaiting declaration"
         )

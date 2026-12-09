@@ -720,8 +720,9 @@ export function createPostgresStore(pool) {
           patch.marketName !== undefined ? String(patch.marketName).trim().toUpperCase() : cur.market_name;
         const nextOpenTime = patch.openTime !== undefined ? String(patch.openTime).trim() : cur.open_time;
         const nextCloseTime = patch.closeTime !== undefined ? String(patch.closeTime).trim() : cur.close_time;
-        const nextResultDisplay =
+        const rawResultDisplay =
           patch.resultDisplay !== undefined ? String(patch.resultDisplay).trim() : cur.result_display;
+        const nextResultDisplay = rawResultDisplay === "" ? "*** - ** - ***" : rawResultDisplay;
         const nextIsOpen = patch.isOpen !== undefined ? Boolean(patch.isOpen) : Boolean(cur.is_open);
         const nextStatusMode =
           patch.statusMode !== undefined

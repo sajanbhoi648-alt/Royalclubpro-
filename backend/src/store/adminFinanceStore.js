@@ -689,14 +689,14 @@ export function createAdminFinanceStore({
         const id = `mkt-${generateId("M").toLowerCase()}`;
         const { rows } = await client.query(
           `INSERT INTO markets (id, market_name, open_time, close_time, result_display, is_open, status_mode, play_enabled, sort_order)
-           VALUES ($1, $2, $3, $4, '--- - -- - ---', $5, $6, $7, $8)
+           VALUES ($1, $2, $3, $4, '*** - ** - ***', $5, $6, $7, $8)
            RETURNING *`,
           [id, marketName.toUpperCase(), openTime, closeTime, Boolean(isOpen), statusMode, Boolean(playEnabled), Number(sortOrder)]
         );
         const today = recentChartDateLabel(0);
         await client.query(
           `INSERT INTO market_chart_rows (market_id, date_label, result_display, sort_order)
-           VALUES ($1, $2, '--- - -- - ---', 0)
+           VALUES ($1, $2, '*** - ** - ***', 0)
            ON CONFLICT (market_id, date_label) DO NOTHING`,
           [id, today]
         );

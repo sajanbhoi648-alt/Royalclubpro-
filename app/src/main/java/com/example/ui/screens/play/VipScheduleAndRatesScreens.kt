@@ -193,7 +193,7 @@ fun GameTimingScreen(
                 val isLive = market.isOpen
                 val resultSummary = remember(market) {
                     runCatching { market.liveResultSummary() }.getOrElse {
-                        LiveMarketResultSummary("---", "--", "---", ResultDeclarationStatus.PENDING, "Awaiting declaration")
+                        LiveMarketResultSummary("***", "**", "***", ResultDeclarationStatus.PENDING, "Awaiting declaration")
                     }
                 }
                 Card(
