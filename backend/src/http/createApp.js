@@ -1698,8 +1698,8 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       if (updated.resultChanged) {
         try {
           pushResult = await resolvedFcmService.sendToAllUsers({
-            title: `${updated.marketName} Result Declared`,
-            body: `${updated.marketName} ${updated.declaredAt ? `• ${updated.declaredAt}` : ""} — ${updated.resultDisplay}`.trim(),
+            title: `ROYAL CLUB PRO • ${updated.marketName} RESULT`,
+            body: `${updated.declaredAt ? `Declared ${updated.declaredAt} • ` : ""}${updated.resultDisplay}`.trim(),
             data: { type: "result", market: updated.marketName, result: updated.resultDisplay, navigate_to: "dashboard" }
           });
         } catch (err) {

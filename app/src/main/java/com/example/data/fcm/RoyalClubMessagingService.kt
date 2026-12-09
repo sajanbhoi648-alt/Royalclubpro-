@@ -4,7 +4,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.SpannableStringBuilder
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.domain.model.NotificationCategory
@@ -19,10 +27,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-/**
- * In-process bridge that lets the UI layer observe incoming FCM tokens and foreground messages
- * without coupling the service directly to a ViewModel.
- */
+/** In-process bridge that lets the UI layer observe incoming FCM tokens and foreground messages. */
 object FcmSyncBridge {
     private val _latestToken = MutableSharedFlow<String>(replay = 1)
     val latestToken: SharedFlow<String> = _latestToken.asSharedFlow()
@@ -56,6 +61,9 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         NotificationChannelHelper.ensureChannelsCreated(this)
+
+        val type = message.data["type"]?.lowercase(Locale.US) ?: "notification"
+        val isResult = type == "result"
 
         val categoryRaw = message.data["category"]?.uppercase(Locale.US) ?: "ANNOUNCEMENT"
         val category = when (categoryRaw) {
@@ -111,21 +119,51 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val accentColor = ContextCompat.getColor(this, R.color.royal_purple_primary)
+        val resultDisplay = message.data["result"]?.takeIf { it.isNotBlank() } ?: body
+        val session = message.data["session"]?.takeIf { it.isNotBlank() } ?: ""
+
+        val styledBody = if (isResult) {
+            SpannableStringBuilder().apply {
+                append("Declared result")
+                append("\n")
+                val resultSpan = SpannableString(resultDisplay)
+                resultSpan.setSpan(StyleSpan(Typeface.BOLD), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                resultSpan.setSpan(ForegroundColorSpan(accentColor), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append(resultSpan)
+                if (session.isNotBlank()) {
+                    append("\n")
+                    append(session.uppercase(Locale.US))
+                    append(" SESSION")
+                }
+            }
+        } else {
+            SpannableStringBuilder(body)
+        }
+
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification_crown)
+            .setColor(accentColor)
             .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentText(if (isResult) resultDisplay else body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(styledBody))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVibrate(longArrayOf(0, 320, 160, 320))
+            .setLights(accentColor, 300, 300)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setOnlyAlertOnce(false)
             .build()
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+        val notificationId = when (type) {
+            "result" -> 91001
+            "notification" -> 91002
+            else -> 91003
+        }
+        manager.notify(notificationId, notification)
     }
 }

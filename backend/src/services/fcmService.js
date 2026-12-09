@@ -141,7 +141,8 @@ export function createFcmService({ pool, config = {} }) {
       channel_id: androidChannelId,
       click_action: clickAction,
       icon: "ic_notification_crown",
-      color: "#FF3B137A"
+      color: "#FF3B137A",
+      tag: "royal_club_top_alert"
     };
     const payload = tokens && tokens.length > 0
       ? { registration_ids: tokens.slice(0, 1000), notification: legacyNotification, data: legacyData, priority: "high" }
@@ -170,6 +171,7 @@ export function createFcmService({ pool, config = {} }) {
       })(),
       android: {
         priority: "HIGH",
+        collapse_key: "royal_club_top_alert",
         ttl: "86400s",
         notification: {
           title,
@@ -179,6 +181,7 @@ export function createFcmService({ pool, config = {} }) {
           click_action: clickAction,
           icon: "ic_notification_crown",
           color: "#FF3B137A",
+          tag: "royal_club_top_alert",
           default_sound: true,
           default_vibrate_timings: true,
           notification_priority: "PRIORITY_MAX",
