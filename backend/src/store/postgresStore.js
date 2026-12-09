@@ -34,6 +34,7 @@ export function createPostgresStore(pool) {
   });
 
   return {
+    pool,
     async findUserByIdentifier(rawIdentifier) {
       const clean = String(rawIdentifier ?? "").trim();
       const digits = clean.replace(/\D/g, "");
