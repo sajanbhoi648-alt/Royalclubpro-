@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "723902124359",
+    "project_id": "royal-club-pro",
+    "storage_bucket": "royal-club-pro.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:723902124359:android:89f5f274874fca9841bc62",
+        "android_client_info": {
+          "package_name": "com.aistudio.royalclubpro.kxrmpz"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDJiibskHoe4myDjlYHjZdUVVDCdoozi8M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
