@@ -43,9 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.model.AdminPaymentGateway
 import com.example.domain.model.AdminUserRecord
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.NotificationCategory
+import com.example.domain.model.PaymentGatewayInput
 import com.example.domain.model.SupportTicket
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.launch
@@ -68,6 +70,10 @@ fun AdminPanelScreen(
     onBroadcastNotification: (title: String, body: String, category: NotificationCategory) -> Unit,
     onAdvanceTicketStatus: (ticketId: String) -> Unit,
     onReplyToTicket: (ticketId: String, reply: String) -> Unit,
+    onLoadPaymentGateways: () -> Unit = {},
+    onConnectPaymentGateway: (PaymentGatewayInput) -> Unit = {},
+    onTogglePaymentGateway: (AdminPaymentGateway, Boolean) -> Unit = { _, _ -> },
+    onDeletePaymentGateway: (String) -> Unit = {},
     onToggleSimulatedOffline: (Boolean) -> Unit,
     onAdminSignOut: () -> Unit
 ) {
@@ -221,6 +227,13 @@ fun AdminPanelScreen(
                                 tickets = uiState.supportTickets,
                                 onSelectTicket = { selectedTicketId = it.id },
                                 onReplyToTicket = onReplyToTicket
+                            )
+                            "payment-gateway" -> AdminPaymentGatewayPage(
+                                gateways = uiState.adminPaymentGateways,
+                                onLoad = onLoadPaymentGateways,
+                                onConnect = onConnectPaymentGateway,
+                                onToggleActive = onTogglePaymentGateway,
+                                onDelete = onDeletePaymentGateway
                             )
                             "service-settings" -> AdminSettingsPage(
                                 uiState = uiState,

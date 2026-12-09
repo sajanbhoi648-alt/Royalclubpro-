@@ -393,3 +393,50 @@ CREATE INDEX IF NOT EXISTS idx_withdrawals_user_created ON withdrawals (user_id,
 CREATE INDEX IF NOT EXISTS idx_passbook_user_created ON passbook_entries (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_passbook_type_created ON passbook_entries (transaction_type, created_at DESC);
 
+
+-- 15. UPI Payment Gateway (Merchant accounts connected from the Admin Panel)
+CREATE TABLE IF NOT EXISTS payment_gateways (
+    id              VARCHAR(40) PRIMARY KEY,
+    label           VARCHAR(80) NOT NULL,
+    provider        VARCHAR(24) NOT NULL DEFAULT 'UPI_STATIC',
+    merchant_name   VARCHAR(120) NOT NULL DEFAULT '',
+    upi_id          VARCHAR(160) NOT NULL DEFAULT '',
+    key_id          VARCHAR(200) NOT NULL DEFAULT '',
+    key_secret      TEXT NOT NULL DEFAULT '',
+    webhook_secret  TEXT NOT NULL DEFAULT '',
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+    id                  VARCHAR(40) PRIMARY KEY,
+    user_id             UUID REFERENCES users(id) ON DELETE CASCADE,
+    gateway_id          VARCHAR(40) REFERENCES payment_gateways(id) ON DELETE SET NULL,
+    gateway_label       VARCHAR(80) NOT NULL DEFAULT '',
+    provider            VARCHAR(24) NOT NULL DEFAULT 'UPI_STATIC',
+    provider_order_id   VARCHAR(200) NOT NULL DEFAULT '',
+    provider_payment_id VARCHAR(200) NOT NULL DEFAULT '',
+    amount              NUMERIC(14, 2) NOT NULL,
+    currency            VARCHAR(8) NOT NULL DEFAULT 'INR',
+    status              VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+    upi_intent          TEXT NOT NULL DEFAULT '',
+    checkout_url        TEXT NOT NULL DEFAULT '',
+    deposit_id          VARCHAR(40) NOT NULL DEFAULT '',
+    note                VARCHAR(200) NOT NULL DEFAULT '',
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    paid_at             TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_orders_user_created ON payment_orders (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payment_orders_status_created ON payment_orders (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payment_gateways_active ON payment_gateways (is_active, sort_order ASC);
+
+-- 16. Default Paytm merchant account (UPI QR of the business).
+-- Money is received on this UPI ID. Keep it active, or replace it from
+-- Admin Panel > Payment Gateway > Connect Merchant Account.
+INSERT INTO payment_gateways (id, label, provider, merchant_name, upi_id, is_active, sort_order)
+VALUES ('PGW-PAYTM-DEFAULT', 'Paytm Merchant', 'UPI_STATIC', 'Paytm', 'paytmqr1lpsrop1kj@paytm', TRUE, 1)
+ON CONFLICT (id) DO NOTHING;

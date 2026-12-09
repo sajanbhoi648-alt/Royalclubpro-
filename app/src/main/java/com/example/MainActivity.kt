@@ -1273,7 +1273,13 @@ fun RoyalClubProApp(
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onAddFunds = viewModel::addFunds,
-                                    onDismissError = viewModel::clearError
+                                    onDismissError = viewModel::clearError,
+                                    onLoadPaymentGateways = viewModel::loadPaymentGateways,
+                                    onStartUpiPayment = { amount, gatewayId ->
+                                        viewModel.startUpiPayment(amount, gatewayId)
+                                    },
+                                    onCheckUpiPayment = viewModel::checkUpiPaymentStatus,
+                                    onCancelUpiPayment = viewModel::cancelUpiPayment
                                 )
                             }
 
@@ -1494,6 +1500,12 @@ fun RoyalClubProApp(
                                     onBroadcastNotification = viewModel::adminBroadcastNotification,
                                     onAdvanceTicketStatus = viewModel::adminAdvanceTicketStatus,
                                     onReplyToTicket = viewModel::adminReplyToTicket,
+                                    onLoadPaymentGateways = viewModel::adminLoadPaymentGateways,
+                                    onConnectPaymentGateway = viewModel::adminCreatePaymentGateway,
+                                    onTogglePaymentGateway = { gateway, active ->
+                                        viewModel.adminSetPaymentGatewayActive(gateway.id, active)
+                                    },
+                                    onDeletePaymentGateway = viewModel::adminDeletePaymentGateway,
                                     onToggleSimulatedOffline = viewModel::toggleSimulatedOffline,
                                     onAdminSignOut = {
                                         viewModel.adminSignOut()

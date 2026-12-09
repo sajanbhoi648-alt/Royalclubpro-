@@ -16,6 +16,8 @@ import com.example.data.remote.MemberBidDto
 import com.example.data.remote.MemberDepositDto
 import com.example.data.remote.MemberPassbookDto
 import com.example.data.remote.MemberWithdrawalDto
+import com.example.data.remote.PaymentGatewayDto
+import com.example.data.remote.PaymentOrderDto
 import com.example.data.remote.PayoutDetailsDto
 import com.example.data.remote.ReferralMemberStatsDto
 import com.example.domain.model.AdminBidRecord
@@ -23,6 +25,7 @@ import com.example.domain.model.AdminBulkSettleResult
 import com.example.domain.model.AdminDashboardSummary
 import com.example.domain.model.AdminDepositRecord
 import com.example.domain.model.AdminPassbookRecord
+import com.example.domain.model.AdminPaymentGateway
 import com.example.domain.model.AdminReferralEntry
 import com.example.domain.model.AdminReferralOverview
 import com.example.domain.model.AdminSupportTicketRecord
@@ -36,6 +39,8 @@ import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.PassbookReferenceItem
 import com.example.domain.model.PayoutDetails
+import com.example.domain.model.PaymentGatewayOption
+import com.example.domain.model.PaymentOrder
 import com.example.domain.model.ReferralMemberStats
 import com.example.domain.model.SupportCategory
 import com.example.domain.model.TicketPriority
@@ -321,4 +326,41 @@ internal fun AdminReferralOverviewDto.toDomain() = AdminReferralOverview(
             latestJoinedAt = it.latestJoinedAt
         )
     }
+)
+
+internal fun PaymentGatewayDto.toOption() = PaymentGatewayOption(
+    id = id,
+    label = label.ifBlank { provider },
+    provider = provider,
+    merchantName = merchantName,
+    upiId = upiId
+)
+
+internal fun PaymentGatewayDto.toAdmin() = AdminPaymentGateway(
+    id = id,
+    label = label,
+    provider = provider,
+    merchantName = merchantName,
+    upiId = upiId,
+    keyId = keyId,
+    hasKeySecret = hasKeySecret,
+    isActive = isActive,
+    sortOrder = sortOrder,
+    updatedAt = updatedAt
+)
+
+internal fun PaymentOrderDto.toDomain() = PaymentOrder(
+    id = id,
+    amount = amount,
+    status = status,
+    provider = provider,
+    upiIntent = upiIntent,
+    checkoutUrl = checkoutUrl,
+    gatewayLabel = gatewayLabel,
+    merchantName = merchantName,
+    upiId = upiId,
+    depositId = depositId,
+    note = note,
+    createdAt = createdAt,
+    paidAt = paidAt
 )

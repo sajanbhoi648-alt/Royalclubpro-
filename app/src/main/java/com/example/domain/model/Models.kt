@@ -445,3 +445,64 @@ sealed interface ApiResult<out T> {
     data class Success<T>(val data: T) : ApiResult<T>
     data class Error(val error: ApiError) : ApiResult<Nothing>
 }
+
+/** A merchant UPI account connected from the Admin Panel. */
+data class PaymentGatewayOption(
+    val id: String,
+    val label: String,
+    val provider: String,
+    val merchantName: String,
+    val upiId: String
+)
+
+/** A UPI payment order created for a wallet top-up. */
+data class PaymentOrder(
+    val id: String,
+    val amount: Double,
+    val status: String,
+    val provider: String,
+    val upiIntent: String,
+    val checkoutUrl: String = "",
+    val gatewayLabel: String = "",
+    val merchantName: String = "",
+    val upiId: String = "",
+    val depositId: String = "",
+    val note: String = "",
+    val createdAt: String = "",
+    val paidAt: String = ""
+) {
+    val isPaid: Boolean get() = status.equals("PAID", ignoreCase = true)
+    val isFailed: Boolean get() = status.equals("FAILED", ignoreCase = true)
+}
+
+data class PaymentOrderResult(
+    val order: PaymentOrder,
+    val walletBalance: Double? = null,
+    val credited: Boolean = false,
+    val message: String = ""
+)
+
+/** Admin view of a connected merchant account (secrets never returned). */
+data class AdminPaymentGateway(
+    val id: String,
+    val label: String,
+    val provider: String,
+    val merchantName: String,
+    val upiId: String,
+    val keyId: String = "",
+    val hasKeySecret: Boolean = false,
+    val isActive: Boolean = true,
+    val sortOrder: Int = 0,
+    val updatedAt: String = ""
+)
+
+data class PaymentGatewayInput(
+    val label: String,
+    val provider: String,
+    val merchantName: String = "",
+    val upiId: String,
+    val keyId: String = "",
+    val keySecret: String = "",
+    val webhookSecret: String = "",
+    val isActive: Boolean = true
+)

@@ -353,3 +353,76 @@ data class AdminReferralOverviewDto(
     val activeReferrersCount: Int = 0,
     val entries: List<AdminReferralEntryDto> = emptyList()
 )
+
+@JsonClass(generateAdapter = true)
+data class PaymentGatewayDto(
+    val id: String = "",
+    val label: String = "",
+    val provider: String = "UPI_STATIC",
+    val merchantName: String = "",
+    val upiId: String = "",
+    val keyId: String = "",
+    val hasKeySecret: Boolean = false,
+    val hasWebhookSecret: Boolean = false,
+    val isActive: Boolean = true,
+    val sortOrder: Int = 0,
+    val createdAt: String = "",
+    val updatedAt: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class PaymentOrderDto(
+    val id: String = "",
+    val amount: Double = 0.0,
+    val status: String = "PENDING",
+    val provider: String = "",
+    val providerOrderId: String = "",
+    val upiIntent: String = "",
+    val checkoutUrl: String = "",
+    val gatewayLabel: String = "",
+    val merchantName: String = "",
+    val upiId: String = "",
+    val depositId: String = "",
+    val note: String = "",
+    val createdAt: String = "",
+    val paidAt: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class CreatePaymentOrderRequestDto(
+    val amount: Double,
+    val gatewayId: String = "",
+    val note: String = "Wallet Top-Up"
+)
+
+@JsonClass(generateAdapter = true)
+data class CreatePaymentOrderResponseDto(
+    val order: PaymentOrderDto = PaymentOrderDto(),
+    val gateway: PaymentGatewayDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class PaymentOrderStatusResponseDto(
+    val order: PaymentOrderDto = PaymentOrderDto(),
+    val walletBalance: Double? = null,
+    val credited: Boolean = false,
+    val message: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class AdminPaymentGatewayRequestDto(
+    val label: String = "",
+    val provider: String = "UPI_STATIC",
+    val merchantName: String = "",
+    val upiId: String = "",
+    val keyId: String = "",
+    val keySecret: String = "",
+    val webhookSecret: String = "",
+    val isActive: Boolean? = null,
+    val sortOrder: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class AdminPaymentGatewayPatchDto(
+    val isActive: Boolean
+)

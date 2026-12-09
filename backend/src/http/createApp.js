@@ -7,6 +7,7 @@ import {
   MAX_MPIN_ATTEMPTS,
   MAX_OTP_ATTEMPTS,
   extractDigits,
+  generateId,
   generateMemberId,
   generateOpaqueToken,
   generateOtpCode,
@@ -19,6 +20,13 @@ import {
   verifyOtpHash,
   verifySecretAsync
 } from "../crypto/security.js";
+import {
+  PAYMENT_PROVIDERS,
+  createProviderOrder,
+  decryptSecret,
+  fetchProviderOrderStatus,
+  verifyPaytmChecksum
+} from "../services/upiGateway.js";
 
 const VALID_NOTIFICATION_CATEGORIES = new Set(["ANNOUNCEMENT", "SECURITY", "ACCOUNT"]);
 const VALID_SUPPORT_CATEGORIES = new Set([
@@ -1018,6 +1026,220 @@ export function createApp({ store, config, otpDispatcher }) {
     })
   );
 
+  // ---------------------------------------------------------------------
+  // UPI Payment Gateway (member side)
+  // ---------------------------------------------------------------------
+
+  app.get(
+    "/payments/gateways",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (_req, res) => {
+      const gateways = await store.listActivePaymentGateways();
+      return res.status(200).json(gateways);
+    })
+  );
+
+  app.post(
+    "/payments/orders",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const amount = Number(req.body?.amount);
+      const gatewayId = String(req.body?.gatewayId ?? "").trim();
+      const note = String(req.body?.note ?? "Wallet Top-Up").trim();
+
+      if (!Number.isFinite(amount) || amount < 50 || amount > 500000) {
+        return res.status(400).json({ message: "Payment amount must be between ₹50 and ₹5,00,000." });
+      }
+
+      const gateways = await store.listActivePaymentGateways();
+      if (gateways.length === 0) {
+        return res
+          .status(409)
+          .json({ message: "No UPI merchant account is connected yet. Please contact support." });
+      }
+      const selected = gatewayId
+        ? gateways.find((g) => g.id === gatewayId) ?? null
+        : gateways[0];
+      if (!selected) {
+        return res.status(404).json({ message: "Selected payment gateway is not available." });
+      }
+      if (!selected.upiId) {
+        return res
+          .status(409)
+          .json({ message: `${selected.label} has no merchant UPI ID saved. Contact support.` });
+      }
+
+      const gatewayRow = await store.getPaymentGatewayConfig(selected.id);
+      if (!gatewayRow) {
+        return res.status(404).json({ message: "Payment gateway configuration is missing." });
+      }
+      const member = await store.findUserById(req.memberSession.user_id);
+      const orderRef = generateId("UPO");
+
+      const callbackBase = String(config.publicBaseUrl ?? "").replace(/\/+$/, "");
+      const callbackUrl = callbackBase ? `${callbackBase}/payments/webhook/paytm` : "";
+
+      let providerOrder;
+      try {
+        providerOrder = await createProviderOrder(gatewayRow, {
+          amount,
+          orderRef,
+          note,
+          user: member,
+          callbackUrl
+        });
+      } catch (err) {
+        if (err?.statusCode) {
+          return res.status(err.statusCode).json({ message: err.message });
+        }
+        throw err;
+      }
+
+      const order = await store.createPaymentOrder({
+        id: orderRef,
+        userId: req.memberSession.user_id,
+        gateway: gatewayRow,
+        amount,
+        note,
+        providerOrderId: providerOrder.providerOrderId,
+        checkoutUrl: providerOrder.checkoutUrl
+      });
+
+      return res.status(201).json({
+        order: { ...order, upiIntent: providerOrder.upiIntent || order.upiIntent },
+        gateway: {
+          id: selected.id,
+          label: selected.label,
+          provider: selected.provider,
+          merchantName: selected.merchantName,
+          upiId: selected.upiId
+        }
+      });
+    })
+  );
+
+  /**
+   * Paytm server-to-server callback. Paytm posts the result here after the
+   * member pays, even when the app is closed.
+   */
+  app.post(
+    "/payments/webhook/paytm",
+    asyncHandler(async (req, res) => {
+      const callbackBody = req.body?.body ?? {};
+      const signature = String(req.body?.head?.signature ?? "");
+      const mid = String(callbackBody.mid ?? "");
+      const orderId = String(callbackBody.orderId ?? "");
+      const resultStatus = String(callbackBody.resultInfo?.resultStatus ?? "");
+
+      if (!mid || !orderId) {
+        return res.status(200).json({ success: false, message: "Missing Paytm order fields." });
+      }
+      const gateway = await store.findPaymentGatewayByKeyId(mid);
+      if (!gateway) {
+        return res.status(200).json({ success: false, message: "Unknown merchant." });
+      }
+      const merchantKey = decryptSecret(gateway.key_secret);
+      if (!verifyPaytmChecksum(JSON.stringify(callbackBody), merchantKey, signature)) {
+        return res.status(400).json({ success: false, message: "Invalid Paytm checksum." });
+      }
+
+      const found = await store.getPaymentOrderForWebhook(orderId);
+      if (!found) {
+        return res.status(200).json({ success: true, message: "Order not tracked." });
+      }
+
+      if (resultStatus === "TXN_SUCCESS") {
+        const paidAmount = Number(
+          callbackBody.txnAmount ?? callbackBody.transactionAmount ?? 0
+        );
+        if (paidAmount > 0 && Math.abs(paidAmount - Number(found.order.amount)) > 0.01) {
+          return res.status(200).json({ success: true, mismatch: true });
+        }
+        const credited = await store.markPaymentOrderPaid(orderId, {
+          providerPaymentId: String(callbackBody.txnId ?? ""),
+          adminNote: "Paytm webhook confirmed"
+        });
+        return res.status(200).json({
+          success: true,
+          credited: !credited.notFound && !credited.conflict
+        });
+      }
+
+      if (resultStatus === "TXN_FAILURE") {
+        await store.markPaymentOrderFailed(orderId, "Paytm reported a failed payment.");
+      }
+      return res.status(200).json({ success: true });
+    })
+  );
+
+  app.get(
+    "/payments/orders/:id",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const order = await store.getPaymentOrder(req.params.id, req.memberSession.user_id);
+      if (!order) return res.status(404).json({ message: "Payment order not found." });
+      const member = await store.findUserById(req.memberSession.user_id);
+      return res.status(200).json({
+        order,
+        walletBalance: Number(member?.wallet_balance ?? 0)
+      });
+    })
+  );
+
+  app.post(
+    "/payments/orders/:id/sync",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const bundle = await store.getPaymentOrderWithGateway(req.params.id, req.memberSession.user_id);
+      if (!bundle) return res.status(404).json({ message: "Payment order not found." });
+
+      if (bundle.order.status === "PAID") {
+        const member = await store.findUserById(req.memberSession.user_id);
+        return res.status(200).json({
+          order: bundle.order,
+          walletBalance: Number(member?.wallet_balance ?? 0),
+          credited: true
+        });
+      }
+
+      const providerStatus = await fetchProviderOrderStatus(
+        bundle.gateway ?? { provider: bundle.order.provider },
+        bundle.order.providerOrderId
+      );
+
+      if (providerStatus === "PAID") {
+        const result = await store.markPaymentOrderPaid(bundle.order.id, {});
+        if (result.notFound) return res.status(404).json({ message: "Payment order not found." });
+        if (result.conflict) return res.status(409).json({ message: result.conflict });
+        return res.status(200).json({
+          order: result.order,
+          walletBalance: result.walletBalance,
+          credited: true
+        });
+      }
+
+      if (providerStatus === "FAILED") {
+        const failed = await store.markPaymentOrderFailed(bundle.order.id, "Provider reported a failed payment.");
+        return res.status(200).json({
+          order: failed ?? bundle.order,
+          walletBalance: null,
+          credited: false
+        });
+      }
+
+      const member = await store.findUserById(req.memberSession.user_id);
+      return res.status(200).json({
+        order: bundle.order,
+        walletBalance: Number(member?.wallet_balance ?? 0),
+        credited: false,
+        message:
+          bundle.order.provider === "UPI_STATIC"
+            ? "Payment is waiting for admin confirmation."
+            : "Payment is not confirmed by the merchant account yet."
+      });
+    })
+  );
+
   app.get(
     "/withdrawals",
     asyncHandler(requireMemberAuth),
@@ -1521,6 +1743,109 @@ export function createApp({ store, config, otpDispatcher }) {
         return res.status(404).json({ message: "Market not found." });
       }
       return res.status(200).json(summary);
+    })
+  );
+
+  // ---------------------------------------------------------------------
+  // UPI Payment Gateway (admin side: connect any merchant account)
+  // ---------------------------------------------------------------------
+
+  function isValidUpiId(value) {
+    return /^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$/.test(String(value ?? "").trim());
+  }
+
+  app.get(
+    "/admin/payment-gateways",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      const gateways = await store.listPaymentGateways();
+      return res.status(200).json(gateways);
+    })
+  );
+
+  app.post(
+    "/admin/payment-gateways",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const label = String(req.body?.label ?? "").trim();
+      const provider = String(req.body?.provider ?? "UPI_STATIC").trim().toUpperCase();
+      const merchantName = String(req.body?.merchantName ?? "").trim();
+      const upiId = String(req.body?.upiId ?? "").trim();
+      const keyId = String(req.body?.keyId ?? "").trim();
+      const keySecret = String(req.body?.keySecret ?? "").trim();
+
+      if (label.length < 2 || label.length > 80) {
+        return res.status(400).json({ message: "Gateway name must be 2 to 80 characters." });
+      }
+      if (!PAYMENT_PROVIDERS.has(provider)) {
+        return res.status(400).json({ message: "Choose a supported payment provider." });
+      }
+      if (!isValidUpiId(upiId)) {
+        return res.status(400).json({ message: "Enter a valid merchant UPI ID, for example name@bank." });
+      }
+      if (provider !== "UPI_STATIC" && (!keyId || !keySecret)) {
+        return res
+          .status(400)
+          .json({ message: "Key ID and key secret are required for this provider." });
+      }
+
+      const created = await store.createPaymentGateway(
+        {
+          label,
+          provider,
+          merchantName,
+          upiId,
+          keyId,
+          keySecret,
+          webhookSecret: String(req.body?.webhookSecret ?? "").trim(),
+          isActive: req.body?.isActive === undefined ? true : Boolean(req.body.isActive),
+          sortOrder: Number(req.body?.sortOrder ?? 0)
+        },
+        req.admin.full_name
+      );
+      return res.status(201).json(created);
+    })
+  );
+
+  app.patch(
+    "/admin/payment-gateways/:id",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const provider = req.body?.provider;
+      if (provider !== undefined && !PAYMENT_PROVIDERS.has(String(provider).trim().toUpperCase())) {
+        return res.status(400).json({ message: "Choose a supported payment provider." });
+      }
+      const upiId = req.body?.upiId;
+      if (upiId !== undefined && upiId !== "" && !isValidUpiId(upiId)) {
+        return res.status(400).json({ message: "Enter a valid merchant UPI ID, for example name@bank." });
+      }
+      const result = await store.updatePaymentGateway(req.params.id, req.body ?? {}, req.admin.full_name);
+      if (result.notFound) return res.status(404).json({ message: "Payment gateway not found." });
+      return res.status(200).json(result.gateway);
+    })
+  );
+
+  app.delete(
+    "/admin/payment-gateways/:id",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const result = await store.deletePaymentGateway(req.params.id, req.admin.full_name);
+      if (result.notFound) return res.status(404).json({ message: "Payment gateway not found." });
+      return res.status(200).json({ success: true });
+    })
+  );
+
+  app.get(
+    "/admin/payment-orders",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (req, res) => {
+      const items = await store.listPaymentOrders({
+        status: String(req.query?.status ?? "").trim()
+      });
+      return res.status(200).json(items);
     })
   );
 

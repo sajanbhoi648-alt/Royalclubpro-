@@ -7,6 +7,7 @@ import {
   mapMarketRow,
   recentChartDateLabel
 } from "./adminFinanceStore.js";
+import { createPaymentGatewayStore } from "./paymentGatewayStore.js";
 
 function formatDateLabel(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date);
@@ -21,6 +22,7 @@ const READ_CACHE_TTL_MS = 10_000;
 export function createPostgresStore(pool) {
   let marketsCache = { data: null, expiresAt: 0 };
   let announcementsCache = { data: null, expiresAt: 0 };
+  const paymentGatewayMethods = createPaymentGatewayStore({ pool });
   const adminFinanceMethods = createAdminFinanceStore({
     pool,
     invalidateMarketsCache: () => {
@@ -854,6 +856,7 @@ export function createPostgresStore(pool) {
       }));
     },
 
-    ...adminFinanceMethods
+    ...adminFinanceMethods,
+    ...paymentGatewayMethods
   };
 }

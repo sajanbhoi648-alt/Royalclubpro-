@@ -39,6 +39,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,11 +58,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.remote.RoyalClubApiConfig
 import com.example.domain.model.AdminAuditEntry
+import com.example.domain.model.AdminPaymentGateway
 import com.example.domain.model.AdminProfile
 import com.example.domain.model.AdminUserRecord
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.NotificationCategory
+import com.example.domain.model.PaymentGatewayInput
 import com.example.domain.model.SupportTicket
 import com.example.domain.model.TicketPriority
 import com.example.domain.model.TicketStatus
@@ -1125,5 +1128,273 @@ internal fun AdminGenericSectionPage(
         )
         Spacer(Modifier.height(14.dp))
         AdminOutlineButton(text = "Back to Dashboard", onClick = onReturnToDashboard)
+    }
+}
+
+/**
+ * Admin > Payment Gateway.
+ * Lets the admin connect any UPI merchant account (UPI ID, or a Razorpay /
+ * Cashfree merchant with API keys) that members pay into.
+ */
+@Composable
+internal fun AdminPaymentGatewayPage(
+    gateways: List<AdminPaymentGateway>,
+    onLoad: () -> Unit,
+    onConnect: (PaymentGatewayInput) -> Unit,
+    onToggleActive: (AdminPaymentGateway, Boolean) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var label by rememberSaveable { mutableStateOf("") }
+    var provider by rememberSaveable { mutableStateOf("UPI_STATIC") }
+    var merchantName by rememberSaveable { mutableStateOf("") }
+    var upiId by rememberSaveable { mutableStateOf("") }
+    var keyId by rememberSaveable { mutableStateOf("") }
+    var keySecret by rememberSaveable { mutableStateOf("") }
+    var active by rememberSaveable { mutableStateOf(true) }
+    var localError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) { onLoad() }
+
+    val needsKeys = provider != "UPI_STATIC"
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "pg_intro", contentType = "pg_intro") {
+            AdminPanelCard {
+                Text(
+                    "UPI Payment Gateway",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AdminColors.TextPrimary
+                )
+                Spacer(Modifier.height(8.dp))
+                AdminNoticeBanner(
+                    message = "Connect the merchant account that receives member deposits. " +
+                        "Members pay the exact amount to this UPI ID, and the wallet is credited " +
+                        "after the merchant account confirms the payment."
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Connected merchants: ${gateways.size}",
+                    fontSize = 12.5.sp,
+                    color = AdminColors.TextSecondary
+                )
+            }
+        }
+
+        item(key = "pg_form", contentType = "pg_form") {
+            AdminPanelCard {
+                Text(
+                    "Connect Merchant Account",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AdminColors.TextPrimary
+                )
+                Spacer(Modifier.height(12.dp))
+
+                if (localError != null) {
+                    AdminNoticeBanner(message = localError!!, isError = true)
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                Text("Provider", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextSecondary)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    listOf(
+                        "UPI_STATIC" to "UPI ID",
+                        "PAYTM" to "Paytm",
+                        "RAZORPAY" to "Razorpay",
+                        "CASHFREE" to "Cashfree"
+                    )
+                        .forEach { (value, title) ->
+                            FilterChip(
+                                selected = provider == value,
+                                onClick = { provider = value },
+                                label = { Text(title, fontSize = 12.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AdminColors.BgActive,
+                                    selectedLabelColor = AdminColors.Primary
+                                )
+                            )
+                        }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                AdminInputField(
+                    value = label,
+                    onValueChange = { label = it; localError = null },
+                    label = "Gateway name",
+                    placeholder = "Main Merchant UPI"
+                )
+                Spacer(Modifier.height(10.dp))
+                AdminInputField(
+                    value = merchantName,
+                    onValueChange = { merchantName = it },
+                    label = "Merchant display name",
+                    placeholder = "ROYAL CLUB PRO"
+                )
+                Spacer(Modifier.height(10.dp))
+                AdminInputField(
+                    value = upiId,
+                    onValueChange = { upiId = it.trim(); localError = null },
+                    label = "Merchant UPI ID",
+                    placeholder = "merchant@bank"
+                )
+
+                if (needsKeys) {
+                    Spacer(Modifier.height(10.dp))
+                    AdminInputField(
+                        value = keyId,
+                        onValueChange = { keyId = it.trim() },
+                        label = when (provider) {
+                            "RAZORPAY" -> "Razorpay Key ID"
+                            "PAYTM" -> "Paytm MID"
+                            else -> "Cashfree App ID"
+                        },
+                        placeholder = if (provider == "PAYTM") "MID, e.g. INTEGR7769XXXXXX9383" else "key id / app id"
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    AdminInputField(
+                        value = keySecret,
+                        onValueChange = { keySecret = it.trim() },
+                        label = when (provider) {
+                            "RAZORPAY" -> "Razorpay Key Secret"
+                            "PAYTM" -> "Paytm Merchant Key"
+                            else -> "Cashfree Secret Key"
+                        },
+                        placeholder = if (provider == "PAYTM") "16-character merchant key" else "secret"
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Accept deposits on this account",
+                        fontSize = 13.sp,
+                        color = AdminColors.TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Switch(
+                        checked = active,
+                        onCheckedChange = { active = it },
+                        colors = SwitchDefaults.colors(checkedTrackColor = AdminColors.Primary)
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+                AdminPrimaryButton(
+                    text = "CONNECT MERCHANT",
+                    fullWidth = true,
+                    onClick = {
+                        val cleanLabel = label.trim()
+                        val cleanUpi = upiId.trim()
+                        when {
+                            cleanLabel.length < 2 -> localError = "Enter a gateway name."
+                            !Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$").matches(cleanUpi) ->
+                                localError = "Enter a valid merchant UPI ID, for example merchant@bank."
+                            needsKeys && keyId.isBlank() -> localError = "Enter the provider key ID."
+                            needsKeys && keySecret.isBlank() -> localError = "Enter the provider key secret."
+                            else -> {
+                                onConnect(
+                                    PaymentGatewayInput(
+                                        label = cleanLabel,
+                                        provider = provider,
+                                        merchantName = merchantName.trim(),
+                                        upiId = cleanUpi,
+                                        keyId = keyId.trim(),
+                                        keySecret = keySecret.trim(),
+                                        isActive = active
+                                    )
+                                )
+                                label = ""
+                                merchantName = ""
+                                upiId = ""
+                                keyId = ""
+                                keySecret = ""
+                                active = true
+                                localError = null
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("admin_connect_merchant_button")
+                )
+            }
+        }
+
+        if (gateways.isEmpty()) {
+            item(key = "pg_empty", contentType = "pg_empty") {
+                AdminPanelCard {
+                    Text(
+                        "No merchant account is connected yet.",
+                        fontSize = 13.sp,
+                        color = AdminColors.TextSecondary
+                    )
+                }
+            }
+        } else {
+            items(
+                items = gateways,
+                key = { it.id },
+                contentType = { "pg_row" }
+            ) { gateway ->
+                AdminPanelCard(contentPadding = PaddingValues(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                gateway.label,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AdminColors.TextPrimary
+                            )
+                            Text(
+                                "${gateway.provider} • ${gateway.upiId}",
+                                fontSize = 12.sp,
+                                color = AdminColors.TextSecondary
+                            )
+                            if (gateway.merchantName.isNotBlank()) {
+                                Text(
+                                    gateway.merchantName,
+                                    fontSize = 12.sp,
+                                    color = AdminColors.TextMuted
+                                )
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            AdminBadge(
+                                text = if (gateway.isActive) "ACTIVE" else "OFF",
+                                tone = if (gateway.isActive) AdminBadgeTone.MINT else AdminBadgeTone.NEUTRAL
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Switch(
+                                checked = gateway.isActive,
+                                onCheckedChange = { onToggleActive(gateway, it) },
+                                colors = SwitchDefaults.colors(checkedTrackColor = AdminColors.Primary)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    AdminOutlineButton(
+                        text = "Remove",
+                        fullWidth = true,
+                        onClick = { onDelete(gateway.id) }
+                    )
+                }
+            }
+        }
+
+        item(key = "pg_spacer", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
     }
 }

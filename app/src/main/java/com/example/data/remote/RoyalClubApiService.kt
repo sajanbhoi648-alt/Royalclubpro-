@@ -442,4 +442,37 @@ interface RoyalClubApiService {
 
     @GET("admin/audit-logs")
     suspend fun adminGetAuditLogs(): Response<List<AdminAuditDto>>
+
+    // UPI payment gateway
+    @GET("payments/gateways")
+    suspend fun getPaymentGateways(): Response<List<PaymentGatewayDto>>
+
+    @POST("payments/orders")
+    suspend fun createPaymentOrder(
+        @Body body: CreatePaymentOrderRequestDto
+    ): Response<CreatePaymentOrderResponseDto>
+
+    @POST("payments/orders/{id}/sync")
+    suspend fun syncPaymentOrder(
+        @Path("id") orderId: String
+    ): Response<PaymentOrderStatusResponseDto>
+
+    @GET("admin/payment-gateways")
+    suspend fun adminGetPaymentGateways(): Response<List<PaymentGatewayDto>>
+
+    @POST("admin/payment-gateways")
+    suspend fun adminCreatePaymentGateway(
+        @Body body: AdminPaymentGatewayRequestDto
+    ): Response<PaymentGatewayDto>
+
+    @PATCH("admin/payment-gateways/{id}")
+    suspend fun adminUpdatePaymentGateway(
+        @Path("id") gatewayId: String,
+        @Body body: AdminPaymentGatewayPatchDto
+    ): Response<PaymentGatewayDto>
+
+    @DELETE("admin/payment-gateways/{id}")
+    suspend fun adminDeletePaymentGateway(
+        @Path("id") gatewayId: String
+    ): Response<ApiMessageDto>
 }

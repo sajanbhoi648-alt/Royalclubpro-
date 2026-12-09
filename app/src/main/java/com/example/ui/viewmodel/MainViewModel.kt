@@ -24,6 +24,7 @@ import com.example.data.repository.BackendRoyalClubRepository
 import com.example.data.repository.RoyalClubPreviewCatalog
 import com.example.domain.model.AccountPreferences
 import com.example.domain.model.AdminAuditEntry
+import com.example.domain.model.AdminPaymentGateway
 import com.example.domain.model.AdminProfile
 import com.example.domain.model.AdminUserRecord
 import com.example.domain.model.AnnouncementItem
@@ -42,6 +43,9 @@ import com.example.domain.model.MembershipTier
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
 import com.example.domain.model.PassbookReferenceItem
+import com.example.domain.model.PaymentGatewayInput
+import com.example.domain.model.PaymentGatewayOption
+import com.example.domain.model.PaymentOrder
 import com.example.domain.model.PayoutDetails
 import com.example.domain.model.SupportCategory
 import com.example.domain.model.SupportTicket
@@ -171,6 +175,10 @@ data class RoyalClubUiState(
     val mpinFailedAttempts: Int = 0,
     val mpinMaxAttempts: Int = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
     val mpinLockedOut: Boolean = false,
+    val paymentGateways: List<PaymentGatewayOption> = emptyList(),
+    val activePaymentOrder: PaymentOrder? = null,
+    val isPaymentProcessing: Boolean = false,
+    val adminPaymentGateways: List<AdminPaymentGateway> = emptyList(),
     val systemPopup: SystemPopup? = null
 ) {
     val walletDisplay: String
@@ -2798,6 +2806,217 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         onSuccess()
+    }
+
+    /** Loads the UPI merchant accounts the admin has connected. */
+    fun loadPaymentGateways() {
+        if (!RoyalClubApiConfig.isConfigured || !_state.value.isAuthenticated) return
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.fetchPaymentGateways()) {
+                is ApiResult.Success -> _state.update { it.copy(paymentGateways = res.data) }
+                is ApiResult.Error -> Unit
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Creates a real UPI payment order on the connected merchant account. */
+    fun startUpiPayment(amount: Double, gatewayId: String = "") {
+        if (!_state.value.isAuthenticated) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.Unauthorized("Sign in to manage funds."),
+                    systemPopup = SystemPopup.ValidationError(
+                        "Sign In Required",
+                        "Sign in to manage funds.",
+                        badge = "AUTH ERROR"
+                    )
+                )
+            }
+            return
+        }
+        val amountErr = AuthInputValidator.validateAddFundsAmount(amount)
+        if (amountErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(amountErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid Deposit Amount", amountErr)
+                )
+            }
+            return
+        }
+        viewModelScope.launch(safeCoroutineHandler) {
+            _state.update { it.copy(isPaymentProcessing = true, activeError = null) }
+            when (val res = repository.createPaymentOrder(amount, gatewayId)) {
+                is ApiResult.Success -> _state.update {
+                    it.copy(isPaymentProcessing = false, activePaymentOrder = res.data.order)
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        isPaymentProcessing = false,
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Payment Could Not Start")
+                    )
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Asks the server to confirm the UPI payment and credit the wallet. */
+    fun checkUpiPaymentStatus() {
+        val order = _state.value.activePaymentOrder ?: return
+        viewModelScope.launch(safeCoroutineHandler) {
+            _state.update { it.copy(isPaymentProcessing = true) }
+            when (val res = repository.syncPaymentOrder(order.id)) {
+                is ApiResult.Success -> {
+                    val result = res.data
+                    if (result.credited) {
+                        _state.update { current ->
+                            val balance = result.walletBalance ?: current.walletBalance
+                            current.copy(
+                                isPaymentProcessing = false,
+                                activePaymentOrder = null,
+                                walletBalance = balance,
+                                memberProfile = current.memberProfile?.copy(
+                                    referenceBadgeValue = formatBalanceRaw(balance)
+                                ),
+                                systemPopup = SystemPopup.Success(
+                                    badge = "PAYMENT RECEIVED",
+                                    title = "Wallet Credited",
+                                    message = "₹${result.order.amount.toInt()} was added to your wallet.",
+                                    detailLines = listOf(
+                                        "Payment ID" to result.order.id,
+                                        "Merchant" to result.order.gatewayLabel.ifBlank { result.order.provider },
+                                        "Amount" to "₹${result.order.amount.toInt()}",
+                                        "New Balance" to "₹${formatBalanceRaw(balance)}"
+                                    )
+                                )
+                            )
+                        }
+                        refreshDashboardData()
+                    } else {
+                        _state.update {
+                            it.copy(
+                                isPaymentProcessing = false,
+                                activePaymentOrder = result.order,
+                                systemPopup = SystemPopup.ValidationError(
+                                    title = "Payment Pending",
+                                    message = result.message.ifBlank {
+                                        "The merchant account has not confirmed this payment yet. Try again in a minute."
+                                    },
+                                    badge = "PENDING"
+                                )
+                            )
+                        }
+                    }
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        isPaymentProcessing = false,
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Status Check Failed")
+                    )
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun cancelUpiPayment() {
+        _state.update { it.copy(activePaymentOrder = null, isPaymentProcessing = false) }
+    }
+
+    fun adminLoadPaymentGateways() {
+        if (!RoyalClubApiConfig.isConfigured || !NetworkClientFactory.hasActiveAdminToken()) return
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.adminFetchPaymentGateways()) {
+                is ApiResult.Success -> _state.update { it.copy(adminPaymentGateways = res.data) }
+                is ApiResult.Error -> _state.update {
+                    it.copy(activeError = res.error)
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun adminCreatePaymentGateway(input: PaymentGatewayInput) {
+        if (!NetworkClientFactory.hasActiveAdminToken()) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        "Admin Login Required",
+                        "Sign in as an administrator to connect a merchant account.",
+                        badge = "AUTH ERROR"
+                    )
+                )
+            }
+            return
+        }
+        viewModelScope.launch(safeCoroutineHandler) {
+            _state.update { it.copy(isLoading = true, activeError = null) }
+            when (val res = repository.adminCreatePaymentGateway(input)) {
+                is ApiResult.Success -> _state.update { current ->
+                    current.copy(
+                        isLoading = false,
+                        adminPaymentGateways = current.adminPaymentGateways + res.data,
+                        systemPopup = SystemPopup.Success(
+                            badge = "GATEWAY CONNECTED",
+                            title = "Merchant Account Connected",
+                            message = "${res.data.label} is now available for UPI deposits.",
+                            detailLines = listOf(
+                                "Provider" to res.data.provider,
+                                "UPI ID" to res.data.upiId
+                            )
+                        )
+                    )
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        isLoading = false,
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Could Not Connect Merchant")
+                    )
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun adminSetPaymentGatewayActive(gatewayId: String, isActive: Boolean) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.adminSetPaymentGatewayActive(gatewayId, isActive)) {
+                is ApiResult.Success -> _state.update { current ->
+                    current.copy(
+                        adminPaymentGateways = current.adminPaymentGateways.map {
+                            if (it.id == res.data.id) res.data else it
+                        },
+                        transientMessage = if (isActive) "Gateway enabled." else "Gateway disabled."
+                    )
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(activeError = res.error, systemPopup = apiErrorToPopup(res.error, "Update Failed"))
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun adminDeletePaymentGateway(gatewayId: String) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.adminDeletePaymentGateway(gatewayId)) {
+                is ApiResult.Success -> _state.update { current ->
+                    current.copy(
+                        adminPaymentGateways = current.adminPaymentGateways.filterNot { it.id == gatewayId },
+                        transientMessage = "Merchant account removed."
+                    )
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(activeError = res.error, systemPopup = apiErrorToPopup(res.error, "Delete Failed"))
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
     }
 
     fun saveBankDetails(

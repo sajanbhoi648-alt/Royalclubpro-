@@ -3,6 +3,7 @@ import { ensureSchema } from "./db/initDb.js";
 import { createPool } from "./db/pool.js";
 import { createApp } from "./http/createApp.js";
 import { createOtpDispatcher } from "./services/otpProvider.js";
+import { startPaymentWatcher } from "./services/paymentWatcher.js";
 import { createPostgresStore } from "./store/postgresStore.js";
 
 async function start() {
@@ -14,6 +15,10 @@ async function start() {
   const store = createPostgresStore(pool);
   const otpDispatcher = createOtpDispatcher(config);
   const app = createApp({ store, config, otpDispatcher });
+  const paymentWatcher = startPaymentWatcher({
+    store,
+    intervalSeconds: config.paymentWatcherIntervalSeconds
+  });
 
   const server = app.listen(config.port, "0.0.0.0", () => {
     console.log(`[royal-club-pro-backend] Listening on port ${config.port}`);
@@ -22,6 +27,7 @@ async function start() {
   server.headersTimeout = 66_000;
 
   const shutdown = async () => {
+    paymentWatcher.stop();
     server.close();
     await pool.end();
     process.exit(0);

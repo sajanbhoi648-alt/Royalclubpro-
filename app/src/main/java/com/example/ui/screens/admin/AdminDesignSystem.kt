@@ -615,6 +615,7 @@ val ROYAL_CLUB_ADMIN_NAV_ITEMS = listOf(
     ),
     AdminNavItem("game-types", "Game Types", "🎮"),
     AdminNavItem("transactions", "Transactions", "💳"),
+    AdminNavItem("payment-gateway", "Payment Gateway", "🏦"),
     AdminNavItem("notifications", "Notifications", "🔔"),
     AdminNavItem("sub-admins", "Sub Admins", "🛡"),
     AdminNavItem("withdraw-history", "Withdraw History", "↗"),

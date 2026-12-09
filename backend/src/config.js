@@ -47,6 +47,11 @@ export function loadConfig(overrides = {}) {
     twilioAuthToken: overrides.twilioAuthToken ?? process.env.TWILIO_AUTH_TOKEN ?? "",
     twilioFromNumber: overrides.twilioFromNumber ?? process.env.TWILIO_FROM_NUMBER ?? "",
     fast2smsApiKey: overrides.fast2smsApiKey ?? process.env.FAST2SMS_API_KEY ?? "",
+    publicBaseUrl: overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? "",
+    paymentWatcherIntervalSeconds: parsePositiveInt(
+      overrides.paymentWatcherIntervalSeconds ?? process.env.PAYMENT_WATCHER_INTERVAL_SECONDS,
+      60
+    ),
     renflairApiKey: overrides.renflairApiKey ?? process.env.RENFLAIR_API_KEY ?? "",
     renflairSmsUrl:
       overrides.renflairSmsUrl ?? process.env.RENFLAIR_SMS_URL ?? "https://sms.renflair.in/V1.php"

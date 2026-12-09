@@ -7,6 +7,8 @@ import com.example.data.remote.AdminAnnouncementRequestDto
 import com.example.data.remote.AdminBulkSettleRequestDto
 import com.example.data.remote.AdminCreateMarketRequestDto
 import com.example.data.remote.AdminLoginRequestDto
+import com.example.data.remote.AdminPaymentGatewayPatchDto
+import com.example.data.remote.AdminPaymentGatewayRequestDto
 import com.example.data.remote.AdminMarketUpdateDto
 import com.example.data.remote.AdminNotificationBroadcastDto
 import com.example.data.remote.AdminReorderMarketsRequestDto
@@ -18,6 +20,7 @@ import com.example.data.remote.AdminUserStatusUpdateDto
 import com.example.data.remote.AdminWalletAdjustRequestDto
 import com.example.data.remote.ChartRowInputDto
 import com.example.data.remote.CreateDepositRequestDto
+import com.example.data.remote.CreatePaymentOrderRequestDto
 import com.example.data.remote.CreateWithdrawalRequestDto
 import com.example.data.remote.EmailLoginRequestDto
 import com.example.data.remote.FcmTokenSyncDto
@@ -43,6 +46,7 @@ import com.example.domain.model.AdminBulkSettleResult
 import com.example.domain.model.AdminDashboardSummary
 import com.example.domain.model.AdminDepositRecord
 import com.example.domain.model.AdminPassbookRecord
+import com.example.domain.model.AdminPaymentGateway
 import com.example.domain.model.AdminProfile
 import com.example.domain.model.AdminReferralOverview
 import com.example.domain.model.AdminSupportTicketRecord
@@ -67,6 +71,9 @@ import com.example.domain.model.MemberWithdrawalBundle
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
 import com.example.domain.model.PassbookReferenceItem
+import com.example.domain.model.PaymentGatewayInput
+import com.example.domain.model.PaymentGatewayOption
+import com.example.domain.model.PaymentOrderResult
 import com.example.domain.model.PayoutDetails
 import com.example.domain.model.ReferralMemberStats
 import com.example.domain.model.SupportCategory
@@ -211,6 +218,15 @@ interface RoyalClubRepository {
     suspend fun adminDeleteAnnouncement(announcementId: String): ApiResult<Unit>
     suspend fun adminBroadcastNotification(title: String, body: String, category: NotificationCategory): ApiResult<String>
     suspend fun adminFetchAuditLogs(): ApiResult<List<AdminAuditEntry>>
+
+    // UPI payment gateway
+    suspend fun fetchPaymentGateways(): ApiResult<List<PaymentGatewayOption>>
+    suspend fun createPaymentOrder(amount: Double, gatewayId: String = ""): ApiResult<PaymentOrderResult>
+    suspend fun syncPaymentOrder(orderId: String): ApiResult<PaymentOrderResult>
+    suspend fun adminFetchPaymentGateways(): ApiResult<List<AdminPaymentGateway>>
+    suspend fun adminCreatePaymentGateway(input: PaymentGatewayInput): ApiResult<AdminPaymentGateway>
+    suspend fun adminSetPaymentGatewayActive(gatewayId: String, isActive: Boolean): ApiResult<AdminPaymentGateway>
+    suspend fun adminDeletePaymentGateway(gatewayId: String): ApiResult<Unit>
 }
 
 object HttpErrorMapper {
@@ -1629,6 +1645,110 @@ override suspend fun signup(
             is ApiResult.Success -> ApiResult.Success(
                 res.data.map { AdminAuditEntry(it.id, it.actor, it.action, it.target, it.timestamp) }
             )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchPaymentGateways(): ApiResult<List<PaymentGatewayOption>> {
+        return when (val res = executeBackendCall { it.getPaymentGateways() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                res.data.filter { it.isActive && it.upiId.isNotBlank() }.map { it.toOption() }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun createPaymentOrder(amount: Double, gatewayId: String): ApiResult<PaymentOrderResult> {
+        return when (
+            val res = executeBackendCall {
+                it.createPaymentOrder(CreatePaymentOrderRequestDto(amount = amount, gatewayId = gatewayId))
+            }
+        ) {
+            is ApiResult.Success -> {
+                val order = res.data.order.toDomain()
+                val gateway = res.data.gateway
+                ApiResult.Success(
+                    PaymentOrderResult(
+                        order = order.copy(
+                            upiIntent = order.upiIntent.ifBlank { "" },
+                            gatewayLabel = order.gatewayLabel.ifBlank { gateway?.label.orEmpty() },
+                            merchantName = order.merchantName.ifBlank { gateway?.merchantName.orEmpty() },
+                            upiId = order.upiId.ifBlank { gateway?.upiId.orEmpty() }
+                        )
+                    )
+                )
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun syncPaymentOrder(orderId: String): ApiResult<PaymentOrderResult> {
+        return when (val res = executeBackendCall { it.syncPaymentOrder(orderId) }) {
+            is ApiResult.Success -> ApiResult.Success(
+                PaymentOrderResult(
+                    order = res.data.order.toDomain(),
+                    walletBalance = res.data.walletBalance,
+                    credited = res.data.credited,
+                    message = res.data.message
+                )
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminFetchPaymentGateways(): ApiResult<List<AdminPaymentGateway>> {
+        return when (val res = executeBackendCall { it.adminGetPaymentGateways() }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.map { it.toAdmin() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminCreatePaymentGateway(input: PaymentGatewayInput): ApiResult<AdminPaymentGateway> {
+        return when (
+            val res = executeBackendCall {
+                it.adminCreatePaymentGateway(
+                    AdminPaymentGatewayRequestDto(
+                        label = input.label,
+                        provider = input.provider,
+                        merchantName = input.merchantName,
+                        upiId = input.upiId,
+                        keyId = input.keyId,
+                        keySecret = input.keySecret,
+                        webhookSecret = input.webhookSecret,
+                        isActive = input.isActive
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toAdmin())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminSetPaymentGatewayActive(
+        gatewayId: String,
+        isActive: Boolean
+    ): ApiResult<AdminPaymentGateway> {
+        return when (
+            val res = executeBackendCall {
+                it.adminUpdatePaymentGateway(gatewayId, AdminPaymentGatewayPatchDto(isActive = isActive))
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toAdmin())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun adminDeletePaymentGateway(gatewayId: String): ApiResult<Unit> {
+        return when (val res = executeBackendCall { it.adminDeletePaymentGateway(gatewayId) }) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
