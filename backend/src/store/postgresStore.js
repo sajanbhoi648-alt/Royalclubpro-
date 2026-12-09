@@ -574,10 +574,15 @@ export function createPostgresStore(pool) {
     },
 
     // Admin methods
-    async findAdminByEmail(email) {
+    async findAdminByEmail(identifier) {
+      const login = String(identifier ?? "").trim();
       const { rows } = await pool.query(
-        `SELECT * FROM admins WHERE LOWER(email) = LOWER($1) LIMIT 1`,
-        [String(email ?? "").trim()]
+        `SELECT * FROM admins
+         WHERE LOWER(email) = LOWER($1)
+            OR LOWER(COALESCE(username, '')) = LOWER($1)
+            OR COALESCE(phone, '') = $1
+         LIMIT 1`,
+        [login]
       );
       return rows[0] ?? null;
     },
@@ -734,6 +739,18 @@ export function createPostgresStore(pool) {
             : nextStatusMode !== "PAUSED" && nextStatusMode !== "CLOSED_FOR_TODAY" && nextIsOpen;
         const nextSortOrder =
           patch.sortOrder !== undefined ? Number(patch.sortOrder) : Number(cur.sort_order ?? 0);
+        const nextMarketType =
+          patch.marketType !== undefined ? String(patch.marketType).trim().toLowerCase() : cur.market_type || "regular";
+        const nextGameStatus =
+          patch.gameStatus !== undefined ? String(patch.gameStatus).trim().toUpperCase() : cur.game_status || "OPEN";
+        const nextSaturdayOpen =
+          patch.saturdayOpen !== undefined ? Boolean(patch.saturdayOpen) : cur.saturday_open !== false;
+        const nextSundayOpen =
+          patch.sundayOpen !== undefined ? Boolean(patch.sundayOpen) : cur.sunday_open !== false;
+        const nextOpenResult =
+          patch.openResult !== undefined ? String(patch.openResult).trim() : cur.open_result ?? "---";
+        const nextCloseResult =
+          patch.closeResult !== undefined ? String(patch.closeResult).trim() : cur.close_result ?? "---";
         const resultChanged =
           patch.resultDisplay !== undefined && nextResultDisplay !== cur.result_display;
         const shouldSyncChart = patch.syncToChart !== undefined ? Boolean(patch.syncToChart) : resultChanged;
@@ -752,6 +769,12 @@ export function createPostgresStore(pool) {
                play_enabled = $8,
                sort_order = $9,
                declared_at = $10,
+               market_type = $11,
+               game_status = $12,
+               saturday_open = $13,
+               sunday_open = $14,
+               open_result = $15,
+               close_result = $16,
                updated_at = NOW()
            WHERE id = $1
            RETURNING *`,
@@ -765,7 +788,13 @@ export function createPostgresStore(pool) {
             nextStatusMode,
             nextPlayEnabled,
             nextSortOrder,
-            nextDeclaredAt
+            nextDeclaredAt,
+            nextMarketType,
+            nextGameStatus,
+            nextSaturdayOpen,
+            nextSundayOpen,
+            nextOpenResult,
+            nextCloseResult
           ]
         );
         const market = rows[0];

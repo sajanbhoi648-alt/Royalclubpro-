@@ -39,6 +39,13 @@ export function mapMarketRow(market, chartRows = []) {
     playEnabled: market.play_enabled === undefined ? Boolean(market.is_open) : Boolean(market.play_enabled),
     sortOrder: Number(market.sort_order ?? 0),
     declaredAt: market.declared_at ?? "",
+    marketType: market.market_type ?? "regular",
+    gameStatus: market.game_status ?? (market.is_open ? "OPEN" : "CLOSE"),
+    saturdayOpen: market.saturday_open === undefined ? true : Boolean(market.saturday_open),
+    sundayOpen: market.sunday_open === undefined ? true : Boolean(market.sunday_open),
+    openResult: market.open_result ?? "---",
+    closeResult: market.close_result ?? "---",
+    createdAt: market.created_at ? formatTimestampLabel(market.created_at) : "",
     chartRows: chartRows.map((row) => [row.date_label, row.result_display])
   };
 }
@@ -650,9 +657,11 @@ export function createAdminFinanceStore({
       const { rows } = await pool.query(
         `SELECT
            u.id, u.member_id, u.full_name, u.email, u.phone, u.tier, u.status,
-           u.wallet_balance, u.referral_code, u.blocked_reason, u.last_active_at,
+           u.wallet_balance, u.referral_code, u.blocked_reason, u.last_active_at, u.created_at,
            COALESCE(b.bid_cnt, 0)::int AS total_bids_count,
-           COALESCE(b.bid_amt, 0)::numeric(14,2) AS total_bid_amount
+           COALESCE(b.bid_amt, 0)::numeric(14,2) AS total_bid_amount,
+           COALESCE((SELECT SUM(payout_amount) FROM bids WHERE user_id = u.id), 0)::numeric(14,2) AS total_win_amount,
+           COALESCE((SELECT SUM(amount) FROM withdrawals WHERE user_id = u.id AND status IN ('APPROVED','COMPLETED')), 0)::numeric(14,2) AS total_withdraw
          FROM users u
          LEFT JOIN (
            SELECT user_id, COUNT(*) AS bid_cnt, SUM(amount) AS bid_amt
@@ -676,22 +685,41 @@ export function createAdminFinanceStore({
         walletBalance: Number(u.wallet_balance ?? 0),
         totalBidsCount: Number(u.total_bids_count ?? 0),
         totalBidAmount: Number(u.total_bid_amount ?? 0),
+        totalWinAmount: Number(u.total_win_amount ?? 0),
+        totalWithdraw: Number(u.total_withdraw ?? 0),
+        passwordMasked: "••••••••",
         referralCode: u.referral_code ?? "",
         blockedReason: u.blocked_reason ?? "",
+        createdAt: u.created_at ? formatTimestampLabel(u.created_at) : "",
         lastActive: formatTimestampLabel(u.last_active_at)
       }));
     },
 
-    async adminCreateMarket({ marketName, openTime, closeTime, statusMode = "RUNNING_NOW", playEnabled = true, isOpen = true, sortOrder = 99 }, actorName) {
+    async adminCreateMarket({ marketName, openTime, closeTime, statusMode = "RUNNING_NOW", playEnabled = true, isOpen = true, sortOrder = 99, marketType = "regular", gameStatus = "OPEN", saturdayOpen = true, sundayOpen = true, openResult = "---", closeResult = "---" }, actorName) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
         const id = `mkt-${generateId("M").toLowerCase()}`;
         const { rows } = await client.query(
-          `INSERT INTO markets (id, market_name, open_time, close_time, result_display, is_open, status_mode, play_enabled, sort_order)
-           VALUES ($1, $2, $3, $4, '*** - ** - ***', $5, $6, $7, $8)
+          `INSERT INTO markets (id, market_name, open_time, close_time, result_display, is_open, status_mode, play_enabled, sort_order, market_type, game_status, saturday_open, sunday_open, open_result, close_result)
+           VALUES ($1, $2, $3, $4, '*** - ** - ***', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
            RETURNING *`,
-          [id, marketName.toUpperCase(), openTime, closeTime, Boolean(isOpen), statusMode, Boolean(playEnabled), Number(sortOrder)]
+          [
+            id,
+            marketName.toUpperCase(),
+            openTime,
+            closeTime,
+            Boolean(isOpen),
+            statusMode,
+            Boolean(playEnabled),
+            Number(sortOrder),
+            String(marketType || "regular").toLowerCase(),
+            String(gameStatus || "OPEN").toUpperCase(),
+            Boolean(saturdayOpen),
+            Boolean(sundayOpen),
+            String(openResult || "---"),
+            String(closeResult || "---")
+          ]
         );
         const today = recentChartDateLabel(0);
         await client.query(

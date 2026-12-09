@@ -30,6 +30,7 @@ import {
   verifyPaytmChecksum
 } from "../services/upiGateway.js";
 import { createFcmService } from "../services/fcmService.js";
+import { registerAdminPanelRoutes } from "./adminPanelApi.js";
 
 const VALID_NOTIFICATION_CATEGORIES = new Set(["ANNOUNCEMENT", "SECURITY", "ACCOUNT"]);
 const VALID_SUPPORT_CATEGORIES = new Set([
@@ -138,7 +139,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   const resolvedFcmService = fcmService || createFcmService({ pool: store?.pool, config: config || {} });
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "256kb" }));
+  app.use(express.json({ limit: "3mb" }));
 
   // Automatically gzip JSON responses >= 1KB when the client accepts gzip (e.g. OkHttp)
   app.use((req, res, next) => {
@@ -1594,6 +1595,12 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       const playEnabled = req.body?.playEnabled !== undefined ? Boolean(req.body.playEnabled) : true;
       const isOpen = req.body?.isOpen !== undefined ? Boolean(req.body.isOpen) : true;
       const sortOrder = req.body?.sortOrder !== undefined ? Number(req.body.sortOrder) : 99;
+      const marketType = String(req.body?.marketType ?? "regular").trim().toLowerCase();
+      const gameStatus = String(req.body?.gameStatus ?? (isOpen ? "OPEN" : "CLOSE")).trim().toUpperCase();
+      const saturdayOpen = req.body?.saturdayOpen !== undefined ? Boolean(req.body.saturdayOpen) : true;
+      const sundayOpen = req.body?.sundayOpen !== undefined ? Boolean(req.body.sundayOpen) : true;
+      const openResult = String(req.body?.openResult ?? "---").trim();
+      const closeResult = String(req.body?.closeResult ?? "---").trim();
 
       if (marketName.length < 2 || !openTime || !closeTime) {
         return res.status(400).json({ message: "Enter market name, open time, and close time." });
@@ -1604,7 +1611,21 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
 
       try {
         const created = await store.adminCreateMarket(
-          { marketName, openTime, closeTime, statusMode, playEnabled, isOpen, sortOrder },
+          {
+            marketName,
+            openTime,
+            closeTime,
+            statusMode,
+            playEnabled,
+            isOpen,
+            sortOrder,
+            marketType,
+            gameStatus,
+            saturdayOpen,
+            sundayOpen,
+            openResult,
+            closeResult
+          },
           req.admin.full_name
         );
         return res.status(201).json(created);
@@ -1657,6 +1678,12 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         patch.sortOrder = Number(body.sortOrder);
       }
       if (typeof body.syncToChart === "boolean") patch.syncToChart = body.syncToChart;
+      if (body.marketType !== undefined) patch.marketType = String(body.marketType).trim().toLowerCase();
+      if (body.gameStatus !== undefined) patch.gameStatus = String(body.gameStatus).trim().toUpperCase();
+      if (typeof body.saturdayOpen === "boolean") patch.saturdayOpen = body.saturdayOpen;
+      if (typeof body.sundayOpen === "boolean") patch.sundayOpen = body.sundayOpen;
+      if (body.openResult !== undefined) patch.openResult = String(body.openResult).trim();
+      if (body.closeResult !== undefined) patch.closeResult = String(body.closeResult).trim();
 
       if (Object.keys(patch).length === 0) {
         return res.status(400).json({
@@ -2116,8 +2143,59 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     })
   );
 
+  // =========================================================================
+  // 7. ADMIN CONSOLE v2 MODULES (dashboard, sliders, gifts, app data, game
+  //    types, transactions, notifications, sub admins, result engine)
+  // =========================================================================
+  registerAdminPanelRoutes(app, {
+    store,
+    requireAdminAuth,
+    requireAdminRole,
+    asyncHandler,
+    fcmService: resolvedFcmService
+  });
+
   // ---------------------------------------------------------------------
-  // 7. WEB ADMIN CONSOLE (static page served by this same server)
+  // 8. WEB ADMIN CONSOLE (static page served by this same server)
+  // Friendly URLs from the module list (/login, /markets/results, ...) redirect
+  // to the matching hash route of the console.
+  const CONSOLE_ROUTE_ALIASES = {
+    login: "dashboard",
+    dashboard: "dashboard",
+    "change-password": "change-password",
+    "slider-images": "slider-images",
+    gifts: "gifts",
+    profits: "profits",
+    users: "users",
+    "withdraw-details": "withdraw-details",
+    "app-data/gateway": "app-data/gateway",
+    "app-data/static-data": "app-data/static",
+    "app-data/support": "app-data/support",
+    "app-data/common": "app-data/common",
+    "app-data/bonus": "app-data/bonus",
+    "markets/markets": "markets/markets",
+    "markets/charts": "markets/charts",
+    "markets/records": "markets/records",
+    "markets/results": "markets/results",
+    "markets/predictor": "markets/predictor",
+    "markets/win-history": "markets/win-history",
+    "markets/digit-bid-load": "markets/digit-bid-load",
+    "starline/markets": "starline/markets",
+    "starline/records": "starline/records",
+    "starline/results": "starline/results",
+    "starline/predictor": "starline/predictor",
+    "starline/win-history": "starline/win-history",
+    "game-types": "game-types",
+    transactions: "transactions",
+    "sub-admins": "sub-admins",
+    "deposit-history": "deposit-history",
+    "withdraw-history": "withdraw-history"
+  };
+  Object.entries(CONSOLE_ROUTE_ALIASES).forEach(([publicPath, hashRoute]) => {
+    app.get("/" + publicPath, (_req, res) => {
+      res.redirect(302, "/admin-web/#/" + hashRoute);
+    });
+  });
   // ---------------------------------------------------------------------
   const adminWebDir = path.join(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -2126,8 +2204,22 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  app.use("/admin-web", express.static(adminWebDir, { index: "index.html", maxAge: "1m" }));
+  const CONSOLE_VERSION = "2.0.0";
+  app.use(
+    "/admin-web",
+    express.static(adminWebDir, {
+      index: "index.html",
+      maxAge: 0,
+      setHeaders: (res) => {
+        // Always revalidate the console files so a new deploy is visible at once.
+        res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      }
+    })
+  );
   app.get("/admin-web", (_req, res) => res.redirect(301, "/admin-web/"));
+  app.get("/admin-web/version", (_req, res) =>
+    res.status(200).json({ consoleVersion: CONSOLE_VERSION })
+  );
 
   app.use((err, req, res, _next) => {
     const errorCode = err?.code

@@ -440,3 +440,89 @@ CREATE INDEX IF NOT EXISTS idx_payment_gateways_active ON payment_gateways (is_a
 INSERT INTO payment_gateways (id, label, provider, merchant_name, upi_id, is_active, sort_order)
 VALUES ('PGW-PAYTM-DEFAULT', 'Paytm Merchant', 'UPI_STATIC', 'Paytm', 'paytmqr1lpsrop1kj@paytm', TRUE, 1)
 ON CONFLICT (id) DO NOTHING;
+
+-- 17. Admin Console v2 modules (dashboard, sliders, gifts, app data, game types,
+--     sub admins, declared-result history)
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS market_type VARCHAR(16) NOT NULL DEFAULT 'regular';
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS game_status VARCHAR(16) NOT NULL DEFAULT 'OPEN';
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS saturday_open BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS sunday_open BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS open_result VARCHAR(32) NOT NULL DEFAULT '---';
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS close_result VARCHAR(32) NOT NULL DEFAULT '---';
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS username VARCHAR(64);
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS phone VARCHAR(32);
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS reset_token_hash VARCHAR(64);
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS reset_expires_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    section     VARCHAR(32) PRIMARY KEY,
+    data        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS slider_images (
+    id          VARCHAR(40) PRIMARY KEY,
+    title       VARCHAR(160) NOT NULL DEFAULT '',
+    image_data  TEXT NOT NULL,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS gift_codes (
+    id          VARCHAR(40) PRIMARY KEY,
+    user_limit  INTEGER NOT NULL DEFAULT 0,
+    remaining   INTEGER NOT NULL DEFAULT 0,
+    amount      NUMERIC(14, 2) NOT NULL DEFAULT 0,
+    status      VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+    code        VARCHAR(40) UNIQUE NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS game_types (
+    scope       VARCHAR(24) NOT NULL,
+    game_key    VARCHAR(40) NOT NULL,
+    multiplier  NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (scope, game_key)
+);
+
+CREATE TABLE IF NOT EXISTS sub_admins (
+    id              VARCHAR(40) PRIMARY KEY,
+    name            VARCHAR(120) NOT NULL,
+    phone           VARCHAR(32) UNIQUE NOT NULL,
+    password_hash   TEXT NOT NULL,
+    is_blocked      BOOLEAN NOT NULL DEFAULT FALSE,
+    permissions     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS market_result_history (
+    id              SERIAL PRIMARY KEY,
+    market_id       VARCHAR(32) NOT NULL,
+    session         VARCHAR(16) NOT NULL DEFAULT 'OPEN',
+    pana            VARCHAR(16) NOT NULL DEFAULT '',
+    digit           VARCHAR(4) NOT NULL DEFAULT '',
+    previous_result VARCHAR(64) NOT NULL DEFAULT '',
+    declared_by     VARCHAR(120) NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO game_types (scope, game_key, multiplier) VALUES
+  ('general', 'single_digit', 9.5),
+  ('general', 'jodi_digit', 95),
+  ('general', 'single_pana', 150),
+  ('general', 'double_pana', 300),
+  ('general', 'triple_pana', 600),
+  ('general', 'half_sangam_a', 1000),
+  ('general', 'half_sangam_b', 1000),
+  ('general', 'full_sangam', 10000),
+  ('star_line', 'single_digit', 9.5),
+  ('star_line', 'single_pana', 150),
+  ('star_line', 'double_pana', 300),
+  ('star_line', 'triple_pana', 600),
+  ('disawar', 'jodi', 95),
+  ('disawar', 'andar', 9.5),
+  ('disawar', 'bahar', 9.5)
+ON CONFLICT (scope, game_key) DO NOTHING;

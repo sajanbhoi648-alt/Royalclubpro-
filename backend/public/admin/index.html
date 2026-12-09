@@ -4,7 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Royal Club Pro — Admin Console</title>
-<link rel="stylesheet" href="./styles.css" />
+<meta name="console-version" content="2.0.0" />
+<link rel="stylesheet" href="./styles.css?v=2.0.0" />
 </head>
 <body>
   <div id="loginView" class="login-wrap" hidden>
@@ -12,8 +13,8 @@
       <div class="brand-badge">RC</div>
       <h1>Royal Club Pro</h1>
       <p class="muted">Admin Console</p>
-      <label>Admin Email
-        <input id="adminEmail" type="email" autocomplete="username" placeholder="admin@royalclub.pro" required />
+      <label>Phone / Username / Email
+        <input id="adminEmail" type="text" autocomplete="username" placeholder="admin@royalclub.pro" required />
       </label>
       <p class="muted tiny" style="text-align:center;margin-top:-6px">Default login: <b>admin@royalclub.pro</b> / <b>admin12345</b></p>
       <label>Password
@@ -21,7 +22,30 @@
       </label>
       <button type="submit" class="btn primary" id="loginBtn">Sign In</button>
       <p id="loginError" class="error" hidden></p>
+      <p class="tiny" style="text-align:center"><a href="#" id="forgotLink">Forgot Password?</a></p>
     </form>
+
+    <div id="forgotPanel" class="login-card" hidden>
+      <h3>Reset admin password</h3>
+      <p class="muted tiny">Enter your login. The console shows a 6-digit reset code that is valid for 15 minutes.</p>
+      <label>Phone / Username / Email
+        <input id="forgotLogin" type="text" placeholder="admin@royalclub.pro" />
+      </label>
+      <button type="button" class="btn" id="forgotSend">Get reset code</button>
+      <p id="forgotCodeNote" class="note" hidden></p>
+      <label>Reset code
+        <input id="resetCode" type="text" inputmode="numeric" maxlength="6" placeholder="123456" />
+      </label>
+      <label>New password
+        <input id="resetPassword" type="password" placeholder="At least 8 characters" />
+      </label>
+      <label>Confirm password
+        <input id="resetPassword2" type="password" placeholder="Repeat password" />
+      </label>
+      <button type="button" class="btn primary" id="resetSubmit">Reset password</button>
+      <p id="forgotError" class="error" hidden></p>
+      <p class="tiny" style="text-align:center"><a href="#" id="backToLogin">Back to sign in</a></p>
+    </div>
   </div>
 
   <div id="appView" class="app" hidden>
@@ -30,7 +54,7 @@
         <div class="brand-badge small">RC</div>
         <div>
           <div class="brand-name">Royal Club Pro</div>
-          <div class="muted tiny">Admin Console</div>
+          <div class="muted tiny">Admin Console • v2</div>
         </div>
       </div>
       <nav id="nav"></nav>
@@ -49,7 +73,17 @@
     </main>
   </div>
 
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle"></h3>
+        <button class="btn small" id="modalClose">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=2.0.0"></script>
 </body>
 </html>
