@@ -82,16 +82,24 @@ object LiveAlertNotifier {
             }
 
             if (alert.kind == LiveAlertKind.RESULT) {
-                val resultViews = RoyalResultNotification.buildViews(
-                    context = appContext,
-                    marketName = title,
-                    resultText = body,
-                    subtitle = alert.badge,
-                    timeText = SimpleDateFormat("hh:mm a", Locale.US).format(Date()),
-                    contentIntent = contentIntent
+                builder.setCustomContentView(
+                    RoyalResultNotification.buildCompactViews(
+                        context = appContext,
+                        marketName = title,
+                        resultText = body,
+                        contentIntent = contentIntent
+                    )
                 )
-                builder.setCustomContentView(resultViews)
-                builder.setCustomBigContentView(resultViews)
+                builder.setCustomBigContentView(
+                    RoyalResultNotification.buildExpandedViews(
+                        context = appContext,
+                        marketName = title,
+                        resultText = body,
+                        subtitle = alert.badge,
+                        timeText = SimpleDateFormat("hh:mm a", Locale.US).format(Date()),
+                        contentIntent = contentIntent
+                    )
+                )
             }
 
             manager.notify(alert.id.hashCode() and 0x7FFFFFFF, builder.build())

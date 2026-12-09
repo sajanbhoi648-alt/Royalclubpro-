@@ -9,11 +9,27 @@ import java.util.Locale
 
 /**
  * Builds the styled card used for a declared market result push notification.
- * The card shows the market name, the result number, the session and the time.
+ * The compact view is the closed row. The expanded view shows the session too.
+ * The app icon comes from the system header, so the card holds no logo.
  */
 object RoyalResultNotification {
 
-    fun buildViews(
+    fun buildCompactViews(
+        context: Context,
+        marketName: String,
+        resultText: String,
+        contentIntent: PendingIntent?
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.notification_result_compact)
+        views.setTextViewText(R.id.notification_market, safeMarket(marketName))
+        views.setTextViewText(R.id.notification_result, safeResult(resultText))
+        if (contentIntent != null) {
+            views.setOnClickPendingIntent(R.id.notification_result_root, contentIntent)
+        }
+        return views
+    }
+
+    fun buildExpandedViews(
         context: Context,
         marketName: String,
         resultText: String,
@@ -22,14 +38,8 @@ object RoyalResultNotification {
         contentIntent: PendingIntent?
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_result_card)
-
-        val safeMarket = marketName.trim().uppercase(Locale.US)
-            .ifBlank { context.getString(R.string.app_name).uppercase(Locale.US) }
-        views.setTextViewText(R.id.notification_market, safeMarket)
-        views.setTextViewText(
-            R.id.notification_result,
-            resultText.trim().replace("-", "  •  ").replace(Regex("\\s+"), " ").ifBlank { "--" }
-        )
+        views.setTextViewText(R.id.notification_market, safeMarket(marketName))
+        views.setTextViewText(R.id.notification_result, safeResult(resultText))
         views.setTextViewText(R.id.notification_time, timeText.trim())
 
         val safeSubtitle = subtitle.trim().uppercase(Locale.US)
@@ -43,7 +53,16 @@ object RoyalResultNotification {
         if (contentIntent != null) {
             views.setOnClickPendingIntent(R.id.notification_result_root, contentIntent)
         }
-
         return views
     }
+
+    private fun safeMarket(marketName: String): String =
+        marketName.trim().uppercase(Locale.US).ifBlank { "ROYAL CLUB PRO" }
+
+    private fun safeResult(resultText: String): String =
+        resultText.trim()
+            .replace("-", " - ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .ifBlank { "--" }
 }

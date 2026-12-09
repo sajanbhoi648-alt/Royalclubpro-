@@ -137,15 +137,27 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
 
         // Result pushes use a custom card: market name, big result number,
         // session label and declaration time.
-        val resultViews = if (isResult) {
-            RoyalResultNotification.buildViews(
+        val marketName = message.data["market"]?.takeIf { it.isNotBlank() }
+            ?: title.removePrefix("ROYAL CLUB PRO • ").removeSuffix(" RESULT")
+        val subtitle = session.takeIf { it.isNotBlank() }
+            ?.let { "$it SESSION  •  RESULT DECLARED" }
+            ?: "RESULT DECLARED"
+        val compactViews = if (isResult) {
+            RoyalResultNotification.buildCompactViews(
                 context = this,
-                marketName = message.data["market"]?.takeIf { it.isNotBlank() }
-                    ?: title.removePrefix("ROYAL CLUB PRO • ").removeSuffix(" RESULT"),
+                marketName = marketName,
                 resultText = resultDisplay,
-                subtitle = session.takeIf { it.isNotBlank() }
-                    ?.let { "$it SESSION  •  RESULT DECLARED" }
-                    ?: "RESULT DECLARED",
+                contentIntent = pendingIntent
+            )
+        } else {
+            null
+        }
+        val expandedViews = if (isResult) {
+            RoyalResultNotification.buildExpandedViews(
+                context = this,
+                marketName = marketName,
+                resultText = resultDisplay,
+                subtitle = subtitle,
                 timeText = timeLabel,
                 contentIntent = pendingIntent
             )
@@ -168,9 +180,9 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setOnlyAlertOnce(false)
 
-        if (resultViews != null) {
-            builder.setCustomContentView(resultViews)
-            builder.setCustomBigContentView(resultViews)
+        if (compactViews != null && expandedViews != null) {
+            builder.setCustomContentView(compactViews)
+            builder.setCustomBigContentView(expandedViews)
         } else {
             builder.setStyle(NotificationCompat.BigTextStyle().bigText(styledBody))
         }
