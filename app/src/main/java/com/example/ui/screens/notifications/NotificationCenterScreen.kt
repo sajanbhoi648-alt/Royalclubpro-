@@ -2,11 +2,7 @@ package com.example.ui.screens.notifications
 
 import com.example.ui.components.cinematicBackground
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -14,20 +10,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ManageAccounts
@@ -106,6 +102,41 @@ import com.example.ui.theme.TickerPeach
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.NotificationFilter
 import com.example.ui.viewmodel.RoyalClubUiState
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/** A readable heading for one calendar day of notifications. */
+private data class DateHeading(val title: String, val dateText: String)
+
+/**
+ * Turns a stored date label ("09/12/2026") into a friendly heading:
+ * "Today", "Yesterday" or the weekday name, plus a printed date.
+ */
+private fun buildDateHeading(raw: String): DateHeading {
+    val text = raw.trim()
+    if (text.isEmpty()) return DateHeading("Recent updates", "")
+
+    val parser = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
+    val parsed = runCatching { parser.parse(text) }.getOrNull()
+        ?: return DateHeading(text, "")
+
+    val keyFormat = SimpleDateFormat("dd/MM/yyyy", Locale.US)
+    val printedFormat = SimpleDateFormat("dd MMM yyyy", Locale.US)
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time
+
+    val title = when (keyFormat.format(parsed)) {
+        keyFormat.format(Date()) -> "Today"
+        keyFormat.format(yesterday) -> "Yesterday"
+        else -> SimpleDateFormat("EEEE", Locale.US).format(parsed)
+    }
+
+    return DateHeading(title = title, dateText = printedFormat.format(parsed))
+}
+
+private fun todayDateText(): String =
+    SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date())
 
 @Composable
 fun NotificationCenterScreen(
@@ -119,6 +150,10 @@ fun NotificationCenterScreen(
 ) {
     val items = uiState.filteredNotifications
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
+
+    val sections = remember(items) {
+        items.groupBy { it.dateLabel.trim().ifBlank { "Recent updates" } }
+    }
 
     Scaffold(
         containerColor = MainBackground,
@@ -163,14 +198,14 @@ fun NotificationCenterScreen(
                     .widthIn(max = 760.dp)
                     .fillMaxSize()
             ) {
-                // Animated Unread Summary Banner
+                // Animated unread summary banner with today's date
                 AnimatedVisibility(
                     visible = uiState.unreadNotificationCount > 0,
                     enter = expandVertically(tween(240)) + fadeIn(tween(220)),
                     exit = shrinkVertically(tween(200)) + fadeOut(tween(180))
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = TickerPeach,
                         border = BorderStroke(1.dp, GoldOutline),
                         modifier = Modifier
@@ -180,28 +215,42 @@ fun NotificationCenterScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 RoyalPulseDot(
                                     color = RoyalGold,
                                     ringColor = BrightGold,
                                     dotSize = 9.dp
                                 )
-                                Text(
-                                    text = "${uiState.unreadNotificationCount} unread alert${if (uiState.unreadNotificationCount > 1) "s" else ""}",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = DarkPurple,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column {
+                                    Text(
+                                        text = "${uiState.unreadNotificationCount} unread alert${if (uiState.unreadNotificationCount > 1) "s" else ""}",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = MontserratFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = DarkPurple,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Today • ${todayDateText()}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = InterFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = SecondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                             Surface(
                                 shape = CircleShape,
@@ -268,8 +317,6 @@ fun NotificationCenterScreen(
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
-
                 if (items.isEmpty() && uiState.isRefreshing) {
                     RoyalSkeletonList(
                         count = 4,
@@ -284,21 +331,30 @@ fun NotificationCenterScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(
-                            items = items,
-                            key = { it.id },
-                            contentType = { "notification_card" }
-                        ) { notification ->
-                            NotificationCard(
-                                item = notification,
-                                onClick = {
-                                    onMarkRead(notification.id)
-                                    selectedNotification = notification.copy(isRead = true)
-                                }
-                            )
+                        sections.forEach { (rawDate, dayItems) ->
+                            item(key = "date_header_$rawDate", contentType = "date_header") {
+                                DateSectionHeader(
+                                    heading = buildDateHeading(rawDate),
+                                    totalCount = dayItems.size,
+                                    unreadCount = dayItems.count { !it.isRead }
+                                )
+                            }
+                            items(
+                                items = dayItems,
+                                key = { it.id },
+                                contentType = { "notification_card" }
+                            ) { notification ->
+                                NotificationCard(
+                                    item = notification,
+                                    onClick = {
+                                        onMarkRead(notification.id)
+                                        selectedNotification = notification.copy(isRead = true)
+                                    }
+                                )
+                            }
                         }
                         item(key = "notifications_bottom_spacer", contentType = "spacer") {
                             Spacer(Modifier.height(16.dp))
@@ -314,24 +370,145 @@ fun NotificationCenterScreen(
         ProModalDialog(
             badge = n.category.label.uppercase(),
             title = n.title,
-            description = "${n.dateLabel}  •  ${n.timeLabel}",
+            description = "Delivered via Royal Club notifications",
             confirmText = "Close",
             showCancel = false,
             onDismiss = { selectedNotification = null },
             onConfirm = { selectedNotification = null }
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = SoftBackground,
-                border = BorderStroke(1.dp, WarmOutline)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = SoftBackground,
+                    border = BorderStroke(1.dp, WarmOutline)
+                ) {
+                    Text(
+                        text = n.description,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                        color = MainText,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (n.dateLabel.isNotBlank()) {
+                        MetaPill(
+                            icon = Icons.Outlined.CalendarToday,
+                            text = n.dateLabel,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (n.timeLabel.isNotBlank()) {
+                        MetaPill(
+                            icon = Icons.Outlined.Schedule,
+                            text = n.timeLabel,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateSectionHeader(
+    heading: DateHeading,
+    totalCount: Int,
+    unreadCount: Int
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 2.dp)
+            .testTag("notification_date_header"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.CalendarToday,
+                contentDescription = null,
+                tint = RoyalGold,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = heading.title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp
+                ),
+                color = MainText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (heading.dateText.isNotBlank()) {
                 Text(
-                    text = n.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MainText,
-                    modifier = Modifier.padding(14.dp)
+                    text = heading.dateText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontSize = 10.sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = SecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+        Text(
+            text = if (unreadCount > 0) "$unreadCount new / $totalCount" else "$totalCount total",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = if (unreadCount > 0) RoyalGold else SecondaryText,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun MetaPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = CircleShape,
+        color = SoftBackground,
+        border = BorderStroke(1.dp, WarmOutline),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = SecondaryText,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontSize = 10.sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = SecondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -355,168 +532,184 @@ private fun NotificationCard(
 
     val cardBg = if (item.isRead) CardBackground else SoftBackground
     val cardBorder = if (item.isRead) WarmOutline else GoldOutline
+    val timestampText = listOf(item.dateLabel.trim(), item.timeLabel.trim())
+        .filter { it.isNotEmpty() }
+        .joinToString("  •  ")
 
     RoyalCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .testTag("notification_card_${item.id}"),
         containerColor = cardBg,
         borderColor = cardBorder,
-        contentPadding = PaddingValues(15.dp)
+        contentPadding = PaddingValues(0.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top
-        ) {
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            // Unread accent rail
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(iconBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = item.category.label, tint = iconTint, modifier = Modifier.size(22.dp))
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(if (item.isRead) Color.Transparent else RoyalGold)
+            )
+            Column(modifier = Modifier.padding(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = iconBg
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(iconBg),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = item.category.label.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = iconTint,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = item.category.label,
+                            tint = iconTint,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedVisibility(
-                            visible = !item.isRead,
-                            enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.6f),
-                            exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.6f)
+
+                    Spacer(Modifier.width(11.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RoyalPulseDot(
-                                    color = RoyalGold,
-                                    ringColor = BrightGold,
-                                    dotSize = 8.dp
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = iconBg
+                            ) {
+                                Text(
+                                    text = item.category.label.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.4.sp
+                                    ),
+                                    color = iconTint,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
-                                Spacer(Modifier.width(5.dp))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AnimatedVisibility(
+                                    visible = !item.isRead,
+                                    enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.6f),
+                                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.6f)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        RoyalPulseDot(
+                                            color = RoyalGold,
+                                            ringColor = BrightGold,
+                                            dotSize = 7.dp
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                    }
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (item.isRead) SoftBackground else GoldContainer,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (item.isRead) WarmOutline else GoldOutline
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (item.isRead) "Read" else "Unread",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = if (item.isRead) FontWeight.Medium else FontWeight.ExtraBold
+                                        ),
+                                        color = if (item.isRead) SecondaryText else DarkPurple,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = if (item.isRead) SoftBackground else GoldContainer,
-                            border = BorderStroke(1.dp, if (item.isRead) WarmOutline else GoldOutline)
-                        ) {
-                            Text(
-                                text = if (item.isRead) "Read" else "Unread",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
-                                    fontWeight = if (item.isRead) FontWeight.Medium else FontWeight.ExtraBold
-                                ),
-                                color = if (item.isRead) SecondaryText else DarkPurple,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
+
+                        Spacer(Modifier.height(7.dp))
+
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = MontserratFontFamily,
+                                fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.ExtraBold,
+                                lineHeight = 19.sp
+                            ),
+                            color = MainText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(Modifier.height(4.dp))
+
+                        Text(
+                            text = item.description,
+                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.5.sp),
+                            color = SecondaryText,
+                            maxLines = if (expanded) Int.MAX_VALUE else 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = MontserratFontFamily,
-                        fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.ExtraBold,
-                        lineHeight = 19.sp
-                    ),
-                    color = MainText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = item.description,
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.5.sp),
-                    color = SecondaryText,
-                    maxLines = if (expanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(9.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = SoftBackground,
-                        border = BorderStroke(1.dp, WarmOutline)
+                if (timestampText.isNotEmpty() || item.description.length > 72) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(WarmOutline)
+                    )
+                    Spacer(Modifier.height(9.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Schedule,
-                                contentDescription = null,
-                                tint = SecondaryText,
-                                modifier = Modifier.size(12.dp)
+                        if (timestampText.isNotEmpty()) {
+                            MetaPill(
+                                icon = Icons.Outlined.Schedule,
+                                text = timestampText
                             )
-                            Text(
-                                text = "${item.dateLabel}  •  ${item.timeLabel}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 9.5.sp,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = SecondaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        } else {
+                            Spacer(Modifier.width(1.dp))
                         }
-                    }
-                    if (item.description.length > 72) {
-                        Surface(
-                            shape = CircleShape,
-                            color = PurpleContainer,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { expanded = !expanded }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        if (item.description.length > 72) {
+                            Surface(
+                                shape = CircleShape,
+                                color = PurpleContainer,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { expanded = !expanded }
                             ) {
-                                Text(
-                                    text = if (expanded) "Less" else "Expand",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = PrimaryPurple
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = if (expanded) "Collapse" else "Expand",
-                                    tint = PrimaryPurple,
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .rotate(chevronRotation)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = if (expanded) "Less" else "Expand",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = PrimaryPurple
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = if (expanded) "Collapse" else "Expand",
+                                        tint = PrimaryPurple,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .rotate(chevronRotation)
+                                    )
+                                }
                             }
                         }
                     }

@@ -127,7 +127,7 @@ export function createFcmService({ pool, config = {} }) {
     return out;
   }
 
-  async function sendLegacy({ tokens, title, body, data }) {
+  async function sendLegacy({ tokens, title, body, data, dataOnly = false }) {
     if (!serverKey) return { ok: false, sent: 0, failed: 0, error: "FCM_SERVER_KEY is not configured." };
     const legacyData = (() => {
       const payload = stringData(data, { click_action: clickAction, title, body });
@@ -144,9 +144,13 @@ export function createFcmService({ pool, config = {} }) {
       color: "#FF3B137A",
       tag: "royal_club_top_alert"
     };
+    // Data-only pushes are handled by the app itself, so the app can draw its
+    // own styled notification card.
+    const base = { data: legacyData, priority: "high" };
+    if (!dataOnly) base.notification = legacyNotification;
     const payload = tokens && tokens.length > 0
-      ? { registration_ids: tokens.slice(0, 1000), notification: legacyNotification, data: legacyData, priority: "high" }
-      : { to: `/topics/${broadcastTopic}`, notification: legacyNotification, data: legacyData, priority: "high" };
+      ? { registration_ids: tokens.slice(0, 1000), ...base }
+      : { to: `/topics/${broadcastTopic}`, ...base };
     const res = await fetch("https://fcm.googleapis.com/fcm/send", {
       method: "POST",
       headers: { Authorization: `key=${serverKey}`, "Content-Type": "application/json" },
@@ -161,9 +165,24 @@ export function createFcmService({ pool, config = {} }) {
     return { ok: true, sent: success, failed: failure, raw: json };
   }
 
-  async function sendOne(creds, target, title, body, data) {
+  async function sendOne(creds, target, title, body, data, dataOnly = false) {
+    // Data-only pushes wake the app service, so the app can show its own styled
+    // notification card instead of the plain system layout.
+    const androidNotification = {
+      title,
+      body,
+      channel_id: androidChannelId,
+      sound: "default",
+      click_action: clickAction,
+      icon: "ic_notification_crown",
+      color: "#FF3B137A",
+      tag: "royal_club_top_alert",
+      default_sound: true,
+      default_vibrate_timings: true,
+      notification_priority: "PRIORITY_MAX",
+      visibility: "PUBLIC"
+    };
     const message = {
-      notification: { title, body },
       data: (() => {
         const payload = stringData(data, { click_action: clickAction, title, body });
         if (!payload.navigate_to) payload.navigate_to = "notifications";
@@ -173,22 +192,10 @@ export function createFcmService({ pool, config = {} }) {
         priority: "HIGH",
         collapse_key: "royal_club_top_alert",
         ttl: "86400s",
-        notification: {
-          title,
-          body,
-          channel_id: androidChannelId,
-          sound: "default",
-          click_action: clickAction,
-          icon: "ic_notification_crown",
-          color: "#FF3B137A",
-          tag: "royal_club_top_alert",
-          default_sound: true,
-          default_vibrate_timings: true,
-          notification_priority: "PRIORITY_MAX",
-          visibility: "PUBLIC"
-        }
+        ...(dataOnly ? {} : { notification: androidNotification })
       }
     };
+    if (!dataOnly) message.notification = { title, body };
     if (target.token) message.token = target.token;
     if (target.topic) message.topic = target.topic;
 
@@ -207,7 +214,7 @@ export function createFcmService({ pool, config = {} }) {
     return json;
   }
 
-  async function sendV1(creds, { tokens, title, body, data }) {
+  async function sendV1(creds, { tokens, title, body, data, dataOnly = false }) {
     const targets = tokens.length > 0
       ? tokens.map((token) => ({ token }))
       : [{ topic: broadcastTopic }];
@@ -218,7 +225,7 @@ export function createFcmService({ pool, config = {} }) {
 
     for (const target of targets) {
       try {
-        await sendOne(creds, target, title, body, data);
+        await sendOne(creds, target, title, body, data, dataOnly);
         sent += 1;
       } catch (err) {
         failed += 1;
@@ -230,7 +237,7 @@ export function createFcmService({ pool, config = {} }) {
     // the push, use the broadcast topic so every installed app still gets it.
     if (tokens.length > 0 && sent === 0) {
       try {
-        await sendOne(creds, { topic: broadcastTopic }, title, body, data);
+        await sendOne(creds, { topic: broadcastTopic }, title, body, data, dataOnly);
         sent += 1;
         errors.push("Sent by topic because no saved device token was accepted.");
       } catch (err) {
@@ -243,14 +250,14 @@ export function createFcmService({ pool, config = {} }) {
     return result;
   }
 
-  async function sendToAllUsers({ title, body, data = {} }) {
+  async function sendToAllUsers({ title, body, data = {}, dataOnly = false }) {
     try {
       const creds = await resolveCredentials();
       if (!creds.account) {
         // Fall back to the legacy FCM HTTP API when only a server key exists.
         if (serverKey) {
           const tokens = await getAllTokens();
-          const result = await sendLegacy({ tokens, title, body, data });
+          const result = await sendLegacy({ tokens, title, body, data, dataOnly });
           lastError = result.ok ? "" : (result.error || "");
           return { ...result, configured: true, source: "legacy", devices: tokens.length };
         }
@@ -266,7 +273,7 @@ export function createFcmService({ pool, config = {} }) {
         return { ok: false, sent: 0, failed: 0, configured: false, error: lastError };
       }
       const tokens = await getAllTokens();
-      const result = await sendV1(creds, { tokens, title, body, data });
+      const result = await sendV1(creds, { tokens, title, body, data, dataOnly });
       return { ...result, configured: true, source: creds.source, devices: tokens.length };
     } catch (err) {
       lastError = err?.message || String(err);

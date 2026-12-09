@@ -840,7 +840,9 @@ export function registerAdminPanelRoutes(app, deps) {
           push = await fcmService.sendToAllUsers({
             title: `ROYAL CLUB PRO • ${market.market_name} RESULT`,
             body: `${session} RESULT DECLARED • ${display.replace(/\s*-\s*/g, "  •  ")}`,
-            data: { type: "result", market: market.market_name, session, result: display, navigate_to: "dashboard" }
+            data: { type: "result", market: market.market_name, session, result: display, navigate_to: "dashboard" },
+            // Data-only so the app draws its own styled result card.
+            dataOnly: true
           });
         } catch (err) {
           push = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };

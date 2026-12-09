@@ -95,11 +95,11 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             )
         )
 
-        // In the foreground we post the system notification ourselves (FCM does
-        // not auto-display notification messages while the app is open). In the
-        // background/killed state the system auto-displays the notification
-        // message, so posting again here would create a duplicate.
-        if (!AppVisibilityTracker.isVisible) return
+        // In the foreground we post the notification ourselves (FCM does not
+        // auto-display notification messages while the app is open). Data-only
+        // pushes never show a system notification, so we must post those in the
+        // background too, or the member would see nothing.
+        if (!AppVisibilityTracker.isVisible && message.notification != null) return
 
         val channelId = if (category == NotificationCategory.SECURITY) {
             getString(R.string.fcm_security_channel_id)
@@ -123,30 +123,41 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
         val resultDisplay = message.data["result"]?.takeIf { it.isNotBlank() } ?: body
         val session = message.data["session"]?.takeIf { it.isNotBlank() } ?: ""
 
-        val styledBody = if (isResult) {
-            SpannableStringBuilder().apply {
-                append("Declared result")
+        val styledBody = SpannableStringBuilder().apply {
+            val resultSpan = SpannableString(resultDisplay)
+            resultSpan.setSpan(StyleSpan(Typeface.BOLD), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            resultSpan.setSpan(ForegroundColorSpan(accentColor), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(resultSpan)
+            if (session.isNotBlank()) {
                 append("\n")
-                val resultSpan = SpannableString(resultDisplay)
-                resultSpan.setSpan(StyleSpan(Typeface.BOLD), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                resultSpan.setSpan(ForegroundColorSpan(accentColor), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                append(resultSpan)
-                if (session.isNotBlank()) {
-                    append("\n")
-                    append(session.uppercase(Locale.US))
-                    append(" SESSION")
-                }
+                append(session.uppercase(Locale.US))
+                append(" SESSION")
             }
-        } else {
-            SpannableStringBuilder(body)
         }
 
-        val notification = NotificationCompat.Builder(this, channelId)
+        // Result pushes use a custom card: market name, big result number,
+        // session label and declaration time.
+        val resultViews = if (isResult) {
+            RoyalResultNotification.buildViews(
+                context = this,
+                marketName = message.data["market"]?.takeIf { it.isNotBlank() }
+                    ?: title.removePrefix("ROYAL CLUB PRO • ").removeSuffix(" RESULT"),
+                resultText = resultDisplay,
+                subtitle = session.takeIf { it.isNotBlank() }
+                    ?.let { "$it SESSION  •  RESULT DECLARED" }
+                    ?: "RESULT DECLARED",
+                timeText = timeLabel,
+                contentIntent = pendingIntent
+            )
+        } else {
+            null
+        }
+
+        val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification_crown)
             .setColor(accentColor)
             .setContentTitle(title)
             .setContentText(if (isResult) resultDisplay else body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(styledBody))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -156,7 +167,15 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             .setLights(accentColor, 300, 300)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setOnlyAlertOnce(false)
-            .build()
+
+        if (resultViews != null) {
+            builder.setCustomContentView(resultViews)
+            builder.setCustomBigContentView(resultViews)
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(styledBody))
+        }
+
+        val notification = builder.build()
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val notificationId = when (type) {

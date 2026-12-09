@@ -1700,7 +1700,9 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
           pushResult = await resolvedFcmService.sendToAllUsers({
             title: `ROYAL CLUB PRO • ${updated.marketName} RESULT`,
             body: `${updated.declaredAt ? `Declared ${updated.declaredAt} • ` : ""}${updated.resultDisplay}`.trim(),
-            data: { type: "result", market: updated.marketName, result: updated.resultDisplay, navigate_to: "dashboard" }
+            data: { type: "result", market: updated.marketName, result: updated.resultDisplay, navigate_to: "dashboard" },
+            // Data-only so the app draws its own styled result card.
+            dataOnly: true
           });
         } catch (err) {
           pushResult = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };

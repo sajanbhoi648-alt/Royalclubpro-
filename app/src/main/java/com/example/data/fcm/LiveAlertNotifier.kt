@@ -12,6 +12,9 @@ import com.example.MainActivity
 import com.example.R
 import com.example.domain.model.LiveAlert
 import com.example.domain.model.LiveAlertKind
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Shows every admin update (notice, announcement, new result) as a real phone
@@ -76,6 +79,19 @@ object LiveAlertNotifier {
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 builder.setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            }
+
+            if (alert.kind == LiveAlertKind.RESULT) {
+                val resultViews = RoyalResultNotification.buildViews(
+                    context = appContext,
+                    marketName = title,
+                    resultText = body,
+                    subtitle = alert.badge,
+                    timeText = SimpleDateFormat("hh:mm a", Locale.US).format(Date()),
+                    contentIntent = contentIntent
+                )
+                builder.setCustomContentView(resultViews)
+                builder.setCustomBigContentView(resultViews)
             }
 
             manager.notify(alert.id.hashCode() and 0x7FFFFFFF, builder.build())
