@@ -19,8 +19,8 @@ android {
     // Kept at 30 so the result notification uses the whole area. Android 12+
     // adds a grey system template around custom views for apps that target 31+.
     targetSdk = 30
-    versionCode = 22
-    versionName = "1.22"
+    versionCode = 23
+    versionName = "1.23"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

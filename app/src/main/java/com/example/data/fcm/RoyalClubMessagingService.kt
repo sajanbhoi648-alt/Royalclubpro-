@@ -15,6 +15,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.domain.model.LiveAlert
+import com.example.domain.model.LiveAlertKind
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -41,6 +43,14 @@ object FcmSyncBridge {
 
     fun emitNotification(item: NotificationItem) {
         _incomingNotifications.tryEmit(item)
+    }
+
+    private val _liveAlerts = MutableSharedFlow<LiveAlert>(extraBufferCapacity = 8)
+    val liveAlerts: SharedFlow<LiveAlert> = _liveAlerts.asSharedFlow()
+
+    /** Sends a push to the in-app Glacier banner while the app is open. */
+    fun emitLiveAlert(alert: LiveAlert) {
+        _liveAlerts.tryEmit(alert)
     }
 }
 
@@ -95,11 +105,32 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             )
         )
 
-        // In the foreground we post the notification ourselves (FCM does not
-        // auto-display notification messages while the app is open). Data-only
-        // pushes never show a system notification, so we must post those in the
-        // background too, or the member would see nothing.
-        if (!AppVisibilityTracker.isVisible && message.notification != null) return
+        val marketName = message.data["market"]?.takeIf { it.isNotBlank() }
+            ?: title.removePrefix("ROYAL CLUB PRO • ").removeSuffix(" RESULT")
+        val resultDisplay = message.data["result"]?.takeIf { it.isNotBlank() } ?: body
+        val session = message.data["session"]?.takeIf { it.isNotBlank() } ?: ""
+        val subtitle = session.takeIf { it.isNotBlank() }
+            ?.let { "$it SESSION  •  RESULT DECLARED" }
+            ?: "RESULT DECLARED"
+
+        // One delivery per event: while the member can see the screen, show the
+        // in-app Glacier banner only. Else post exactly one system notification.
+        if (AppVisibilityTracker.isVisible && isScreenOn()) {
+            FcmSyncBridge.emitLiveAlert(
+                LiveAlert(
+                    id = (message.messageId ?: UUID.randomUUID().toString()) + "-live",
+                    kind = if (isResult) LiveAlertKind.RESULT else LiveAlertKind.NOTIFICATION,
+                    badge = if (isResult) subtitle else "NEW UPDATE",
+                    title = if (isResult) marketName else title,
+                    message = if (isResult) resultDisplay else body
+                )
+            )
+            return
+        }
+
+        // Background: FCM draws a notification message itself. Data-only pushes
+        // must be drawn here, or the member would see nothing.
+        if (message.notification != null) return
 
         val channelId = if (category == NotificationCategory.SECURITY) {
             getString(R.string.fcm_security_channel_id)
@@ -120,8 +151,6 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
         )
 
         val accentColor = ContextCompat.getColor(this, R.color.royal_purple_primary)
-        val resultDisplay = message.data["result"]?.takeIf { it.isNotBlank() } ?: body
-        val session = message.data["session"]?.takeIf { it.isNotBlank() } ?: ""
 
         val styledBody = SpannableStringBuilder().apply {
             val resultSpan = SpannableString(resultDisplay)
@@ -135,13 +164,8 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             }
         }
 
-        // Result pushes use a custom card: market name, big result number,
-        // session label and declaration time.
-        val marketName = message.data["market"]?.takeIf { it.isNotBlank() }
-            ?: title.removePrefix("ROYAL CLUB PRO • ").removeSuffix(" RESULT")
-        val subtitle = session.takeIf { it.isNotBlank() }
-            ?.let { "$it SESSION  •  RESULT DECLARED" }
-            ?: "RESULT DECLARED"
+        // Result pushes use the frosted Glacier card: market name, result digits
+        // in a pill, session label and declaration time.
         val compactViews = if (isResult) {
             RoyalResultNotification.buildCompactViews(
                 context = this,
@@ -168,6 +192,9 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
 
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification_crown)
+            .setLargeIcon(
+                android.graphics.BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
+            )
             .setColor(accentColor)
             .setContentTitle(title)
             .setContentText(if (isResult) resultDisplay else body)
@@ -197,5 +224,12 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             else -> 91003
         }
         manager.notify(notificationId, notification)
+    }
+
+    /** True when the phone screen is awake, so an in-app banner can be seen. */
+    private fun isScreenOn(): Boolean {
+        val power = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            ?: return true
+        return power.isInteractive
     }
 }

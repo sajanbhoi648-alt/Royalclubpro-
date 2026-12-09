@@ -76,8 +76,12 @@ class ResultNotificationCardTest {
       view.findViewById<TextView>(R.id.notification_time).text.toString()
     )
 
-    // The white card must be there, or the row looks grey and washed out.
+    // The Glacier surface and the result pill must be there.
     assertNotNull("card has no background", view.background)
+    assertNotNull(
+      "result pill has no background",
+      view.findViewById<View>(R.id.notification_result_pill).background
+    )
 
     // The app icon comes from the system header only, so the card has no image.
     assertEquals("card shows a second logo", 0, countImages(view))
@@ -127,6 +131,10 @@ class ResultNotificationCardTest {
     assertEquals("OPEN SESSION • RESULT DECLARED", subtitle.text.toString())
 
     assertNotNull("card has no background", view.background)
+    assertNotNull(
+      "result pill has no background",
+      view.findViewById<View>(R.id.notification_result_pill).background
+    )
     assertEquals("card shows a second logo", 0, countImages(view))
     assertEquals(0, view.findViewById<TextView>(R.id.notification_result).layout.getEllipsisCount(0))
   }

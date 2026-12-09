@@ -86,6 +86,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.domain.model.ApiError
 import com.example.domain.model.MarketDataSanitizer
+import com.example.ui.components.GlacierAlertHost
 import com.example.ui.components.OfflineErrorScreen
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RcpLogoBadge
@@ -188,6 +189,7 @@ class MainActivity : FragmentActivity() {
                     initializeStartupDependencies(appContext)
                 }
 
+                Box(modifier = Modifier.fillMaxSize()) {
                 when (bootState) {
                     is StartupBootState.Ready -> {
                         val firebaseUser by remember(appContext) {
@@ -229,6 +231,13 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                     }
+                }
+
+                GlacierAlertHost(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                )
                 }
             }
         }
