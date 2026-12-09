@@ -236,7 +236,7 @@ export function createApp({ store, config, otpDispatcher }) {
   }
 
   app.get("/health", (_req, res) => {
-    res.status(200).json({ ok: true, service: "royal-club-pro-backend" });
+    res.status(200).json({ ok: true, service: "royal-club-pro-backend", v: "2" });
   });
 
   // =========================================================================
