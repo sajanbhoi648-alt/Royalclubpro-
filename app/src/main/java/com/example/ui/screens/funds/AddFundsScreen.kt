@@ -267,6 +267,33 @@ fun AddFundsScreen(
                     },
                     modifier = Modifier.testTag("add_funds_proceed_button")
                 )
+
+                // Manual fallback: UPI apps sometimes refuse a merchant UPI ID
+                // ("receiver is not accepting payments"). The member can still
+                // send a deposit request and the admin approves it.
+                if (uiState.paymentGateways.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, WarmOutline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = !uiState.isPaymentProcessing) {
+                                val amt = amountInput.toDoubleOrNull() ?: 0.0
+                                onAddFunds(amt, selectedMode) { amountInput = "" }
+                            }
+                            .testTag("add_funds_manual_deposit_button")
+                    ) {
+                        Text(
+                            text = "UPI FAILED? SEND MANUAL DEPOSIT REQUEST",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MainText,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 11.dp).fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
     }
