@@ -18,11 +18,13 @@ object RoyalResultNotification {
         context: Context,
         marketName: String,
         resultText: String,
+        timeText: String,
         contentIntent: PendingIntent?
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_result_compact)
         views.setTextViewText(R.id.notification_market, safeMarket(marketName))
         views.setTextViewText(R.id.notification_result, safeResult(resultText))
+        views.setTextViewText(R.id.notification_time, timeText.trim())
         if (contentIntent != null) {
             views.setOnClickPendingIntent(R.id.notification_result_root, contentIntent)
         }

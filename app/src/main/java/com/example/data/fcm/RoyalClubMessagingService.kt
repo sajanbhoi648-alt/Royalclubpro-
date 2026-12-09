@@ -147,6 +147,7 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
                 context = this,
                 marketName = marketName,
                 resultText = resultDisplay,
+                timeText = timeLabel,
                 contentIntent = pendingIntent
             )
         } else {

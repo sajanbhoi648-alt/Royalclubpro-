@@ -82,11 +82,13 @@ object LiveAlertNotifier {
             }
 
             if (alert.kind == LiveAlertKind.RESULT) {
+                val timeText = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
                 builder.setCustomContentView(
                     RoyalResultNotification.buildCompactViews(
                         context = appContext,
                         marketName = title,
                         resultText = body,
+                        timeText = timeText,
                         contentIntent = contentIntent
                     )
                 )
@@ -96,7 +98,7 @@ object LiveAlertNotifier {
                         marketName = title,
                         resultText = body,
                         subtitle = alert.badge,
-                        timeText = SimpleDateFormat("hh:mm a", Locale.US).format(Date()),
+                        timeText = timeText,
                         contentIntent = contentIntent
                     )
                 )
