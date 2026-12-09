@@ -239,23 +239,52 @@ function init() {
 /* ---------------- auth ---------------- */
 function creds() { return loadCreds(); }
 
-function signIn() {
+async function signIn() {
   const u = $("adminUser").value.trim();
   const p = $("adminPass").value;
-  const c = creds();
-  if (u === c.username && p === c.password) {
-    session = { username: u, at: Date.now() };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    showApp();
-  } else {
-    const e = $("loginError");
-    e.textContent = "Invalid username or password.";
+  const e = $("loginError");
+  e.hidden = true;
+  $("loginBtn").disabled = true;
+  try {
+    // 1. Local (localStorage) credentials — works offline / demo.
+    const c = loadCreds();
+    if (u === c.username && p === c.password) {
+      session = { username: u, at: Date.now(), mode: "local" };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      showApp();
+      return;
+    }
+    // 2. Backend admin account (old/real password).
+    if (u.includes("@")) {
+      try {
+        const res = await fetch("/admin/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ adminEmail: u, password: p })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.accessToken) {
+          session = { username: (data.admin && (data.admin.fullName || data.admin.email)) || u, at: Date.now(), mode: "backend", token: data.accessToken };
+          localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+          localStorage.setItem("rcp_admin_token_v1", data.accessToken);
+          showApp();
+          return;
+        }
+        if (data && data.message) { e.textContent = data.message; e.hidden = false; return; }
+      } catch (netErr) {
+        // network failure; fall through to generic error
+      }
+    }
+    e.textContent = "Invalid username or password. Use admin / admin123 or your admin email. Forgot password resets to default.";
     e.hidden = false;
+  } finally {
+    $("loginBtn").disabled = false;
   }
 }
 function signOut() {
   session = null;
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem("rcp_admin_token_v1");
   $("appView").hidden = true;
   $("loginView").hidden = false;
 }
@@ -1295,6 +1324,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("refreshBtn").addEventListener("click", () => go(state.page));
   $("modalClose").addEventListener("click", closeModal);
   $("modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
-  $("forgotLink").addEventListener("click", (e) => { e.preventDefault(); toast("Contact super admin to reset password."); });
+  $("forgotLink").addEventListener("click", (e) => { e.preventDefault(); if (confirm("Reset admin password to default (admin / admin123)?")) { saveCreds({ username: "admin", password: "admin123" }); localStorage.removeItem(SESSION_KEY); localStorage.removeItem("rcp_admin_token_v1"); toast("Password reset. Login with admin / admin123."); } });
   if (session) showApp(); else $("loginView").hidden = false;
 });
