@@ -53,6 +53,20 @@ export function createFcmService({ pool, config = {} }) {
       ""
   ).trim();
   const broadcastTopic = String(process.env.FCM_BROADCAST_TOPIC || config.fcmBroadcastTopic || "").trim();
+  // Android channel created by the app. High importance, so the phone shows a
+  // banner at the top of the screen even when the app is closed.
+  const androidChannelId = String(process.env.FCM_ANDROID_CHANNEL_ID || "rcp_live_alerts").trim();
+  const clickAction = "OPEN_ROYAL_ALERTS";
+
+  /** FCM data values must be plain strings. */
+  function stringData(data, extra = {}) {
+    const out = {};
+    for (const [key, value] of Object.entries({ ...(data || {}), ...extra })) {
+      if (value === undefined || value === null) continue;
+      out[key] = String(value);
+    }
+    return out;
+  }
 
   async function getAllTokens() {
     if (!pool) return [];
@@ -64,9 +78,17 @@ export function createFcmService({ pool, config = {} }) {
 
   async function sendLegacy({ tokens, title, body, data }) {
     if (!serverKey) return { ok: false, sent: 0, failed: 0, error: "FCM_SERVER_KEY is not configured." };
+    const legacyNotification = {
+      title,
+      body,
+      sound: "default",
+      channel_id: androidChannelId,
+      click_action: clickAction
+    };
+    const legacyData = stringData(data, { click_action: clickAction, navigate_to: "notifications" });
     const payload = tokens && tokens.length > 0
-      ? { registration_ids: tokens.slice(0, 1000), notification: { title, body }, data: data || {} }
-      : { to: `/topics/${broadcastTopic || "all_users"}`, notification: { title, body }, data: data || {} };
+      ? { registration_ids: tokens.slice(0, 1000), notification: legacyNotification, data: legacyData, priority: "high" }
+      : { to: `/topics/${broadcastTopic || "all_users"}`, notification: legacyNotification, data: legacyData, priority: "high" };
     const res = await fetch("https://fcm.googleapis.com/fcm/send", {
       method: "POST",
       headers: { Authorization: `key=${serverKey}`, "Content-Type": "application/json" },
@@ -95,7 +117,23 @@ export function createFcmService({ pool, config = {} }) {
     let failed = 0;
     const errors = [];
     for (const target of targets) {
-      const message = { notification: { title, body }, data: data || {} };
+      const message = {
+        notification: { title, body },
+        data: stringData(data, { click_action: clickAction, navigate_to: "notifications" }),
+        android: {
+          priority: "HIGH",
+          notification: {
+            channel_id: androidChannelId,
+            sound: "default",
+            click_action: clickAction,
+            icon: "ic_notification_crown",
+            color: "#FF3B137A",
+            default_sound: true,
+            default_vibrate_timings: true,
+            notification_priority: "PRIORITY_MAX"
+          }
+        }
+      };
       if (target.token) message.token = target.token;
       if (target.topic) message.topic = target.topic;
       try {
