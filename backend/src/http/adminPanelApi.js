@@ -1226,7 +1226,7 @@ export function registerAdminPanelRoutes(app, deps) {
     asyncHandler(async (_req, res) => {
       const status = fcmService && typeof fcmService.status === "function"
         ? await fcmService.status()
-        : { configured: Boolean(fcmService && fcmService.isConfigured && fcmService.isConfigured()), source: "unknown", projectId: "", topic: "royal_club_all", channelId: "rcp_live_alerts", devices: 0, lastError: "" };
+        : { configured: Boolean(fcmService && fcmService.isConfigured && fcmService.isConfigured()), source: "unknown", projectId: "", topic: "royal_club_all", channelId: "rcp_top_alerts", devices: 0, lastError: "" };
       return res.status(200).json(status);
     })
   );

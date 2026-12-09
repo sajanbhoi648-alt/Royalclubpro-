@@ -350,7 +350,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             current.copy(notifications = listOf(incoming) + current.notifications)
                         }
                         seenNotificationIds.add(incoming.id)
-                        enqueueLiveAlert(LiveAlert.fromNotification(incoming))
+                        // The real Firebase system notification is shown by
+                        // RoyalClubMessagingService (foreground) or auto-displayed
+                        // by FCM (background/killed). Do not also show an in-app
+                        // banner, to avoid duplicate notifications per event.
                         refreshDashboardData()
                     }
                 } catch (ce: CancellationException) {
@@ -2037,32 +2040,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         nextNotifications: List<NotificationItem>,
         nextMarkets: List<MarketScheduleItem>
     ) {
-        val fresh = ArrayList<LiveAlert>()
-        nextAnnouncements.forEach { item ->
-            if (seenAnnouncementIds.add(item.id) && liveAlertsPrimed) {
-                fresh += LiveAlert.fromAnnouncement(item)
-            }
-        }
-        nextNotifications.forEach { item ->
-            if (seenNotificationIds.add(item.id) && liveAlertsPrimed) {
-                fresh += LiveAlert.fromNotification(item)
-            }
-        }
+        // Keep tracking seen ids/results for dedup, but do not show an in-app
+        // banner. Real notifications come only from Firebase system pushes to
+        // avoid duplicates (in-app banner vs mobile screen notification).
+        nextAnnouncements.forEach { item -> seenAnnouncementIds.add(item.id) }
+        nextNotifications.forEach { item -> seenNotificationIds.add(item.id) }
         nextMarkets.forEach { market ->
-            val current = market.resultDisplay.trim()
-            val previous = lastMarketResults.put(market.id, current)
-            val declared = current.isNotBlank() && current.any { it.isDigit() }
-            if (liveAlertsPrimed && previous != null && previous != current && declared) {
-                fresh += LiveAlert.fromResult(market)
-            }
+            lastMarketResults[market.id] = market.resultDisplay.trim()
         }
-
         if (!liveAlertsPrimed) {
-            // First sync after login only records the current state.
             liveAlertsPrimed = true
-            return
         }
-        fresh.forEach { enqueueLiveAlert(it) }
     }
 
     private fun enqueueLiveAlert(alert: LiveAlert) {

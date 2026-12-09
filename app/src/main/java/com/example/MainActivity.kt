@@ -91,7 +91,6 @@ import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalAnimatedSnackbarHost
 import com.example.ui.components.RoyalBottomNavBar
-import com.example.ui.components.RoyalLiveAlertOverlay
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalNavigationRail
 import com.example.ui.components.RoyalOutlinedButton
@@ -1636,10 +1635,6 @@ fun RoyalClubProApp(
                 }
             )
         }
-        RoyalLiveAlertOverlay(
-            alert = uiState.liveAlert,
-            onDismiss = viewModel::dismissLiveAlert
-        )
         uiState.systemPopup?.let { popup ->
             RoyalSystemPopupDialog(
                 popup = popup,

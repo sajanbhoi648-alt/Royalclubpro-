@@ -61,7 +61,7 @@
             android:resource="@color/royal_purple_primary" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="rcp_live_alerts" />
+            android:value="rcp_top_alerts" />
     </application>
 
 </manifest>

@@ -1585,7 +1585,7 @@ async function loadPushSetup() {
     panel(
       "Push Status",
       '<p class="' + (status.configured ? "ok" : "error") + '">' + line + "</p>" +
-        '<p class="muted">Channel: ' + esc(status.channelId || "rcp_live_alerts") + " | Topic: " + esc(status.topic || "royal_club_all") + "</p>" +
+        '<p class="muted">Channel: ' + esc(status.channelId || "rcp_top_alerts") + " | Topic: " + esc(status.topic || "royal_club_all") + "</p>" +
         (status.lastError ? '<p class="error">Last error: ' + esc(status.lastError) + "</p>" : "")
     ) +
     panel(
