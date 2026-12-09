@@ -16,12 +16,20 @@ const state = {
 
 const NAV = [
   ["dashboard", "Dashboard"],
+  ["config", "App Config"],
   ["gateways", "Payment Gateway"],
   ["orders", "Payment Orders"],
   ["deposits", "Deposits"],
   ["withdrawals", "Withdrawals"],
   ["members", "Members"],
-  ["passbook", "Passbook"]
+  ["markets", "Markets"],
+  ["bids", "Bids"],
+  ["passbook", "Passbook"],
+  ["referrals", "Referrals"],
+  ["tickets", "Support Tickets"],
+  ["announcements", "Announcements"],
+  ["broadcast", "Broadcast"],
+  ["audit", "Audit Logs"]
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -136,12 +144,20 @@ function go(page) {
   $("content").innerHTML = '<div class="panel"><span class="muted">Loading…</span></div>';
   const loaders = {
     dashboard: loadDashboard,
+    config: loadConfigPage,
     gateways: loadGateways,
     orders: loadOrders,
     deposits: loadDeposits,
     withdrawals: loadWithdrawals,
     members: loadMembers,
-    passbook: loadPassbook
+    markets: loadMarkets,
+    bids: loadBids,
+    passbook: loadPassbook,
+    referrals: loadReferrals,
+    tickets: loadTickets,
+    announcements: loadAnnouncements,
+    broadcast: loadBroadcast,
+    audit: loadAudit
   };
   (loaders[page] || loadDashboard)();
 }
@@ -517,6 +533,452 @@ async function loadPassbook() {
 function showError(err) {
   $("content").innerHTML =
     '<div class="panel"><h3>Could not load this page</h3><p class="muted">' + esc(err.message) + "</p></div>";
+}
+
+/* -------------------------------------------------------------- config */
+
+async function loadConfigPage() {
+  try {
+    const c = await api("/admin/config");
+    state.config = c;
+    $("content").innerHTML =
+      '<div class="panel"><h3>App configuration</h3>' +
+      '<form id="configForm">' +
+      '<div class="row">' +
+      field("cfgMarqueeText", "Marquee text", c.marqueeText || "", "") +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="cfgMarqueeActive" style="width:auto"' + (c.marqueeActive ? " checked" : "") + ' /> Marquee active</label>' +
+      '</div>' +
+      '<div class="row">' +
+      field("cfgHomeBannerTitle", "Home banner title", c.homeBannerTitle || "", "") +
+      field("cfgHomeBannerSubtitle", "Home banner subtitle", c.homeBannerSubtitle || "", "") +
+      field("cfgAppVersion", "App version", c.appVersion || "", "") +
+      '</div>' +
+      '<div class="row">' +
+      field("cfgSupportPhone", "Support phone", c.supportPhone || "", "") +
+      field("cfgSupportWhatsapp", "Support WhatsApp", c.supportWhatsapp || "", "") +
+      field("cfgSupportTelegram", "Support Telegram", c.supportTelegram || "", "") +
+      '</div>' +
+      '<div class="row">' +
+      field("cfgSupportEmail", "Support email", c.supportEmail || "", "") +
+      field("cfgSupportHours", "Support hours", c.supportHours || "", "") +
+      '</div>' +
+      '<div class="row">' +
+      field("cfgMinBid", "Minimum bid", c.minBid ?? "", "") +
+      field("cfgMaxBid", "Maximum bid", c.maxBid ?? "", "") +
+      field("cfgReferralBonusAmount", "Referral bonus amount", c.referralBonusAmount ?? "", "") +
+      '</div>' +
+      '<div class="row">' +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="cfgMaintenanceMode" style="width:auto"' + (c.maintenanceMode ? " checked" : "") + ' /> Maintenance mode</label>' +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="cfgReferralEnabled" style="width:auto"' + (c.referralEnabled ? " checked" : "") + ' /> Referrals enabled</label>' +
+      '</div>' +
+      '<div class="row">' +
+      field("cfgMaintenanceMessage", "Maintenance message", c.maintenanceMessage || "", "") +
+      field("cfgReferralBannerText", "Referral banner text", c.referralBannerText || "", "") +
+      '</div>' +
+      '<button class="btn primary" type="submit">Save configuration</button>' +
+      '</form></div>';
+    $("configForm").addEventListener("submit", saveConfig);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function saveConfig(event) {
+  event.preventDefault();
+  const body = {
+    marqueeText: $("cfgMarqueeText").value.trim(),
+    marqueeActive: $("cfgMarqueeActive").checked,
+    homeBannerTitle: $("cfgHomeBannerTitle").value.trim(),
+    homeBannerSubtitle: $("cfgHomeBannerSubtitle").value.trim(),
+    appVersion: $("cfgAppVersion").value.trim(),
+    supportPhone: $("cfgSupportPhone").value.trim(),
+    supportWhatsapp: $("cfgSupportWhatsapp").value.trim(),
+    supportTelegram: $("cfgSupportTelegram").value.trim(),
+    supportEmail: $("cfgSupportEmail").value.trim(),
+    supportHours: $("cfgSupportHours").value.trim(),
+    minBid: Number($("cfgMinBid").value || 0),
+    maxBid: Number($("cfgMaxBid").value || 0),
+    referralBonusAmount: Number($("cfgReferralBonusAmount").value || 0),
+    maintenanceMode: $("cfgMaintenanceMode").checked,
+    maintenanceMessage: $("cfgMaintenanceMessage").value.trim(),
+    referralEnabled: $("cfgReferralEnabled").checked,
+    referralBannerText: $("cfgReferralBannerText").value.trim()
+  };
+  try {
+    await api("/admin/config", { method: "PUT", body });
+    toast("Configuration saved.");
+    loadConfigPage();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+/* -------------------------------------------------------------- markets */
+
+async function loadMarkets() {
+  try {
+    const items = await api("/admin/markets");
+    $("content").innerHTML =
+      '<div class="panel"><h3>Markets</h3>' + genericTable(items) + '</div>' +
+      '<div class="panel"><h3>Create market</h3>' +
+      '<form id="marketCreate" class="row">' +
+      field("mkName", "Market name", "", "ANMOL MORNING") +
+      field("mkOpen", "Open time", "", "10:20 AM") +
+      field("mkClose", "Close time", "", "12:00 PM") +
+      '<label>Status mode<select id="mkMode"><option value="RUNNING_NOW">RUNNING_NOW</option><option value="RESULT_DECLARED">RESULT_DECLARED</option><option value="CLOSED">CLOSED</option></select></label>' +
+      field("mkSort", "Sort order", "99", "99") +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="mkOpenFlag" style="width:auto" checked /> Open</label>' +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="mkPlay" style="width:auto" checked /> Play enabled</label>' +
+      '<button class="btn primary" type="submit">Create</button>' +
+      '</form></div>' +
+      '<div class="panel"><h3>Update market</h3>' +
+      '<form id="marketUpdate" class="row">' +
+      field("muId", "Market ID", "", "mkt-1") +
+      field("muName", "Name (optional)", "", "") +
+      field("muOpen", "Open time (optional)", "", "") +
+      field("muClose", "Close time (optional)", "", "") +
+      field("muResult", "Result display (optional)", "", "") +
+      '<label>Status mode<select id="muMode"><option value="">(keep)</option><option value="RUNNING_NOW">RUNNING_NOW</option><option value="RESULT_DECLARED">RESULT_DECLARED</option><option value="CLOSED">CLOSED</option></select></label>' +
+      field("muSort", "Sort order (optional)", "", "") +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="muOpenFlag" style="width:auto" /> Open</label>' +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="muPlay" style="width:auto" /> Play enabled</label>' +
+      '<button class="btn" type="submit">Update</button>' +
+      '</form></div>' +
+      '<div class="panel"><h3>Reorder markets</h3>' +
+      '<form id="marketReorder" class="row">' +
+      field("mrIds", "Ordered IDs (comma separated)", "", "mkt-1, mkt-2, …") +
+      '<button class="btn" type="submit">Reorder</button>' +
+      '</form></div>' +
+      '<div class="panel"><h3>Bulk settle market bids</h3>' +
+      '<form id="marketSettle" class="row">' +
+      field("msMarket", "Market ID or name", "", "mkt-1 or KALYAN") +
+      field("msOpen", "Open panna", "", "") +
+      field("msJodi", "Jodi", "", "") +
+      field("msClose", "Close panna", "", "") +
+      '<label>Session<select id="msSession"><option value="ALL">ALL</option><option value="OPEN">OPEN</option><option value="CLOSE">CLOSE</option></select></label>' +
+      '<button class="btn primary" type="submit">Settle</button>' +
+      '</form></div>' +
+      '<div class="panel"><h3>Update market charts</h3>' +
+      '<form id="marketCharts" class="row">' +
+      field("mcId", "Market ID", "", "mkt-1") +
+      '<label style="flex:1 1 100%">Rows (one per line: date,result)<textarea id="mcRows" rows="4" style="width:100%"></textarea></label>' +
+      '<button class="btn" type="submit">Save charts</button>' +
+      '</form></div>';
+    $("marketCreate").addEventListener("submit", createMarket);
+    $("marketUpdate").addEventListener("submit", updateMarket);
+    $("marketReorder").addEventListener("submit", reorderMarkets);
+    $("marketSettle").addEventListener("submit", settleMarketBids);
+    $("marketCharts").addEventListener("submit", updateMarketCharts);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function createMarket(event) {
+  event.preventDefault();
+  const body = {
+    marketName: $("mkName").value.trim(),
+    openTime: $("mkOpen").value.trim(),
+    closeTime: $("mkClose").value.trim(),
+    statusMode: $("mkMode").value,
+    playEnabled: $("mkPlay").checked,
+    isOpen: $("mkOpenFlag").checked,
+    sortOrder: Number($("mkSort").value || 99)
+  };
+  try {
+    await api("/admin/markets", { method: "POST", body });
+    toast("Market created.");
+    loadMarkets();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function updateMarket(event) {
+  event.preventDefault();
+  const id = $("muId").value.trim();
+  if (!id) { toast("Enter a market ID.", true); return; }
+  const patch = {};
+  if ($("muName").value.trim()) patch.marketName = $("muName").value.trim();
+  if ($("muOpen").value.trim()) patch.openTime = $("muOpen").value.trim();
+  if ($("muClose").value.trim()) patch.closeTime = $("muClose").value.trim();
+  if ($("muResult").value.trim()) patch.resultDisplay = $("muResult").value.trim();
+  if ($("muMode").value) patch.statusMode = $("muMode").value;
+  if ($("muSort").value.trim()) patch.sortOrder = Number($("muSort").value);
+  patch.isOpen = $("muOpenFlag").checked;
+  patch.playEnabled = $("muPlay").checked;
+  try {
+    await api("/admin/markets/" + encodeURIComponent(id), { method: "PATCH", body: patch });
+    toast("Market updated.");
+    loadMarkets();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function reorderMarkets(event) {
+  event.preventDefault();
+  const orderedIds = $("mrIds").value.split(",").map((s) => s.trim()).filter(Boolean);
+  try {
+    await api("/admin/markets/reorder", { method: "PATCH", body: { orderedIds } });
+    toast("Markets reordered.");
+    loadMarkets();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function settleMarketBids(event) {
+  event.preventDefault();
+  const market = $("msMarket").value.trim();
+  if (!market) { toast("Enter a market.", true); return; }
+  const body = {
+    openPanna: $("msOpen").value.trim(),
+    jodi: $("msJodi").value.trim(),
+    closePanna: $("msClose").value.trim(),
+    session: $("msSession").value
+  };
+  try {
+    const r = await api("/admin/markets/" + encodeURIComponent(market) + "/settle-bids", { method: "POST", body });
+    toast("Settled. " + JSON.stringify(r));
+    loadMarkets();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function updateMarketCharts(event) {
+  event.preventDefault();
+  const id = $("mcId").value.trim();
+  const rows = $("mcRows").value.trim().split("\n").map((line) => {
+    const parts = line.split(/[,|]/).map((s) => s.trim());
+    return [parts[0] || "", parts[1] || ""];
+  }).filter((r) => r[0] || r[1]);
+  try {
+    await api("/admin/markets/" + encodeURIComponent(id) + "/charts", { method: "PUT", body: { rows } });
+    toast("Charts updated.");
+  } catch (err) { toast(err.message, true); }
+}
+
+/* --------------------------------------------------------------- bids */
+
+async function loadBids() {
+  try {
+    const qs = new URLSearchParams();
+    const market = (state.filters.bidsMarket || "").trim();
+    const date = (state.filters.bidsDate || "").trim();
+    const user = (state.filters.bidsUser || "").trim();
+    const status = (state.filters.bidsStatus || "").trim();
+    if (market) qs.set("market", market);
+    if (date) qs.set("date", date);
+    if (user) qs.set("user", user);
+    if (status) qs.set("status", status);
+    const items = await api("/admin/bids" + (qs.toString() ? "?" + qs.toString() : ""));
+    $("content").innerHTML =
+      '<div class="panel"><h3>Bids</h3>' + genericTable(items) + '</div>' +
+      '<div class="panel"><h3>Filter bids</h3>' +
+      '<form id="bidFilter" class="row">' +
+      field("bfMarket", "Market", market, "") +
+      field("bfDate", "Date", date, "") +
+      field("bfUser", "User", user, "") +
+      field("bfStatus", "Status", status, "PLACED / WON / LOST") +
+      '<button class="btn" type="submit">Apply</button>' +
+      '</form></div>' +
+      '<div class="panel"><h3>Settle a bid</h3>' +
+      '<form id="bidSettle" class="row">' +
+      field("bsId", "Bid ID", "", "BID-…") +
+      '<label>Outcome<select id="bsOutcome"><option value="WON">WON</option><option value="LOST">LOST</option><option value="REFUNDED">REFUNDED</option></select></label>' +
+      field("bsPayout", "Payout amount (optional)", "", "") +
+      '<button class="btn primary" type="submit">Settle</button>' +
+      '</form></div>';
+    $("bidFilter").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.filters.bidsMarket = $("bfMarket").value.trim();
+      state.filters.bidsDate = $("bfDate").value.trim();
+      state.filters.bidsUser = $("bfUser").value.trim();
+      state.filters.bidsStatus = $("bfStatus").value.trim();
+      loadBids();
+    });
+    $("bidSettle").addEventListener("submit", settleBid);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function settleBid(event) {
+  event.preventDefault();
+  const id = $("bsId").value.trim();
+  if (!id) { toast("Enter a bid ID.", true); return; }
+  const body = { outcome: $("bsOutcome").value };
+  const payout = $("bsPayout").value.trim();
+  if (payout) body.payoutAmount = Number(payout);
+  try {
+    await api("/admin/bids/" + encodeURIComponent(id) + "/settle", { method: "PATCH", body });
+    toast("Bid settled.");
+    loadBids();
+  } catch (err) { toast(err.message, true); }
+}
+
+/* ----------------------------------------------------------- referrals */
+
+async function loadReferrals() {
+  try {
+    const o = await api("/admin/referrals");
+    $("content").innerHTML =
+      '<div class="cards">' +
+      card("Referrals enabled", o.referralEnabled ? "Yes" : "No") +
+      card("Bonus amount", money(o.referralBonusAmount), true) +
+      card("Total referred", o.totalReferredUsers) +
+      card("Active referrers", o.activeReferrersCount) +
+      '</div>' +
+      '<div class="panel"><h3>Referrers</h3>' + genericTable(o.entries || []) + '</div>';
+  } catch (err) {
+    showError(err);
+  }
+}
+
+/* ------------------------------------------------------------- tickets */
+
+async function loadTickets() {
+  try {
+    const items = await api("/admin/support/tickets");
+    $("content").innerHTML =
+      '<div class="panel"><h3>Support tickets</h3>' + genericTable(items) + '</div>' +
+      '<div class="panel"><h3>Update a ticket</h3>' +
+      '<form id="ticketUpdate" class="row">' +
+      field("tuId", "Ticket ID", "", "TKT-…") +
+      '<label>Status<select id="tuStatus"><option value="">(keep)</option><option value="OPEN">OPEN</option><option value="IN_PROGRESS">IN_PROGRESS</option><option value="RESOLVED">RESOLVED</option></select></label>' +
+      field("tuReply", "Admin reply (optional)", "", "") +
+      '<button class="btn primary" type="submit">Update</button>' +
+      '</form></div>';
+    $("ticketUpdate").addEventListener("submit", updateTicket);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function updateTicket(event) {
+  event.preventDefault();
+  const id = $("tuId").value.trim();
+  if (!id) { toast("Enter a ticket ID.", true); return; }
+  const body = {};
+  if ($("tuStatus").value) body.status = $("tuStatus").value;
+  if ($("tuReply").value.trim()) body.adminReply = $("tuReply").value.trim();
+  try {
+    await api("/admin/support/tickets/" + encodeURIComponent(id), { method: "PATCH", body });
+    toast("Ticket updated.");
+    loadTickets();
+  } catch (err) { toast(err.message, true); }
+}
+
+/* --------------------------------------------------- announcements */
+
+async function loadAnnouncements() {
+  try {
+    const items = await api("/admin/announcements");
+    $("content").innerHTML =
+      '<div class="panel"><h3>Announcements</h3>' + genericTable(items) + '</div>' +
+      '<div class="panel"><h3>Create announcement</h3>' +
+      '<form id="annCreate" class="row">' +
+      field("acTitle", "Title", "", "") +
+      field("acSummary", "Summary", "", "") +
+      field("acBadge", "Badge", "ADMIN", "") +
+      '<button class="btn primary" type="submit">Create</button>' +
+      '</form></div>' +
+      '<div class="panel"><h3>Update announcement</h3>' +
+      '<form id="annUpdate" class="row">' +
+      field("auId", "Announcement ID", "", "ANN-…") +
+      field("auTitle", "Title (optional)", "", "") +
+      field("auSummary", "Summary (optional)", "", "") +
+      field("auBadge", "Badge (optional)", "", "") +
+      '<label style="flex:0 0 auto"><input type="checkbox" id="auPinned" style="width:auto" /> Pinned</label>' +
+      '<button class="btn" type="submit">Update</button>' +
+      '</form></div>' +
+      '<div class="panel"><h3>Delete announcement</h3>' +
+      '<form id="annDelete" class="row">' +
+      field("adId", "Announcement ID", "", "ANN-…") +
+      '<button class="btn danger" type="submit">Delete</button>' +
+      '</form></div>';
+    $("annCreate").addEventListener("submit", createAnnouncement);
+    $("annUpdate").addEventListener("submit", updateAnnouncement);
+    $("annDelete").addEventListener("submit", deleteAnnouncement);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function createAnnouncement(event) {
+  event.preventDefault();
+  const body = {
+    title: $("acTitle").value.trim(),
+    summary: $("acSummary").value.trim(),
+    badge: $("acBadge").value.trim() || "ADMIN"
+  };
+  try {
+    await api("/admin/announcements", { method: "POST", body });
+    toast("Announcement created.");
+    loadAnnouncements();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function updateAnnouncement(event) {
+  event.preventDefault();
+  const id = $("auId").value.trim();
+  if (!id) { toast("Enter an announcement ID.", true); return; }
+  const patch = {};
+  if ($("auTitle").value.trim()) patch.title = $("auTitle").value.trim();
+  if ($("auSummary").value.trim()) patch.summary = $("auSummary").value.trim();
+  if ($("auBadge").value.trim()) patch.badge = $("auBadge").value.trim();
+  patch.isPinned = $("auPinned").checked;
+  try {
+    await api("/admin/announcements/" + encodeURIComponent(id), { method: "PATCH", body: patch });
+    toast("Announcement updated.");
+    loadAnnouncements();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function deleteAnnouncement(event) {
+  event.preventDefault();
+  const id = $("adId").value.trim();
+  if (!id) { toast("Enter an announcement ID.", true); return; }
+  if (!confirm("Delete this announcement?")) return;
+  try {
+    await api("/admin/announcements/" + encodeURIComponent(id), { method: "DELETE" });
+    toast("Announcement deleted.");
+    loadAnnouncements();
+  } catch (err) { toast(err.message, true); }
+}
+
+/* ----------------------------------------------------------- broadcast */
+
+async function loadBroadcast() {
+  $("content").innerHTML =
+    '<div class="panel"><h3>Broadcast notification</h3>' +
+    '<form id="broadcastForm" class="row">' +
+    field("bcTitle", "Title", "", "") +
+    field("bcBody", "Message body", "", "") +
+    '<label>Category<select id="bcCategory"><option value="ANNOUNCEMENT">ANNOUNCEMENT</option><option value="PROMO">PROMO</option><option value="ALERT">ALERT</option></select></label>' +
+    '<button class="btn primary" type="submit">Broadcast to all members</button>' +
+    '</form></div>';
+  $("broadcastForm").addEventListener("submit", sendBroadcast);
+}
+
+async function sendBroadcast(event) {
+  event.preventDefault();
+  const body = {
+    title: $("bcTitle").value.trim(),
+    body: $("bcBody").value.trim(),
+    category: $("bcCategory").value
+  };
+  try {
+    await api("/admin/notifications/broadcast", { method: "POST", body });
+    toast("Notification broadcast published.");
+    $("bcTitle").value = "";
+    $("bcBody").value = "";
+  } catch (err) { toast(err.message, true); }
+}
+
+/* --------------------------------------------------------------- audit */
+
+async function loadAudit() {
+  try {
+    const items = await api("/admin/audit-logs");
+    $("content").innerHTML = '<div class="panel"><h3>Audit logs</h3>' + genericTable(items) + '</div>';
+  } catch (err) {
+    showError(err);
+  }
 }
 
 /* ------------------------------------------------------------- bootstrap */
