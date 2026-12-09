@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Royal Club Pro — Admin Console</title>
+<title>Royal Club Pro — Admin Panel</title>
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div id="loginView" class="login-wrap" hidden>
+  <div id="loginView" class="login-wrap">
     <form id="loginForm" class="login-card">
       <div class="brand-badge">RC</div>
       <h1>Royal Club Pro</h1>
-      <p class="muted">Admin Console</p>
-      <label>Admin Email
-        <input id="adminEmail" type="email" autocomplete="username" placeholder="admin@example.com" required />
+      <p class="muted">Admin Panel</p>
+      <label>Phone / Username
+        <input id="adminUser" type="text" autocomplete="username" placeholder="admin" required />
       </label>
       <label>Password
-        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Your password" required />
+        <input id="adminPass" type="password" autocomplete="current-password" placeholder="Your password" required />
       </label>
-      <button type="submit" class="btn primary" id="loginBtn">Sign In</button>
+      <button type="submit" class="btn primary" id="loginBtn">Login</button>
+      <a href="#" id="forgotLink" class="muted tiny" style="text-align:center">Forgot Password?</a>
       <p id="loginError" class="error" hidden></p>
     </form>
   </div>
@@ -29,7 +30,7 @@
         <div class="brand-badge small">RC</div>
         <div>
           <div class="brand-name">Royal Club Pro</div>
-          <div class="muted tiny">Admin Console</div>
+          <div class="muted tiny">Admin Panel</div>
         </div>
       </div>
       <nav id="nav"></nav>
@@ -49,6 +50,17 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">Dialog</h3>
+        <button class="btn small" id="modalClose">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
   <script src="./app.js"></script>
 </body>
 </html>
