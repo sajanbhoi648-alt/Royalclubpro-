@@ -17,12 +17,14 @@ object NotificationChannelHelper {
             val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 ?: return
 
-            val generalChannel = NotificationChannel(
+            val topChannel = NotificationChannel(
                 appContext.getString(R.string.fcm_default_channel_id),
-                appContext.getString(R.string.fcm_general_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT
+                appContext.getString(R.string.fcm_top_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Club announcements, concierge updates, and member events."
+                description = "Result declarations, important notices, and club announcements shown at the top of the screen."
+                enableVibration(true)
+                enableLights(true)
             }
 
             val securityChannel = NotificationChannel(
@@ -31,9 +33,11 @@ object NotificationChannelHelper {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Critical sign-in alerts, MPIN updates, and device security notices."
+                enableVibration(true)
+                enableLights(true)
             }
 
-            manager.createNotificationChannels(listOf(generalChannel, securityChannel))
+            manager.createNotificationChannels(listOf(topChannel, securityChannel))
         } catch (t: Throwable) {
             Log.w("NotificationChannels", "Channel setup skipped: ${t.message}")
         }

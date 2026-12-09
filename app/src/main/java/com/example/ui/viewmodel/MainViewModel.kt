@@ -304,6 +304,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             FcmSyncBridge.latestToken.collect { token ->
                 try {
                     preferencesStore.updateFcmToken(token)
+                    try {
+                        com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("royal_club_all")
+                    } catch (t: Throwable) {
+                        Log.w(VIEWMODEL_TAG, "FCM topic subscribe error: ${t.message}")
+                    }
                     if (RoyalClubApiConfig.isConfigured && NetworkClientFactory.hasActiveToken()) {
                         val topics = buildSelectedTopics(uiState.value.preferences)
                         repository.syncFcmToken(token, topics)
@@ -323,6 +328,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _state.update { current ->
                             current.copy(notifications = listOf(incoming) + current.notifications)
                         }
+                        refreshDashboardData()
                     }
                 } catch (ce: CancellationException) {
                     throw ce

@@ -528,6 +528,13 @@ export function createPostgresStore(pool) {
       );
     },
 
+    async getAllFcmTokens() {
+      const { rows } = await pool.query(
+        `SELECT DISTINCT token FROM fcm_tokens WHERE token IS NOT NULL AND token <> ''`
+      );
+      return rows.map((r) => r.token).filter(Boolean);
+    },
+
     async getSupportTicketsForUser(userId) {
       const { rows } = await pool.query(
         `SELECT * FROM support_tickets WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
@@ -784,7 +791,8 @@ export function createPostgresStore(pool) {
         );
         await client.query("COMMIT");
         marketsCache = { data: null, expiresAt: 0 };
-        return mapMarketRow(market, chartRows);
+        const mapped = mapMarketRow(market, chartRows);
+        return { ...mapped, resultChanged };
       } catch (err) {
         await client.query("ROLLBACK");
         throw err;

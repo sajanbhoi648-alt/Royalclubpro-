@@ -29,6 +29,7 @@ import {
   fetchProviderOrderStatus,
   verifyPaytmChecksum
 } from "../services/upiGateway.js";
+import { createFcmService } from "../services/fcmService.js";
 
 const VALID_NOTIFICATION_CATEGORIES = new Set(["ANNOUNCEMENT", "SECURITY", "ACCOUNT"]);
 const VALID_SUPPORT_CATEGORIES = new Set([
@@ -133,7 +134,8 @@ function sendWithEtag(req, res, payload, cacheControl) {
   return res.status(200).type("application/json").send(json);
 }
 
-export function createApp({ store, config, otpDispatcher }) {
+export function createApp({ store, config, otpDispatcher, fcmService }) {
+  const resolvedFcmService = fcmService || createFcmService({ pool: store?.pool, config: config || {} });
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "256kb" }));
@@ -1665,7 +1667,20 @@ export function createApp({ store, config, otpDispatcher }) {
       if (!updated) {
         return res.status(404).json({ message: "Market not found." });
       }
-      return res.status(200).json(updated);
+      let pushResult = null;
+      if (updated.resultChanged) {
+        try {
+          pushResult = await resolvedFcmService.sendToAllUsers({
+            title: `${updated.marketName} Result Declared`,
+            body: `${updated.marketName} ${updated.declaredAt ? `• ${updated.declaredAt}` : ""} — ${updated.resultDisplay}`.trim(),
+            data: { type: "result", market: updated.marketName, result: updated.resultDisplay }
+          });
+        } catch (err) {
+          pushResult = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };
+        }
+      }
+      const { resultChanged, ...marketPayload } = updated;
+      return res.status(200).json({ ...marketPayload, push: pushResult });
     })
   );
 
@@ -1998,7 +2013,17 @@ export function createApp({ store, config, otpDispatcher }) {
         { title, summary, badge },
         req.admin.full_name
       );
-      return res.status(201).json(created);
+      let pushResult = null;
+      try {
+        pushResult = await resolvedFcmService.sendToAllUsers({
+          title,
+          body: summary,
+          data: { type: "announcement", announcementId: created.id }
+        });
+      } catch (err) {
+        pushResult = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };
+      }
+      return res.status(201).json({ ...created, push: pushResult });
     })
   );
 
@@ -2065,7 +2090,20 @@ export function createApp({ store, config, otpDispatcher }) {
         { title, body, category },
         req.admin.full_name
       );
-      return res.status(201).json({ message: "Notification broadcast published to all members." });
+      let pushResult = null;
+      try {
+        pushResult = await resolvedFcmService.sendToAllUsers({
+          title,
+          body,
+          data: { type: "notification", category }
+        });
+      } catch (err) {
+        pushResult = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };
+      }
+      return res.status(201).json({
+        message: "Notification broadcast published to all members.",
+        push: pushResult
+      });
     })
   );
 

@@ -2,7 +2,8 @@
     <string name="app_name">ROYAL CLUB PRO</string>
     <string name="app_short_logo">RCP</string>
     <string name="app_tagline">Exclusive Member Portal</string>
-    <string name="fcm_default_channel_id">rcp_general_announcements</string>
+    <string name="fcm_default_channel_id">rcp_top_alerts</string>
+    <string name="fcm_top_channel_name">Results &amp; Important Notices</string>
     <string name="fcm_security_channel_id">rcp_security_alerts</string>
     <string name="fcm_general_channel_name">General Announcements</string>
     <string name="fcm_security_channel_name">Account &amp; Security Alerts</string>

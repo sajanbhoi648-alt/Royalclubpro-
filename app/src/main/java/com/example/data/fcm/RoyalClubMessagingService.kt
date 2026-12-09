@@ -46,7 +46,11 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         FcmSyncBridge.emitToken(token)
-        // When backend is configured, RoyalClubApiService.syncFcmToken() uploads this token.
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("royal_club_all")
+        } catch (t: Throwable) {
+            android.util.Log.w("RoyalClubFCM", "Topic subscribe failed: ${t.message}")
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -107,13 +111,10 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .setPriority(
-                if (category == NotificationCategory.SECURITY) {
-                    NotificationCompat.PRIORITY_HIGH
-                } else {
-                    NotificationCompat.PRIORITY_DEFAULT
-                }
-            )
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVibrate(longArrayOf(0, 250, 150, 250))
+            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
             .build()
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

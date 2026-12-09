@@ -706,8 +706,9 @@ async function updateMarket(event) {
   patch.isOpen = $("muOpenFlag").checked;
   patch.playEnabled = $("muPlay").checked;
   try {
-    await api("/admin/markets/" + encodeURIComponent(id), { method: "PATCH", body: patch });
-    toast("Market updated.");
+    const r = await api("/admin/markets/" + encodeURIComponent(id), { method: "PATCH", body: patch });
+    const pushMsg = r && r.push ? (r.push.ok ? ` Push sent (${r.push.sent}).` : ` Push failed: ${r.push.error || "unknown"}.`) : "";
+    toast("Market updated." + pushMsg);
     loadMarkets();
   } catch (err) { toast(err.message, true); }
 }
@@ -907,8 +908,9 @@ async function createAnnouncement(event) {
     badge: $("acBadge").value.trim() || "ADMIN"
   };
   try {
-    await api("/admin/announcements", { method: "POST", body });
-    toast("Announcement created.");
+          const r = await api("/admin/announcements", { method: "POST", body });
+      const pushMsg = r && r.push ? (r.push.ok ? ` Push sent (${r.push.sent}).` : ` Push failed: ${r.push.error || "unknown"}.`) : "";
+      toast("Announcement created." + pushMsg);
     loadAnnouncements();
   } catch (err) { toast(err.message, true); }
 }
@@ -963,8 +965,9 @@ async function sendBroadcast(event) {
     category: $("bcCategory").value
   };
   try {
-    await api("/admin/notifications/broadcast", { method: "POST", body });
-    toast("Notification broadcast published.");
+    const r = await api("/admin/notifications/broadcast", { method: "POST", body });
+    const pushMsg = r && r.push ? (r.push.ok ? ` Push sent (${r.push.sent}).` : ` Push failed: ${r.push.error || "unknown"}.`) : "";
+    toast("Notification broadcast published." + pushMsg);
     $("bcTitle").value = "";
     $("bcBody").value = "";
   } catch (err) { toast(err.message, true); }
