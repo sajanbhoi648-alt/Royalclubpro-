@@ -12,6 +12,14 @@ import {
 
 const RESULT_PLACEHOLDER = "--- - -- - ---";
 
+/* Ank digit of a pana: the last digit of the digit sum. 128 -> 11 -> 1. */
+function digitFromPana(pana) {
+  const clean = String(pana ?? "").replace(/\D/g, "");
+  if (clean.length !== 3) return "*";
+  const sum = clean.split("").reduce((total, ch) => total + Number(ch), 0);
+  return String(sum % 10);
+}
+
 const GAME_TYPE_DEFAULTS = {
   general: [
     "single_digit",
@@ -740,7 +748,6 @@ export function registerAdminPanelRoutes(app, deps) {
       const marketId = String(req.body?.marketId ?? "").trim();
       const session = String(req.body?.session ?? "OPEN").trim().toUpperCase();
       const pana = String(req.body?.pana ?? "").trim();
-      const digit = String(req.body?.digit ?? "").trim();
       const isoDate = cleanDate(req.body?.date);
       const settle = Boolean(req.body?.settle);
 
@@ -751,9 +758,7 @@ export function registerAdminPanelRoutes(app, deps) {
       if (!/^\d{3}$/.test(pana)) {
         return res.status(400).json({ message: "Pana must have exactly 3 digits." });
       }
-      if (!/^\d$/.test(digit)) {
-        return res.status(400).json({ message: "Digit must be a single digit from 0 to 9." });
-      }
+      const digit = digitFromPana(pana);
 
       const { rows } = await db(`SELECT * FROM markets WHERE id = $1 LIMIT 1`, [marketId]);
       const market = rows[0];
@@ -765,8 +770,8 @@ export function registerAdminPanelRoutes(app, deps) {
       if (session === "OPEN") openPana = pana;
       else closePana = pana;
 
-      const openDigit = openPana ? openPana.slice(-1) : "*";
-      const closeDigit = closePana ? closePana.slice(-1) : "*";
+      const openDigit = openPana ? digitFromPana(openPana) : "*";
+      const closeDigit = closePana ? digitFromPana(closePana) : "*";
       const jodi = `${openDigit}${closeDigit}`;
       const display = `${openPana || "***"} - ${jodi} - ${closePana || "***"}`;
       const stamp = label(new Date());

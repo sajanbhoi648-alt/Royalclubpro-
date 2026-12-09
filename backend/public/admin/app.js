@@ -190,6 +190,49 @@ function toast(message, isError = false) {
   }, 4200);
 }
 
+/* Matka rule: the ank digit of a pana is the last digit of the digit sum.
+ * 128 -> 1+2+8 = 11 -> 1. The backend uses the same rule when it declares. */
+function panaDigit(pana) {
+  const clean = String(pana ?? "").replace(/\D/g, "");
+  if (clean.length !== 3) return "";
+  const sum = clean.split("").reduce((total, ch) => total + Number(ch), 0);
+  return String(sum % 10);
+}
+
+function clockNow() {
+  return new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+}
+
+/* Top banner for a declared result. It slides down from the top edge. */
+function showResultNotice(info) {
+  const stack = $("noticeStack");
+  if (!stack) return;
+  while (stack.children.length >= 3) stack.firstElementChild.remove();
+  const node = document.createElement("div");
+  node.className = "notice";
+  node.innerHTML =
+    '<div class="notice-icon">&#10003;</div>' +
+    '<div class="notice-body">' +
+    '<div class="notice-title">Result Declared</div>' +
+    '<div class="notice-market">' + esc(info.market || "Market") + "</div>" +
+    '<div class="notice-meta">' + esc(info.session) + " session • " + esc(clockNow()) + "</div>" +
+    '<div class="notice-values">' +
+    '<span class="notice-chip"><b>' + esc(info.pana) + "</b><i>Pana</i></span>" +
+    '<span class="notice-chip"><b>' + esc(info.digit) + "</b><i>Digit</i></span>" +
+    (info.display ? '<span class="notice-chip"><b>' + esc(info.display) + "</b><i>Board</i></span>" : "") +
+    (info.settled ? '<span class="notice-chip"><b>' + esc(info.settled) + "</b><i>Bids settled</i></span>" : "") +
+    "</div></div>" +
+    '<button class="notice-close" type="button" aria-label="Close">×</button>';
+  stack.appendChild(node);
+  const remove = () => {
+    if (!node.isConnected) return;
+    node.classList.add("out");
+    setTimeout(() => node.remove(), 240);
+  };
+  node.querySelector(".notice-close").addEventListener("click", remove);
+  setTimeout(remove, 9000);
+}
+
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json" };
   if (state.token) headers.Authorization = "Bearer " + state.token;
@@ -1171,8 +1214,16 @@ async function loadResults(type = "") {
         field("Market", selectInput("rsMarket", markets.map((m) => [m.id, m.marketName]))) +
         field("Session", selectInput("rsSession", [["OPEN", "Open"], ["CLOSE", "Close"]])) +
         field("Percentage", selectInput("rsPercentage", [["no", "No"], ["yes", "Yes"]])) +
-        field("Pana", textInput("rsPana", "", 'placeholder="128" maxlength="3"')) +
-        field("Digit", textInput("rsDigit", "", 'placeholder="5" maxlength="1"')) +
+        field(
+          "Pana",
+          textInput("rsPana", "", 'placeholder="128" maxlength="3" inputmode="numeric"') +
+            '<div class="field-hint">3 digits. The digit fills by itself.</div>'
+        ) +
+        field(
+          "Digit (auto)",
+          textInput("rsDigit", "", 'placeholder="Auto" maxlength="1" readonly') +
+            '<div class="field-hint">Last digit of the pana sum.</div>'
+        ) +
         '<label class="check"><input id="rsSettle" type="checkbox" /> Settle bids now</label>' +
         '<div class="form-actions">' +
         '<button class="btn" type="button" id="rsShowWinners">Show Winners</button> ' +
@@ -1206,12 +1257,18 @@ async function loadResults(type = "") {
       session: $("rsSession").value,
       percentage: $("rsPercentage").value,
       pana: $("rsPana").value.trim(),
-      digit: $("rsDigit").value.trim(),
+      digit: panaDigit($("rsPana").value),
       settle: $("rsSettle").checked
     };
     if (!body.marketId) throw new Error("Select a market.");
     return api("/admin/markets/declare-result", { method: "POST", body });
   };
+
+  const fillDigit = () => {
+    $("rsDigit").value = panaDigit($("rsPana").value);
+  };
+  $("rsPana").addEventListener("input", fillDigit);
+  fillDigit();
 
   $("rsShowWinners").addEventListener("click", async () => {
     try {
@@ -1240,14 +1297,23 @@ async function loadResults(type = "") {
 
   $("resultForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const marketSelect = $("rsMarket");
+    const info = {
+      market: marketSelect.options[marketSelect.selectedIndex]?.text || "",
+      session: $("rsSession").value,
+      pana: $("rsPana").value.trim(),
+      digit: panaDigit($("rsPana").value)
+    };
     try {
       const r = await declare();
-      toast("Result declared: " + r.resultDisplay);
+      info.display = r.resultDisplay;
       if (r.settle && r.settle.settledCount !== undefined) {
-        toast("Settled bids: " + r.settle.settledCount + ", winners: " + r.settle.wonCount);
+        info.settled = r.settle.settledCount + " / " + r.settle.wonCount + " won";
       }
+      showResultNotice(info);
       $("rsPana").value = "";
       $("rsDigit").value = "";
+      state.markets = null;
       loadResults(type);
     } catch (err) {
       toast(err.message, true);
