@@ -236,12 +236,8 @@ export function createApp({ store, config, otpDispatcher }) {
   }
 
   app.get("/health", (_req, res) => {
-    res.status(200).json({ ok: true, service: "royal-club-pro-backend", v: "2" });
+    res.status(200).json({ ok: true, service: "royal-club-pro-backend" });
   });
-  app.get("/debug/admins", asyncHandler(async (_req, res) => {
-    const { rows } = await store.pool.query("SELECT admin_id, email, is_active FROM admins");
-    return res.status(200).json(rows);
-  }));
 
   // =========================================================================
   // 1. DIRECT REAL LOGIN WITHOUT OTP: POST /login.php
