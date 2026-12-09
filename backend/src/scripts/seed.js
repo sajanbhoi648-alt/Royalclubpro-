@@ -86,8 +86,9 @@ async function runSeed() {
       await pool.query(
         `INSERT INTO admins (admin_id, full_name, email, password_hash, role_label, is_active)
          VALUES ('ADM-ROOT', $1, $2, $3, $4, TRUE)
-         ON CONFLICT (email) DO UPDATE
-           SET full_name = EXCLUDED.full_name,
+         ON CONFLICT (admin_id) DO UPDATE
+           SET email = EXCLUDED.email,
+               full_name = EXCLUDED.full_name,
                password_hash = EXCLUDED.password_hash,
                role_label = EXCLUDED.role_label,
                is_active = TRUE`,
