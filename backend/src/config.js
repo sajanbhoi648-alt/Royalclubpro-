@@ -54,6 +54,17 @@ export function loadConfig(overrides = {}) {
     ),
     renflairApiKey: overrides.renflairApiKey ?? process.env.RENFLAIR_API_KEY ?? "",
     renflairSmsUrl:
-      overrides.renflairSmsUrl ?? process.env.RENFLAIR_SMS_URL ?? "https://sms.renflair.in/V1.php"
+      overrides.renflairSmsUrl ?? process.env.RENFLAIR_SMS_URL ?? "https://sms.renflair.in/V1.php",
+    bootstrapAdminEmail: String(
+      overrides.bootstrapAdminEmail ?? process.env.BOOTSTRAP_ADMIN_EMAIL ?? ""
+    )
+      .trim()
+      .toLowerCase(),
+    bootstrapAdminPassword:
+      overrides.bootstrapAdminPassword ?? process.env.BOOTSTRAP_ADMIN_PASSWORD ?? "",
+    bootstrapAdminName:
+      (overrides.bootstrapAdminName ?? process.env.BOOTSTRAP_ADMIN_NAME ?? "Royal Club Admin").trim(),
+    bootstrapAdminRole:
+      (overrides.bootstrapAdminRole ?? process.env.BOOTSTRAP_ADMIN_ROLE ?? "Super Admin").trim()
   };
 }

@@ -1,4 +1,5 @@
 import { loadConfig } from "./config.js";
+import { hashSecret } from "./crypto/security.js";
 import { ensureSchema } from "./db/initDb.js";
 import { createPool } from "./db/pool.js";
 import { createApp } from "./http/createApp.js";
@@ -6,11 +7,45 @@ import { createOtpDispatcher } from "./services/otpProvider.js";
 import { startPaymentWatcher } from "./services/paymentWatcher.js";
 import { createPostgresStore } from "./store/postgresStore.js";
 
+async function bootstrapAdminAccount(pool, config) {
+  const email = String(config.bootstrapAdminEmail ?? "").trim().toLowerCase();
+  const password = String(config.bootstrapAdminPassword ?? "");
+  if (!email && !password) return;
+  if (!email || !email.includes("@")) {
+    console.error("[bootstrap-admin] BOOTSTRAP_ADMIN_EMAIL must be a valid email address.");
+    return;
+  }
+  if (password.length < 8) {
+    console.error("[bootstrap-admin] BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters.");
+    return;
+  }
+  const adminName = String(config.bootstrapAdminName ?? "Royal Club Admin").trim() || "Royal Club Admin";
+  const adminRole = String(config.bootstrapAdminRole ?? "Super Admin").trim() || "Super Admin";
+  try {
+    const passwordHash = hashSecret(password);
+    await pool.query(
+      `INSERT INTO admins (admin_id, full_name, email, password_hash, role_label, is_active)
+       VALUES ('ADM-ROOT', $1, $2, $3, $4, TRUE)
+       ON CONFLICT (email) DO UPDATE
+         SET full_name = EXCLUDED.full_name,
+             password_hash = EXCLUDED.password_hash,
+             role_label = EXCLUDED.role_label,
+             is_active = TRUE`,
+      [adminName, email, passwordHash, adminRole]
+    );
+    console.log(`[bootstrap-admin] Admin account ready for ${email}.`);
+  } catch (err) {
+    console.error("[bootstrap-admin] Failed:", err?.message ?? err);
+  }
+}
+
 async function start() {
   const config = loadConfig();
   const pool = createPool(config);
 
   await ensureSchema(pool);
+
+  await bootstrapAdminAccount(pool, config);
 
   const store = createPostgresStore(pool);
   const otpDispatcher = createOtpDispatcher(config);
