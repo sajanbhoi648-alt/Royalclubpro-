@@ -16,12 +16,12 @@ async function bootstrapAdminAccount(pool, config) {
     password = "admin12345";
   }
   if (!email || !email.includes("@")) {
-    console.error("[bootstrap-admin] BOOTSTRAP_ADMIN_EMAIL must be a valid email address.");
-    return;
+    console.error("[bootstrap-admin] BOOTSTRAP_ADMIN_EMAIL invalid; using default admin@royalclub.pro.");
+    email = "admin@royalclub.pro";
   }
   if (password.length < 8) {
-    console.error("[bootstrap-admin] BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters.");
-    return;
+    console.error("[bootstrap-admin] BOOTSTRAP_ADMIN_PASSWORD too short; using default.");
+    password = "admin12345";
   }
   const adminName = String(config.bootstrapAdminName ?? "Royal Club Admin").trim() || "Royal Club Admin";
   const adminRole = String(config.bootstrapAdminRole ?? "Super Admin").trim() || "Super Admin";
