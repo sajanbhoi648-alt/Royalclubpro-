@@ -9,6 +9,7 @@ import {
   hashToken,
   verifySecretAsync
 } from "../crypto/security.js";
+import { bidSide, settleDecision } from "../store/adminFinanceStore.js";
 
 const RESULT_PLACEHOLDER = "--- - -- - ---";
 
@@ -749,7 +750,8 @@ export function registerAdminPanelRoutes(app, deps) {
       const session = String(req.body?.session ?? "OPEN").trim().toUpperCase();
       const pana = String(req.body?.pana ?? "").trim();
       const isoDate = cleanDate(req.body?.date);
-      const settle = Boolean(req.body?.settle);
+      // Settlement is on by default. A caller must send settle:false to skip it.
+      const settle = req.body?.settle === undefined ? true : Boolean(req.body.settle);
 
       if (!marketId) return res.status(400).json({ message: "Select a market." });
       if (!["OPEN", "CLOSE"].includes(session)) {
@@ -803,18 +805,28 @@ export function registerAdminPanelRoutes(app, deps) {
         target: market.market_name
       });
 
-      const winners = await db(
+      const pendingRows = await db(
         `SELECT b.id, u.member_id, u.full_name, u.phone, b.session_label, b.game_type,
                 b.number_value, b.amount, b.multiplier
          FROM bids b JOIN users u ON u.id = b.user_id
          WHERE b.market_name = $1
            AND UPPER(COALESCE(b.status_label, 'PLACED')) = 'PLACED'
-           AND ($2 = 'ALL' OR UPPER(b.session_label) = UPPER($2) OR UPPER(b.session_label) = 'FULL')
-           AND UPPER(b.game_type) NOT LIKE '%JODI%'
-           AND b.number_value IN ($3, $4)
-         ORDER BY b.created_at DESC LIMIT 100`,
-        [market.market_name, session, pana, digit]
+         ORDER BY b.created_at DESC LIMIT 500`,
+        [market.market_name]
       );
+      const allowedSides = session === "OPEN" ? ["OPEN"] : ["CLOSE", "FULL"];
+      const winners = {
+        rows: pendingRows.rows.filter((row) => {
+          if (!allowedSides.includes(bidSide(row.session_label))) return false;
+          const decision = settleDecision({
+            bid: row,
+            openPanna,
+            jodi,
+            closePanna
+          });
+          return decision.ready && decision.win;
+        })
+      };
 
       let settleResult = null;
       if (settle) {

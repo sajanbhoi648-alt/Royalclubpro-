@@ -239,7 +239,8 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   }
 
   app.get("/health", (_req, res) => {
-    res.status(200).json({ ok: true, service: "royal-club-pro-backend" });
+    // `rules` marks the settlement logic build, so a deploy can be checked.
+    res.status(200).json({ ok: true, service: "royal-club-pro-backend", rules: "settle-2" });
   });
 
   // =========================================================================

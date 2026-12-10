@@ -149,33 +149,112 @@ function mapWithdrawalRow(r) {
   };
 }
 
-export function evaluateBidWin({ bid, openPanna, jodi, closePanna }) {
-  const gt = String(bid.game_type ?? "").toUpperCase();
-  const sess = String(bid.session_label ?? "").toUpperCase();
-  const num = String(bid.number_value ?? "").trim();
-  const openDigit = jodi && jodi.length >= 1 && /\d/.test(jodi[0]) ? jodi[0] : "";
-  const closeDigit = jodi && jodi.length >= 2 && /\d/.test(jodi[1]) ? jodi[1] : "";
+/* --------------------------------------------------------------- bid rules
+ * One place that decides two things for a pending bid:
+ *   ready -> the declared result is complete enough to settle it
+ *   win   -> the bid number matches the declared result
+ *
+ * The app sends short game tags: SINGLE, JODI, TWINS, RED-JODI, CUT-JODI,
+ * TP, PANNA, SP MOTOR, CYCLE PATTI, SANGAM. So the rule is read from the
+ * words in the tag, never from one exact string.
+ */
 
-  if (gt.includes("SINGLE DIGIT")) {
-    const target = sess === "CLOSE" ? closeDigit : openDigit;
-    return target !== "" && num === target;
+function normalizeGameType(raw) {
+  return String(raw ?? "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+}
+
+function cleanPanna(value) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  return digits.length === 3 ? digits : "";
+}
+
+/** Ank of a panna: last digit of the digit sum. 589 -> 22 -> 2. */
+function ankOfPanna(value) {
+  const panna = cleanPanna(value);
+  if (!panna) return "";
+  const sum = panna.split("").reduce((total, ch) => total + Number(ch), 0);
+  return String(sum % 10);
+}
+
+/** Which rule a game tag follows. */
+export function bidRule(gameType) {
+  const tag = normalizeGameType(gameType);
+  if (!tag) return "UNKNOWN";
+  if (tag.includes("SANGAM")) return "SANGAM";
+  if (tag.includes("JODI") || tag.includes("TWIN")) return "JODI";
+  if (tag.includes("PANNA") || tag.includes("PATTI") || tag.includes("MOTOR")) return "PANNA";
+  if (/\b(SP|DP|TP)\b/.test(tag)) return "PANNA";
+  if (tag.includes("SINGLE") || tag.includes("DIGIT") || tag === "ANK") return "SINGLE";
+  return "UNKNOWN";
+}
+
+/** OPEN, CLOSE, or FULL for jodi / sangam style bids. */
+export function bidSide(sessionLabel) {
+  const session = String(sessionLabel ?? "").toUpperCase().trim();
+  if (session === "OPEN" || session === "CLOSE") return session;
+  return "FULL";
+}
+
+/** Ready flag plus win flag for one bid against the declared result. */
+export function settleDecision({ bid, openPanna, jodi, closePanna }) {
+  const rule = bidRule(bid?.game_type);
+  const side = bidSide(bid?.session_label);
+  const num = String(bid?.number_value ?? "").trim();
+  const open = cleanPanna(openPanna);
+  const close = cleanPanna(closePanna);
+  const openDigit = ankOfPanna(open);
+  const closeDigit = ankOfPanna(close);
+  const jodiFromPannas = openDigit && closeDigit ? `${openDigit}${closeDigit}` : "";
+  const jodiText = /^\d{2}$/.test(String(jodi ?? "").trim()) ? String(jodi).trim() : jodiFromPannas;
+
+  if (rule === "SINGLE") {
+    const target = side === "CLOSE" ? closeDigit : openDigit;
+    if (target === "") return { rule, ready: false, win: false };
+    return { rule, ready: true, win: /^\d$/.test(num) && num === target };
   }
-  if (gt.includes("JODI")) {
-    return jodi && /^\d{2}$/.test(jodi) && num === jodi;
+
+  if (rule === "PANNA") {
+    const target = side === "CLOSE" ? close : open;
+    if (target === "") return { rule, ready: false, win: false };
+    return { rule, ready: true, win: /^\d{3}$/.test(num) && num === target };
   }
-  if (gt.includes("PANNA") || gt.includes("MOTOR") || gt.includes("DP") || gt.includes("SP")) {
-    const targetPanna = sess === "CLOSE" ? closePanna : openPanna;
-    return Boolean(targetPanna && /^\d{3}$/.test(targetPanna) && num === targetPanna);
+
+  if (rule === "JODI") {
+    if (!/^\d{2}$/.test(jodiText)) return { rule, ready: false, win: false };
+    return { rule, ready: true, win: /^\d{2}$/.test(num) && num === jodiText };
   }
-  if (gt.includes("HALF SANGAM")) {
-    const firstMatch = `${openPanna}-${closeDigit}`;
-    const secondMatch = `${openDigit}-${closePanna}`;
-    return num === firstMatch || num === secondMatch;
+
+  if (rule === "SANGAM") {
+    const halfA = /^(\d{3})-(\d)$/.exec(num);
+    const halfB = /^(\d)-(\d{3})$/.exec(num);
+    const full = /^(\d{3})-(\d{3})$/.exec(num);
+
+    if (halfA) {
+      if (!open || !closeDigit) return { rule, ready: false, win: false };
+      return { rule, ready: true, win: halfA[1] === open && halfA[2] === closeDigit };
+    }
+    if (halfB) {
+      if (!openDigit || !close) return { rule, ready: false, win: false };
+      return { rule, ready: true, win: halfB[1] === openDigit && halfB[2] === close };
+    }
+    if (full) {
+      if (!open || !close) return { rule, ready: false, win: false };
+      return { rule, ready: true, win: full[1] === open && full[2] === close };
+    }
+    return { rule, ready: false, win: false };
   }
-  if (gt.includes("FULL SANGAM")) {
-    return num === `${openPanna}-${closePanna}`;
-  }
-  return false;
+
+  // Unknown tag: keep the bid pending instead of paying or writing it off.
+  return { rule: "UNKNOWN", ready: false, win: false };
+}
+
+/** True only when the bid is ready to settle and the number won. */
+export function evaluateBidWin({ bid, openPanna, jodi, closePanna }) {
+  const decision = settleDecision({ bid, openPanna, jodi, closePanna });
+  return decision.ready && decision.win;
 }
 
 export function createAdminFinanceStore({
@@ -949,18 +1028,33 @@ export function createAdminFinanceStore({
           `SELECT * FROM bids
            WHERE UPPER(market_name) = UPPER($1)
              AND status_label IN ('PLACED', 'PENDING')
-             AND ($2 = 'ALL' OR UPPER(session_label) = $2)
            FOR UPDATE`,
-          [market.market_name, sessUpper]
+          [market.market_name]
         );
+
+        // OPEN settles open-side bets. CLOSE settles close-side bets and the
+        // full-cycle bets (jodi, sangam) once both sides are declared.
+        const allowedSides =
+          sessUpper === "OPEN"
+            ? ["OPEN"]
+            : sessUpper === "CLOSE"
+              ? ["CLOSE", "FULL"]
+              : ["OPEN", "CLOSE", "FULL"];
 
         let wonCount = 0;
         let lostCount = 0;
+        let skippedCount = 0;
         let totalPayout = 0;
         const stamp = formatTimestampLabel(new Date());
 
         for (const bid of pendingBids) {
-          const isWin = evaluateBidWin({ bid, openPanna, jodi, closePanna });
+          if (!allowedSides.includes(bidSide(bid.session_label))) continue;
+          const decision = settleDecision({ bid, openPanna, jodi, closePanna });
+          if (!decision.ready) {
+            skippedCount += 1;
+            continue;
+          }
+          const isWin = decision.win;
           if (isWin) {
             wonCount += 1;
             const payout = Number(bid.amount) * Number(bid.multiplier ?? 95);
@@ -1023,9 +1117,10 @@ export function createAdminFinanceStore({
         );
         await client.query("COMMIT");
         return {
-          settledCount: pendingBids.length,
+          settledCount: wonCount + lostCount,
           wonCount,
           lostCount,
+          skippedCount,
           totalPayout
         };
       } catch (err) {
