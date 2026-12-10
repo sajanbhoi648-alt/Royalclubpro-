@@ -17,6 +17,12 @@ export function loadConfig(overrides = {}) {
     port: parsePositiveInt(overrides.port ?? process.env.PORT, 10000),
     nodeEnv,
     databaseUrl: overrides.databaseUrl ?? process.env.DATABASE_URL ?? "",
+    // Hostinger gives host/name/user/password for MySQL. These win over the URL.
+    databaseHost: overrides.databaseHost ?? process.env.DB_HOST ?? "",
+    databasePort: parsePositiveInt(overrides.databasePort ?? process.env.DB_PORT, 3306),
+    databaseName: overrides.databaseName ?? process.env.DB_NAME ?? "",
+    databaseUser: overrides.databaseUser ?? process.env.DB_USER ?? "",
+    databasePassword: overrides.databasePassword ?? process.env.DB_PASSWORD ?? "",
     databaseSsl,
     accessTokenTtlSeconds: parsePositiveInt(
       overrides.accessTokenTtlSeconds ?? process.env.ACCESS_TOKEN_TTL_SECONDS,

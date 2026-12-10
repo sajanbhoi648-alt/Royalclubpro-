@@ -291,11 +291,11 @@ export function registerAdminPanelRoutes(app, deps) {
         SELECT
           (SELECT COUNT(*)::int FROM markets) AS total_markets,
           (SELECT COUNT(*)::int FROM users) AS total_users,
-          (SELECT COUNT(*)::int FROM users WHERE created_at::date = CURRENT_DATE) AS users_today,
-          (SELECT COALESCE(SUM(amount), 0) FROM bids WHERE created_at::date = CURRENT_DATE) AS today_bid_amount,
-          (SELECT COALESCE(SUM(payout_amount), 0) FROM bids WHERE created_at::date = CURRENT_DATE) AS today_win_amount,
-          (SELECT COALESCE(SUM(amount), 0) FROM deposits WHERE created_at::date = CURRENT_DATE AND status IN ('CREDITED', 'APPROVED')) AS today_deposit,
-          (SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE created_at::date = CURRENT_DATE AND status IN ('APPROVED', 'COMPLETED')) AS today_withdraw,
+          (SELECT COUNT(*)::int FROM users WHERE DATE(created_at) = CURRENT_DATE) AS users_today,
+          (SELECT COALESCE(SUM(amount), 0) FROM bids WHERE DATE(created_at) = CURRENT_DATE) AS today_bid_amount,
+          (SELECT COALESCE(SUM(payout_amount), 0) FROM bids WHERE DATE(created_at) = CURRENT_DATE) AS today_win_amount,
+          (SELECT COALESCE(SUM(amount), 0) FROM deposits WHERE DATE(created_at) = CURRENT_DATE AND status IN ('CREDITED', 'APPROVED')) AS today_deposit,
+          (SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE DATE(created_at) = CURRENT_DATE AND status IN ('APPROVED', 'COMPLETED')) AS today_withdraw,
           (SELECT COALESCE(SUM(wallet_balance), 0) FROM users) AS total_wallet,
           (SELECT COALESCE(SUM(amount), 0) FROM passbook_entries WHERE transaction_type = 'ADJUSTMENT' AND category_label = 'CREDIT') AS total_manual_wallet,
           (SELECT COALESCE(SUM(amount), 0) FROM deposits WHERE status IN ('CREDITED', 'APPROVED')) AS total_deposit,
@@ -335,15 +335,15 @@ export function registerAdminPanelRoutes(app, deps) {
       const market = String(req.query?.market ?? "").trim();
       const type = String(req.query?.type ?? "").trim().toUpperCase();
       const { rows } = await db(
-        `SELECT RIGHT(REGEXP_REPLACE(COALESCE(b.number_value, ''), '\\D', '', 'g'), 1) AS ank,
+        `SELECT RIGHT(REGEXP_REPLACE(COALESCE(b.number_value, ''), '[^0-9]', ''), 1) AS ank,
                 COUNT(*)::int AS total_bids,
                 COALESCE(SUM(b.amount), 0)::numeric(14,2) AS total_amount
          FROM bids b
-         WHERE ($1 = '' OR b.created_at::date = NULLIF($1, '')::date)
+         WHERE ($1 = '' OR DATE(b.created_at) = NULLIF($1, '')::date)
            AND ($2 = '' OR UPPER(b.market_name) = UPPER($2))
            AND ($3 = '' OR UPPER(COALESCE(b.session_label, '')) LIKE $3 || '%')
            AND UPPER(COALESCE(b.game_type, '')) LIKE '%SINGLE%'
-           AND REGEXP_REPLACE(COALESCE(b.number_value, ''), '\\D', '', 'g') <> ''
+           AND REGEXP_REPLACE(COALESCE(b.number_value, ''), '[^0-9]', '') <> ''
          GROUP BY ank`,
         [date, market, type]
       );
@@ -840,7 +840,18 @@ export function registerAdminPanelRoutes(app, deps) {
           push = await fcmService.sendToAllUsers({
             title: `ROYAL CLUB PRO • ${market.market_name} RESULT`,
             body: `${session} RESULT DECLARED • ${display.replace(/\s*-\s*/g, "  •  ")}`,
-            data: { type: "result", market: market.market_name, session, result: display, navigate_to: "dashboard" },
+            data: {
+              type: "result",
+              market: market.market_name,
+              session,
+              result: display,
+              navigate_to: "dashboard",
+              open_patti: openPana || "",
+              jodi: jodi || "",
+              close_patti: closePana || "",
+              // Deterministic: one open/close result per market and day.
+              event_id: `result_${marketId}_${session}_${new Date().toISOString().slice(0, 10)}`
+            },
             // Data-only so the app draws its own styled result card.
             dataOnly: true
           });
@@ -959,7 +970,9 @@ export function registerAdminPanelRoutes(app, deps) {
            AND ($2 = 'ALL' OR UPPER(session_label) = UPPER($2) OR UPPER(session_label) = 'FULL')`,
         [market.market_name, session]
       );
+      // MySQL needs at least one value in IN (...). A null never matches.
       const matchedNumbers = [pana, digit].filter(Boolean);
+      const numberList = matchedNumbers.length ? matchedNumbers : [null];
       const matched = await db(
         `SELECT COUNT(*)::int AS matched_bids,
                 COALESCE(SUM(amount), 0)::numeric(14,2) AS matched_amount,
@@ -968,8 +981,8 @@ export function registerAdminPanelRoutes(app, deps) {
          WHERE market_name = $1
            AND UPPER(COALESCE(status_label, 'PLACED')) = 'PLACED'
            AND ($2 = 'ALL' OR UPPER(session_label) = UPPER($2) OR UPPER(session_label) = 'FULL')
-           AND number_value = ANY($3::text[])`,
-        [market.market_name, session, matchedNumbers]
+           AND number_value IN ($3)`,
+        [market.market_name, session, numberList]
       );
       const totals = summary.rows[0] || {};
       const hits = matched.rows[0] || {};
@@ -1040,7 +1053,7 @@ export function registerAdminPanelRoutes(app, deps) {
            COUNT(*)::int AS total_bids,
            COALESCE(SUM(amount), 0)::numeric(14,2) AS total_amount
          FROM bids
-         WHERE ($1 = '' OR created_at::date = NULLIF($1, '')::date)
+         WHERE ($1 = '' OR DATE(created_at) = NULLIF($1, '')::date)
            AND ($2 = '' OR UPPER(market_name) = UPPER($2))
            AND ($3 = '' OR UPPER(COALESCE(session_label, '')) LIKE $3 || '%')`,
         [date, market, type]
@@ -1133,7 +1146,7 @@ export function registerAdminPanelRoutes(app, deps) {
                 ($1 = 'credit' AND p.is_debit = FALSE AND UPPER(p.transaction_type) <> 'PLAY') OR
                 ($1 = 'debit' AND p.is_debit = TRUE) OR
                 ($1 = 'play' AND UPPER(p.transaction_type) = 'PLAY'))
-           AND ($2 = '%%' OR u.full_name ILIKE $2 OR u.phone ILIKE $2 OR u.member_id ILIKE $2 OR p.id ILIKE $2)
+           AND ($2 = '%%' OR u.full_name LIKE $2 OR u.phone LIKE $2 OR u.member_id LIKE $2 OR p.id LIKE $2)
          ORDER BY p.created_at DESC LIMIT 500`,
         [type, search]
       );
@@ -1211,7 +1224,17 @@ export function registerAdminPanelRoutes(app, deps) {
       let push = null;
       if (fcmService) {
         try {
-          push = await fcmService.sendToAllUsers({ title, body, data: { type: "notification" } });
+          push = await fcmService.sendToAllUsers({
+            title,
+            body,
+            data: {
+              type: "notification",
+              event_id: `broadcast_notification_${`${title} ${body}`
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "_")
+                .slice(0, 80)}`
+            }
+          });
         } catch (err) {
           push = { ok: false, error: err?.message || String(err) };
         }
@@ -1282,7 +1305,7 @@ export function registerAdminPanelRoutes(app, deps) {
       const result = await fcmService.sendToAllUsers({
         title: "ROYAL CLUB PRO test alert",
         body: "This is a test push from the admin panel. If you see this on your phone, push is working.",
-        data: { type: "notification" }
+        data: { type: "notification", event_id: `test_${Date.now()}` }
       });
       return res.status(200).json({ message: result.ok ? "Test push sent." : "Test push failed.", push: result });
     })

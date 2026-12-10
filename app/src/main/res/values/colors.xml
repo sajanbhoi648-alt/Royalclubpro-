@@ -13,17 +13,9 @@
     <color name="royal_text_secondary">#FF6B657D</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- Frosted Glacier notification card, light mode -->
-    <color name="glacier_light_app">#FF2C4557</color>
-    <color name="glacier_light_market">#FF0B6E8A</color>
-    <color name="glacier_light_result">#FF0B1B2B</color>
-    <color name="glacier_light_time">#FF5A7889</color>
-    <color name="glacier_light_subtitle">#FF6C8699</color>
+    <!-- Result notification card -->
+    <color name="notif_market">#FFD81E2C</color>
+    <color name="notif_result">#FF14171C</color>
+    <color name="notif_ago">#FF7A8590</color>
 
-    <!-- Frosted Glacier notification card, dark mode -->
-    <color name="glacier_dark_app">#FFCFE9F7</color>
-    <color name="glacier_dark_market">#FF7FE0FF</color>
-    <color name="glacier_dark_result">#FFF2FBFF</color>
-    <color name="glacier_dark_time">#FF9DBCD0</color>
-    <color name="glacier_dark_subtitle">#FF8FA9BC</color>
 </resources>

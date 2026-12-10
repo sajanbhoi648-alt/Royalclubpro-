@@ -22,6 +22,17 @@ const READ_CACHE_TTL_MS = 0;
 export function createPostgresStore(pool) {
   let marketsCache = { data: null, expiresAt: 0 };
   let announcementsCache = { data: null, expiresAt: 0 };
+  const isMysql = pool.dialect === "mysql";
+  // MySQL's REGEXP_REPLACE takes no flags; PostgreSQL needs 'g' to replace
+  // every non-digit character.
+  const digitsOnly = (column) =>
+    isMysql
+      ? `REGEXP_REPLACE(${column}, '[^0-9]', '')`
+      : `REGEXP_REPLACE(${column}, '\\D', '', 'g')`;
+  // Adding minutes to NOW() is written differently in each database.
+  const minutesFromNow = isMysql
+    ? "DATE_ADD(NOW(), INTERVAL $3 MINUTE)"
+    : "NOW() + ($3 || ' minutes')::interval";
   const paymentGatewayMethods = createPaymentGatewayStore({ pool });
   const adminFinanceMethods = createAdminFinanceStore({
     pool,
@@ -51,7 +62,7 @@ export function createPostgresStore(pool) {
               $4::boolean AND (
                 COALESCE(phone_digits, '') = $2
                 OR COALESCE(phone_digits, '') = $3
-                OR RIGHT(COALESCE(NULLIF(phone_digits, ''), REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g')), 10) = $3
+                OR RIGHT(COALESCE(NULLIF(phone_digits, ''), ${digitsOnly("COALESCE(phone, '')")}), 10) = $3
               )
             )
          LIMIT 1`,
@@ -75,7 +86,7 @@ export function createPostgresStore(pool) {
              (
                $1 <> '' AND (
                  COALESCE(phone_digits, '') = $1
-                 OR RIGHT(COALESCE(NULLIF(phone_digits, ''), REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g')), 10) = $5
+                 OR RIGHT(COALESCE(NULLIF(phone_digits, ''), ${digitsOnly("COALESCE(phone, '')")}), 10) = $5
                )
              )
              OR ($2 <> '' AND LOWER(COALESCE(username, '')) = LOWER($2))
@@ -147,7 +158,7 @@ export function createPostgresStore(pool) {
         `UPDATE users
          SET failed_login_attempts = COALESCE(failed_login_attempts, 0) + 1,
              login_locked_until = CASE
-               WHEN COALESCE(failed_login_attempts, 0) + 1 >= $2 THEN NOW() + ($3 || ' minutes')::interval
+               WHEN COALESCE(failed_login_attempts, 0) + 1 >= $2 THEN ${minutesFromNow}
                ELSE login_locked_until
              END,
              updated_at = NOW()
@@ -524,7 +535,7 @@ export function createPostgresStore(pool) {
            SET platform = EXCLUDED.platform,
                topics = EXCLUDED.topics,
                updated_at = NOW()`,
-        [userId, token, platform || "android", topics ?? []]
+        [userId, token, platform || "android", isMysql ? JSON.stringify(topics ?? []) : topics ?? []]
       );
     },
 
@@ -804,7 +815,7 @@ export function createPostgresStore(pool) {
             `INSERT INTO market_chart_rows (market_id, date_label, result_display, sort_order)
              VALUES ($1, $2, $3, 0)
              ON CONFLICT (market_id, date_label) DO UPDATE
-               SET result_display = EXCLUDED.result_display`,
+              SET result_display = EXCLUDED.result_display`,
             [marketId, today, nextResultDisplay]
           );
         }

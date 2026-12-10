@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -49,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,6 +90,57 @@ private val GlacierEdgeBrush = Brush.linearGradient(
         Color(0x99E0F7FF)
     )
 )
+
+/**
+ * Result digits pop in one after another, so the eye reads the split
+ * (open patti, jodi, close patti) in order.
+ */
+@Composable
+private fun GlacierDigits(message: String) {
+    val parts = remember(message) {
+        message.split("•", "-").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        parts.forEachIndexed { index, part ->
+            var shown by remember(message, index) { mutableStateOf(false) }
+            LaunchedEffect(message, index) {
+                delay(80L + index * 90L)
+                shown = true
+            }
+            val scale by animateFloatAsState(
+                targetValue = if (shown) 1f else 0.6f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "digit_pop_$index"
+            )
+            val alpha by animateFloatAsState(
+                targetValue = if (shown) 1f else 0f,
+                animationSpec = tween(160),
+                label = "digit_fade_$index"
+            )
+            Text(
+                text = part,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    letterSpacing = 0.8.sp
+                ),
+                color = Color.White,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    this.alpha = alpha
+                }
+            )
+        }
+    }
+}
 
 /** Cool accent per alert kind. */
 private fun glacierAccent(kind: LiveAlertKind): Color = when (kind) {
@@ -308,17 +361,21 @@ private fun GlacierAlertCard(
                     )
                     if (alert.message.isNotBlank()) {
                         Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = alert.message,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = InterFontFamily,
-                                fontSize = 12.5.sp,
-                                lineHeight = 17.sp
-                            ),
-                            color = Color.White.copy(alpha = 0.85f),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (alert.kind == LiveAlertKind.RESULT) {
+                            GlacierDigits(message = alert.message)
+                        } else {
+                            Text(
+                                text = alert.message,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp
+                                ),
+                                color = Color.White.copy(alpha = 0.85f),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 

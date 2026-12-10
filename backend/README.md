@@ -1,76 +1,84 @@
-# ROYAL CLUB PRO — Real Auth & REST Backend
+# ROYAL CLUB PRO — API (Node.js, PostgreSQL + MySQL)
 
-Production Node.js (Express + PostgreSQL) backend matching every endpoint, header, token, MPIN/OTP rule, and Moshi/JSON payload expected by the **ROYAL CLUB PRO** Android app (`RoyalClubApiService.kt`, `RenflairResponseParser.kt`, `NetworkClientFactory.kt`).
+Express REST API for the ROYAL CLUB PRO Android app and the admin console.
 
----
+The same code runs on two databases:
 
-## 1. Backend Structure
+- **Render** uses PostgreSQL (`DATABASE_URL`, and `schema.postgres.sql`).
+- **Hostinger** uses MySQL (`DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD`,
+  and `schema.sql`).
 
-- `schema.sql` — PostgreSQL schema (`users`, `user_sessions`, `user_settings`, `otp_verifications`, `admins`, `admin_sessions`, `admin_audit_logs`, `markets`, `market_chart_rows`, `announcements`, `notifications`, `notification_reads`, `fcm_tokens`, `support_tickets`, `bids`, `passbook_entries`, `deposits`, `withdrawals`).
-- `src/http/createApp.js` — All REST & `.php`-path endpoints:
-  - Public auth: `POST /login.php`, `POST /signup.php`, `POST /otp_auth.php`, `POST /admin/auth/login`
-  - Member session/auth: `GET /session.php`, `POST /session.php` (`refresh`, `logout`, `set_mpin`, `verify_mpin`, `update_profile`, `update_settings`)
-  - Member app APIs: `GET /markets`, `GET /announcements`, `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/fcm-token`, `GET /support/tickets`, `POST /support/tickets`
-  - Admin APIs: `POST /admin/auth/logout`, `GET /admin/users`, `PATCH /admin/users/:id/status`, `PATCH /admin/markets/:id`, `POST /admin/announcements`, `POST /admin/notifications/broadcast`, `GET /admin/audit-logs`
-- `src/store/postgresStore.js` — Parameterized PostgreSQL queries + transactions.
-- `src/crypto/security.js` — `scrypt` password & MPIN hashing, SHA-256 token hashing, CSPRNG opaque tokens, timing-safe comparison.
-- `src/services/otpProvider.js` — Real SMS OTP dispatcher (`webhook`, `twilio`, `fast2sms`); returns HTTP `503` if unconfigured (no fake/demo OTPs).
-- `src/scripts/seed.js` — Applies `schema.sql`, seeds initial market schedules, and creates/updates the admin account from `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`.
-- `render.yaml` — One-click Render Blueprint (`web` service + Managed PostgreSQL).
+The stores keep PostgreSQL SQL (`$1` placeholders, `ON CONFLICT`, `RETURNING`).
+`src/db/mysqlAdapter.js` translates that SQL for MySQL: placeholders, `ON CONFLICT`
+and `RETURNING` are rewritten. `src/db/pool.js` picks the database from the
+environment: a `postgres://` URL means PostgreSQL, `DB_HOST` means MySQL.
 
----
+## 1. Structure
 
-## 2. Deploy to Render (Step by Step)
+- `schema.postgres.sql` / `schema.sql` — tables for each database.
+  `src/db/initDb.js` applies the right file on every start.
+- `src/http/createApp.js` — member REST API and `/admin/*` endpoints.
+- `src/http/adminPanelApi.js` — admin console v2 endpoints.
+- `src/store/*` — SQL for users, markets, bids, wallet, payments.
+- `src/crypto/security.js` — scrypt password/MPIN hash, hashed tokens.
+- `src/services/otpProvider.js` — SMS OTP (webhook, Twilio, Fast2SMS, Renflair).
 
-### Option A: Render Blueprint (Recommended)
-1. Push this repository to GitHub/GitLab.
-2. Open the **Render Dashboard** -> **New +** -> **Blueprint** and select your repository.
-3. Render reads `backend/render.yaml` and creates:
-   - PostgreSQL database: `royal-club-pro-db`
-   - Web service: `royal-club-pro-api` (`rootDir: backend`)
-4. In the Render environment prompt (or **Environment** tab after creation), set:
-   - `BOOTSTRAP_ADMIN_EMAIL`: your real admin login email
-   - `BOOTSTRAP_ADMIN_PASSWORD`: strong password (8+ chars)
-   - For Phone OTP / Forgot Password SMS delivery, set `OTP_PROVIDER` (`renflair`, `webhook`, `twilio`, or `fast2sms`) and the matching provider credentials (`RENFLAIR_API_KEY` + optional `RENFLAIR_SMS_URL`, `OTP_SMS_WEBHOOK_URL` + `OTP_SMS_WEBHOOK_SECRET`, `TWILIO_*`, or `FAST2SMS_API_KEY`).
-5. Wait for the deploy to pass `/health`. On startup, `npm run seed && npm start` creates all tables, initial market schedules, and your admin account automatically.
+## 2. Deploy on Render (current)
 
-### Option B: Manual Render Web Service + PostgreSQL
-1. **Create PostgreSQL**: Render Dashboard -> **New +** -> **PostgreSQL** (`royal_club_pro`). Copy the **Internal Database URL**.
-2. **Create Web Service**: Render Dashboard -> **New +** -> **Web Service** -> connect repo:
-   - **Root Directory**: `backend`
-   - **Runtime**: `Node`
-   - **Build Command**: `npm ci`
-   - **Start Command**: `npm run seed && npm start`
-   - **Health Check Path**: `/health`
-3. **Environment Variables** on the Web Service:
-   - `NODE_ENV=production`
-   - `DATABASE_SSL=true`
-   - `DATABASE_URL=<Internal Database URL from step 1>`
-   - `BOOTSTRAP_ADMIN_EMAIL=<your admin email>`
-   - `BOOTSTRAP_ADMIN_PASSWORD=<strong password>`
-   - `OTP_PROVIDER=none` (or `webhook` / `twilio` / `fast2sms` + credentials)
-4. Deploy and copy your live service URL, e.g. `https://royal-club-pro-api.onrender.com/`.
+1. Push the repo to GitHub.
+2. Render → **New** → **Blueprint** → pick the repo. `render.yaml` creates the
+   free Postgres database and the `royal-club-pro-api` web service.
+3. In the service → **Environment**, set `BOOTSTRAP_ADMIN_EMAIL` and
+   `BOOTSTRAP_ADMIN_PASSWORD`. `DATABASE_URL` comes from the database.
+4. Open `https://<service>.onrender.com/health`. It must return `{"ok":true}`.
 
----
+Render gives no managed MySQL. Keep PostgreSQL on Render; the MySQL path is for
+Hostinger. Moving the data later is a separate step.
 
-## 3. Connect Live Render URL to the Android App
+## 3. Deploy on Hostinger (later)
 
-In this Android project, the backend base URL property read by Gradle `Secrets` plugin (`BuildConfig.ROYAL_CLUB_API_BASE_URL`) and `RoyalClubApiConfig.kt` is named **`ROYAL_CLUB_API_BASE_URL`**:
+1. hPanel → **Websites** → `api.royalclubpro.store` → **Databases** → create a MySQL
+   database and a user. Note the host (`localhost`), database name, user and
+   password.
+2. hPanel → the `api` site → **Environment variables**. Hostinger copies the
+   keys of `.env.example` and blocks **Deploy** until each key has a value or is
+   removed (the `×` button).
+   - Remove: `PORT` (Hostinger gives it), `DATABASE_URL`, and every SMS key you
+     do not use (`RENFLAIR_*`, `OTP_SMS_WEBHOOK_*`, `TWILIO_*`, `FAST2SMS_API_KEY`).
+   - Add with **Add more** (values from the hPanel database details):
+     `DB_HOST=127.0.0.1` (not `localhost` on Node.js), `DB_PORT=3306`,
+     `DB_NAME=uXXXXXXXX_royalclub`, `DB_USER=uXXXXXXXX_royalclub`,
+     `DB_PASSWORD=<database password>`.
+   - Set: `NODE_ENV=production`, `DATABASE_SSL=false`,
+     `OTP_PROVIDER=none`, `SIGNUP_REQUIRE_OTP=false`,
+     `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`,
+     `PUBLIC_BASE_URL=https://api.royalclubpro.store`,
+     `PAYMENT_ENCRYPTION_KEY=<random 32+ characters>`.
+   `npm start` runs the seed first, so the first deploy creates the tables, the
+   markets and the admin account.
+3. Build settings for the Express app:
+   - Application type: `express`
+   - Build command: `npm install`
+   - Start command: `npm start`
+   - Entry file: `src/server.js`
+   - Node version: `22`
+4. Upload the backend archive (or connect the GitHub repo) and deploy.
+5. Open `https://api.royalclubpro.store/health`. It must return `{"ok":true}`.
 
-1. Open **Secrets** in AI Studio (or create `.env` in the project root) and set:
-   ```properties
-   ROYAL_CLUB_API_BASE_URL=https://your-render-service.onrender.com/
-   ```
-   *(Make sure the URL uses `https://` and ends with `/`.)*
-2. Optionally, if you want the fallback constant in `app/src/main/java/com/example/data/remote/RoyalClubApiConfig.kt` (`DEFAULT_BASE_URL`) to default to Render when no secret is present, update `DEFAULT_BASE_URL` or `.env.example` accordingly.
-3. Rebuild / run the app: `LoginScreen`, `SignupScreen`, `OtpVerificationScreen`, `ForgotPasswordScreen`, `MpinScreen`, `HomeDashboardScreen`, `NotificationsScreen`, `SupportScreen`, and `AdminDashboardScreen` will authenticate and sync directly against your live Render server.
+On the first start the app creates all tables, default markets, and the admin
+account from the bootstrap variables.
 
----
-
-## 4. Local Testing
+## 4. Local test
 
 ```bash
 cd backend
 npm install
-npm test
+npm test          # API tests with an in-memory store, no database needed
+npm start         # needs DATABASE_URL, or DB_HOST/DB_NAME/DB_USER/DB_PASSWORD
 ```
+
+## 5. Connect the Android app
+
+Set `ROYAL_CLUB_API_BASE_URL` in the project `.env`/Secrets and rebuild the APK.
+The fallback in `app/src/main/java/com/example/data/remote/RoyalClubApiConfig.kt`
+points to `https://api.royalclubpro.store/`.

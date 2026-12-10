@@ -1,18 +1,6 @@
 package com.example.data.fcm
 
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
-import android.text.Spannable
-import android.text.SpannableString
-import android.text.SpannableStringBuilder
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.domain.model.LiveAlert
@@ -75,6 +63,13 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
         val type = message.data["type"]?.lowercase(Locale.US) ?: "notification"
         val isResult = type == "result"
 
+        // One event, one notification. A repeated delivery (token + topic, or a
+        // retry) stops here, before a banner or a shade card is drawn.
+        val eventId = message.data["event_id"]?.takeIf { it.isNotBlank() }
+            ?: message.messageId
+            ?: "${type}_${message.data["market"].orEmpty()}_${message.data["session"].orEmpty()}_${message.data["result"].orEmpty()}"
+        if (NotificationEventGuard.isDuplicate(eventId)) return
+
         val categoryRaw = message.data["category"]?.uppercase(Locale.US) ?: "ANNOUNCEMENT"
         val category = when (categoryRaw) {
             "SECURITY" -> NotificationCategory.SECURITY
@@ -118,7 +113,7 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
         if (AppVisibilityTracker.isVisible && isScreenOn()) {
             FcmSyncBridge.emitLiveAlert(
                 LiveAlert(
-                    id = (message.messageId ?: UUID.randomUUID().toString()) + "-live",
+                    id = "$eventId-live",
                     kind = if (isResult) LiveAlertKind.RESULT else LiveAlertKind.NOTIFICATION,
                     badge = if (isResult) subtitle else "NEW UPDATE",
                     title = if (isResult) marketName else title,
@@ -128,102 +123,29 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             return
         }
 
-        // Background: FCM draws a notification message itself. Data-only pushes
-        // must be drawn here, or the member would see nothing.
+        // Background: FCM only draws a notification payload itself. Our backend
+        // sends data-only pushes, so the app draws the card here. One event, one
+        // notification, with the same card and actions as the banner path.
         if (message.notification != null) return
 
-        val channelId = if (category == NotificationCategory.SECURITY) {
-            getString(R.string.fcm_security_channel_id)
-        } else {
-            getString(R.string.fcm_default_channel_id)
-        }
-
-        val navigateTo = message.data["navigate_to"] ?: "notifications"
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("navigate_to", navigateTo)
-        }
-        val pendingIntent = PendingIntent.getActivity(
+        LiveAlertNotifier.show(
             this,
-            0,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            LiveAlert(
+                id = eventId,
+                kind = when {
+                    isResult -> LiveAlertKind.RESULT
+                    type == "announcement" -> LiveAlertKind.ANNOUNCEMENT
+                    else -> LiveAlertKind.NOTIFICATION
+                },
+                badge = when {
+                    isResult -> subtitle
+                    type == "announcement" -> "ANNOUNCEMENT"
+                    else -> "NEW UPDATE"
+                },
+                title = if (isResult) marketName else title,
+                message = if (isResult) resultDisplay else body
+            )
         )
-
-        val accentColor = ContextCompat.getColor(this, R.color.royal_purple_primary)
-
-        val styledBody = SpannableStringBuilder().apply {
-            val resultSpan = SpannableString(resultDisplay)
-            resultSpan.setSpan(StyleSpan(Typeface.BOLD), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            resultSpan.setSpan(ForegroundColorSpan(accentColor), 0, resultSpan.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            append(resultSpan)
-            if (session.isNotBlank()) {
-                append("\n")
-                append(session.uppercase(Locale.US))
-                append(" SESSION")
-            }
-        }
-
-        // Result pushes use the frosted Glacier card: market name, result digits
-        // in a pill, session label and declaration time.
-        val compactViews = if (isResult) {
-            RoyalResultNotification.buildCompactViews(
-                context = this,
-                marketName = marketName,
-                resultText = resultDisplay,
-                timeText = timeLabel,
-                contentIntent = pendingIntent
-            )
-        } else {
-            null
-        }
-        val expandedViews = if (isResult) {
-            RoyalResultNotification.buildExpandedViews(
-                context = this,
-                marketName = marketName,
-                resultText = resultDisplay,
-                subtitle = subtitle,
-                timeText = timeLabel,
-                contentIntent = pendingIntent
-            )
-        } else {
-            null
-        }
-
-        val builder = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_notification_crown)
-            .setLargeIcon(
-                android.graphics.BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
-            )
-            .setColor(accentColor)
-            .setContentTitle(title)
-            .setContentText(if (isResult) resultDisplay else body)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVibrate(longArrayOf(0, 320, 160, 320))
-            .setLights(accentColor, 300, 300)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setOnlyAlertOnce(false)
-
-        if (compactViews != null && expandedViews != null) {
-            builder.setCustomContentView(compactViews)
-            builder.setCustomBigContentView(expandedViews)
-        } else {
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(styledBody))
-        }
-
-        val notification = builder.build()
-
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val notificationId = when (type) {
-            "result" -> 91001
-            "notification" -> 91002
-            else -> 91003
-        }
-        manager.notify(notificationId, notification)
     }
 
     /** True when the phone screen is awake, so an in-app banner can be seen. */

@@ -11,8 +11,12 @@ import com.example.R
 
 object NotificationChannelHelper {
 
-    /** Channel used for every admin notice, announcement and new result. */
-    const val LIVE_CHANNEL_ID = "rcp_live_alerts"
+    /**
+     * Channel used for every admin notice, announcement and new result.
+     * The id ends in _v2: the old channel may be set to silent on the phone,
+     * and a silent channel makes One UI hide the card in a "1 notification" row.
+     */
+    const val LIVE_CHANNEL_ID = "rcp_live_alerts_v2"
 
     fun ensureChannelsCreated(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -74,6 +78,10 @@ object NotificationChannelHelper {
             }
 
             manager.createNotificationChannels(listOf(topChannel, securityChannel, liveChannel))
+
+            // Remove the old live channel, so its silent card can not hide the
+            // new one inside a "1 notification" row. Its notifications go too.
+            runCatching { manager.deleteNotificationChannel("rcp_live_alerts") }
         } catch (t: Throwable) {
             Log.w("NotificationChannels", "Channel setup skipped: ${t.message}")
         }

@@ -72,6 +72,30 @@ export function createFcmService({ pool, config = {} }) {
   const androidChannelId = String(process.env.FCM_ANDROID_CHANNEL_ID || "rcp_top_alerts").trim();
   const clickAction = "OPEN_ROYAL_ALERTS";
 
+  // One event is delivered once. A double click in the admin panel, or a retry,
+  // must never send the same result again to the same event id.
+  const deliveredEvents = new Map();
+  const EVENT_TTL_MS = 12 * 60 * 60 * 1000;
+
+  function pruneEvents() {
+    const now = Date.now();
+    for (const [key, at] of deliveredEvents) {
+      if (now - at > EVENT_TTL_MS) deliveredEvents.delete(key);
+    }
+  }
+
+  function claimEvent(eventId) {
+    if (!eventId) return true;
+    pruneEvents();
+    if (deliveredEvents.has(eventId)) return false;
+    deliveredEvents.set(eventId, Date.now());
+    return true;
+  }
+
+  function releaseEvent(eventId) {
+    if (eventId) deliveredEvents.delete(eventId);
+  }
+
   function invalidateDb() {
     dbLoadedAt = 0;
     dbLoading = null;
@@ -142,7 +166,7 @@ export function createFcmService({ pool, config = {} }) {
       click_action: clickAction,
       icon: "ic_notification_crown",
       color: "#FF3B137A",
-      tag: "royal_club_top_alert"
+      tag: String((data || {}).event_id || "royal_club_top_alert")
     };
     // Data-only pushes are handled by the app itself, so the app can draw its
     // own styled notification card.
@@ -190,7 +214,7 @@ export function createFcmService({ pool, config = {} }) {
       })(),
       android: {
         priority: "HIGH",
-        collapse_key: "royal_club_top_alert",
+        collapse_key: String((data || {}).event_id || "royal_club_top_alert"),
         ttl: "86400s",
         ...(dataOnly ? {} : { notification: androidNotification })
       }
@@ -233,17 +257,8 @@ export function createFcmService({ pool, config = {} }) {
       }
     }
 
-    // A saved token can die after a reinstall. When no single device accepted
-    // the push, use the broadcast topic so every installed app still gets it.
-    if (tokens.length > 0 && sent === 0) {
-      try {
-        await sendOne(creds, { topic: broadcastTopic }, title, body, data, dataOnly);
-        sent += 1;
-        errors.push("Sent by topic because no saved device token was accepted.");
-      } catch (err) {
-        errors.push("Topic send failed: " + (err?.message || String(err)));
-      }
-    }
+    // Never send the same event to both the topic and the device tokens.
+    // Tokens win; the topic is used only when no token is saved.
 
     const result = { ok: sent > 0, sent, failed, errors, via: tokens.length > 0 ? "tokens" : "topic" };
     lastError = result.ok ? "" : errors.join(" | ").slice(0, 400);
@@ -251,6 +266,18 @@ export function createFcmService({ pool, config = {} }) {
   }
 
   async function sendToAllUsers({ title, body, data = {}, dataOnly = false }) {
+    const eventId = String(data?.event_id || "").trim();
+    if (eventId && !claimEvent(eventId)) {
+      return {
+        ok: true,
+        skipped: true,
+        duplicate: true,
+        sent: 0,
+        failed: 0,
+        eventId,
+        error: "This event was already sent."
+      };
+    }
     try {
       const creds = await resolveCredentials();
       if (!creds.account) {
@@ -274,10 +301,12 @@ export function createFcmService({ pool, config = {} }) {
       }
       const tokens = await getAllTokens();
       const result = await sendV1(creds, { tokens, title, body, data, dataOnly });
-      return { ...result, configured: true, source: creds.source, devices: tokens.length };
+      if (!result.ok) releaseEvent(eventId);
+      return { ...result, eventId, configured: true, source: creds.source, devices: tokens.length };
     } catch (err) {
+      releaseEvent(eventId);
       lastError = err?.message || String(err);
-      return { ok: false, sent: 0, failed: 0, configured: true, error: lastError };
+      return { ok: false, sent: 0, failed: 0, configured: true, error: lastError, eventId };
     }
   }
 

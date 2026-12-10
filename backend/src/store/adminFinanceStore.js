@@ -61,7 +61,7 @@ function mapAppConfigRow(row) {
     supportPhone: r.support_phone ?? "+91 9172264511",
     supportWhatsapp: r.support_whatsapp ?? "+91 9172264511",
     supportTelegram: r.support_telegram ?? "https://t.me/RoyalClubMatka",
-    supportEmail: r.support_email ?? "support@royalclubpro.com",
+    supportEmail: r.support_email ?? "support@royalclubpro.store",
     supportHours: r.support_hours ?? "Mon – Sun • 08:00 AM – 11:30 PM IST (24/7 Priority Desk)",
     minBid: Number(r.min_bid ?? 10),
     maxBid: Number(r.max_bid ?? 10000),
@@ -601,36 +601,36 @@ export function createAdminFinanceStore({
         pool.query(`
           SELECT
             COUNT(*)::int AS total_users,
-            COUNT(*) FILTER (WHERE status = 'Active')::int AS active_users,
+            COALESCE(SUM(CASE WHEN status = 'Active' THEN 1 ELSE 0 END), 0)::int AS active_users,
             COALESCE(SUM(wallet_balance), 0)::numeric(14,2) AS total_wallet
           FROM users
         `),
         pool.query(`
           SELECT
-            COUNT(*) FILTER (WHERE status = 'PENDING')::int AS pending_cnt,
-            COALESCE(SUM(amount) FILTER (WHERE status = 'PENDING'), 0)::numeric(14,2) AS pending_amt
+            COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0)::int AS pending_cnt,
+            COALESCE(COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount ELSE 0 END), 0), 0)::numeric(14,2) AS pending_amt
           FROM deposits
         `),
         pool.query(`
           SELECT
-            COUNT(*) FILTER (WHERE status = 'PENDING')::int AS pending_cnt,
-            COALESCE(SUM(amount) FILTER (WHERE status = 'PENDING'), 0)::numeric(14,2) AS pending_amt
+            COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0)::int AS pending_cnt,
+            COALESCE(COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount ELSE 0 END), 0), 0)::numeric(14,2) AS pending_amt
           FROM withdrawals
         `),
         pool.query(`
           SELECT
-            COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW()))::int AS today_cnt,
-            COALESCE(SUM(amount) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW())), 0)::numeric(14,2) AS today_amt
+            COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE THEN 1 ELSE 0 END), 0)::int AS today_cnt,
+            COALESCE(COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE THEN amount ELSE 0 END), 0), 0)::numeric(14,2) AS today_amt
           FROM bids
         `),
         pool.query(`
           SELECT
             COUNT(*)::int AS total_markets,
-            COUNT(*) FILTER (WHERE is_open = TRUE AND COALESCE(status_mode, 'RUNNING_NOW') NOT IN ('PAUSED', 'CLOSED_FOR_TODAY'))::int AS live_markets
+            COALESCE(SUM(CASE WHEN is_open = TRUE AND COALESCE(status_mode, 'RUNNING_NOW') NOT IN ('PAUSED', 'CLOSED_FOR_TODAY') THEN 1 ELSE 0 END), 0)::int AS live_markets
           FROM markets
         `),
         pool.query(`
-          SELECT COUNT(*) FILTER (WHERE status <> 'RESOLVED')::int AS open_tickets
+          SELECT COALESCE(SUM(CASE WHEN status <> 'RESOLVED' THEN 1 ELSE 0 END), 0)::int AS open_tickets
           FROM support_tickets
         `)
       ]);
@@ -668,7 +668,7 @@ export function createAdminFinanceStore({
            FROM bids
            GROUP BY user_id
          ) b ON b.user_id = u.id
-         WHERE ($1 = '%%' OR u.full_name ILIKE $1 OR u.phone ILIKE $1 OR u.member_id ILIKE $1 OR COALESCE(u.email, '') ILIKE $1)
+         WHERE ($1 = '%%' OR u.full_name LIKE $1 OR u.phone LIKE $1 OR u.member_id LIKE $1 OR COALESCE(u.email, '') LIKE $1)
            AND ($2 = '' OR LOWER(u.status) = LOWER($2))
          ORDER BY u.created_at DESC
          LIMIT 250`,
@@ -833,8 +833,8 @@ export function createAdminFinanceStore({
          FROM bids b
          JOIN users u ON u.id = b.user_id
          WHERE ($1 = '' OR UPPER(b.market_name) LIKE UPPER('%' || $1 || '%'))
-           AND ($2 = '' OR b.date_label ILIKE '%' || $2 || '%')
-           AND ($3 = '' OR u.full_name ILIKE '%' || $3 || '%' OR u.phone ILIKE '%' || $3 || '%' OR u.member_id ILIKE '%' || $3 || '%')
+           AND ($2 = '' OR b.date_label LIKE '%' || $2 || '%')
+           AND ($3 = '' OR u.full_name LIKE '%' || $3 || '%' OR u.phone LIKE '%' || $3 || '%' OR u.member_id LIKE '%' || $3 || '%')
            AND ($4 = '' OR UPPER(b.status_label) = UPPER($4))
          ORDER BY b.created_at DESC
          LIMIT 250`,
@@ -1044,7 +1044,7 @@ export function createAdminFinanceStore({
          FROM deposits d
          JOIN users u ON u.id = d.user_id
          WHERE ($1 = '' OR UPPER(d.status) = UPPER($1))
-           AND ($2 = '%%' OR u.full_name ILIKE $2 OR u.phone ILIKE $2 OR u.member_id ILIKE $2 OR d.id ILIKE $2 OR d.reference_code ILIKE $2)
+           AND ($2 = '%%' OR u.full_name LIKE $2 OR u.phone LIKE $2 OR u.member_id LIKE $2 OR d.id LIKE $2 OR d.reference_code LIKE $2)
          ORDER BY CASE WHEN d.status = 'PENDING' THEN 0 ELSE 1 END, d.created_at DESC
          LIMIT 250`,
         [st, q]
@@ -1148,7 +1148,7 @@ export function createAdminFinanceStore({
          FROM withdrawals w
          JOIN users u ON u.id = w.user_id
          WHERE ($1 = '' OR UPPER(w.status) = UPPER($1))
-           AND ($2 = '%%' OR u.full_name ILIKE $2 OR u.phone ILIKE $2 OR u.member_id ILIKE $2 OR w.id ILIKE $2 OR w.destination ILIKE $2)
+           AND ($2 = '%%' OR u.full_name LIKE $2 OR u.phone LIKE $2 OR u.member_id LIKE $2 OR w.id LIKE $2 OR w.destination LIKE $2)
          ORDER BY CASE WHEN w.status = 'PENDING' THEN 0 ELSE 1 END, w.created_at DESC
          LIMIT 250`,
         [st, q]
@@ -1328,7 +1328,7 @@ export function createAdminFinanceStore({
          FROM passbook_entries p
          JOIN users u ON u.id = p.user_id
          WHERE ($1 = '' OR UPPER(p.transaction_type) = UPPER($1))
-           AND ($2 = '%%' OR u.full_name ILIKE $2 OR u.member_id ILIKE $2 OR u.phone ILIKE $2 OR p.title ILIKE $2 OR p.reference_code ILIKE $2)
+           AND ($2 = '%%' OR u.full_name LIKE $2 OR u.member_id LIKE $2 OR u.phone LIKE $2 OR p.title LIKE $2 OR p.reference_code LIKE $2)
          ORDER BY p.created_at DESC
          LIMIT 300`,
         [tFilter, q]

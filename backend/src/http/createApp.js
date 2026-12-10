@@ -1700,7 +1700,14 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
           pushResult = await resolvedFcmService.sendToAllUsers({
             title: `ROYAL CLUB PRO • ${updated.marketName} RESULT`,
             body: `${updated.declaredAt ? `Declared ${updated.declaredAt} • ` : ""}${updated.resultDisplay}`.trim(),
-            data: { type: "result", market: updated.marketName, result: updated.resultDisplay, navigate_to: "dashboard" },
+            data: {
+              type: "result",
+              market: updated.marketName,
+              result: updated.resultDisplay,
+              navigate_to: "dashboard",
+              // Deterministic: the same market result is sent only once.
+              event_id: `result_${updated.id}_AUTO_${new Date().toISOString().slice(0, 10)}`
+            },
             // Data-only so the app draws its own styled result card.
             dataOnly: true
           });
@@ -2047,7 +2054,11 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         pushResult = await resolvedFcmService.sendToAllUsers({
           title,
           body: summary,
-          data: { type: "announcement", announcementId: created.id }
+          data: {
+            type: "announcement",
+            announcementId: created.id,
+            event_id: `announcement_${created.id}`
+          }
         });
       } catch (err) {
         pushResult = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };
@@ -2124,7 +2135,14 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         pushResult = await resolvedFcmService.sendToAllUsers({
           title,
           body,
-          data: { type: "notification", category }
+          data: {
+            type: "notification",
+            category,
+            event_id: `broadcast_${category}_${`${title} ${body}`
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "_")
+              .slice(0, 80)}`
+          }
         });
       } catch (err) {
         pushResult = { ok: false, sent: 0, failed: 0, error: err?.message || String(err) };

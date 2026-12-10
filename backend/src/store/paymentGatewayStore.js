@@ -255,7 +255,11 @@ export function createPaymentGatewayStore({ pool }) {
          WHERE status = 'PENDING'
            AND provider <> 'UPI_STATIC'
            AND provider_order_id <> ''
-           AND created_at >= NOW() - ($1::int * INTERVAL '1 minute')
+           AND created_at >= ${
+             pool.dialect === "mysql"
+               ? "DATE_SUB(NOW(), INTERVAL $1 MINUTE)"
+               : "NOW() - ($1::int * INTERVAL '1 minute')"
+           }
          ORDER BY created_at ASC
          LIMIT $2`,
         [Math.max(1, Number(maxAgeMinutes) || 1440), Math.min(Number(limit) || 25, 100)]

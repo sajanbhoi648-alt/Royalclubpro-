@@ -7,7 +7,7 @@
     <string name="fcm_security_channel_id">rcp_security_alerts</string>
     <string name="fcm_general_channel_name">General Announcements</string>
     <string name="fcm_security_channel_name">Account &amp; Security Alerts</string>
-    <string name="fcm_live_channel_id">rcp_live_alerts</string>
+    <string name="fcm_live_channel_id">rcp_live_alerts_v2</string>
     <string name="fcm_live_channel_name">Market Results &amp; Club Alerts</string>
 
     <string name="nav_home">Home</string>
