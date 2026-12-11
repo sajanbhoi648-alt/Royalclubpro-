@@ -3,8 +3,8 @@ import { createPgAdapter } from "./pgAdapter.js";
 
 /**
  * One code base, two databases:
- * - PostgreSQL on Render (`DATABASE_URL` starts with `postgres://`)
  * - MySQL on Hostinger (`DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD`)
+ * - PostgreSQL for local tests (`DATABASE_URL` starts with `postgres://`)
  */
 export function resolveDialect(config = {}) {
   const url = String(config.databaseUrl ?? "").trim().toLowerCase();
@@ -13,7 +13,7 @@ export function resolveDialect(config = {}) {
   if (config.databaseHost && config.databaseUser && config.databaseName) return "mysql";
   if (url) return "postgres";
   throw new Error(
-    "No database settings. Set DATABASE_URL (Render Postgres) or DB_HOST, DB_NAME, DB_USER, DB_PASSWORD (MySQL)."
+    "No database settings. Set DB_HOST, DB_NAME, DB_USER, DB_PASSWORD (MySQL) or DATABASE_URL."
   );
 }
 

@@ -8,7 +8,7 @@ const POSTGRES_SCHEMA_PATH = path.resolve(__dirname, "../../schema.postgres.sql"
 
 /**
  * Applies the schema of the connected database.
- * PostgreSQL (Render) reads `schema.postgres.sql` in one go.
+ * PostgreSQL (local tests only) reads `schema.postgres.sql` in one go.
  * MySQL (Hostinger) reads `schema.sql` one statement at a time, because the
  * driver runs one statement per query. Every statement is idempotent, so a
  * restart is safe.

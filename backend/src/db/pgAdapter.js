@@ -2,7 +2,7 @@ import pg from "pg";
 
 const { Pool } = pg;
 
-/** PostgreSQL adapter (Render). The stores use native PostgreSQL SQL here. */
+/** PostgreSQL adapter for local tests. The stores use native PostgreSQL SQL here. */
 export function createPgAdapter(config) {
   if (!config.databaseUrl) {
     throw new Error("DATABASE_URL environment variable is required to connect to PostgreSQL.");

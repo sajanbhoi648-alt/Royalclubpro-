@@ -1,22 +1,22 @@
-# ROYAL CLUB PRO — API (Node.js, PostgreSQL + MySQL)
+# ROYAL CLUB PRO — API (Node.js, MySQL + PostgreSQL)
 
 Express REST API for the ROYAL CLUB PRO Android app and the admin console.
 
-The same code runs on two databases:
-
-- **Render** uses PostgreSQL (`DATABASE_URL`, and `schema.postgres.sql`).
-- **Hostinger** uses MySQL (`DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD`,
-  and `schema.sql`).
+The live server runs on **Hostinger** with MySQL (`DB_HOST` / `DB_NAME` /
+`DB_USER` / `DB_PASSWORD`, and `schema.sql`). The PostgreSQL path
+(`DATABASE_URL`, `schema.postgres.sql`) is kept only for local tests; do not
+deploy it anywhere.
 
 The stores keep PostgreSQL SQL (`$1` placeholders, `ON CONFLICT`, `RETURNING`).
 `src/db/mysqlAdapter.js` translates that SQL for MySQL: placeholders, `ON CONFLICT`
 and `RETURNING` are rewritten. `src/db/pool.js` picks the database from the
-environment: a `postgres://` URL means PostgreSQL, `DB_HOST` means MySQL.
+environment: `DB_HOST` means MySQL, a `postgres://` URL means PostgreSQL.
 
 ## 1. Structure
 
-- `schema.postgres.sql` / `schema.sql` — tables for each database.
-  `src/db/initDb.js` applies the right file on every start.
+- `schema.sql` — MySQL tables for Hostinger. `src/db/initDb.js` applies it on
+  every start.
+- `schema.postgres.sql` — same tables for local PostgreSQL runs only.
 - `src/http/createApp.js` — member REST API and `/admin/*` endpoints.
 - `src/http/adminPanelApi.js` — admin console v2 endpoints.
 - `src/store/*` — SQL for users, markets, bids, wallet, payments.
@@ -24,19 +24,7 @@ environment: a `postgres://` URL means PostgreSQL, `DB_HOST` means MySQL.
 - `src/services/otpProvider.js` — SMS OTP (webhook, Twilio, Fast2SMS, Renflair).
 - `src/services/agentMailService.js` — AgentMail support inbox (send, reply, signed webhook).
 
-## 2. Deploy on Render (current)
-
-1. Push the repo to GitHub.
-2. Render → **New** → **Blueprint** → pick the repo. `render.yaml` creates the
-   free Postgres database and the `royal-club-pro-api` web service.
-3. In the service → **Environment**, set `BOOTSTRAP_ADMIN_EMAIL` and
-   `BOOTSTRAP_ADMIN_PASSWORD`. `DATABASE_URL` comes from the database.
-4. Open `https://<service>.onrender.com/health`. It must return `{"ok":true}`.
-
-Render gives no managed MySQL. Keep PostgreSQL on Render; the MySQL path is for
-Hostinger. Moving the data later is a separate step.
-
-## 3. Deploy on Hostinger (later)
+## 2. Deploy on Hostinger
 
 1. hPanel → **Websites** → `api.royalclubpro.store` → **Databases** → create a MySQL
    database and a user. Note the host (`localhost`), database name, user and
@@ -69,22 +57,22 @@ Hostinger. Moving the data later is a separate step.
 On the first start the app creates all tables, default markets, and the admin
 account from the bootstrap variables.
 
-## 4. Local test
+## 3. Local test
 
 ```bash
 cd backend
 npm install
 npm test          # API tests with an in-memory store, no database needed
-npm start         # needs DATABASE_URL, or DB_HOST/DB_NAME/DB_USER/DB_PASSWORD
+npm start         # needs DB_HOST/DB_NAME/DB_USER/DB_PASSWORD (or DATABASE_URL)
 ```
 
-## 5. Connect the Android app
+## 4. Connect the Android app
 
 Set `ROYAL_CLUB_API_BASE_URL` in the project `.env`/Secrets and rebuild the APK.
 The fallback in `app/src/main/java/com/example/data/remote/RoyalClubApiConfig.kt`
 points to `https://api.royalclubpro.store/`.
 
-## 6. AgentMail support inbox
+## 5. AgentMail support inbox
 
 `src/services/agentMailService.js` gives the backend its own email inbox.
 Set `AGENTMAIL_API_KEY` in the environment. The server creates the inbox on the
