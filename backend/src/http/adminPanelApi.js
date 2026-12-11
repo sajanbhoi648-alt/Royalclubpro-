@@ -336,6 +336,9 @@ export function registerAdminPanelRoutes(app, deps) {
           (SELECT COUNT(*)::int FROM users) AS total_users,
           (SELECT COUNT(*)::int FROM users WHERE DATE(created_at) = CURRENT_DATE) AS users_today,
           (SELECT COALESCE(SUM(amount), 0) FROM bids WHERE DATE(created_at) = CURRENT_DATE) AS today_bid_amount,
+          (SELECT COUNT(*)::int FROM bids WHERE DATE(created_at) = CURRENT_DATE) AS today_bids_count,
+          (SELECT COUNT(*)::int FROM bids) AS total_bids_count,
+          (SELECT COALESCE(SUM(amount), 0) FROM bids) AS total_bid_amount,
           (SELECT COALESCE(SUM(payout_amount), 0) FROM bids WHERE DATE(created_at) = CURRENT_DATE) AS today_win_amount,
           (SELECT COALESCE(SUM(amount), 0) FROM deposits WHERE DATE(created_at) = CURRENT_DATE AND status IN ('CREDITED', 'APPROVED')) AS today_deposit,
           (SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE DATE(created_at) = CURRENT_DATE AND status IN ('APPROVED', 'COMPLETED')) AS today_withdraw,
@@ -355,6 +358,9 @@ export function registerAdminPanelRoutes(app, deps) {
         totalUsers: toNumber(r.total_users),
         usersToday: toNumber(r.users_today),
         todayBidAmount: todayBid,
+        todayBidsCount: toNumber(r.today_bids_count),
+        totalBidsCount: toNumber(r.total_bids_count),
+        totalBidAmount: toNumber(r.total_bid_amount),
         totalEarned: todayBid - todayWin,
         todayWinAmount: todayWin,
         todayDeposit: toNumber(r.today_deposit),
@@ -554,6 +560,54 @@ export function registerAdminPanelRoutes(app, deps) {
       const { rowCount } = await db(`DELETE FROM gift_codes WHERE id = $1`, [req.params.id]);
       if (!rowCount) return res.status(404).json({ message: "Gift not found." });
       return res.status(200).json({ message: "Gift deleted." });
+    })
+  );
+
+  app.get(
+    "/admin/bids",
+    ...guarded,
+    asyncHandler(async (req, res) => {
+      const date = cleanDate(req.query?.date);
+      const search = `%${String(req.query?.search ?? "").trim()}%`;
+      const market = String(req.query?.market ?? "").trim();
+      const status = String(req.query?.status ?? "").trim().toUpperCase();
+      const { rows } = await db(
+        `SELECT b.*, u.member_id, u.full_name, u.phone,
+                COUNT(*) OVER() AS total_count,
+                COALESCE(SUM(b.amount) OVER(), 0)::numeric(14,2) AS total_amount,
+                COALESCE(SUM(b.payout_amount) OVER(), 0)::numeric(14,2) AS total_payout
+         FROM bids b
+         LEFT JOIN users u ON u.id = b.user_id
+         WHERE ($1 = '' OR DATE(b.created_at) = NULLIF($1, '')::date)
+           AND ($2 = '%%' OR u.full_name LIKE $2 OR u.phone LIKE $2 OR u.member_id LIKE $2 OR b.id LIKE $2)
+           AND ($3 = '' OR b.market_id::text = $3 OR UPPER(b.market_name) = UPPER($3))
+           AND ($4 = '' OR UPPER(COALESCE(b.status_label, '')) = $4)
+         ORDER BY b.created_at DESC
+         LIMIT 1000`,
+        [date, search, market, status]
+      );
+      return res.status(200).json({
+        summary: {
+          totalBids: toNumber(rows[0]?.total_count),
+          totalAmount: toNumber(rows[0]?.total_amount),
+          totalWin: toNumber(rows[0]?.total_payout)
+        },
+        items: rows.map((b) => ({
+          id: b.id,
+          memberId: b.member_id ?? "",
+          name: b.full_name ?? "",
+          phone: b.phone ?? "",
+          marketName: b.market_name,
+          session: b.session_label,
+          gameType: b.game_type,
+          number: b.number_value,
+          amount: toNumber(b.amount),
+          multiplier: toNumber(b.multiplier),
+          winAmount: toNumber(b.payout_amount),
+          status: b.status_label,
+          createdAt: label(b.created_at)
+        }))
+      });
     })
   );
 
@@ -848,7 +902,7 @@ export function registerAdminPanelRoutes(app, deps) {
       });
 
       const pendingRows = await db(
-        `SELECT b.id, u.member_id, u.full_name, u.phone, b.session_label, b.game_type,
+        `SELECT b.id, b.user_id, u.member_id, u.full_name, u.phone, b.session_label, b.game_type,
                 b.number_value, b.amount, b.multiplier
          FROM bids b JOIN users u ON u.id = b.user_id
          WHERE b.market_name = $1
@@ -885,6 +939,56 @@ export function registerAdminPanelRoutes(app, deps) {
           );
         } catch (err) {
           settleResult = { error: err?.message || String(err) };
+        }
+      }
+
+      // Every winner gets their own win push, so the app can show the
+      // congratulations popup. Sent only after the payout is credited.
+      const winPushes = [];
+      if (
+        settle &&
+        settleResult &&
+        !settleResult.error &&
+        winners.rows.length > 0 &&
+        fcmService &&
+        typeof fcmService.sendToUser === "function"
+      ) {
+        const byUser = new Map();
+        for (const w of winners.rows) {
+          const key = String(w.user_id || "");
+          if (!key) continue;
+          const entry = byUser.get(key) || { userId: key, count: 0, amount: 0, numbers: [], gameTypes: [] };
+          entry.count += 1;
+          entry.amount += toNumber(w.amount) * toNumber(w.multiplier, 95);
+          if (w.number_value) entry.numbers.push(String(w.number_value));
+          if (w.game_type) entry.gameTypes.push(String(w.game_type));
+          byUser.set(key, entry);
+        }
+        const dayKey = new Date().toISOString().slice(0, 10);
+        for (const entry of byUser.values()) {
+          try {
+            const result = await fcmService.sendToUser({
+              userId: entry.userId,
+              title: "CONGRATULATIONS! YOU WON",
+              body: `${market.market_name} • ₹${entry.amount.toFixed(2)} added to your wallet.`,
+              data: {
+                type: "win",
+                market: market.market_name,
+                session,
+                win_amount: entry.amount.toFixed(2),
+                win_count: entry.count,
+                numbers: entry.numbers.slice(0, 5).join(", "),
+                game_type: entry.gameTypes[0] || "",
+                navigate_to: "dashboard",
+                event_id: `win_${entry.userId}_${marketId}_${session}_${dayKey}`
+              },
+              // The app draws its own celebration card.
+              dataOnly: true
+            });
+            winPushes.push({ userId: entry.userId, ...result });
+          } catch (err) {
+            winPushes.push({ userId: entry.userId, ok: false, error: err?.message || String(err) });
+          }
         }
       }
 
@@ -933,6 +1037,7 @@ export function registerAdminPanelRoutes(app, deps) {
           winAmount: toNumber(w.amount) * toNumber(w.multiplier, 95)
         })),
         settle: settleResult,
+        winPushes,
         push
       });
     })

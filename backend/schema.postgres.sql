@@ -266,6 +266,45 @@ CREATE TABLE IF NOT EXISTS support_tickets (
 );
 CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id, created_at DESC);
 
+-- 10a. Support chat: one thread is one conversation with the admin desk.
+CREATE TABLE IF NOT EXISTS support_chat_threads (
+    id              VARCHAR(32) PRIMARY KEY,
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category        VARCHAR(32) NOT NULL,
+    reason          VARCHAR(160) NOT NULL DEFAULT '',
+    status          VARCHAR(24) NOT NULL DEFAULT 'OPEN',
+    user_unread     INTEGER NOT NULL DEFAULT 0,
+    admin_unread    INTEGER NOT NULL DEFAULT 0,
+    last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_support_chat_threads_user ON support_chat_threads(user_id, last_message_at DESC);
+
+CREATE TABLE IF NOT EXISTS support_chat_messages (
+    id              VARCHAR(32) PRIMARY KEY,
+    thread_id       VARCHAR(32) NOT NULL REFERENCES support_chat_threads(id) ON DELETE CASCADE,
+    sender          VARCHAR(16) NOT NULL,
+    sender_name     VARCHAR(120) NOT NULL DEFAULT '',
+    body            TEXT NOT NULL DEFAULT '',
+    attachment_id   VARCHAR(32),
+    attachment_kind VARCHAR(16),
+    attachment_name VARCHAR(200),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_support_chat_messages_thread ON support_chat_messages(thread_id, created_at);
+
+CREATE TABLE IF NOT EXISTS support_chat_attachments (
+    id              VARCHAR(32) PRIMARY KEY,
+    thread_id       VARCHAR(32) NOT NULL REFERENCES support_chat_threads(id) ON DELETE CASCADE,
+    kind            VARCHAR(16) NOT NULL,
+    mime            VARCHAR(160) NOT NULL,
+    file_name       VARCHAR(200) NOT NULL DEFAULT '',
+    size_bytes      INTEGER NOT NULL DEFAULT 0,
+    data            TEXT NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 11. Screen Data Tables (Bids, Passbook, Deposits, Withdrawals)
 CREATE TABLE IF NOT EXISTS bids (
     id              VARCHAR(40) PRIMARY KEY,

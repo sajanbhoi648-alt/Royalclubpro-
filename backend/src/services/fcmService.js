@@ -265,6 +265,46 @@ export function createFcmService({ pool, config = {} }) {
     return result;
   }
 
+  /** Tokens saved for one member. A win push must never reach the topic. */
+  async function getUserTokens(userId) {
+    if (!pool || !userId) return [];
+    const { rows } = await pool.query(
+      `SELECT DISTINCT token FROM fcm_tokens WHERE user_id = $1 AND token IS NOT NULL AND token <> ''`,
+      [String(userId)]
+    );
+    return rows.map((r) => r.token).filter(Boolean);
+  }
+
+  /** Sends one member their own push (for example a win payout). */
+  async function sendToUser({ userId, title, body, data = {}, dataOnly = false }) {
+    const eventId = String(data?.event_id || "").trim();
+    if (eventId && !claimEvent(eventId)) {
+      return { ok: true, skipped: true, duplicate: true, sent: 0, failed: 0, eventId };
+    }
+    try {
+      const tokens = await getUserTokens(userId);
+      if (tokens.length === 0) {
+        return { ok: false, sent: 0, failed: 0, reason: "no-device-token", eventId };
+      }
+      const creds = await resolveCredentials();
+      if (creds.account && creds.projectId && creds.account.private_key) {
+        const result = await sendV1(creds, { tokens, title, body, data, dataOnly });
+        if (!result.ok) releaseEvent(eventId);
+        return { ...result, eventId, configured: true, source: creds.source, devices: tokens.length };
+      }
+      if (serverKey) {
+        const result = await sendLegacy({ tokens, title, body, data, dataOnly });
+        if (!result.ok) releaseEvent(eventId);
+        return { ...result, eventId, configured: true, source: "legacy", devices: tokens.length };
+      }
+      releaseEvent(eventId);
+      return { ok: false, sent: 0, failed: 0, configured: false, error: "Push is not set up yet.", eventId };
+    } catch (err) {
+      releaseEvent(eventId);
+      return { ok: false, sent: 0, failed: 0, error: err?.message || String(err), eventId };
+    }
+  }
+
   async function sendToAllUsers({ title, body, data = {}, dataOnly = false }) {
     const eventId = String(data?.event_id || "").trim();
     if (eventId && !claimEvent(eventId)) {
@@ -334,6 +374,8 @@ export function createFcmService({ pool, config = {} }) {
 
   return {
     sendToAllUsers,
+    sendToUser,
+    getUserTokens,
     getAllTokens,
     status,
     refresh: () => loadDbAccount({ force: true }),

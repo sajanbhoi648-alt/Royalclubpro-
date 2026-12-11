@@ -19,6 +19,106 @@ function formatDateLabel(date = new Date()) {
 
 const READ_CACHE_TTL_MS = 0;
 
+/* ------------------------------------------------------------ support chat */
+
+function mapSupportChatMessage(row) {
+  return {
+    id: row.id,
+    sender: row.sender,
+    senderName: row.sender_name ?? "",
+    body: row.body ?? "",
+    attachment: row.attachment_id
+      ? {
+          id: row.attachment_id,
+          kind: row.attachment_kind ?? "",
+          url: `/support/attachments/${row.attachment_id}`,
+          fileName: row.attachment_name ?? ""
+        }
+      : null,
+    createdAt: formatTimestampLabel(row.created_at)
+  };
+}
+
+function mapSupportChatThread(row, messages) {
+  return {
+    id: row.id,
+    category: row.category,
+    reason: row.reason ?? "",
+    status: row.status,
+    unread: Number(row.user_unread ?? 0),
+    adminUnread: Number(row.admin_unread ?? 0),
+    lastMessage: row.last_body ?? "",
+    lastMessageAt: formatTimestampLabel(row.last_message_at),
+    createdAt: formatTimestampLabel(row.created_at),
+    userName: row.full_name ?? "",
+    userPhone: row.phone ?? "",
+    memberId: row.member_id ?? "",
+    messages: (messages ?? []).map(mapSupportChatMessage)
+  };
+}
+
+async function loadSupportChatMessages(pool, threadId) {
+  const { rows } = await pool.query(
+    `SELECT * FROM support_chat_messages WHERE thread_id = $1 ORDER BY created_at ASC LIMIT 500`,
+    [threadId]
+  );
+  return rows.map(mapSupportChatMessage);
+}
+
+async function insertSupportChatMessage(pool, { threadId, sender, senderName, body, attachment }) {
+  const messageId = generateId("MSG");
+  let attachmentId = null;
+  if (attachment) {
+    attachmentId = generateId("ATT");
+    await pool.query(
+      `INSERT INTO support_chat_attachments (id, thread_id, kind, mime, file_name, size_bytes, data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        attachmentId,
+        threadId,
+        attachment.kind,
+        attachment.mime,
+        attachment.fileName ?? "",
+        Number(attachment.size ?? 0),
+        attachment.data
+      ]
+    );
+  }
+  await pool.query(
+    `INSERT INTO support_chat_messages
+       (id, thread_id, sender, sender_name, body, attachment_id, attachment_kind, attachment_name)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      messageId,
+      threadId,
+      sender,
+      senderName ?? "",
+      body ?? "",
+      attachmentId,
+      attachment ? attachment.kind : null,
+      attachment ? (attachment.fileName ?? "") : null
+    ]
+  );
+  // The sender has the chat open, so the other side is the one with unread items.
+  if (sender === "ADMIN") {
+    await pool.query(
+      `UPDATE support_chat_threads
+          SET last_message_at = NOW(), updated_at = NOW(), user_unread = user_unread + 1, admin_unread = 0
+        WHERE id = $1`,
+      [threadId]
+    );
+  } else {
+    await pool.query(
+      `UPDATE support_chat_threads
+          SET last_message_at = NOW(), updated_at = NOW(), admin_unread = admin_unread + 1, user_unread = 0,
+              status = CASE WHEN status = 'RESOLVED' THEN 'OPEN' ELSE status END
+        WHERE id = $1`,
+      [threadId]
+    );
+  }
+  return messageId;
+}
+
 export function createPostgresStore(pool) {
   let marketsCache = { data: null, expiresAt: 0 };
   let announcementsCache = { data: null, expiresAt: 0 };
@@ -582,6 +682,116 @@ export function createPostgresStore(pool) {
         adminReply: r.admin_reply ?? "",
         createdAt: formatTimestampLabel(r.created_at)
       };
+    },
+
+    /* ------------------------------------------------------ support chat */
+
+    async getUserSupportChatThreads(userId) {
+      const { rows } = await pool.query(
+        `SELECT t.*,
+                (SELECT m.body FROM support_chat_messages m
+                  WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body
+           FROM support_chat_threads t
+          WHERE t.user_id = $1
+          ORDER BY t.last_message_at DESC
+          LIMIT 50`,
+        [userId]
+      );
+      return rows.map((row) => mapSupportChatThread(row));
+    },
+
+    async getSupportChatThreadForUser(threadId, userId) {
+      const { rows } = await pool.query(
+        `SELECT * FROM support_chat_threads WHERE id = $1 AND user_id = $2 LIMIT 1`,
+        [threadId, userId]
+      );
+      if (!rows[0]) return null;
+      const messages = await loadSupportChatMessages(pool, threadId);
+      await pool.query(`UPDATE support_chat_threads SET user_unread = 0 WHERE id = $1`, [threadId]);
+      return mapSupportChatThread(rows[0], messages);
+    },
+
+    async createSupportChatThread({ userId, category, reason, message, senderName }) {
+      const threadId = generateId("CHT");
+      await pool.query(
+        `INSERT INTO support_chat_threads (id, user_id, category, reason, status)
+         VALUES ($1, $2, $3, $4, 'OPEN')`,
+        [threadId, userId, category, reason]
+      );
+      await insertSupportChatMessage(pool, {
+        threadId,
+        sender: "USER",
+        senderName,
+        body: message
+      });
+      const { rows } = await pool.query(`SELECT * FROM support_chat_threads WHERE id = $1 LIMIT 1`, [threadId]);
+      const messages = await loadSupportChatMessages(pool, threadId);
+      return mapSupportChatThread(rows[0], messages);
+    },
+
+    async addSupportChatMessage({ threadId, sender, senderName, body, attachment }) {
+      await insertSupportChatMessage(pool, { threadId, sender, senderName, body, attachment });
+      const { rows } = await pool.query(`SELECT * FROM support_chat_threads WHERE id = $1 LIMIT 1`, [threadId]);
+      if (!rows[0]) return null;
+      const messages = await loadSupportChatMessages(pool, threadId);
+      return mapSupportChatThread(rows[0], messages);
+    },
+
+    async closeSupportChatThread(threadId) {
+      const { rows } = await pool.query(
+        `UPDATE support_chat_threads
+            SET status = 'RESOLVED', updated_at = NOW()
+          WHERE id = $1
+          RETURNING *`,
+        [threadId]
+      );
+      if (!rows[0]) return null;
+      const messages = await loadSupportChatMessages(pool, threadId);
+      return mapSupportChatThread(rows[0], messages);
+    },
+
+    async getSupportChatAttachment(attachmentId) {
+      const { rows } = await pool.query(
+        `SELECT id, kind, mime, file_name, size_bytes, data FROM support_chat_attachments WHERE id = $1 LIMIT 1`,
+        [attachmentId]
+      );
+      if (!rows[0]) return null;
+      return {
+        id: rows[0].id,
+        kind: rows[0].kind,
+        mime: rows[0].mime,
+        fileName: rows[0].file_name ?? "",
+        size: Number(rows[0].size_bytes ?? 0),
+        data: rows[0].data
+      };
+    },
+
+    async adminListSupportChatThreads() {
+      const { rows } = await pool.query(
+        `SELECT t.*, u.full_name, u.phone, u.member_id,
+                (SELECT m.body FROM support_chat_messages m
+                  WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body
+           FROM support_chat_threads t
+           JOIN users u ON u.id = t.user_id
+          ORDER BY t.last_message_at DESC
+          LIMIT 200`
+      );
+      return rows.map((row) => mapSupportChatThread(row));
+    },
+
+    async adminGetSupportChatThread(threadId) {
+      const { rows } = await pool.query(
+        `SELECT t.*, u.full_name, u.phone, u.member_id
+           FROM support_chat_threads t
+           JOIN users u ON u.id = t.user_id
+          WHERE t.id = $1
+          LIMIT 1`,
+        [threadId]
+      );
+      if (!rows[0]) return null;
+      const messages = await loadSupportChatMessages(pool, threadId);
+      await pool.query(`UPDATE support_chat_threads SET admin_unread = 0 WHERE id = $1`, [threadId]);
+      return mapSupportChatThread(rows[0], messages);
     },
 
     // Admin methods

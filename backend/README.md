@@ -22,6 +22,7 @@ environment: a `postgres://` URL means PostgreSQL, `DB_HOST` means MySQL.
 - `src/store/*` — SQL for users, markets, bids, wallet, payments.
 - `src/crypto/security.js` — scrypt password/MPIN hash, hashed tokens.
 - `src/services/otpProvider.js` — SMS OTP (webhook, Twilio, Fast2SMS, Renflair).
+- `src/services/agentMailService.js` — AgentMail support inbox (send, reply, signed webhook).
 
 ## 2. Deploy on Render (current)
 
@@ -82,3 +83,20 @@ npm start         # needs DATABASE_URL, or DB_HOST/DB_NAME/DB_USER/DB_PASSWORD
 Set `ROYAL_CLUB_API_BASE_URL` in the project `.env`/Secrets and rebuild the APK.
 The fallback in `app/src/main/java/com/example/data/remote/RoyalClubApiConfig.kt`
 points to `https://api.royalclubpro.store/`.
+
+## 6. AgentMail support inbox
+
+`src/services/agentMailService.js` gives the backend its own email inbox.
+Set `AGENTMAIL_API_KEY` in the environment. The server creates the inbox on the
+first send and saves its id in `app_settings` (section `agentmail`).
+
+Register a webhook in the AgentMail console for
+`<PUBLIC_BASE_URL>/webhooks/agentmail` with the event `message.received`, then
+put its signing secret in `AGENTMAIL_WEBHOOK_SECRET`. Each delivery is checked
+with the Svix signature, and a repeated `event_id` is ignored.
+
+Admin endpoints (Bearer admin token):
+
+- `GET /admin/agent-mail` — status and the recent replies.
+- `POST /admin/agent-mail/send` — body `{ to, subject, text }`.
+- `POST /admin/agent-mail/reply` — body `{ inboxId, messageId, text }`.

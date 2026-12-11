@@ -13,6 +13,70 @@ export function formatTimestampLabel(date = new Date()) {
   return `${day}/${month}/${year} • ${time}`;
 }
 
+/** "10:20 AM" or "22:10" to minutes after midnight. */
+function parseClockMinutes(raw) {
+  const text = String(raw ?? "").trim().toUpperCase();
+  const match = /^(\d{1,2})[:.](\d{2})\s*(AM|PM)?$/.exec(text);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const suffix = match[3] || "";
+  if (!Number.isFinite(hour) || minute < 0 || minute > 59) return null;
+  if (suffix) {
+    if (hour < 1 || hour > 12) return null;
+    if (suffix === "PM" && hour !== 12) hour += 12;
+    if (suffix === "AM" && hour === 12) hour = 0;
+  }
+  if (hour < 0 || hour > 23) return null;
+  return hour * 60 + minute;
+}
+
+/** Minutes after midnight in India (IST), whatever the server timezone is. */
+export function istMinutesNow(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(date);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return hour * 60 + minute;
+}
+
+/**
+ * Which bid session a market is taking right now: OPEN until the open time,
+ * CLOSE from the open time to the close time, then CLOSED for the day.
+ * "ALL" means the market has no usable timings.
+ */
+export function marketSessionNow(openTime, closeTime, nowMinutes = istMinutesNow()) {
+  const open = parseClockMinutes(openTime);
+  const close = parseClockMinutes(closeTime);
+  if (open === null || close === null || open === close) return "ALL";
+  const overnight = close < open;
+  const inOpen = overnight
+    ? nowMinutes >= close && nowMinutes < open
+    : nowMinutes < open;
+  if (inOpen) return "OPEN";
+  const inClose = overnight
+    ? nowMinutes >= open || nowMinutes < close
+    : nowMinutes >= open && nowMinutes < close;
+  return inClose ? "CLOSE" : "CLOSED";
+}
+
+/**
+ * True when the bid's own session is running. A full bid needs its open part,
+ * so it closes with the open time. No timings means open all day.
+ */
+export function isWithinBiddingWindow(openTime, closeTime, sessionLabel, nowMinutes = istMinutesNow()) {
+  const phase = marketSessionNow(openTime, closeTime, nowMinutes);
+  if (phase === "ALL") return true;
+  const wanted = String(sessionLabel ?? "").trim().toUpperCase();
+  if (wanted === "OPEN" || wanted === "FULL") return phase === "OPEN";
+  if (wanted === "CLOSE") return phase === "CLOSE";
+  return phase !== "CLOSED";
+}
+
 export function recentChartDateLabel(daysAgo = 0) {
   const d = new Date(Date.now() - daysAgo * 86_400_000);
   return d.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
@@ -490,6 +554,17 @@ export function createAdminFinanceStore({
           market.status_mode !== "CLOSED_FOR_TODAY";
         if (!playAllowed) {
           const err = new Error(`${market.market_name} is currently closed for bidding.`);
+          err.statusCode = 409;
+          throw err;
+        }
+        if (!isWithinBiddingWindow(market.open_time, market.close_time, sessionLabel)) {
+          const phase = marketSessionNow(market.open_time, market.close_time);
+          const message = phase === "CLOSED"
+            ? `${market.market_name} is closed for today. Open ${market.open_time} – Close ${market.close_time}.`
+            : phase === "CLOSE"
+              ? `${market.market_name} open bid is closed. Close bid runs until ${market.close_time}.`
+              : `${market.market_name} close bid is closed. Opens at ${market.open_time}.`;
+          const err = new Error(message);
           err.statusCode = 409;
           throw err;
         }

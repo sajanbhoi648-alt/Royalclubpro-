@@ -217,6 +217,45 @@ CREATE TABLE IF NOT EXISTS support_tickets (
     updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 10a. Support chat: one thread is one conversation with the admin desk.
+CREATE TABLE IF NOT EXISTS support_chat_threads (
+    id              VARCHAR(32) PRIMARY KEY,
+    user_id         CHAR(36) NOT NULL,
+    category        VARCHAR(32) NOT NULL,
+    reason          VARCHAR(160) NOT NULL DEFAULT '',
+    status          VARCHAR(24) NOT NULL DEFAULT 'OPEN',
+    user_unread     INT NOT NULL DEFAULT 0,
+    admin_unread    INT NOT NULL DEFAULT 0,
+    last_message_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_support_chat_threads_user (user_id, last_message_at)
+);
+
+CREATE TABLE IF NOT EXISTS support_chat_messages (
+    id              VARCHAR(32) PRIMARY KEY,
+    thread_id       VARCHAR(32) NOT NULL,
+    sender          VARCHAR(16) NOT NULL,
+    sender_name     VARCHAR(120) NOT NULL DEFAULT '',
+    body            TEXT NOT NULL,
+    attachment_id   VARCHAR(32) NULL,
+    attachment_kind VARCHAR(16) NULL,
+    attachment_name VARCHAR(200) NULL,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_support_chat_messages_thread (thread_id, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS support_chat_attachments (
+    id              VARCHAR(32) PRIMARY KEY,
+    thread_id       VARCHAR(32) NOT NULL,
+    kind            VARCHAR(16) NOT NULL,
+    mime            VARCHAR(160) NOT NULL,
+    file_name       VARCHAR(200) NOT NULL DEFAULT '',
+    size_bytes      INT NOT NULL DEFAULT 0,
+    data            LONGTEXT NOT NULL,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 11. Screen Data Tables (Bids, Passbook, Deposits, Withdrawals)
 CREATE TABLE IF NOT EXISTS bids (
     id              VARCHAR(40) PRIMARY KEY,

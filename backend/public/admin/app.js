@@ -96,6 +96,7 @@ const NAV = [
     title: "Markets",
     items: [
       ["markets/markets", "Markets", "layers"],
+      ["bids", "All Bids", "activity"],
       ["markets/charts", "Charts", "chart"],
       ["markets/records", "Records", "list"],
       ["markets/results", "Results", "flag"],
@@ -130,7 +131,7 @@ const NAV = [
     items: [
       ["game-types", "Game Types", "layers"],
       ["sub-admins", "Sub Admins", "shield"],
-      ["support-tickets", "Support Tickets", "life"],
+      ["support-tickets", "Support Chat", "life"],
       ["audit-logs", "Audit Logs", "clock"],
       ["push-setup", "Push Setup", "send"],
       ["change-password", "Change Password", "key"]
@@ -656,6 +657,7 @@ function render() {
   const loaders = {
     dashboard: loadDashboard,
     profits: loadProfits,
+    bids: loadBids,
     "slider-images": loadSliders,
     gifts: loadGifts,
     notifications: loadNotifications,
@@ -704,6 +706,8 @@ async function loadDashboard() {
     '<div class="cards">' +
     card("Total Markets", o.totalMarkets) +
     card("Total Users", o.totalUsers, "Users today: " + o.usersToday) +
+    card("Total Bids", o.totalBidsCount, "Total bid amount: " + money(o.totalBidAmount)) +
+    card("Today Bids", o.todayBidsCount, "Today amount: " + money(o.todayBidAmount)) +
     card("Today Bid Amount", money(o.todayBidAmount), "Total earned: " + money(o.totalEarned)) +
     card("Today Win Amount", money(o.todayWinAmount)) +
     card("Today Deposit", money(o.todayDeposit), "Total deposit: " + money(o.totalDeposit)) +
@@ -1680,6 +1684,57 @@ async function loadGameTypes() {
   });
 }
 
+/* -------------------------------------------------------------------- bids */
+
+async function loadBids() {
+  await ensureMarkets();
+  $("content").innerHTML = panel(
+    "All Bids",
+    '<form id="bidFilter" class="form-grid">' +
+      field("Date", dateInput("bidDate")) +
+      field("Market", selectInput("bidMarket", marketOptions("", true))) +
+      field("Status", selectInput("bidStatus", [["", "All"], ["PLACED", "Placed"], ["WON", "Won"], ["LOST", "Lost"]])) +
+      field("Search", textInput("bidSearch", "", 'placeholder="Name, phone, member ID or bid ID"')) +
+      '<div class="form-actions"><button class="btn primary" type="submit">Apply</button></div>' +
+      '</form><div id="bidCards" class="cards"></div><div id="bidTable"></div>'
+  );
+  const load = async () => {
+    const params = new URLSearchParams({
+      date: $("bidDate").value,
+      market: $("bidMarket").value,
+      status: $("bidStatus").value,
+      search: $("bidSearch").value
+    });
+    const data = await api("/admin/bids?" + params.toString());
+    $("bidCards").innerHTML =
+      card("Total Bids", data.summary.totalBids) +
+      card("Total Bid Amount", money(data.summary.totalAmount)) +
+      card("Total Win Amount", money(data.summary.totalWin));
+    $("bidTable").innerHTML = table(
+      ["Bid ID", "Member", "Phone", "Market", "Session", "Type", "Number", "Amount", "Status", "Win", "Date"],
+      data.items.map((b) => [
+        esc(b.id),
+        esc(b.name || b.memberId),
+        esc(b.phone),
+        esc(b.marketName),
+        esc(b.session),
+        esc(b.gameType),
+        esc(b.number),
+        money(b.amount),
+        pill(b.status),
+        money(b.winAmount),
+        esc(b.createdAt)
+      ]),
+      "No bids found."
+    );
+  };
+  $("bidFilter").addEventListener("submit", (event) => {
+    event.preventDefault();
+    load().catch(showError);
+  });
+  load().catch(showError);
+}
+
 /* ------------------------------------------------------------ transactions */
 
 async function loadTransactions() {
@@ -1689,12 +1744,27 @@ async function loadTransactions() {
       field("Type", selectInput("txType", [["", "All"], ["play", "Play"], ["credit", "Credit"], ["debit", "Debit"]])) +
       field("Search", textInput("txSearch", "", 'placeholder="Name, phone or ID"')) +
       '<div class="form-actions"><button class="btn primary" type="submit">Apply</button></div>' +
-      "</form><div id=\"txTable\"></div>"
+      "</form><div id=\"txCards\" class=\"cards\"></div><div id=\"txTable\"></div>"
   );
   const load = async () => {
     const items = await api(
       "/admin/transactions?type=" + encodeURIComponent($("txType").value) + "&search=" + encodeURIComponent($("txSearch").value)
     );
+    const sums = items.reduce(
+      (acc, t) => {
+        const amt = Number(t.transactionAmount) || 0;
+        if (t.type === "credit") acc.credit += amt;
+        else if (t.type === "play") acc.play += amt;
+        else acc.debit += amt;
+        return acc;
+      },
+      { credit: 0, debit: 0, play: 0 }
+    );
+    $("txCards").innerHTML =
+      card("Shown Entries", items.length, "Latest 500") +
+      card("Total Credit", money(sums.credit)) +
+      card("Total Debit", money(sums.debit)) +
+      card("Total Play", money(sums.play));
     $("txTable").innerHTML = table(
       ["ID", "Name", "Phone", "Previous Amount", "Transaction Amount", "Current Amount", "Type", "Details", "Created At"],
       items.map((t) => [
@@ -2292,65 +2362,147 @@ async function loadAnnouncements() {
   });
 }
 
-/* --------------------------------------------------------- support tickets */
+/* ---------------------------------------------------------- support chat */
+
+function chatAttachmentHtml(attachment) {
+  if (!attachment) return "";
+  const url = API_BASE + attachment.url;
+  if (attachment.kind === "IMAGE") {
+    return '<div><a href="' + esc(url) + '" target="_blank" rel="noopener"><img src="' + esc(url) + '" alt="Chat photo" style="max-width:220px;border-radius:10px;margin-top:6px" /></a></div>';
+  }
+  const label = attachment.kind === "VIDEO" ? "Open video" : "Open audio";
+  return '<div style="margin-top:6px"><a href="' + esc(url) + '" target="_blank" rel="noopener">🎬 ' + label + "</a></div>";
+}
+
+function chatBubbleHtml(message) {
+  const isAdmin = String(message.sender || "").toUpperCase() === "ADMIN";
+  const bg = isAdmin ? "#ede7fb" : "#ffffff";
+  const align = isAdmin ? "flex-end" : "flex-start";
+  return (
+    '<div style="display:flex;justify-content:' + align + ';margin-bottom:8px">' +
+      '<div style="background:' + bg + ';border:1px solid #e6e1f0;border-radius:12px;padding:8px 10px;max-width:78%">' +
+        '<div style="font-size:11px;font-weight:700;color:#6b4fa8">' + esc(isAdmin ? (message.senderName || "Support Team") : "Member") + "</div>" +
+        (message.body ? '<div style="white-space:pre-wrap">' + esc(message.body) + "</div>" : "") +
+        chatAttachmentHtml(message.attachment) +
+        '<div style="font-size:10px;color:#8b8398;margin-top:4px">' + esc(message.createdAt || "") + "</div>" +
+      "</div>" +
+    "</div>"
+  );
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || "");
+      resolve(text.slice(text.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(new Error("Could not read the selected file."));
+    reader.readAsDataURL(file);
+  });
+}
 
 async function loadSupportTickets() {
-  const items = await api("/admin/support/tickets");
+  const items = await api("/admin/support/chats");
   $("content").innerHTML = panel(
-    "Support Tickets",
-    table(
-      ["ID", "Member", "Phone", "Subject", "Category", "Priority", "Status", "Created At", "Action"],
-      items.map((t) => [
-        esc(t.id),
-        esc(t.userName),
-        esc(t.userPhone),
-        esc(t.subject),
-        esc(t.category),
-        pill(t.priority),
-        pill(t.status),
-        esc(t.createdAt),
-        '<button class="btn small" data-ticket="' + esc(t.id) + '">Open</button>'
-      ]),
-      "No support tickets yet."
-    )
+    "Support Chat",
+    '<p class="muted">Live chat between members and the support desk. Open a chat to reply with text, a screenshot, a video or an audio note.</p>' +
+      table(
+        ["Chat ID", "Member", "Phone", "Problem", "Reason", "Status", "Last Message", "Unread", "Action"],
+        items.map((t) => [
+          esc(t.id),
+          esc(t.userName || "Member"),
+          esc(t.userPhone || ""),
+          esc(t.category),
+          esc(t.reason || "—"),
+          pill(t.status),
+          esc(String(t.lastMessage || "—").slice(0, 60)),
+          String(t.adminUnread || 0),
+          '<button class="btn small" data-chat="' + esc(t.id) + '">Open Chat</button>'
+        ]),
+        "No support chats yet."
+      )
   );
 
-  $("content").querySelectorAll("[data-ticket]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const t = items.find((item) => item.id === btn.dataset.ticket);
-      if (!t) return;
-      openModal(
-        t.subject + " • " + t.id,
-        '<div class="detail-grid">' +
-          "<div><b>Member</b><br>" + esc(t.userName) + "</div>" +
-          "<div><b>Phone</b><br>" + esc(t.userPhone) + "</div>" +
-          "<div><b>Category</b><br>" + esc(t.category) + "</div>" +
-          "<div><b>Priority</b><br>" + esc(t.priority) + "</div>" +
-          "<div><b>Status</b><br>" + esc(t.status) + "</div>" +
-          "<div><b>Created</b><br>" + esc(t.createdAt) + "</div>" +
-          "</div>" +
-          '<p class="note" style="margin-top:14px">' + esc(t.message) + "</p>" +
-          '<form id="ticketForm" class="form-grid" style="margin-top:14px">' +
-          field("Status", selectInput("ticketStatus", [["OPEN", "Open"], ["IN_PROGRESS", "In Progress"], ["RESOLVED", "Resolved"]], t.status)) +
-          field("Admin Reply", '<textarea id="ticketReply" rows="4">' + esc(t.adminReply || "") + "</textarea>") +
-          '<div class="form-actions">' + button("ticketSave", "Save Reply", "btn primary") + "</div>" +
-          "</form>"
-      );
-      $("ticketSave").addEventListener("click", async (event) => {
-        event.preventDefault();
-        try {
-          await api("/admin/support/tickets/" + encodeURIComponent(t.id), {
-            method: "PATCH",
-            body: { status: $("ticketStatus").value, adminReply: $("ticketReply").value.trim() }
-          });
-          toast("Ticket updated.");
-          closeModal();
-          loadSupportTickets();
-        } catch (err) {
-          toast(err.message, true);
-        }
+  $("content").querySelectorAll("[data-chat]").forEach((btn) => {
+    btn.addEventListener("click", () => openSupportChat(btn.dataset.chat));
+  });
+}
+
+async function openSupportChat(chatId) {
+  try {
+    const thread = await api("/admin/support/chats/" + encodeURIComponent(chatId));
+    const messages = (thread.messages || []).map(chatBubbleHtml).join("") || '<p class="muted">No messages yet.</p>';
+    openModal(
+      "Chat • " + thread.reason + " • " + thread.id,
+      '<div class="detail-grid">' +
+        "<div><b>Member</b><br>" + esc(thread.userName || "Member") + "</div>" +
+        "<div><b>Phone</b><br>" + esc(thread.userPhone || "") + "</div>" +
+        "<div><b>Problem</b><br>" + esc(thread.category) + "</div>" +
+        "<div><b>Reason</b><br>" + esc(thread.reason || "—") + "</div>" +
+        "<div><b>Status</b><br>" + esc(thread.status) + "</div>" +
+        "<div><b>Started</b><br>" + esc(thread.createdAt || "") + "</div>" +
+        "</div>" +
+        '<div id="chatBox" style="max-height:340px;overflow:auto;background:#f7f5fb;border:1px solid #e6e1f0;border-radius:12px;padding:10px;margin-top:12px">' +
+        messages +
+        "</div>" +
+        '<div class="form-grid" style="margin-top:12px">' +
+        field("Reply", '<textarea id="chatReply" rows="3" placeholder="Type your reply..."></textarea>') +
+        field("Attach file (photo, video or audio, max 6 MB)", '<input id="chatFile" type="file" accept="image/*,video/*,audio/*" />') +
+        '<div class="form-actions">' +
+        button("chatSend", "Send Reply", "btn primary") +
+        button("chatClose", "Close Chat", "btn") +
+        "</div></div>"
+    );
+  } catch (err) {
+    toast(err.message, true);
+    return;
+  }
+
+  $("chatBox").scrollTop = $("chatBox").scrollHeight;
+
+  $("chatSend").addEventListener("click", async (event) => {
+    event.preventDefault();
+    const body = $("chatReply").value.trim();
+    const file = $("chatFile").files && $("chatFile").files[0];
+    try {
+      let attachment = null;
+      if (file) {
+        if (file.size > 6 * 1024 * 1024) throw new Error("The file is larger than 6 MB.");
+        const mime = file.type || "";
+        const kind = mime.startsWith("image/")
+          ? "IMAGE"
+          : mime.startsWith("video/")
+            ? "VIDEO"
+            : mime.startsWith("audio/")
+              ? "AUDIO"
+              : "";
+        if (!kind) throw new Error("Choose an image, a video or an audio file.");
+        attachment = { kind, mime, fileName: file.name, dataBase64: await readFileAsBase64(file) };
+      }
+      if (!body && !attachment) throw new Error("Write a message or attach a file.");
+      await api("/admin/support/chats/" + encodeURIComponent(chatId) + "/messages", {
+        method: "POST",
+        body: { body, attachment }
       });
-    });
+      toast("Reply sent.");
+      closeModal();
+      await loadSupportTickets();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $("chatClose").addEventListener("click", async (event) => {
+    event.preventDefault();
+    try {
+      await api("/admin/support/chats/" + encodeURIComponent(chatId) + "/close", { method: "POST", body: {} });
+      toast("Chat closed.");
+      closeModal();
+      await loadSupportTickets();
+    } catch (err) {
+      toast(err.message, true);
+    }
   });
 }
 

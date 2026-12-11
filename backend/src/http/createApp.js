@@ -43,6 +43,36 @@ const VALID_SUPPORT_CATEGORIES = new Set([
 ]);
 const VALID_TICKET_PRIORITIES = new Set(["NORMAL", "HIGH", "URGENT"]);
 const VALID_TICKET_STATUSES = new Set(["OPEN", "IN_PROGRESS", "RESOLVED"]);
+const SUPPORT_CHAT_KINDS = new Set(["IMAGE", "VIDEO", "AUDIO"]);
+const MAX_SUPPORT_ATTACHMENT_BYTES = 6 * 1024 * 1024;
+
+/**
+ * Reads one chat attachment. The app sends the file as base64, because the
+ * phones and the admin console both use plain JSON.
+ */
+function parseSupportChatAttachment(raw) {
+  if (!raw || typeof raw !== "object") return { attachment: null, error: null };
+  const kind = String(raw.kind ?? "").trim().toUpperCase();
+  const mime = String(raw.mime ?? "").trim().toLowerCase();
+  const fileName = String(raw.fileName ?? "").trim().slice(0, 180);
+  const rawData = String(raw.dataBase64 ?? "").trim();
+  if (!rawData) return { attachment: null, error: null };
+  if (!SUPPORT_CHAT_KINDS.has(kind)) {
+    return { attachment: null, error: "Attach an image, a video or an audio file." };
+  }
+  if (!/^(image|video|audio)\//.test(mime)) {
+    return { attachment: null, error: "This file type is not supported." };
+  }
+  const data = rawData.replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+    return { attachment: null, error: "The attached file is damaged. Choose it again." };
+  }
+  const size = Math.floor((data.length * 3) / 4);
+  if (size > MAX_SUPPORT_ATTACHMENT_BYTES) {
+    return { attachment: null, error: "The file is larger than 6 MB. Choose a smaller one." };
+  }
+  return { attachment: { kind, mime, fileName, size, data }, error: null };
+}
 const VALID_MARKET_STATUS_MODES = new Set([
   "RUNNING_NOW",
   "RUNNING_FOR_CLOSE",
@@ -193,7 +223,8 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     }
   );
 
-  app.use(express.json({ limit: "3mb" }));
+  // Support chat attachments are sent as base64, so the JSON body can be large.
+  app.use(express.json({ limit: "12mb" }));
 
   // Automatically gzip JSON responses >= 1KB when the client accepts gzip (e.g. OkHttp)
   app.use((req, res, next) => {
@@ -1487,6 +1518,113 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   );
 
   // =========================================================================
+  // 5b. SUPPORT CHAT (member side): one thread per problem, admin replies live
+  // =========================================================================
+  app.get(
+    "/support/chat/threads",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const threads = await store.getUserSupportChatThreads(req.memberSession.user_id);
+      return res.status(200).json(threads);
+    })
+  );
+
+  app.post(
+    "/support/chat/threads",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const category = String(req.body?.category ?? "").trim().toUpperCase();
+      const reason = String(req.body?.reason ?? "").trim().slice(0, 120);
+      const message = String(req.body?.message ?? "").trim();
+      if (!VALID_SUPPORT_CATEGORIES.has(category)) {
+        return res.status(400).json({ message: "Choose the problem type first." });
+      }
+      if (!reason) {
+        return res.status(400).json({ message: "Choose the reason for your problem." });
+      }
+      if (message.length < 5) {
+        return res.status(400).json({ message: "Write at least 5 characters about the problem." });
+      }
+      const thread = await store.createSupportChatThread({
+        userId: req.memberSession.user_id,
+        category,
+        reason,
+        message
+      });
+      return res.status(201).json(thread);
+    })
+  );
+
+  app.get(
+    "/support/chat/threads/:id",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const thread = await store.getSupportChatThreadForUser(req.params.id, req.memberSession.user_id);
+      if (!thread) {
+        return res.status(404).json({ message: "Chat not found." });
+      }
+      return res.status(200).json(thread);
+    })
+  );
+
+  app.post(
+    "/support/chat/threads/:id/messages",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const body = String(req.body?.body ?? "").trim().slice(0, 4000);
+      const parsed = parseSupportChatAttachment(req.body?.attachment);
+      if (parsed.error) {
+        return res.status(400).json({ message: parsed.error });
+      }
+      if (!body && !parsed.attachment) {
+        return res.status(400).json({ message: "Write a message or attach a file." });
+      }
+      const thread = await store.getSupportChatThreadForUser(req.params.id, req.memberSession.user_id);
+      if (!thread) {
+        return res.status(404).json({ message: "Chat not found." });
+      }
+      if (thread.status === "RESOLVED") {
+        return res.status(400).json({ message: "This chat is closed. Start a new chat." });
+      }
+      const updated = await store.addSupportChatMessage({
+        threadId: req.params.id,
+        sender: "USER",
+        senderName: "",
+        body,
+        attachment: parsed.attachment
+      });
+      return res.status(201).json(updated);
+    })
+  );
+
+  app.post(
+    "/support/chat/threads/:id/close",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const thread = await store.getSupportChatThreadForUser(req.params.id, req.memberSession.user_id);
+      if (!thread) {
+        return res.status(404).json({ message: "Chat not found." });
+      }
+      const updated = await store.closeSupportChatThread(req.params.id);
+      return res.status(200).json(updated);
+    })
+  );
+
+  // Attachment ids are random, so a plain link (the app image loader) can read it.
+  app.get(
+    "/support/attachments/:id",
+    asyncHandler(async (req, res) => {
+      const file = await store.getSupportChatAttachment(req.params.id);
+      if (!file) {
+        return res.status(404).json({ message: "Attachment not found." });
+      }
+      res.setHeader("Content-Type", file.mime || "application/octet-stream");
+      res.setHeader("Cache-Control", "private, max-age=86400");
+      return res.status(200).send(Buffer.from(file.data, "base64"));
+    })
+  );
+
+  // =========================================================================
   // 6. SERVER-AUTHORIZED ADMIN ENDPOINTS (Strict Moshi camelCase DTOs)
   // =========================================================================
   app.post(
@@ -2100,6 +2238,68 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       );
       if (!updated) {
         return res.status(404).json({ message: "Support ticket not found." });
+      }
+      return res.status(200).json(updated);
+    })
+  );
+
+  app.get(
+    "/admin/support/chats",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      const threads = await store.adminListSupportChatThreads();
+      return res.status(200).json(threads);
+    })
+  );
+
+  app.get(
+    "/admin/support/chats/:id",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (req, res) => {
+      const thread = await store.adminGetSupportChatThread(req.params.id);
+      if (!thread) {
+        return res.status(404).json({ message: "Chat not found." });
+      }
+      return res.status(200).json(thread);
+    })
+  );
+
+  app.post(
+    "/admin/support/chats/:id/messages",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const thread = await store.adminGetSupportChatThread(req.params.id);
+      if (!thread) {
+        return res.status(404).json({ message: "Chat not found." });
+      }
+      const body = String(req.body?.body ?? "").trim().slice(0, 4000);
+      const parsed = parseSupportChatAttachment(req.body?.attachment);
+      if (parsed.error) {
+        return res.status(400).json({ message: parsed.error });
+      }
+      if (!body && !parsed.attachment) {
+        return res.status(400).json({ message: "Write a message or attach a file." });
+      }
+      const updated = await store.addSupportChatMessage({
+        threadId: req.params.id,
+        sender: "ADMIN",
+        senderName: req.admin.full_name ?? "Support Team",
+        body,
+        attachment: parsed.attachment
+      });
+      return res.status(201).json(updated);
+    })
+  );
+
+  app.post(
+    "/admin/support/chats/:id/close",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      const updated = await store.closeSupportChatThread(req.params.id);
+      if (!updated) {
+        return res.status(404).json({ message: "Chat not found." });
       }
       return res.status(200).json(updated);
     })
