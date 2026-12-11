@@ -7,6 +7,7 @@
 
 const TOKEN_KEY = "rcp_admin_token";
 const NAME_KEY = "rcp_admin_name";
+const API_BASE = String((window.RCP_ADMIN_CONFIG && window.RCP_ADMIN_CONFIG.apiBase) || "").replace(/\/+$/, "");
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY) || "",
@@ -15,62 +16,132 @@ const state = {
   markets: null,
   overview: null,
   appData: null,
-  editingMarketId: ""
+  editingMarketId: "",
+  navQuery: "",
+  collapsed: (() => {
+    try {
+      return JSON.parse(localStorage.getItem("rcp_nav_collapsed") || "{}") || {};
+    } catch {
+      return {};
+    }
+  })()
+};
+
+/* Menu icons. One small stroke SVG per item, drawn with currentColor. */
+const NAV_ICONS = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M21 7h-5M21 7v5"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M17 5.2a3 3 0 0 1 0 5.6M18 14.4a5.6 5.6 0 0 1 3.2 5.6"/>',
+  bank: '<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  book: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/>',
+  share: '<circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="5.5" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.4 10.8 15.6 6.8M8.4 13.2l7.2 4"/>',
+  down: '<path d="M12 3v13M7 11l5 5 5-5M4 21h16"/>',
+  up: '<path d="M12 21V8M7 13l5-5 5 5M4 3h16"/>',
+  orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  card: '<rect x="2.5" y="5" width="19" height="14" rx="2.6"/><path d="M2.5 10h19M6 15h4"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.4"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5-6 6"/>',
+  gift: '<path d="M3 10h18v10H3zM3 6.5h18V10H3zM12 6.5V20"/><path d="M12 6.5C12 4 10.5 3 9 3.6S7.4 6.5 9.6 6.5zM12 6.5C12 4 13.5 3 15 3.6s1.6 2.9-.6 2.9z"/>',
+  bell: '<path d="M6 9a6 6 0 1 1 12 0c0 4 1.6 5.4 1.6 5.4H4.4S6 13 6 9z"/><path d="M10 18.5a2.2 2.2 0 0 0 4 0"/>',
+  megaphone: '<path d="M4 10v4l12 6V4zM4 10H3a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h1M16 8.5a4 4 0 0 1 0 7"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12.5 16V7M17 16v-3"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  flag: '<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3M12 13v4M8 21h8M10 17h4"/>',
+  activity: '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 14.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1z"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  send: '<path d="M21 3 10.5 13.5M21 3l-6.6 18-3.9-7.5L3 9.6z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2.5 2.5M14.5 8.5 17 11"/>',
+  life: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M5.6 5.6 9.6 9.6M18.4 5.6l-4 4M5.6 18.4l4-4M18.4 18.4l-4-4"/>'
 };
 
 const NAV = [
-  { title: "Overview", items: [["dashboard", "Dashboard"], ["profits", "Profits"]] },
-  {
-    title: "Content",
-    items: [["slider-images", "Slider Images"], ["gifts", "Gifts"], ["notifications", "Notifications"]]
-  },
+  { title: "Overview", items: [["dashboard", "Dashboard", "grid"], ["profits", "Profits", "trend"]] },
   {
     title: "Members",
     items: [
-      ["users", "Users"],
-      ["withdraw-details", "Withdraw Details"],
-      ["transactions", "Transactions"],
-      ["deposit-history", "Deposit History"],
-      ["withdraw-history", "Withdraw History"]
+      ["users", "Users", "users"],
+      ["withdraw-details", "Withdraw Details", "bank"],
+      ["transactions", "Transactions", "swap"],
+      ["passbook", "Passbook", "book"],
+      ["referrals", "Referrals", "share"]
     ]
   },
   {
-    title: "App Data",
+    title: "Finance",
     items: [
-      ["app-data/gateway", "Gateway Setting"],
-      ["app-data/static", "Static Data"],
-      ["app-data/support", "Help and Support"],
-      ["app-data/common", "Common Setting"],
-      ["app-data/bonus", "Bonus Setting"]
+      ["deposit-history", "Deposit Requests", "down"],
+      ["withdraw-history", "Withdraw Requests", "up"],
+      ["payment-orders", "Payment Orders", "orders"],
+      ["payment-gateways", "UPI Gateways", "card"]
+    ]
+  },
+  {
+    title: "Content",
+    items: [
+      ["slider-images", "Slider Images", "image"],
+      ["gifts", "Gifts", "gift"],
+      ["notifications", "Notifications", "bell"],
+      ["announcements", "Announcements", "megaphone"]
     ]
   },
   {
     title: "Markets",
     items: [
-      ["markets/markets", "Markets"],
-      ["markets/charts", "Charts"],
-      ["markets/records", "Records"],
-      ["markets/results", "Results"],
-      ["markets/predictor", "Predictor"],
-      ["markets/win-history", "Win History"],
-      ["markets/digit-bid-load", "Digit Bid Load"]
+      ["markets/markets", "Markets", "layers"],
+      ["markets/charts", "Charts", "chart"],
+      ["markets/records", "Records", "list"],
+      ["markets/results", "Results", "flag"],
+      ["markets/predictor", "Predictor", "target"],
+      ["markets/win-history", "Win History", "trophy"],
+      ["markets/digit-bid-load", "Digit Bid Load", "activity"],
+      ["markets/settle-bids", "Settle Bids", "check"]
     ]
   },
   {
     title: "Star Line",
     items: [
-      ["starline/markets", "StarLine Markets"],
-      ["starline/records", "Records"],
-      ["starline/results", "Results"],
-      ["starline/predictor", "Predictor"],
-      ["starline/win-history", "Win History"]
+      ["starline/markets", "StarLine Markets", "layers"],
+      ["starline/records", "Records", "list"],
+      ["starline/results", "Results", "flag"],
+      ["starline/predictor", "Predictor", "target"],
+      ["starline/win-history", "Win History", "trophy"]
     ]
   },
-    { title: "Setup", items: [["game-types", "Game Types"], ["sub-admins", "Sub Admins"], ["push-setup", "Push Setup"], ["change-password", "Change Password"]] }
+  {
+    title: "App Data",
+    items: [
+      ["app-data/gateway", "Gateway Setting", "settings"],
+      ["app-data/static", "Static Data", "book"],
+      ["app-data/support", "Help and Support", "life"],
+      ["app-data/common", "Common Setting", "settings"],
+      ["app-data/bonus", "Bonus Setting", "gift"]
+    ]
+  },
+  {
+    title: "Setup",
+    items: [
+      ["game-types", "Game Types", "layers"],
+      ["sub-admins", "Sub Admins", "shield"],
+      ["support-tickets", "Support Tickets", "life"],
+      ["audit-logs", "Audit Logs", "clock"],
+      ["push-setup", "Push Setup", "send"],
+      ["change-password", "Change Password", "key"]
+    ]
+  }
 ];
 
 const ROUTE_TITLES = {};
-NAV.forEach((group) => group.items.forEach(([route, title]) => (ROUTE_TITLES[route] = title)));
+const ROUTE_GROUPS = {};
+NAV.forEach((group) => group.items.forEach(([route, title]) => {
+  ROUTE_TITLES[route] = title;
+  ROUTE_GROUPS[route] = group.title;
+}));
 
 const APP_DATA_TITLES = {
   gateway: "Gateway Setting",
@@ -233,7 +304,7 @@ function showResultNotice(info) {
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json" };
   if (state.token) headers.Authorization = "Bearer " + state.token;
-  const res = await fetch(path, {
+  const res = await fetch(API_BASE + path, {
     method: options.method || "GET",
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined
@@ -434,29 +505,68 @@ function showApp() {
   else renderFromHash();
 }
 
+function navIcon(key) {
+  const paths = NAV_ICONS[key] || NAV_ICONS.grid;
+  return (
+    '<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + "</svg>"
+  );
+}
+
+function navBadge(route) {
+  if (!state.overview) return "";
+  if (route === "withdraw-history" && state.overview.pendingWithdrawalsCount) {
+    return '<span class="badge">' + state.overview.pendingWithdrawalsCount + "</span>";
+  }
+  if (route === "deposit-history" && state.overview.pendingDepositsCount) {
+    return '<span class="badge">' + state.overview.pendingDepositsCount + "</span>";
+  }
+  return "";
+}
+
 function renderNav() {
-  $("nav").innerHTML = NAV.map((group) => {
-    const items = group.items
-      .map(([route, title]) => {
-        let badge = "";
-        if (state.overview) {
-          if (route === "withdraw-history" && state.overview.pendingWithdrawalsCount) {
-            badge = '<span class="badge">' + state.overview.pendingWithdrawalsCount + "</span>";
-          }
-          if (route === "deposit-history" && state.overview.pendingDepositsCount) {
-            badge = '<span class="badge">' + state.overview.pendingDepositsCount + "</span>";
-          }
-        }
-        return (
-          '<button class="nav-item' + (state.route === route ? " active" : "") + '" data-nav="' + route + '">' +
-          esc(title) + badge + "</button>"
-        );
-      })
-      .join("");
-    return '<div class="nav-group"><div class="nav-title">' + esc(group.title) + "</div>" + items + "</div>";
+  const query = state.navQuery.trim().toLowerCase();
+  const html = NAV.map((group) => {
+    const items = group.items.filter(([, title]) => !query || title.toLowerCase().includes(query) || group.title.toLowerCase().includes(query));
+    if (items.length === 0) return "";
+    const collapsed = !query && Boolean(state.collapsed[group.title]);
+    return (
+      '<div class="nav-group' + (collapsed ? " collapsed" : "") + '">' +
+      '<button type="button" class="nav-group-head" data-nav-group="' + esc(group.title) + '" aria-expanded="' + (!collapsed) + '">' +
+      '<span class="nav-group-name">' + esc(group.title) + '</span>' +
+      '<span class="nav-group-meta">' + items.length +
+      '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>' +
+      "</button>" +
+      '<div class="nav-items">' +
+      items
+        .map(
+          ([route, title, icon]) =>
+            '<button type="button" class="nav-item' + (state.route === route ? " active" : "") + '" data-nav="' + esc(route) + '">' +
+            navIcon(icon) + '<span class="nav-label">' + esc(title) + "</span>" + navBadge(route) + "</button>"
+        )
+        .join("") +
+      "</div></div>"
+    );
   }).join("");
+
+  $("nav").innerHTML = html || '<p class="nav-empty">No menu matches "' + esc(state.navQuery) + '".</p>';
   $("nav").querySelectorAll("[data-nav]").forEach((btn) => {
-    btn.addEventListener("click", () => navigate(btn.dataset.nav));
+    btn.addEventListener("click", () => {
+      navigate(btn.dataset.nav);
+      $("sidebar").classList.remove("open");
+    });
+  });
+  $("nav").querySelectorAll("[data-nav-group]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const title = btn.dataset.navGroup;
+      state.collapsed[title] = !state.collapsed[title];
+      try {
+        localStorage.setItem("rcp_nav_collapsed", JSON.stringify(state.collapsed));
+      } catch {
+        /* menu layout still works without storage */
+      }
+      renderNav();
+    });
   });
 }
 
@@ -496,6 +606,8 @@ async function ensureMarkets() {
 
 function render() {
   $("pageTitle").textContent = ROUTE_TITLES[state.route] || state.route;
+  const crumb = $("pageCrumb");
+  if (crumb) crumb.textContent = ROUTE_GROUPS[state.route] || "";
   $("content").innerHTML = '<div class="panel"><span class="muted">Loading…</span></div>';
   renderNav();
   const [page, sub] = state.route.split("/");
@@ -510,6 +622,13 @@ function render() {
     transactions: loadTransactions,
     "deposit-history": () => loadFinanceHistory("deposits"),
     "withdraw-history": () => loadFinanceHistory("withdrawals"),
+    passbook: loadPassbook,
+    referrals: loadReferrals,
+    "payment-orders": loadPaymentOrders,
+    "payment-gateways": loadPaymentGateways,
+    announcements: loadAnnouncements,
+    "support-tickets": loadSupportTickets,
+    "audit-logs": loadAuditLogs,
     "app-data": () => loadAppData(sub),
     markets: () => loadMarketsRoute(sub),
     starline: () => loadMarketsRoute(sub, "starline"),
@@ -1033,6 +1152,7 @@ async function loadMarketsRoute(sub, type = "") {
   if (sub === "predictor") return loadPredictor(type);
   if (sub === "win-history") return loadWinHistory(type);
   if (sub === "digit-bid-load") return loadDigitBidLoad();
+  if (sub === "settle-bids") return loadSettleBids();
   if (sub === "charts") return loadChartEditor(type);
   return loadMarketRecords(type);
 }
@@ -1809,10 +1929,444 @@ function loadChangePassword() {
   });
 }
 
+/* --------------------------------------------------------------- passbook */
+
+async function loadPassbook() {
+  $("content").innerHTML = panel(
+    "Passbook",
+    '<form id="pbFilter" class="form-grid">' +
+      field("Transaction Type", textInput("pbType", "", 'placeholder="DEPOSIT, WITHDRAW, BID, WIN"')) +
+      field("Search", textInput("pbSearch", "", 'placeholder="Name, phone, title or reference"')) +
+      '<div class="form-actions"><button class="btn primary" type="submit">Search</button></div>' +
+      "</form>" +
+      '<div id="pbSummary" class="cards"></div>' +
+      '<div id="pbTable"></div>'
+  );
+
+  const load = async () => {
+    const items = await api(
+      "/admin/passbook?type=" + encodeURIComponent($("pbType").value.trim()) +
+        "&search=" + encodeURIComponent($("pbSearch").value.trim())
+    );
+    const credit = items.filter((i) => !i.isDebit).reduce((s, i) => s + Number(i.amount || 0), 0);
+    const debit = items.filter((i) => i.isDebit).reduce((s, i) => s + Number(i.amount || 0), 0);
+    $("pbSummary").innerHTML =
+      card("Entries", items.length) + card("Total Credit", money(credit)) + card("Total Debit", money(debit));
+    $("pbTable").innerHTML = table(
+      ["ID", "Member", "Phone", "Title", "Reference", "Category", "Type", "Amount", "Balance After", "Date"],
+      items.map((i) => [
+        esc(i.id),
+        esc(i.userName),
+        esc(i.userPhone),
+        esc(i.title),
+        esc(i.referenceCode || "—"),
+        esc(i.categoryLabel || "—"),
+        pill(i.transactionType || (i.isDebit ? "DEBIT" : "CREDIT")),
+        (i.isDebit ? '<span class="amount-out">- ' : '<span class="amount-in">+ ') + money(i.amount) + "</span>",
+        money(i.balanceAfter),
+        esc(i.dateTimeLabel)
+      ]),
+      "No passbook entries found."
+    );
+  };
+  $("pbFilter").addEventListener("submit", (event) => {
+    event.preventDefault();
+    load().catch(showError);
+  });
+  load().catch(showError);
+}
+
+/* -------------------------------------------------------------- referrals */
+
+async function loadReferrals() {
+  const d = await api("/admin/referrals");
+  $("content").innerHTML =
+    '<div class="cards">' +
+    card("Referral System", d.referralEnabled ? "Enabled" : "Disabled") +
+    card("Referral Bonus", money(d.referralBonusAmount)) +
+    card("Referred Users", d.totalReferredUsers) +
+    card("Active Referrers", d.activeReferrersCount) +
+    "</div>" +
+    panel(
+      "Referral Overview",
+      (d.referralBannerText ? '<p class="note">' + esc(d.referralBannerText) + "</p>" : "") +
+        table(
+          ["Referrer Code", "Referrer", "Member ID", "Referred Users", "Last Joined"],
+          (d.entries || []).map((e) => [
+            "<code>" + esc(e.referrerCode) + "</code>",
+            esc(e.referrerName),
+            esc(e.referrerMemberId),
+            esc(e.referredCount),
+            esc(e.latestJoinedAt || "—")
+          ]),
+          "No referral activity yet."
+        )
+    );
+}
+
+/* -------------------------------------------------------- payment orders */
+
+async function loadPaymentOrders() {
+  $("content").innerHTML = panel(
+    "Payment Orders",
+    '<form id="poFilter" class="form-grid">' +
+      field("Status", selectInput("poStatus", [["", "All"], ["PENDING", "Pending"], ["PAID", "Paid"], ["FAILED", "Failed"], ["EXPIRED", "Expired"]])) +
+      '<div class="form-actions"><button class="btn primary" type="submit">Apply</button></div>' +
+      "</form>" +
+      '<div id="poTable"></div>'
+  );
+  const load = async () => {
+    const items = await api("/admin/payment-orders?status=" + encodeURIComponent($("poStatus").value));
+    $("poTable").innerHTML = table(
+      ["Order ID", "Member", "Phone", "Amount", "Gateway", "Provider", "Status", "Created At", "Paid At"],
+      items.map((o) => [
+        esc(o.id),
+        esc(o.userName),
+        esc(o.userPhone),
+        money(o.amount),
+        esc(o.gatewayLabel || "—"),
+        esc(o.provider),
+        pill(o.status),
+        esc(o.createdAt),
+        esc(o.paidAt || "—")
+      ]),
+      "No payment orders found."
+    );
+  };
+  $("poFilter").addEventListener("submit", (event) => {
+    event.preventDefault();
+    load().catch(showError);
+  });
+  load().catch(showError);
+}
+
+/* ------------------------------------------------------ payment gateways */
+
+async function loadPaymentGateways() {
+  const items = await api("/admin/payment-gateways");
+  $("content").innerHTML =
+    panel(
+      "Connect UPI Gateway",
+      '<form id="gatewayForm" class="form-grid">' +
+        field("Gateway Name", textInput("gwLabel", "", 'placeholder="Main UPI" maxlength="80"')) +
+        field("Provider", selectInput("gwProvider", [["UPI_STATIC", "UPI Static (manual QR)"], ["RAZORPAY", "Razorpay"], ["CASHFREE", "Cashfree"], ["PAYTM", "Paytm"]])) +
+        field("Merchant Name", textInput("gwMerchant", "")) +
+        field("Merchant UPI ID", textInput("gwUpi", "", 'placeholder="name@bank"')) +
+        field("Key ID", textInput("gwKeyId", "")) +
+        field("Key Secret", '<input id="gwKeySecret" type="password" autocomplete="off" />') +
+        field("Webhook Secret", '<input id="gwWebhookSecret" type="password" autocomplete="off" />') +
+        field("Sort Order", numberInput("gwSort", 0)) +
+        field("Status", checkInput("gwActive", true, "Active")) +
+        '<div class="form-actions"><button class="btn primary" type="submit">Connect Gateway</button></div>' +
+        "</form>" +
+        '<p class="field-hint">UPI Static needs only the merchant UPI ID. Other providers need a Key ID and Key Secret.</p>'
+    ) +
+    panel(
+      "Connected Gateways",
+      table(
+        ["ID", "Name", "Provider", "Merchant", "UPI ID", "Active", "Sort", "Created At", "Action"],
+        items.map((g) => [
+          esc(g.id),
+          esc(g.label),
+          esc(g.provider),
+          esc(g.merchantName || "—"),
+          esc(g.upiId || "—"),
+          pill(g.isActive ? "Active" : "Inactive"),
+          esc(g.sortOrder),
+          esc(g.createdAt),
+          '<button class="btn small" data-gw-toggle="' + esc(g.id) + '" data-active="' + (g.isActive ? "no" : "yes") + '">' +
+            (g.isActive ? "Disable" : "Enable") +
+            '</button> <button class="btn danger small" data-gw-delete="' + esc(g.id) + '">Delete</button>'
+        ]),
+        "No gateway connected yet."
+      )
+    );
+
+  $("gatewayForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      await api("/admin/payment-gateways", {
+        method: "POST",
+        body: {
+          label: $("gwLabel").value.trim(),
+          provider: $("gwProvider").value,
+          merchantName: $("gwMerchant").value.trim(),
+          upiId: $("gwUpi").value.trim(),
+          keyId: $("gwKeyId").value.trim(),
+          keySecret: $("gwKeySecret").value,
+          webhookSecret: $("gwWebhookSecret").value,
+          sortOrder: Number($("gwSort").value) || 0,
+          isActive: $("gwActive").checked
+        }
+      });
+      toast("Payment gateway connected.");
+      loadPaymentGateways();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+  $("content").querySelectorAll("[data-gw-toggle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await api("/admin/payment-gateways/" + encodeURIComponent(btn.dataset.gwToggle), {
+          method: "PATCH",
+          body: { isActive: btn.dataset.active === "yes" }
+        });
+        toast("Gateway status updated.");
+        loadPaymentGateways();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+  $("content").querySelectorAll("[data-gw-delete]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Delete this payment gateway?")) return;
+      try {
+        await api("/admin/payment-gateways/" + encodeURIComponent(btn.dataset.gwDelete), { method: "DELETE" });
+        toast("Payment gateway removed.");
+        loadPaymentGateways();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+}
+
+/* ---------------------------------------------------------- announcements */
+
+async function loadAnnouncements() {
+  const items = await api("/admin/announcements");
+  $("content").innerHTML =
+    panel(
+      "Publish Announcement",
+      '<form id="annForm" class="form-grid">' +
+        field("Title", textInput("annTitle", "")) +
+        field("Badge", textInput("annBadge", "ADMIN", 'maxlength="20"')) +
+        field("Summary", '<textarea id="annSummary" rows="4" placeholder="Short announcement text"></textarea>') +
+        '<div class="form-actions"><button class="btn primary" type="submit">Publish and Push</button></div>' +
+        "</form>"
+    ) +
+    panel(
+      "Announcements",
+      table(
+        ["Title", "Summary", "Badge", "Pinned", "Created At", "Action"],
+        items.map((a) => [
+          esc(a.title),
+          esc(a.summary),
+          pill(a.badge),
+          a.isPinned ? pill("Pinned") : '<span class="muted">No</span>',
+          esc(a.timestamp),
+          '<button class="btn small" data-ann-pin="' + esc(a.id) + '" data-pinned="' + (a.isPinned ? "no" : "yes") + '">' +
+            (a.isPinned ? "Unpin" : "Pin") +
+            '</button> <button class="btn danger small" data-ann-delete="' + esc(a.id) + '">Delete</button>'
+        ]),
+        "No announcements yet."
+      )
+    );
+
+  $("annForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const res = await api("/admin/announcements", {
+        method: "POST",
+        body: {
+          title: $("annTitle").value.trim(),
+          summary: $("annSummary").value.trim(),
+          badge: $("annBadge").value.trim() || "ADMIN"
+        }
+      });
+      const push = res && res.push;
+      toast(push ? "Announcement published. Push sent: " + (push.sent || 0) + "." : "Announcement published.", Boolean(push && !push.ok));
+      loadAnnouncements();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+  $("content").querySelectorAll("[data-ann-pin]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await api("/admin/announcements/" + encodeURIComponent(btn.dataset.annPin), {
+          method: "PATCH",
+          body: { isPinned: btn.dataset.pinned === "yes" }
+        });
+        loadAnnouncements();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+  $("content").querySelectorAll("[data-ann-delete]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Delete this announcement?")) return;
+      try {
+        await api("/admin/announcements/" + encodeURIComponent(btn.dataset.annDelete), { method: "DELETE" });
+        toast("Announcement removed.");
+        loadAnnouncements();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+}
+
+/* --------------------------------------------------------- support tickets */
+
+async function loadSupportTickets() {
+  const items = await api("/admin/support/tickets");
+  $("content").innerHTML = panel(
+    "Support Tickets",
+    table(
+      ["ID", "Member", "Phone", "Subject", "Category", "Priority", "Status", "Created At", "Action"],
+      items.map((t) => [
+        esc(t.id),
+        esc(t.userName),
+        esc(t.userPhone),
+        esc(t.subject),
+        esc(t.category),
+        pill(t.priority),
+        pill(t.status),
+        esc(t.createdAt),
+        '<button class="btn small" data-ticket="' + esc(t.id) + '">Open</button>'
+      ]),
+      "No support tickets yet."
+    )
+  );
+
+  $("content").querySelectorAll("[data-ticket]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const t = items.find((item) => item.id === btn.dataset.ticket);
+      if (!t) return;
+      openModal(
+        t.subject + " • " + t.id,
+        '<div class="detail-grid">' +
+          "<div><b>Member</b><br>" + esc(t.userName) + "</div>" +
+          "<div><b>Phone</b><br>" + esc(t.userPhone) + "</div>" +
+          "<div><b>Category</b><br>" + esc(t.category) + "</div>" +
+          "<div><b>Priority</b><br>" + esc(t.priority) + "</div>" +
+          "<div><b>Status</b><br>" + esc(t.status) + "</div>" +
+          "<div><b>Created</b><br>" + esc(t.createdAt) + "</div>" +
+          "</div>" +
+          '<p class="note" style="margin-top:14px">' + esc(t.message) + "</p>" +
+          '<form id="ticketForm" class="form-grid" style="margin-top:14px">' +
+          field("Status", selectInput("ticketStatus", [["OPEN", "Open"], ["IN_PROGRESS", "In Progress"], ["RESOLVED", "Resolved"]], t.status)) +
+          field("Admin Reply", '<textarea id="ticketReply" rows="4">' + esc(t.adminReply || "") + "</textarea>") +
+          '<div class="form-actions">' + button("ticketSave", "Save Reply", "btn primary") + "</div>" +
+          "</form>"
+      );
+      $("ticketSave").addEventListener("click", async (event) => {
+        event.preventDefault();
+        try {
+          await api("/admin/support/tickets/" + encodeURIComponent(t.id), {
+            method: "PATCH",
+            body: { status: $("ticketStatus").value, adminReply: $("ticketReply").value.trim() }
+          });
+          toast("Ticket updated.");
+          closeModal();
+          loadSupportTickets();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+  });
+}
+
+/* ------------------------------------------------------------- audit logs */
+
+async function loadAuditLogs() {
+  const items = await api("/admin/audit-logs");
+  $("content").innerHTML = panel(
+    "Admin Audit Logs",
+    '<form id="auditFilter" class="form-grid">' +
+      field("Search", textInput("auditQuery", "", 'placeholder="Actor, action or target"')) +
+      '<div class="form-actions"><button class="btn primary" type="submit">Search</button></div>' +
+      "</form>" +
+      '<div id="auditTable"></div>'
+  );
+  const draw = () => {
+    const q = $("auditQuery").value.trim().toLowerCase();
+    const list = items.filter(
+      (i) => !q || [i.actor, i.action, i.target].join(" ").toLowerCase().includes(q)
+    );
+    $("auditTable").innerHTML = table(
+      ["Timestamp", "Actor", "Action", "Target"],
+      list.map((i) => [esc(i.timestamp), esc(i.actor), esc(i.action), esc(i.target)]),
+      "No audit logs found."
+    );
+  };
+  $("auditFilter").addEventListener("submit", (event) => {
+    event.preventDefault();
+    draw();
+  });
+  draw();
+}
+
+/* ------------------------------------------------------------ settle bids */
+
+async function loadSettleBids() {
+  const markets = await ensureMarkets();
+  $("content").innerHTML = panel(
+    "Settle Market Bids",
+    '<form id="settleForm" class="form-grid">' +
+      field("Market", selectInput("stMarket", markets.map((m) => [m.id, m.marketName]))) +
+      field("Session", selectInput("stSession", [["ALL", "All sessions"], ["OPEN", "Open"], ["CLOSE", "Close"]])) +
+      field("Open Panna", textInput("stOpenPanna", "", 'placeholder="128" maxlength="3"')) +
+      field("Jodi", textInput("stJodi", "", 'placeholder="42" maxlength="2"')) +
+      field("Close Panna", textInput("stClosePanna", "", 'placeholder="359" maxlength="3"')) +
+      '<div class="form-actions">' + button("stSubmit", "Settle Bids", "btn primary") + "</div>" +
+      "</form>" +
+      '<p class="note">Enter the result numbers for this market. Bids that need a missing number stay pending and can be settled later.</p>' +
+      '<div id="settleOut" class="cards"></div>'
+  );
+
+  $("stSubmit").addEventListener("click", async (event) => {
+    event.preventDefault();
+    const marketId = $("stMarket").value;
+    if (!marketId) {
+      toast("Select a market.", true);
+      return;
+    }
+    const body = {
+      session: $("stSession").value,
+      openPanna: $("stOpenPanna").value.trim(),
+      jodi: $("stJodi").value.trim(),
+      closePanna: $("stClosePanna").value.trim()
+    };
+    if (!body.openPanna && !body.jodi && !body.closePanna) {
+      toast("Enter Open Panna, Jodi or Close Panna.", true);
+      return;
+    }
+    if (!confirm("Settle the bids of this market now?")) return;
+    try {
+      const r = await api("/admin/markets/" + encodeURIComponent(marketId) + "/settle-bids", {
+        method: "POST",
+        body
+      });
+      $("settleOut").innerHTML =
+        card("Settled Bids", r.settledCount) +
+        card("Won", r.wonCount) +
+        card("Lost", r.lostCount) +
+        card("Pending / Skipped", r.skippedCount || 0) +
+        card("Total Payout", money(r.totalPayout));
+      toast("Bids settled. Won " + r.wonCount + ", lost " + r.lostCount + ".");
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+}
+
 /* -------------------------------------------------------------------- boot */
 
 function boot() {
   $("loginForm").addEventListener("submit", signIn);
+  $("navSearch").addEventListener("input", () => {
+    state.navQuery = $("navSearch").value;
+    renderNav();
+  });
+  $("menuBtn").addEventListener("click", () => {
+    $("sidebar").classList.toggle("open");
+  });
   $("logoutBtn").addEventListener("click", () => signOut(false));
   $("refreshBtn").addEventListener("click", () => {
     state.markets = null;

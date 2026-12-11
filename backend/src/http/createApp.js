@@ -139,6 +139,31 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   const resolvedFcmService = fcmService || createFcmService({ pool: store?.pool, config: config || {} });
   const app = express();
   app.disable("x-powered-by");
+
+  // CORS for the Admin Console when it runs on its own domain. The admin API
+  // still needs a Bearer token, so this only lets the browser read the reply.
+  const adminWebOrigins = String(process.env.ADMIN_WEB_ORIGINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const isAllowedAdminOrigin = (origin) =>
+    adminWebOrigins.includes("*") ||
+    adminWebOrigins.includes(origin) ||
+    /^https:\/\/([a-z0-9-]+\.)*royalclubpro\.store$/.test(origin);
+  app.use((req, res, next) => {
+    const origin = req.get("origin") ?? "";
+    if (!origin || !req.path.startsWith("/admin") || !isAllowedAdminOrigin(origin)) {
+      return next();
+    }
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Max-Age", "600");
+    if (req.method === "OPTIONS") return res.status(204).end();
+    return next();
+  });
+
   app.use(express.json({ limit: "3mb" }));
 
   // Automatically gzip JSON responses >= 1KB when the client accepts gzip (e.g. OkHttp)
@@ -2210,7 +2235,15 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     transactions: "transactions",
     "sub-admins": "sub-admins",
     "deposit-history": "deposit-history",
-    "withdraw-history": "withdraw-history"
+    "withdraw-history": "withdraw-history",
+    passbook: "passbook",
+    referrals: "referrals",
+    "payment-orders": "payment-orders",
+    "payment-gateways": "payment-gateways",
+    announcements: "announcements",
+    "support-tickets": "support-tickets",
+    "audit-logs": "audit-logs",
+    "markets/settle-bids": "markets/settle-bids"
   };
   Object.entries(CONSOLE_ROUTE_ALIASES).forEach(([publicPath, hashRoute]) => {
     app.get("/" + publicPath, (_req, res) => {
@@ -2225,7 +2258,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  const CONSOLE_VERSION = "2.1.1";
+  const CONSOLE_VERSION = "2.2.0";
   app.use(
     "/admin-web",
     express.static(adminWebDir, {

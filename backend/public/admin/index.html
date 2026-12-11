@@ -4,8 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Royal Club Pro — Admin Console</title>
-<meta name="console-version" content="2.1.1" />
-<link rel="stylesheet" href="./styles.css?v=2.1.1" />
+<meta name="console-version" content="2.2.0" />
+<link rel="stylesheet" href="./styles.css?v=2.2.0" />
 </head>
 <body>
   <div id="loginView" class="login-wrap" hidden>
@@ -49,21 +49,31 @@
   </div>
 
   <div id="appView" class="app" hidden>
-    <aside class="sidebar">
+    <aside id="sidebar" class="sidebar">
       <div class="brand">
         <div class="brand-badge small">RC</div>
         <div>
           <div class="brand-name">Royal Club Pro</div>
-          <div class="muted tiny">Admin Console • v2</div>
+          <div class="muted tiny">Admin Console • v2.2</div>
         </div>
       </div>
+      <label class="nav-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="navSearch" type="search" placeholder="Search menu" autocomplete="off" />
+      </label>
       <nav id="nav"></nav>
       <button id="logoutBtn" class="btn ghost full">Sign Out</button>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <h2 id="pageTitle">Dashboard</h2>
+        <div class="title-wrap">
+          <button id="menuBtn" class="btn small menu-btn" type="button" aria-label="Open menu">&#9776;</button>
+          <div>
+            <div id="pageCrumb" class="crumb"></div>
+            <h2 id="pageTitle">Dashboard</h2>
+          </div>
+        </div>
         <div class="who">
           <span id="adminName"></span>
           <button id="refreshBtn" class="btn small">Refresh</button>
@@ -85,6 +95,7 @@
 
   <div id="noticeStack" class="notice-stack"></div>
   <div id="toast" class="toast" hidden></div>
-  <script src="./app.js?v=2.1.1"></script>
+  <script src="./config.js?v=2.2.0"></script>
+  <script src="./app.js?v=2.2.0"></script>
 </body>
 </html>
