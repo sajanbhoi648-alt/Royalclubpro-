@@ -2258,7 +2258,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  const CONSOLE_VERSION = "2.2.0";
+  const CONSOLE_VERSION = "2.3.0";
   app.use(
     "/admin-web",
     express.static(adminWebDir, {

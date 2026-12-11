@@ -356,7 +356,16 @@ function table(headers, rows, emptyText = "No records.") {
     "</tr></thead><tbody>" +
     (rows.length === 0
       ? '<tr><td colspan="' + headers.length + '" class="muted">' + esc(emptyText) + "</td></tr>"
-      : rows.map((row) => "<tr>" + row.map((cell) => "<td>" + cell + "</td>").join("") + "</tr>").join("")) +
+      : rows
+          .map(
+            (row) =>
+              "<tr>" +
+              row
+                .map((cell, i) => '<td data-label="' + esc(headers[i] || "") + '">' + cell + "</td>")
+                .join("") +
+              "</tr>"
+          )
+          .join("")) +
     "</tbody></table></div>"
   );
 }
@@ -553,7 +562,7 @@ function renderNav() {
   $("nav").querySelectorAll("[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
       navigate(btn.dataset.nav);
-      $("sidebar").classList.remove("open");
+      setNavOpen(false);
     });
   });
   $("nav").querySelectorAll("[data-nav-group]").forEach((btn) => {
@@ -2358,6 +2367,12 @@ async function loadSettleBids() {
 
 /* -------------------------------------------------------------------- boot */
 
+function setNavOpen(open) {
+  const sidebar = $("sidebar");
+  if (sidebar) sidebar.classList.toggle("open", !!open);
+  document.body.classList.toggle("nav-open", !!open);
+}
+
 function boot() {
   $("loginForm").addEventListener("submit", signIn);
   $("navSearch").addEventListener("input", () => {
@@ -2365,7 +2380,14 @@ function boot() {
     renderNav();
   });
   $("menuBtn").addEventListener("click", () => {
-    $("sidebar").classList.toggle("open");
+    setNavOpen(!$("sidebar").classList.contains("open"));
+  });
+  const navBackdrop = document.createElement("div");
+  navBackdrop.className = "nav-backdrop";
+  navBackdrop.addEventListener("click", () => setNavOpen(false));
+  document.body.appendChild(navBackdrop);
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setNavOpen(false);
   });
   $("logoutBtn").addEventListener("click", () => signOut(false));
   $("refreshBtn").addEventListener("click", () => {
