@@ -207,6 +207,8 @@ function renderSite() {
       "Copyright © " + new Date().getFullYear() + " " +
       String(CFG.copyrightText || DEFAULT_CONFIG.copyrightText);
   }
+
+  refreshMotion();
 }
 
 async function loadConfig() {
@@ -240,6 +242,7 @@ function renderMarkets(markets) {
       '<p class="loading">No markets right now.</p>';
     document.getElementById("recJodi").innerHTML = "";
     document.getElementById("recPana").innerHTML = "";
+    refreshMotion();
     return;
   }
 
@@ -270,6 +273,8 @@ function renderMarkets(markets) {
     .join("");
   document.getElementById("recJodi").innerHTML = names;
   document.getElementById("recPana").innerHTML = names;
+
+  refreshMotion();
 }
 
 async function loadMarkets() {
@@ -323,6 +328,126 @@ function initLegal() {
     if (e.target === dlg) dlg.close();
   });
 }
+
+/* ---------- cinematic motion: reveal, tilt, parallax, progress ---------- */
+const MOTION_QUERY = window.matchMedia("(prefers-reduced-motion: reduce)");
+const canAnimate = () => !MOTION_QUERY.matches;
+const canHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+const REVEAL_SELECTOR = [
+  ".hero-copy > *",
+  ".hero-art",
+  ".trust-card",
+  ".cta-card",
+  ".section .tag",
+  ".section h2",
+  ".winners",
+  ".rates",
+  ".tt-card",
+  ".games",
+  ".rec-col",
+  ".steps > div",
+  ".download-in > *",
+  ".foot-top > *"
+].join(",");
+
+let revealObserver = null;
+let progressBar = null;
+
+function initProgress() {
+  if (progressBar) return;
+  progressBar = document.createElement("div");
+  progressBar.className = "scroll-progress";
+  progressBar.setAttribute("aria-hidden", "true");
+  document.body.appendChild(progressBar);
+
+  let queued = false;
+  const paint = () => {
+    queued = false;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+    progressBar.style.transform = "scaleX(" + ratio + ")";
+  };
+  window.addEventListener("scroll", () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(paint);
+  }, { passive: true });
+  window.addEventListener("resize", paint, { passive: true });
+  paint();
+}
+
+function armReveal() {
+  if (!canAnimate() || !("IntersectionObserver" in window)) return;
+  if (!revealObserver) {
+    revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("in");
+        revealObserver.unobserve(entry.target);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  }
+  document.querySelectorAll(REVEAL_SELECTOR).forEach((el, index) => {
+    if (el.dataset.revealed) return;
+    el.dataset.revealed = "1";
+    el.classList.add("reveal");
+    el.style.transitionDelay = (index % 6) * 65 + "ms";
+    revealObserver.observe(el);
+  });
+}
+
+function initTilt() {
+  if (!canAnimate() || !canHover()) return;
+  document.querySelectorAll(".trust-card, .game, .rate, .win, .steps > div").forEach((card) => {
+    if (card.dataset.tilt) return;
+    card.dataset.tilt = "1";
+    card.classList.add("tilt", "spot");
+    card.addEventListener("pointermove", (event) => {
+      const rect = card.getBoundingClientRect();
+      const px = (event.clientX - rect.left) / rect.width;
+      const py = (event.clientY - rect.top) / rect.height;
+      card.style.setProperty("--mx", px * 100 + "%");
+      card.style.setProperty("--my", py * 100 + "%");
+      card.style.transform =
+        "perspective(760px) rotateX(" + (0.5 - py) * 7 + "deg) rotateY(" +
+        (px - 0.5) * 7 + "deg) translateY(-4px)";
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.transform = "";
+      card.style.removeProperty("--mx");
+      card.style.removeProperty("--my");
+    });
+  });
+}
+
+function initHeroParallax() {
+  if (!canAnimate() || !canHover()) return;
+  const hero = document.querySelector(".hero");
+  const art = hero && hero.querySelector(".hero-art");
+  if (!hero || !art) return;
+  hero.addEventListener("pointermove", (event) => {
+    const rect = hero.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    art.style.transform =
+      "translate3d(" + x * -16 + "px, " + y * -12 + "px, 0)";
+  });
+  hero.addEventListener("pointerleave", () => { art.style.transform = ""; });
+}
+
+function refreshMotion() {
+  try {
+    armReveal();
+    initTilt();
+  } catch (err) {
+    document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
+  }
+}
+
+initProgress();
+initHeroParallax();
+refreshMotion();
 
 initNav();
 initLegal();
