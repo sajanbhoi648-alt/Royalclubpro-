@@ -188,15 +188,17 @@ function renderSite() {
     .filter(Boolean)
     .join(" • ");
   setText("downloadMeta", meta);
-  const link = document.getElementById("downloadLink");
-  if (link && CFG.downloadUrl) {
-    link.href = CFG.downloadUrl;
-    if (/^https?:\/\//i.test(CFG.downloadUrl)) {
+  const apkUrl = String(CFG.downloadUrl || DEFAULT_CONFIG.downloadUrl).trim();
+  ["downloadLink", "heroDownloadBtn", "headCta", "ctaDownload"].forEach((id) => {
+    const link = document.getElementById(id);
+    if (!link || !apkUrl) return;
+    link.href = apkUrl;
+    if (/^https?:\/\//i.test(apkUrl)) {
       link.removeAttribute("download");
     } else {
       link.setAttribute("download", "");
     }
-  }
+  });
   setText("downloadBtnText", "Download APK");
 
   setText("footLegal", CFG.footerText);

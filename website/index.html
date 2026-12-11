@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./styles.css?v=4" />
+<link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
 
@@ -27,7 +27,7 @@
       <a href="#rates">Rates</a>
       <a href="#winners">Winners</a>
     </nav>
-    <a class="btn btn-gold head-cta" id="headCta" href="#download">Download App</a>
+    <a class="btn btn-gold head-cta" id="headCta" href="./RoyalClubPro-v1.62.apk" download type="application/vnd.android.package-archive">Download App</a>
     <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
   </div>
 </header>
@@ -46,7 +46,7 @@
           <p>नए आरंभ में आपका स्वागत है</p>
           <p>નવી શરૂઆતમાં તમારું સ્વાગત છે</p>
         </div>
-        <a class="btn btn-gold btn-hero" href="#download">
+        <a class="btn btn-gold btn-hero" id="heroDownloadBtn" href="./RoyalClubPro-v1.62.apk" download type="application/vnd.android.package-archive">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
           <span id="heroDownloadText">DOWNLOAD APP</span>
         </a>
@@ -81,7 +81,7 @@
 
   <!-- SUPPORT / CTA -->
   <section class="wrap cta-card">
-    <a class="soft pink" id="ctaDownload" href="#download">Download App</a>
+    <a class="soft pink" id="ctaDownload" href="./RoyalClubPro-v1.62.apk" download type="application/vnd.android.package-archive">Download App</a>
     <a class="soft green" id="ctaHow" href="#how">How to Play</a>
   </section>
 
@@ -162,7 +162,10 @@
         <h2 id="downloadHeading">Get Royal Club Pro</h2>
         <p class="dl-meta" id="downloadMeta">Version 1.62 • 22 MB • Android 8 and above</p>
       </div>
-      <a class="btn btn-gold btn-lg" id="downloadLink" href="./RoyalClubPro-v1.62.apk" download><span id="downloadBtnText">Download APK</span></a>
+      <div class="dl-action">
+        <a class="btn btn-gold btn-lg" id="downloadLink" href="./RoyalClubPro-v1.62.apk" download type="application/vnd.android.package-archive"><span id="downloadBtnText">Download APK</span></a>
+        <p class="note dl-hint" id="downloadHint">Download starts in a few seconds. If nothing happens, open this site in Chrome and tap again. Allow "Install unknown apps" when Android asks.</p>
+      </div>
     </div>
   </section>
 
@@ -197,6 +200,6 @@
   <button class="btn btn-gold" type="button" id="legalClose">Close</button>
 </dialog>
 
-<script src="./app.js?v=4"></script>
+<script src="./app.js?v=5"></script>
 </body>
 </html>
