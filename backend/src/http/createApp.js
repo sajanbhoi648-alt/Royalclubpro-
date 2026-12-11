@@ -30,7 +30,8 @@ import {
   verifyPaytmChecksum
 } from "../services/upiGateway.js";
 import { createFcmService } from "../services/fcmService.js";
-import { registerAdminPanelRoutes } from "./adminPanelApi.js";
+import { createAgentMailService } from "../services/agentMailService.js";
+import { WEBSITE_CONFIG_DEFAULTS, registerAdminPanelRoutes } from "./adminPanelApi.js";
 
 const VALID_NOTIFICATION_CATEGORIES = new Set(["ANNOUNCEMENT", "SECURITY", "ACCOUNT"]);
 const VALID_SUPPORT_CATEGORIES = new Set([
@@ -137,6 +138,8 @@ function sendWithEtag(req, res, payload, cacheControl) {
 
 export function createApp({ store, config, otpDispatcher, fcmService }) {
   const resolvedFcmService = fcmService || createFcmService({ pool: store?.pool, config: config || {} });
+  // AgentMail gives support its own inbox. It creates the inbox on the first send.
+  const agentMailService = createAgentMailService({ pool: store?.pool, config: config || {} });
   const app = express();
   app.disable("x-powered-by");
 
@@ -146,23 +149,49 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
-  const isAllowedAdminOrigin = (origin) =>
+  const isAllowedWebOrigin = (origin) =>
     adminWebOrigins.includes("*") ||
     adminWebOrigins.includes(origin) ||
     /^https:\/\/([a-z0-9-]+\.)*royalclubpro\.(store|com)$/.test(origin);
+  // Public read endpoints used by the marketing website. The site runs on
+  // royalclubpro.store while this API runs on api.royalclubpro.store.
+  const PUBLIC_SITE_PATHS = new Set(["/markets", "/site-config"]);
   app.use((req, res, next) => {
     const origin = req.get("origin") ?? "";
-    if (!origin || !req.path.startsWith("/admin") || !isAllowedAdminOrigin(origin)) {
+    const isAdminPath = req.path.startsWith("/admin");
+    const isPublicSitePath = PUBLIC_SITE_PATHS.has(req.path) && req.method === "GET";
+    if (!origin || (!isAdminPath && !isPublicSitePath) || !isAllowedWebOrigin(origin)) {
       return next();
     }
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      isPublicSitePath ? "GET, OPTIONS" : "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    );
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.setHeader("Access-Control-Max-Age", "600");
     if (req.method === "OPTIONS") return res.status(204).end();
     return next();
   });
+
+  // AgentMail posts new mail here. The signature check needs the raw body, so
+  // this route is registered before the JSON parser.
+  app.post(
+    "/webhooks/agentmail",
+    express.raw({ type: "application/json", limit: "3mb" }),
+    (req, res) => {
+      try {
+        const result = agentMailService.handleWebhookEvent(req.body, req.headers);
+        return res.status(202).json({ received: true, ...result });
+      } catch (err) {
+        return res.status(err?.statusCode === 503 ? 503 : 400).json({
+          received: false,
+          message: err?.message ?? "Webhook rejected."
+        });
+      }
+    }
+  );
 
   app.use(express.json({ limit: "3mb" }));
 
@@ -1337,6 +1366,33 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     })
   );
 
+  // Website content saved from the admin console. The public site reads this
+  // so every heading, rate, winner and legal text is admin controlled.
+  app.get(
+    "/site-config",
+    asyncHandler(async (req, res) => {
+      let saved = {};
+      try {
+        if (store.pool) {
+          const { rows } = await store.pool.query(
+            `SELECT data FROM app_settings WHERE section = 'website' LIMIT 1`
+          );
+          const raw = rows[0]?.data;
+          if (raw && typeof raw === "object") saved = raw;
+          else if (typeof raw === "string") saved = JSON.parse(raw);
+        }
+      } catch (err) {
+        console.error("[site-config] read failed:", err?.message ?? err);
+      }
+      return sendWithEtag(
+        req,
+        res,
+        { ...WEBSITE_CONFIG_DEFAULTS, ...saved },
+        "public, no-cache"
+      );
+    })
+  );
+
   app.get(
     "/announcements",
     asyncHandler(requireMemberAuth),
@@ -2201,6 +2257,57 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     fcmService: resolvedFcmService
   });
 
+  // AgentMail console: the support inbox, its sent mail and the replies that
+  // arrived through the signed webhook.
+  app.get(
+    "/admin/agent-mail",
+    asyncHandler(requireAdminAuth),
+    asyncHandler(async (_req, res) => {
+      return res.status(200).json({
+        ...(await agentMailService.status()),
+        messages: agentMailService.recentMessages()
+      });
+    })
+  );
+
+  app.post(
+    "/admin/agent-mail/send",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      try {
+        const result = await agentMailService.sendMessage({
+          to: req.body?.to,
+          subject: req.body?.subject,
+          text: req.body?.text,
+          html: req.body?.html
+        });
+        return res.status(200).json(result);
+      } catch (err) {
+        return res.status(err?.statusCode ?? 502).json({ message: err?.message ?? "Email could not be sent." });
+      }
+    })
+  );
+
+  app.post(
+    "/admin/agent-mail/reply",
+    asyncHandler(requireAdminAuth),
+    requireAdminRole,
+    asyncHandler(async (req, res) => {
+      try {
+        const result = await agentMailService.replyToMessage({
+          inboxId: req.body?.inboxId,
+          messageId: req.body?.messageId,
+          text: req.body?.text,
+          html: req.body?.html
+        });
+        return res.status(200).json(result);
+      } catch (err) {
+        return res.status(err?.statusCode ?? 502).json({ message: err?.message ?? "Reply could not be sent." });
+      }
+    })
+  );
+
   // ---------------------------------------------------------------------
   // 8. WEB ADMIN CONSOLE (static page served by this same server)
   // Friendly URLs from the module list (/login, /markets/results, ...) redirect
@@ -2219,6 +2326,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "app-data/support": "app-data/support",
     "app-data/common": "app-data/common",
     "app-data/bonus": "app-data/bonus",
+    website: "website",
     "markets/markets": "markets/markets",
     "markets/charts": "markets/charts",
     "markets/records": "markets/records",
@@ -2258,7 +2366,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  const CONSOLE_VERSION = "2.3.0";
+  const CONSOLE_VERSION = "2.4.0";
   app.use(
     "/admin-web",
     express.static(adminWebDir, {

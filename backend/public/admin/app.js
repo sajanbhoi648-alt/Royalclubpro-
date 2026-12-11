@@ -57,7 +57,8 @@ const NAV_ICONS = {
   send: '<path d="M21 3 10.5 13.5M21 3l-6.6 18-3.9-7.5L3 9.6z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2.5 2.5M14.5 8.5 17 11"/>',
-  life: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M5.6 5.6 9.6 9.6M18.4 5.6l-4 4M5.6 18.4l4-4M18.4 18.4l-4-4"/>'
+  life: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M5.6 5.6 9.6 9.6M18.4 5.6l-4 4M5.6 18.4l4-4M18.4 18.4l-4-4"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9S14.6 18.4 12 21M12 3c-2.6 2.6-3.8 5.7-3.8 9S9.4 18.4 12 21"/>'
 };
 
 const NAV = [
@@ -84,6 +85,7 @@ const NAV = [
   {
     title: "Content",
     items: [
+      ["website", "Website Content", "globe"],
       ["slider-images", "Slider Images", "image"],
       ["gifts", "Gifts", "gift"],
       ["notifications", "Notifications", "bell"],
@@ -142,6 +144,37 @@ NAV.forEach((group) => group.items.forEach(([route, title]) => {
   ROUTE_TITLES[route] = title;
   ROUTE_GROUPS[route] = group.title;
 }));
+
+const WEBSITE_FIELDS = [
+  ["brandName", "Brand Name", "text"],
+  ["welcomeLabel", "Hero Small Line", "text"],
+  ["heroTaglineA", "Tagline (normal part)", "text"],
+  ["heroTaglineB", "Tagline (gold part)", "text"],
+  ["welcomeLines", "Welcome Lines (one per line)", "textarea"],
+  ["heroImage", "Hero Image URL", "text"],
+  ["logoImage", "Logo Image URL", "text"],
+  ["downloadButtonText", "Hero Download Button Text", "text"],
+  ["downloadHeading", "Download Heading", "text"],
+  ["downloadVersion", "APK Version Text", "text"],
+  ["downloadSize", "APK Size Text", "text"],
+  ["downloadNote", "APK Note", "text"],
+  ["downloadUrl", "APK Download Link", "text"],
+  ["ctaDownloadText", "Top Button: Download Text", "text"],
+  ["ctaHowToText", "Top Button: How to Play Text", "text"],
+  ["trustCards", "Trust Cards (Title | Subtitle, one per line)", "textarea"],
+  ["winnersTitle", "Winners Heading", "text"],
+  ["winners", "Winners (Name | Amount, one per line)", "textarea"],
+  ["winnersNote", "Winners Note", "text"],
+  ["ratesTitle", "Rates Heading", "text"],
+  ["rates", "Game Rates (Name | Rate, one per line)", "textarea"],
+  ["footerText", "Footer Text", "textarea"],
+  ["ageNote", "18+ Note", "textarea"],
+  ["copyrightText", "Copyright Text", "text"],
+  ["legalPrivacy", "Privacy Policy (one paragraph per line)", "textarea"],
+  ["legalTerms", "Terms & Conditions (one paragraph per line)", "textarea"],
+  ["legalDisclaimer", "Disclaimer (one paragraph per line)", "textarea"],
+  ["legalRules", "Game Rules (one paragraph per line)", "textarea"]
+];
 
 const APP_DATA_TITLES = {
   gateway: "Gateway Setting",
@@ -638,6 +671,7 @@ function render() {
     announcements: loadAnnouncements,
     "support-tickets": loadSupportTickets,
     "audit-logs": loadAuditLogs,
+    website: loadWebsite,
     "app-data": () => loadAppData(sub),
     markets: () => loadMarketsRoute(sub),
     starline: () => loadMarketsRoute(sub, "starline"),
@@ -1086,6 +1120,45 @@ async function loadAppData(section) {
     try {
       await api("/admin/app-data/" + key, { method: "PUT", body });
       toast(APP_DATA_TITLES[key] + " saved.");
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+}
+
+/* --------------------------------------------------------- website content */
+
+async function loadWebsite() {
+  const data = await api("/admin/app-data");
+  const values = data.website || {};
+  $("content").innerHTML =
+    panel(
+      "Website Content",
+      '<p class="muted tiny">This text shows on royalclubpro.store. In list fields, write one entry per line and separate the two parts with "|". Market names, timings and results come from the Markets page.</p>' +
+        '<form id="websiteForm" class="form-grid">' +
+        WEBSITE_FIELDS.map(([name, labelText, type]) => {
+          const value = values[name] === undefined || values[name] === null ? "" : values[name];
+          if (type === "textarea") {
+            return field(
+              labelText,
+              '<textarea id="ws_' + name + '" rows="5">' + esc(value) + "</textarea>"
+            );
+          }
+          return field(labelText, textInput("ws_" + name, value));
+        }).join("") +
+        '<div class="form-actions"><button class="btn primary" type="submit">Save Website</button>' +
+        ' <a class="btn" href="https://royalclubpro.store" target="_blank" rel="noopener">Open Website</a></div>' +
+        "</form>"
+    );
+  $("websiteForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const body = {};
+    WEBSITE_FIELDS.forEach(([name]) => {
+      body[name] = $("ws_" + name).value;
+    });
+    try {
+      await api("/admin/app-data/website", { method: "PUT", body });
+      toast("Website saved. Reload the website to see it.");
     } catch (err) {
       toast(err.message, true);
     }

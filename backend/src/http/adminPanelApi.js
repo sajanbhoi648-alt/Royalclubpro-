@@ -60,7 +60,49 @@ const SUB_ADMIN_PERMISSIONS = new Set([
   "withdraw-request-reject"
 ]);
 
+export const WEBSITE_CONFIG_DEFAULTS = {
+  brandName: "ROYAL CLUB PRO",
+  welcomeLabel: "Welcome to",
+  heroTaglineA: "Play Big.",
+  heroTaglineB: "Win Big.",
+  welcomeLines:
+    "✨ Welcome to new beginnings ✨\nनए आरंभ में आपका स्वागत है\nનવી શરૂઆતમાં તમારું સ્વાગત છે",
+  heroImage: "./assets/hero.jpg",
+  logoImage: "./assets/logo.jpg",
+  downloadButtonText: "DOWNLOAD APP",
+  downloadHeading: "Get Royal Club Pro",
+  downloadVersion: "Version 1.62",
+  downloadSize: "22 MB",
+  downloadNote: "Android 8 and above",
+  downloadUrl: "./RoyalClubPro-v1.62.apk",
+  ctaDownloadText: "Download App",
+  ctaHowToText: "How to Play",
+  trustCards:
+    "5 Star Rated | Players' Top Choice\nFast Withdrawal | No Delay Payments\n24/7 Live Help | Dedicated VIP Care\n100% Safe & Secure | Fully Protected System",
+  winnersTitle: "Today's Top Winners",
+  winners:
+    "Rahul Verma | ₹94,520\nPriya Nair | ₹91,300\nSameer Khan | ₹88,150\nDeepak Sahu | ₹83,940\nAnil Yadav | ₹79,610\nKavita Rao | ₹76,280\nManoj Tiwari | ₹72,430\nSunita Patel | ₹69,800\nVikas Joshi | ₹66,120\nRamesh Gupta | ₹62,750",
+  winnersNote: "Sample winner board. Live payouts show inside the app.",
+  ratesTitle: "Games Rates",
+  rates:
+    "Single Digit | 1 Ka 95\nJodi Digit | 1 Ka 950\nSingle Panna | 1 Ka 1400\nDouble Panna | 1 Ka 2800\nTriple Panna | 1 Ka 7000\nRed Jodi | 1 Ka 950\nHalf Sangam | 1 Ka 10000\nFull Sangam | 1 Ka 10000",
+  footerText:
+    "Royal Club Pro is an Android app for Satta Matka markets. Results, charts and wallet services run inside the app. This website gives app download, market timings and game rates only.",
+  ageNote:
+    "Players must be 18 or older to register. Underage play is not allowed.",
+  copyrightText: "Royal Club Pro. All Rights Reserved.",
+  legalPrivacy:
+    "We collect only the details you give at sign up: mobile number, name and wallet activity.\nWe use this data to run your account, process deposits and withdrawals, and send result alerts.\nWe do not sell your data. Write to in-app support to ask for a copy or deletion of your data.",
+  legalTerms:
+    "You must be 18 or older to register and play.\nOne account per player. Multiple accounts can be closed.\nWallet balance is for play inside the app and is not transferable.\nBids placed on a market cannot be changed after that market closes.",
+  legalDisclaimer:
+    "This website gives app download, market timings and game rates. It does not take bids or payments.\nResults and wallet services work only inside the Royal Club Pro app.\nPlay with care. Do not spend money you cannot afford to lose.",
+  legalRules:
+    "Single Digit: pick one digit for open or close. Rate 1 Ka 95.\nJodi: pick a two-digit pair. Rate 1 Ka 950.\nSingle Panna, Double Panna and Triple Panna follow the standard 3-digit rules.\nHalf Sangam and Full Sangam pair a panna with a digit or another panna.\nA bid is valid only before the market close time shown in the app."
+};
+
 const APP_DATA_DEFAULTS = {
+  website: WEBSITE_CONFIG_DEFAULTS,
   gateway: {
     autoPayApi: "",
     payPrime247Key: "",

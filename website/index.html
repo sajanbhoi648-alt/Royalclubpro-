@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Royal Club Pro — Play Big. Win Big. | Satta Matka App</title>
+<meta name="description" content="Royal Club Pro is an Android app for Satta Matka markets. Live results, jodi and pana charts, UPI deposit and withdraw, and 24x7 in-app support." />
+<meta name="theme-color" content="#f9f7f4" />
+<link rel="icon" href="./assets/logo.jpg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+<header class="head">
+  <div class="wrap head-in">
+    <a class="brand" href="#top">
+      <img id="brandLogo" src="./assets/logo.jpg" alt="Royal Club Pro" width="40" height="40" />
+      <span id="brandName">ROYAL CLUB <b>PRO</b></span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#top">Home</a>
+      <a href="#games">Games</a>
+      <a href="#timetable">Time Table</a>
+      <a href="#rates">Rates</a>
+      <a href="#winners">Winners</a>
+    </nav>
+    <a class="btn btn-gold head-cta" id="headCta" href="#download">Download App</a>
+    <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="welcome" id="welcomeLabel">Welcome to</p>
+        <h1 class="hero-brand" id="heroBrand">ROYAL CLUB PRO</h1>
+        <p class="hero-tag" id="heroTag">Play Big. <span>Win Big.</span></p>
+        <div class="welcome-lines" id="welcomeLines">
+          <p>✨ Welcome to new beginnings ✨</p>
+          <p>नए आरंभ में आपका स्वागत है</p>
+          <p>નવી શરૂઆતમાં તમારું સ્વાગત છે</p>
+        </div>
+        <a class="btn btn-gold btn-hero" href="#download">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+          <span id="heroDownloadText">DOWNLOAD APP</span>
+        </a>
+      </div>
+      <div class="hero-art">
+        <img id="heroImage" src="./assets/hero.jpg" alt="Welcome to Royal Club Pro" />
+      </div>
+    </div>
+  </section>
+
+  <!-- TRUST -->
+  <section class="trust">
+    <div class="wrap trust-grid" id="trustGrid">
+      <div class="trust-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l2.6 5.4 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.2l6-.8z"/></svg>
+        <b>5 Star Rated</b><span>Players' Top Choice</span>
+      </div>
+      <div class="trust-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 14h3"/></svg>
+        <b>Fast Withdrawal</b><span>No Delay Payments</span>
+      </div>
+      <div class="trust-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 13a8 8 0 1114 5"/><rect x="2" y="12" width="4" height="7" rx="1.5"/><rect x="18" y="12" width="4" height="7" rx="1.5"/><path d="M20 19a3 3 0 01-3 3h-3"/></svg>
+        <b>24/7 Live Help</b><span>Dedicated VIP Care</span>
+      </div>
+      <div class="trust-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v6c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        <b>100% Safe &amp; Secure</b><span>Fully Protected System</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SUPPORT / CTA -->
+  <section class="wrap cta-card">
+    <a class="soft pink" id="ctaDownload" href="#download">Download App</a>
+    <a class="soft green" id="ctaHow" href="#how">How to Play</a>
+  </section>
+
+  <!-- WINNERS -->
+  <section class="section" id="winners">
+    <div class="wrap">
+      <p class="tag"><i>🏆</i> Winners</p>
+      <h2 id="winnersTitle">Today's Top Winners</h2>
+      <div class="winners" id="winnersList"></div>
+      <p class="note" id="winnersNote">Sample winner board. Live payouts show inside the app.</p>
+    </div>
+  </section>
+
+  <!-- RATES -->
+  <section class="section section-cream" id="rates">
+    <div class="wrap">
+      <p class="tag"><i>💰</i> Game Rates</p>
+      <h2 id="ratesTitle">Games Rates</h2>
+      <div class="rates" id="ratesList"></div>
+    </div>
+  </section>
+
+  <!-- TIME TABLE -->
+  <section class="section" id="timetable">
+    <div class="wrap">
+      <p class="tag"><i>⏱</i> Time Table</p>
+      <h2 class="sr-only">Market Time Table</h2>
+      <div class="tt-card">
+        <div class="tt-head"><span>Market</span><span>Open</span><span>Close</span></div>
+        <div id="ttRows"><p class="loading">Loading markets…</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAMES -->
+  <section class="section" id="games">
+    <div class="wrap">
+      <p class="tag"><i>🎲</i> Games</p>
+      <h2>Live Markets</h2>
+      <div class="games" id="gamesList"><p class="loading">Loading markets…</p></div>
+    </div>
+  </section>
+
+  <!-- RECORDS -->
+  <section class="section section-cream" id="records">
+    <div class="wrap">
+      <h2 class="center">Satta Matka Records</h2>
+      <div class="records">
+        <div class="rec-col">
+          <h3>Jodi Charts</h3>
+          <div id="recJodi" class="rec-list"></div>
+        </div>
+        <div class="rec-col">
+          <h3>Pana Charts</h3>
+          <div id="recPana" class="rec-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW / DOWNLOAD -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <h2 class="center">How to Play</h2>
+      <div class="steps">
+        <div><b>1</b><h3>Download the app</h3><p>Install the APK from this site and allow installs when Android asks.</p></div>
+        <div><b>2</b><h3>Register</h3><p>Sign up with your mobile number and set your MPIN.</p></div>
+        <div><b>3</b><h3>Add money</h3><p>Create a UPI deposit request and pay from any UPI app.</p></div>
+        <div><b>4</b><h3>Place a bid</h3><p>Pick a market and game type, then place your bid before close.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="download" id="download">
+    <div class="wrap download-in">
+      <div>
+        <p class="tag light"><i>📲</i> Android App</p>
+        <h2 id="downloadHeading">Get Royal Club Pro</h2>
+        <p class="dl-meta" id="downloadMeta">Version 1.62 • 22 MB • Android 8 and above</p>
+      </div>
+      <a class="btn btn-gold btn-lg" id="downloadLink" href="./RoyalClubPro-v1.62.apk" download><span id="downloadBtnText">Download APK</span></a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <a class="brand" href="#top">
+        <img id="footLogo" src="./assets/logo.jpg" alt="Royal Club Pro" width="40" height="40" />
+        <span id="footName">ROYAL CLUB <b>PRO</b></span>
+      </a>
+      <p class="foot-legal" id="footLegal">
+        Royal Club Pro is an Android app for Satta Matka markets. Results, charts and wallet
+        services run inside the app. This website gives app download, market timings and game rates only.
+      </p>
+      <div class="age"><b>18+</b><span id="ageNote">Players must be 18 or older to register. Underage play is not allowed.</span></div>
+    </div>
+    <div class="foot-links">
+      <button type="button" data-legal="privacy">Privacy Policy</button>
+      <button type="button" data-legal="terms">Terms &amp; Conditions</button>
+      <button type="button" data-legal="disclaimer">Disclaimer</button>
+      <button type="button" data-legal="rules">Game Rules</button>
+    </div>
+    <p class="copy" id="copyLine">Copyright © <span id="year">2026</span> Royal Club Pro. All Rights Reserved.</p>
+  </div>
+</footer>
+
+<dialog id="legal" class="legal">
+  <h3 id="legalTitle">Privacy Policy</h3>
+  <div id="legalBody"></div>
+  <button class="btn btn-gold" type="button" id="legalClose">Close</button>
+</dialog>
+
+<script src="./app.js"></script>
+</body>
+</html>
