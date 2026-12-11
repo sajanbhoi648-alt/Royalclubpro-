@@ -149,7 +149,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   const isAllowedAdminOrigin = (origin) =>
     adminWebOrigins.includes("*") ||
     adminWebOrigins.includes(origin) ||
-    /^https:\/\/([a-z0-9-]+\.)*royalclubpro\.store$/.test(origin);
+    /^https:\/\/([a-z0-9-]+\.)*royalclubpro\.(store|com)$/.test(origin);
   app.use((req, res, next) => {
     const origin = req.get("origin") ?? "";
     if (!origin || !req.path.startsWith("/admin") || !isAllowedAdminOrigin(origin)) {
