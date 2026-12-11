@@ -830,9 +830,10 @@ body.nav-open { overflow: hidden; }
   tbody tr:hover { background: #fff; }
   td {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
     padding: 0;
     border: 0;
     white-space: normal;
@@ -853,6 +854,9 @@ body.nav-open { overflow: hidden; }
   td:not([data-label])::before { display: none; }
   td[colspan] { justify-content: center; text-align: center; }
   td.actions { flex-wrap: wrap; justify-content: flex-end; }
+  td:has(> .btn) { justify-content: flex-end; }
+  td:has(> .btn)::before { flex: 0 0 100%; text-align: left; }
+  td .btn { flex: 0 0 auto; }
   tbody tr:last-child td { border-bottom: 0; }
 
   .slider-item { flex-wrap: wrap; }
