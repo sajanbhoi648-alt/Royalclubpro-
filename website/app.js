@@ -123,7 +123,7 @@ function renderTrust() {
 
 /* The APK that ships with the site. It is used when the configured download
  * link is broken, so a download never fails. */
-const LOCAL_APK = "./RoyalClubPro-v1.70.apk";
+const LOCAL_APK = "./RoyalClubPro-v1.71.apk";
 
 /* Point every download button at the admin link. If that file is missing on the
  * server (a broken or older link saved in the admin panel), fall back to the
