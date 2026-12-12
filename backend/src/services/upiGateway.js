@@ -67,8 +67,13 @@ async function pay0Post(path, form) {
 }
 
 const FALLBACK_KEY_MATERIAL = "royal-club-pro-upi-gateway-v1";
+let warnedFallbackKey = false;
 
 function encryptionKey() {
+  if (!process.env.PAYMENT_ENCRYPTION_KEY && !warnedFallbackKey) {
+    warnedFallbackKey = true;
+    console.warn("[security] PAYMENT_ENCRYPTION_KEY is not set. Using a weak fallback key. Set a strong secret in production.");
+  }
   const raw = process.env.PAYMENT_ENCRYPTION_KEY || FALLBACK_KEY_MATERIAL;
   return crypto.createHash("sha256").update(String(raw)).digest();
 }

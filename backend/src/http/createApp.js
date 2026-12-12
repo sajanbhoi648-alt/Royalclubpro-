@@ -229,6 +229,34 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   const app = express();
   app.disable("x-powered-by");
 
+  // Basic security headers on every response.
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+  });
+
+  // Simple in-memory rate limit for login endpoints.
+  const loginRateBuckets = new Map();
+  const LOGIN_RATE_WINDOW_MS = 15 * 60 * 1000;
+  const LOGIN_RATE_MAX = 30;
+  app.use((req, res, next) => {
+    if (req.path !== "/login.php" && req.path !== "/admin/auth/login") return next();
+    const ip = req.ip || req.socket?.remoteAddress || "unknown";
+    const now = Date.now();
+    let bucket = loginRateBuckets.get(ip);
+    if (!bucket || now > bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + LOGIN_RATE_WINDOW_MS };
+      loginRateBuckets.set(ip, bucket);
+    }
+    bucket.count += 1;
+    if (bucket.count > LOGIN_RATE_MAX) {
+      return res.status(429).json({ message: "Too many login attempts. Try again later." });
+    }
+    next();
+  });
+
   // CORS for the Admin Console when it runs on its own domain. The admin API
   // still needs a Bearer token, so this only lets the browser read the reply.
   const adminWebOrigins = String(process.env.ADMIN_WEB_ORIGINS ?? "")
