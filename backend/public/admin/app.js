@@ -2759,15 +2759,21 @@ async function loadPaymentOrders() {
 /* ------------------------------------------------------ payment gateways */
 
 async function loadPaymentGateways() {
-  const items = await api("/admin/payment-gateways");
+  let items = [];
+  let loadError = "";
+  try {
+    items = (await api("/admin/payment-gateways")) || [];
+  } catch (err) {
+    loadError = err && err.message ? err.message : "Failed to load gateways.";
+  }
   $("content").innerHTML =
     panel(
-      "Connect UPI Gateway",
+      "Connect Payment Gateway",
       '<form id="gatewayForm" class="form-grid">' +
         field("Gateway Name", textInput("gwLabel", "", 'placeholder="Main UPI" maxlength="80"')) +
         field("Provider", selectInput("gwProvider", [["UPI_STATIC", "UPI Static (manual QR)"], ["PAY0", "Pay0 (pay0.shop)"], ["RAZORPAY", "Razorpay"], ["CASHFREE", "Cashfree"], ["PAYTM", "Paytm"]])) +
         field("Merchant Name", textInput("gwMerchant", "")) +
-        field("Merchant UPI ID", textInput("gwUpi", "", 'placeholder="name@bank"')) +
+        '<div id="gwUpiWrap">' + field("Merchant UPI ID", textInput("gwUpi", "", 'placeholder="name@bank"')) + '</div>' +
         field("Key ID", textInput("gwKeyId", "", 'placeholder="Pay0: API key (user_token)"')) +
         field("Key Secret", '<input id="gwKeySecret" type="password" autocomplete="off" placeholder="Pay0: Secret key" />') +
         field("Webhook Secret", '<input id="gwWebhookSecret" type="password" autocomplete="off" placeholder="Pay0: secret used for the hash" />') +
@@ -2796,7 +2802,14 @@ async function loadPaymentGateways() {
         ]),
         "No gateway connected yet."
       )
-    );
+    ) + (loadError ? '<p class="field-hint" style="color:#c00">Error loading gateways: ' + esc(loadError) + '</p>' : "");
+
+  function toggleGatewayFields() {
+    const wrap = $("gwUpiWrap");
+    if (wrap) wrap.style.display = $("gwProvider").value === "PAY0" ? "none" : "";
+  }
+  $("gwProvider").addEventListener("change", toggleGatewayFields);
+  toggleGatewayFields();
 
   $("gatewayForm").addEventListener("submit", async (event) => {
     event.preventDefault();
