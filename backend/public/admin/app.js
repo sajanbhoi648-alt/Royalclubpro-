@@ -2321,8 +2321,8 @@ async function loadFinanceHistory(kind) {
   const isDeposit = kind === "deposits";
   const items = await api("/admin/" + kind + "?status=" + encodeURIComponent(state[isDeposit ? "depositStatus" : "withdrawStatus"] || ""));
   const headers = isDeposit
-    ? ["ID", "Member", "Phone", "Amount", "Method", "Status", "Created At", "Action"]
-    : ["ID", "Member", "Phone", "Amount", "Method", "Destination", "Status", "Created At", "Action"];
+    ? ["ID", "Member", "Phone", "Amount", "Method", "UTR", "Status", "Created At", "Action"]
+    : ["ID", "Member", "Phone", "Amount", "Method", "Destination", "Txn Ref", "Status", "Created At", "Action"];
   const rows = items.map((item) => {
     const action =
       item.status === "PENDING"
@@ -2338,9 +2338,20 @@ async function loadFinanceHistory(kind) {
       esc(item.status)
     ];
     if (isDeposit) {
-      return [base[0], base[1], base[2], base[3], base[4], pill(base[5]), esc(item.timestamp), action];
+      return [base[0], base[1], base[2], base[3], base[4], esc(item.utr || item.referenceCode || "—"), pill(base[5]), esc(item.timestamp), action];
     }
-    return [base[0], base[1], base[2], base[3], base[4], esc(item.destination || ""), pill(base[5]), esc(item.timestamp), action];
+    return [
+      base[0],
+      base[1],
+      base[2],
+      base[3],
+      base[4],
+      esc(item.destination || ""),
+      esc(item.txnRef || "—"),
+      pill(base[5]),
+      esc(item.timestamp),
+      action
+    ];
   });
 
   $("content").innerHTML = panel(
@@ -2359,17 +2370,42 @@ async function loadFinanceHistory(kind) {
   });
   $("content").querySelectorAll("[data-review]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (!confirm(btn.dataset.action + " this request?")) return;
+      const action = btn.dataset.action;
+      const isDepositRow = btn.dataset.kind === "deposits";
+      const body = { action };
+      // A rejection always needs a reason. A withdrawal approval always needs
+      // the reference of the money the admin sent. The server checks both too.
+      if (action === "REJECT") {
+        const reason = (prompt("Rejection reason (5 characters or more):") || "").trim();
+        if (reason.length < 5) {
+          toast("Write a rejection reason of 5 characters or more.", true);
+          return;
+        }
+        body.adminNote = reason;
+      } else if (!isDepositRow) {
+        const ref = (prompt("Transfer reference (UTR) of the money you sent:") || "").trim();
+        if (ref.length < 4) {
+          toast("Transfer reference is required. Nothing changed.", true);
+          return;
+        }
+        body.txnRef = ref;
+      } else {
+        const utr = (prompt("Bank UTR (optional). Press Cancel to skip:") || "").trim();
+        if (utr) body.utr = utr;
+      }
+      const verb = action === "APPROVE" ? "Approve" : "Reject";
+      if (!confirm(verb + " " + btn.dataset.review + "?")) return;
       try {
         await api("/admin/" + btn.dataset.kind + "/" + encodeURIComponent(btn.dataset.review) + "/review", {
           method: "PATCH",
-          body: { action: btn.dataset.action, adminNote: "" }
+          body
         });
-        toast("Request " + btn.dataset.action.toLowerCase() + "d.");
+        toast("Request " + action.toLowerCase() + "d.");
         loadFinanceHistory(kind);
         loadOverviewBadges();
       } catch (err) {
         toast(err.message, true);
+        loadFinanceHistory(kind);
       }
     });
   });

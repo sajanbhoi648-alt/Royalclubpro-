@@ -194,6 +194,7 @@ function mapDepositRow(r) {
     amount: Number(r.amount),
     status: r.status,
     referenceCode: r.reference_code ?? "",
+    utr: r.utr ?? "",
     proofNote: r.proof_note ?? "",
     adminNote: r.admin_note ?? "",
     timestamp: r.timestamp_label
@@ -209,8 +210,49 @@ function mapWithdrawalRow(r) {
     amount: Number(r.amount),
     status: r.status,
     adminNote: r.admin_note ?? "",
+    txnRef: r.txn_ref ?? "",
     timestamp: r.timestamp_label
   };
+}
+
+/* ------------------------------------------------ review rules (spec 4 and 5)
+ * The admin panel only sends a request. Every check runs here on the server.
+ *   - A rejection needs a reason of 5 characters or more.
+ *   - A deposit must have a positive amount, a UTR that no approved deposit
+ *     uses, and a user that is not blocked.
+ *   - A withdrawal approval needs the transfer reference of the money sent.
+ * A guard returns null when the request can go on.
+ */
+
+export function isBlockedUser(user) {
+  if (!user) return false;
+  const status = `${user.status ?? ""} ${user.status_label ?? ""}`.toLowerCase();
+  return status.includes("block");
+}
+
+export function depositReviewGuard({ action, adminNote = "", deposit = null, duplicateUtr = false }) {
+  const note = String(adminNote ?? "").trim();
+  if (String(action).startsWith("REJECT")) {
+    if (note.length < 5) return "Rejection reason is required. Write 5 characters or more.";
+    return null;
+  }
+  if (deposit) {
+    const amount = Number(deposit.amount);
+    if (!(amount > 0)) return "Deposit amount must be more than zero.";
+  }
+  if (duplicateUtr) return "This UTR already belongs to an approved deposit.";
+  return null;
+}
+
+export function withdrawalReviewGuard({ action, adminNote = "", txnRef = "" }) {
+  const note = String(adminNote ?? "").trim();
+  const ref = String(txnRef ?? "").trim();
+  if (String(action).startsWith("APPROVE")) {
+    if (ref.length < 4) return "Transfer reference (UTR) is required before approval.";
+    return null;
+  }
+  if (note.length < 5) return "Rejection reason is required. Write 5 characters or more.";
+  return null;
 }
 
 /* --------------------------------------------------------------- bid rules
@@ -1242,7 +1284,7 @@ export function createAdminFinanceStore({
       }));
     },
 
-    async adminReviewDeposit(depositId, { action, adminNote = "" }, actorName) {
+    async adminReviewDeposit(depositId, { action, adminNote = "", utr = "" }, actorName) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
@@ -1260,6 +1302,29 @@ export function createAdminFinanceStore({
         const nextStatus = action === "APPROVE" ? "APPROVED" : "REJECTED";
         const { rows: uRows } = await client.query(`SELECT * FROM users WHERE id = $1 FOR UPDATE`, [dep.user_id]);
         const user = uRows[0];
+
+        // The bank reference can be typed by the admin at approval time.
+        const utrValue = String(utr ?? "").trim() || String(dep.utr ?? dep.reference_code ?? "").trim();
+        let duplicateUtr = false;
+        if (nextStatus === "APPROVED" && utrValue) {
+          const { rows: dup } = await client.query(
+            `SELECT 1 FROM deposits
+             WHERE id <> $1 AND UPPER(COALESCE(utr, '')) = UPPER($2) AND UPPER(status) = 'APPROVED'
+             LIMIT 1`,
+            [depositId, utrValue]
+          );
+          duplicateUtr = dup.length > 0;
+        }
+
+        const guard = depositReviewGuard({ action: nextStatus, adminNote, deposit: dep, duplicateUtr });
+        if (guard) {
+          await client.query("ROLLBACK");
+          return { invalid: guard };
+        }
+        if (nextStatus === "APPROVED" && isBlockedUser(user)) {
+          await client.query("ROLLBACK");
+          return { conflict: `User ${user.member_id ?? dep.user_id} is blocked. Deposit not credited.` };
+        }
 
         if (nextStatus === "APPROVED" && user) {
           const before = Number(user.wallet_balance ?? 0);
@@ -1280,10 +1345,11 @@ export function createAdminFinanceStore({
 
         const { rows: updated } = await client.query(
           `UPDATE deposits
-           SET status = $2, admin_note = $3, reviewed_by = $4, reviewed_at = NOW()
+           SET status = $2, admin_note = $3, reviewed_by = $4, reviewed_at = NOW(),
+               utr = COALESCE(NULLIF($5, ''), utr)
            WHERE id = $1
            RETURNING *`,
-          [depositId, nextStatus, adminNote, actorName]
+          [depositId, nextStatus, adminNote, actorName, utrValue]
         );
         await client.query(
           `INSERT INTO notifications (id, user_id, title, description, category, date_label, time_label)
@@ -1352,7 +1418,7 @@ export function createAdminFinanceStore({
       });
     },
 
-    async adminReviewWithdrawal(withdrawalId, { action, adminNote = "" }, actorName) {
+    async adminReviewWithdrawal(withdrawalId, { action, adminNote = "", txnRef = "" }, actorName) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
@@ -1368,6 +1434,12 @@ export function createAdminFinanceStore({
         }
 
         const nextStatus = action === "APPROVE" ? "APPROVED" : "REJECTED";
+        const reference = String(txnRef ?? "").trim() || String(wdr.txn_ref ?? "").trim();
+        const guard = withdrawalReviewGuard({ action: nextStatus, adminNote, txnRef: reference });
+        if (guard) {
+          await client.query("ROLLBACK");
+          return { invalid: guard };
+        }
         const { rows: uRows } = await client.query(`SELECT * FROM users WHERE id = $1 FOR UPDATE`, [wdr.user_id]);
         const user = uRows[0];
 
@@ -1394,10 +1466,11 @@ export function createAdminFinanceStore({
                admin_note = $3,
                reviewed_by = $4,
                reviewed_at = NOW(),
+               txn_ref = COALESCE(NULLIF($5, ''), txn_ref),
                refunded_at = CASE WHEN $2::varchar = 'REJECTED'::varchar THEN NOW() ELSE refunded_at END
            WHERE id = $1
            RETURNING *`,
-          [withdrawalId, nextStatus, adminNote, actorName]
+          [withdrawalId, nextStatus, adminNote, actorName, nextStatus === "APPROVED" ? reference : ""]
         );
         await client.query(
           `INSERT INTO notifications (id, user_id, title, description, category, date_label, time_label)

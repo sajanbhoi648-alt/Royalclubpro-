@@ -414,6 +414,9 @@ ALTER TABLE deposits ADD COLUMN IF NOT EXISTS proof_note TEXT NOT NULL DEFAULT '
 ALTER TABLE deposits ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '';
 ALTER TABLE deposits ADD COLUMN IF NOT EXISTS reviewed_by VARCHAR(120) NOT NULL DEFAULT '';
 ALTER TABLE deposits ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+-- Bank reference (UTR). One approved deposit per UTR.
+ALTER TABLE deposits ADD COLUMN IF NOT EXISTS utr VARCHAR(80) NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_deposits_utr_unique ON deposits (UPPER(utr)) WHERE utr <> '';
 
 ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS method VARCHAR(32) NOT NULL DEFAULT 'UPI';
 ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS payout_details TEXT NOT NULL DEFAULT '';
@@ -421,6 +424,8 @@ ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAUL
 ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS reviewed_by VARCHAR(120) NOT NULL DEFAULT '';
 ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
 ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
+-- Reference of the outgoing transfer. Required before an approval.
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS txn_ref VARCHAR(120) NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_users_referral_code ON users (UPPER(referral_code)) WHERE referral_code IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_bids_user_created ON bids (user_id, created_at DESC);

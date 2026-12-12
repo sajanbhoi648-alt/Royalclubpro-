@@ -530,9 +530,14 @@ ALTER TABLE deposits ADD COLUMN proof_note VARCHAR(255) NOT NULL DEFAULT '';
 ALTER TABLE deposits ADD COLUMN admin_note VARCHAR(255) NOT NULL DEFAULT '';
 ALTER TABLE deposits ADD COLUMN reviewed_by VARCHAR(120) NOT NULL DEFAULT '';
 ALTER TABLE deposits ADD COLUMN reviewed_at DATETIME NULL;
+-- Bank reference (UTR). One approved deposit per UTR.
+ALTER TABLE deposits ADD COLUMN utr VARCHAR(80) NOT NULL DEFAULT '';
+CREATE INDEX idx_deposits_utr ON deposits (utr);
 ALTER TABLE withdrawals ADD COLUMN method VARCHAR(32) NOT NULL DEFAULT 'UPI';
 ALTER TABLE withdrawals ADD COLUMN payout_details VARCHAR(255) NOT NULL DEFAULT '';
 ALTER TABLE withdrawals ADD COLUMN admin_note VARCHAR(255) NOT NULL DEFAULT '';
 ALTER TABLE withdrawals ADD COLUMN reviewed_by VARCHAR(120) NOT NULL DEFAULT '';
 ALTER TABLE withdrawals ADD COLUMN reviewed_at DATETIME NULL;
 ALTER TABLE withdrawals ADD COLUMN refunded_at DATETIME NULL;
+-- Reference of the outgoing transfer. Required before an approval.
+ALTER TABLE withdrawals ADD COLUMN txn_ref VARCHAR(120) NOT NULL DEFAULT '';

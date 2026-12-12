@@ -2141,15 +2141,17 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     asyncHandler(async (req, res) => {
       const action = String(req.body?.action ?? "").trim().toUpperCase();
       const adminNote = String(req.body?.adminNote ?? "").trim();
+      const utr = String(req.body?.utr ?? "").trim();
       if (action !== "APPROVE" && action !== "REJECT") {
         return res.status(400).json({ message: "Action must be APPROVE or REJECT." });
       }
       const result = await store.adminReviewDeposit(
         req.params.id,
-        { action, adminNote },
+        { action, adminNote, utr },
         req.admin.full_name
       );
       if (result.notFound) return res.status(404).json({ message: "Deposit request not found." });
+      if (result.invalid) return res.status(400).json({ message: result.invalid });
       if (result.conflict) return res.status(409).json({ message: result.conflict });
       return res.status(200).json(result.deposit);
     })
@@ -2174,15 +2176,17 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     asyncHandler(async (req, res) => {
       const action = String(req.body?.action ?? "").trim().toUpperCase();
       const adminNote = String(req.body?.adminNote ?? "").trim();
+      const txnRef = String(req.body?.txnRef ?? "").trim();
       if (action !== "APPROVE" && action !== "REJECT") {
         return res.status(400).json({ message: "Action must be APPROVE or REJECT." });
       }
       const result = await store.adminReviewWithdrawal(
         req.params.id,
-        { action, adminNote },
+        { action, adminNote, txnRef },
         req.admin.full_name
       );
       if (result.notFound) return res.status(404).json({ message: "Withdrawal request not found." });
+      if (result.invalid) return res.status(400).json({ message: result.invalid });
       if (result.conflict) return res.status(409).json({ message: result.conflict });
       return res.status(200).json(result.withdrawal);
     })
@@ -2566,7 +2570,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  const CONSOLE_VERSION = "2.6.2";
+  const CONSOLE_VERSION = "2.6.3";
   app.use(
     "/admin-web",
     express.static(adminWebDir, {
