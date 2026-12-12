@@ -49,8 +49,9 @@ export function registerNotificationAdminRoutes(app, deps) {
     }
     const days = Number(audience.last_active_days ?? 0);
     if (Number.isFinite(days) && days > 0) {
-      params.push(Math.min(days, 3650));
-      clauses.push(`COALESCE(u.updated_at, u.created_at) >= NOW() - ($${params.length} || ' days')::interval`);
+      const cutoff = new Date(Date.now() - Math.min(days, 3650) * 86400000);
+      params.push(cutoff);
+      clauses.push(`COALESCE(u.updated_at, u.created_at) >= $${params.length}`);
     }
     return clauses.join(" AND ");
   }

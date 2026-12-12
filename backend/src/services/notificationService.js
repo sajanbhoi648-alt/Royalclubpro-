@@ -275,11 +275,13 @@ export function createNotificationService({ pool, fcmService, now = () => new Da
   async function countPushesLastHour(userId) {
     if (!pool) return 0;
     try {
+      const cutoff = new Date(now().getTime() - 60 * 60 * 1000);
+      const moneyPlaceholders = MONEY_TYPES.map((_, i) => `$${i + 3}`).join(",");
       const { rows } = await pool.query(
         `SELECT COUNT(*)::int AS count FROM notifications
-         WHERE user_id = $1 AND created_at > NOW() - interval '1 hour'
-           AND COALESCE(type, '') <> ALL($2::text[])`,
-        [userId, MONEY_TYPES]
+         WHERE user_id = $1 AND created_at > $2
+           AND COALESCE(type, '') NOT IN (${moneyPlaceholders})`,
+        [userId, cutoff, ...MONEY_TYPES]
       );
       return Number(rows?.[0]?.count ?? 0);
     } catch {
@@ -290,12 +292,13 @@ export function createNotificationService({ pool, fcmService, now = () => new Da
   async function findRecentDuplicate({ userId, type, refId }) {
     if (!pool || !refId) return null;
     try {
+      const cutoff = new Date(now().getTime() - 60 * 1000);
       const { rows } = await pool.query(
         `SELECT id FROM notifications
-         WHERE user_id = $1 AND type = $2 AND created_at > NOW() - interval '60 seconds'
-           AND COALESCE(data_json->>'ref_id', '') = $3
+         WHERE user_id = $1 AND type = $2 AND created_at > $3
+           AND COALESCE(data_json->>'ref_id', '') = $4
          LIMIT 1`,
-        [userId, type, String(refId)]
+        [userId, type, cutoff, String(refId)]
       );
       return rows[0] ?? null;
     } catch {

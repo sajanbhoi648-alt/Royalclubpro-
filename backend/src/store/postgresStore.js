@@ -653,12 +653,13 @@ export function createPostgresStore(pool) {
     async markNotificationsRead(userId, ids = []) {
       const list = (Array.isArray(ids) ? ids : []).map((v) => String(v)).filter(Boolean);
       if (list.length === 0) return 0;
+      const placeholders = list.map((_, i) => `$${i + 2}`).join(",");
       const { rowCount } = await pool.query(
         `INSERT INTO notification_reads (notification_id, user_id)
          SELECT n.id, $1 FROM notifications n
-         WHERE n.id = ANY($2::varchar[]) AND (n.user_id IS NULL OR n.user_id = $1)
+         WHERE n.id IN (${placeholders}) AND (n.user_id IS NULL OR n.user_id = $1)
          ON CONFLICT (notification_id, user_id) DO NOTHING`,
-        [userId, list]
+        [userId, ...list]
       );
       return rowCount ?? 0;
     },
