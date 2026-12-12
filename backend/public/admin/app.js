@@ -2771,7 +2771,7 @@ async function loadPaymentGateways() {
       "Connect Payment Gateway",
       '<form id="gatewayForm" class="form-grid">' +
         field("Gateway Name", textInput("gwLabel", "", 'placeholder="Main UPI" maxlength="80"')) +
-        field("Provider", selectInput("gwProvider", [["UPI_STATIC", "UPI Static (manual QR)"], ["PAY0", "Pay0 (pay0.shop)"], ["RAZORPAY", "Razorpay"], ["CASHFREE", "Cashfree"], ["PAYTM", "Paytm"]])) +
+        field("Provider", selectInput("gwProvider", [["UPI_STATIC", "UPI Static (manual QR)"], ["PAY0", "Pay0 (pay0.shop)"], ["RAZORPAY", "Razorpay"], ["CASHFREE", "Cashfree"]])) +
         field("Merchant Name", textInput("gwMerchant", "")) +
         '<div id="gwUpiWrap">' + field("Merchant UPI ID", textInput("gwUpi", "", 'placeholder="name@bank"')) + '</div>' +
         field("Key ID", textInput("gwKeyId", "", 'placeholder="Pay0: API key (user_token)"')) +

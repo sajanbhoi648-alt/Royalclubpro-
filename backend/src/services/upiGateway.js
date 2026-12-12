@@ -15,7 +15,7 @@ import crypto from "node:crypto";
  * standard UPI deep link (upi://pay) so no payment SDK is required.
  */
 
-export const PAYMENT_PROVIDERS = new Set(["UPI_STATIC", "RAZORPAY", "CASHFREE", "PAYTM", "PAY0"]);
+export const PAYMENT_PROVIDERS = new Set(["UPI_STATIC", "RAZORPAY", "CASHFREE", "PAY0"]);
 
 /**
  * Pay0 (pay0.shop) uses a simple form API.
