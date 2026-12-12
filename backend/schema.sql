@@ -615,3 +615,16 @@ ALTER TABLE withdrawals ADD COLUMN reviewed_at DATETIME NULL;
 ALTER TABLE withdrawals ADD COLUMN refunded_at DATETIME NULL;
 -- Reference of the outgoing transfer. Required before an approval.
 ALTER TABLE withdrawals ADD COLUMN txn_ref VARCHAR(120) NOT NULL DEFAULT '';
+
+-- Notification system v1.0 (in-app inbox + typed pushes). Added for databases
+-- created before these columns existed; initDb ignores duplicate-column errors.
+ALTER TABLE notifications ADD COLUMN body TEXT NULL;
+ALTER TABLE notifications ADD COLUMN type VARCHAR(40) NULL;
+ALTER TABLE notifications ADD COLUMN priority VARCHAR(10) NOT NULL DEFAULT 'normal';
+ALTER TABLE notifications ADD COLUMN data_json JSON NULL;
+ALTER TABLE notifications ADD COLUMN image_url TEXT NULL;
+ALTER TABLE notifications ADD COLUMN campaign_id VARCHAR(32) NULL;
+ALTER TABLE notification_reads ADD COLUMN hidden TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE fcm_tokens ADD COLUMN app_version VARCHAR(32) NULL;
+ALTER TABLE fcm_tokens ADD COLUMN last_seen_at DATETIME NULL;
+ALTER TABLE fcm_tokens ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1;
