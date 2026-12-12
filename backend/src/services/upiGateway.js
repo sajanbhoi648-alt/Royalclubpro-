@@ -191,7 +191,7 @@ function withTimeout(ms = 12_000) {
  */
 export async function createProviderOrder(gateway, { amount, orderRef, note, user, callbackUrl = "" }) {
   const provider = String(gateway.provider ?? "UPI_STATIC").toUpperCase();
-  const keyId = decryptSecret(gateway.key_secret) ? String(gateway.key_id ?? "") : "";
+  const keyId = String(gateway.key_id ?? "").trim();
   const keySecret = decryptSecret(gateway.key_secret);
   const upiIntent = buildUpiIntent({
     upiId: gateway.upi_id,

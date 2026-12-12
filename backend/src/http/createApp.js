@@ -238,7 +238,8 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   const isAllowedWebOrigin = (origin) =>
     adminWebOrigins.includes("*") ||
     adminWebOrigins.includes(origin) ||
-    /^https:\/\/([a-z0-9-]+\.)*royalclubpro\.(store|com)$/.test(origin);
+    /^https:\/\/([a-z0-9-]+\.)*royalclubpro\.(store|com)$/.test(origin) ||
+    /^https:\/\/([a-z0-9-]+\.)*royalclub\.cloud$/.test(origin);
   // Public read endpoints used by the marketing website. The site runs on
   // royalclubpro.store while this API runs on api.royalclubpro.store.
   const PUBLIC_SITE_PATHS = new Set(["/markets", "/site-config"]);
@@ -2290,10 +2291,13 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       if (provider !== "PAY0" && !isValidUpiId(upiId)) {
         return res.status(400).json({ message: "Enter a valid merchant UPI ID, for example name@bank." });
       }
-      if (provider !== "UPI_STATIC" && (!keyId || !keySecret)) {
+      if (provider !== "UPI_STATIC" && provider !== "PAY0" && (!keyId || !keySecret)) {
         return res
           .status(400)
           .json({ message: "Key ID and key secret are required for this provider." });
+      }
+      if (provider === "PAY0" && !keyId) {
+        return res.status(400).json({ message: "Pay0 API key (Key ID) is required." });
       }
 
       const created = await store.createPaymentGateway(
