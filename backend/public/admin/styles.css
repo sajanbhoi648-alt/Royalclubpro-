@@ -1051,6 +1051,19 @@ body.nav-open { overflow: hidden; }
   .chat-bubble { max-width: 86%; }
 }
 
+.notif-preview { margin-top: 14px; }
+.notif-preview p { margin: 0 0 6px; }
+.notif-card {
+  border: 1px solid #d9ddf0;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px 14px;
+  max-width: 360px;
+  box-shadow: 0 6px 16px rgba(42, 35, 80, 0.08);
+}
+.notif-card strong { display: block; font-size: 13px; margin-bottom: 2px; }
+.notif-card p { margin: 0; font-size: 12.5px; color: var(--text); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;

@@ -2116,54 +2116,257 @@ async function loadTransactions() {
 /* ----------------------------------------------------------- notifications */
 
 async function loadNotifications() {
-  const items = await api("/admin/notifications");
+  const [campaigns, failed, templates, broadcasts] = await Promise.all([
+    api("/admin/campaigns").catch(() => []),
+    api("/admin/notification-log?status=failed").catch(() => []),
+    api("/admin/notification-templates").catch(() => []),
+    api("/admin/notifications").catch(() => [])
+  ]);
+
   $("content").innerHTML =
     panel(
-      "Send Notification",
+      "New Notification",
       '<form id="notifForm" class="form-grid">' +
-        field("Title", textInput("notifTitle", "")) +
-        field("Description", '<textarea id="notifBody" rows="4"></textarea>') +
-        '<div class="form-actions"><button class="btn primary" type="submit">Submit</button></div>' +
-        "</form>"
+        field("Type", selectInput("notifType", [["offer", "Offer"], ["notice", "Notice"]])) +
+        field(
+          "Title <span id=\"notifTitleCount\" class=\"muted\">0/40</span>",
+          '<input id="notifTitle" type="text" maxlength="40" placeholder="Weekend bonus">'
+        ) +
+        field(
+          "Message <span id=\"notifBodyCount\" class=\"muted\">0/120</span>",
+          '<textarea id="notifBody" rows="3" maxlength="120" placeholder="₹50 bonus added. Valid till 30 Dec."></textarea>'
+        ) +
+        field("Image URL (optional)", textInput("notifImage", "")) +
+        field("Deep link (optional)", textInput("notifLink", "", 'placeholder="game/12"')) +
+        field("Audience",
+          '<select id="notifAudience"><option value="all">All users</option>' +
+          '<option value="filter">Filter</option></select>') +
+        field("Min balance", textInput("notifMinBalance", "0")) +
+        field("Active in last (days)", textInput("notifActiveDays", "")) +
+        field("Test member id (for a test send)", textInput("notifTestUser", "", 'placeholder="Member user id"')) +
+        '<div class="form-actions">' +
+          '<button class="btn primary" type="submit">Send now</button>' +
+          '<button class="btn secondary" type="button" id="notifDraftBtn">Save draft</button>' +
+          '<button class="btn secondary" type="button" id="notifTestBtn">Send test to my device</button>' +
+        "</div>" +
+        "</form>" +
+        '<div class="notif-preview">' +
+          '<p class="muted">Tray preview</p>' +
+          '<div class="notif-card"><strong id="notifPreviewTitle">Title</strong><p id="notifPreviewBody">Message</p></div>' +
+        "</div>"
     ) +
     panel(
-      "Notifications",
+      "Campaigns",
+      table(
+        ["Title", "Type", "Status", "Sent", "Failed", "Created", "Action"],
+        campaigns.map((c) => [
+          esc(c.title),
+          esc(c.type),
+          pill(c.status),
+          esc(c.sentCount),
+          esc(c.failCount),
+          esc(c.createdAt),
+          '<button class="btn secondary small" data-campaign-test="' + esc(c.id) + '">Test</button> ' +
+            (c.status === "draft"
+              ? '<button class="btn primary small" data-campaign-send="' + esc(c.id) + '">Send</button>'
+              : "")
+        ]),
+        "No campaigns yet."
+      )
+    ) +
+    panel(
+      "Failed pushes",
+      table(
+        ["Member", "Title", "Error", "Time", "Action"],
+        failed.map((f) => [
+          esc(f.userName || f.userId || "-"),
+          esc(f.title || "-"),
+          esc(f.error || "-"),
+          esc(f.createdAt),
+          '<button class="btn secondary small" data-log-retry="' + esc(f.id) + '">Retry</button>'
+        ]),
+        "No failed pushes. Good."
+      )
+    ) +
+    panel(
+      "Templates",
+      '<p class="muted">Change the text here. The app uses the server text, so no app update is needed.</p>' +
+        table(
+          ["Type", "Title", "Body", "Custom", "Action"],
+          templates.map((t) => [
+            esc(t.type),
+            esc(t.title),
+            esc(t.body),
+            t.isActive ? "Yes" : "No",
+            '<button class="btn secondary small" data-template-edit="' + esc(t.type) + '">Edit</button>'
+          ]),
+          "No templates found."
+        )
+    ) +
+    panel(
+      "Sent broadcasts",
       table(
         ["ID", "Title", "Description", "Created At", "Action"],
-        items.map((n) => [
+        broadcasts.map((n) => [
           esc(n.id),
           esc(n.title),
           esc(n.description),
           esc(n.createdAt),
           '<button class="btn danger small" data-notif-delete="' + esc(n.id) + '">Delete</button>'
         ]),
-        "No notifications sent yet."
+        "No broadcasts yet."
       )
     );
 
-  $("notifForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
+  const syncPreview = () => {
+    const title = $("notifTitle").value.trim();
+    const body = $("notifBody").value.trim();
+    $("notifTitleCount").textContent = title.length + "/40";
+    $("notifBodyCount").textContent = body.length + "/120";
+    $("notifPreviewTitle").textContent = title || "Title";
+    $("notifPreviewBody").textContent = body || "Message";
+  };
+  $("notifTitle").addEventListener("input", syncPreview);
+  $("notifBody").addEventListener("input", syncPreview);
+  syncPreview();
+
+  const readForm = () => {
+    const filtered = $("notifAudience").value === "filter";
+    return {
+      title: $("notifTitle").value.trim(),
+      body: $("notifBody").value.trim(),
+      type: $("notifType").value,
+      imageUrl: $("notifImage").value.trim(),
+      deepLink: $("notifLink").value.trim(),
+      audience: filtered
+        ? {
+            min_balance: Number($("notifMinBalance").value) || 0,
+            last_active_days: Number($("notifActiveDays").value) || 0
+          }
+        : {}
+    };
+  };
+
+  const createCampaign = async () => {
+    const form = readForm();
+    if (!form.title || !form.body) throw new Error("Enter a title and a message.");
+    return api("/admin/campaigns", { method: "POST", body: form });
+  };
+
+  $("notifDraftBtn").addEventListener("click", async () => {
     try {
-      const response = await api("/admin/notifications/send", {
-        method: "POST",
-        body: { title: $("notifTitle").value.trim(), description: $("notifBody").value.trim() }
-      });
-      const push = response && response.push;
-      const msg = push
-        ? "Notification saved. Push: " + (push.sent || 0) + " sent" + (push.error ? " (" + push.error + ")" : "") + "."
-        : "Notification saved.";
-      toast(msg, !push || !push.ok);
-      loadNotifications();
+      const saved = await createCampaign();
+      toast("Draft saved. " + (saved.audienceCount || 0) + " members match.");
+      loadNotifications().catch(showError);
     } catch (err) {
       toast(err.message, true);
     }
   });
+
+  $("notifForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const saved = await createCampaign();
+      const reach = saved.audienceCount || 0;
+      if (!confirm("This will reach " + reach + " members. Continue?")) return;
+      await api("/admin/campaigns/" + encodeURIComponent(saved.id) + "/send", {
+        method: "POST",
+        body: { confirm: true }
+      });
+      toast("Campaign sending started. Check the list for progress.");
+      loadNotifications().catch(showError);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $("notifTestBtn").addEventListener("click", async () => {
+    try {
+      const userId = $("notifTestUser").value.trim();
+      if (!userId) throw new Error("Enter a member id for the test phone.");
+      const saved = await createCampaign();
+      const response = await api(
+        "/admin/campaigns/" + encodeURIComponent(saved.id) + "/test",
+        { method: "POST", body: { userId } }
+      );
+      toast(response.message || "Test sent.");
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $("content").querySelectorAll("[data-campaign-send]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        const stats = await api("/admin/campaigns/" + encodeURIComponent(btn.dataset.campaignSend) + "/stats");
+        if (!confirm("This will reach " + (stats.audienceCount || 0) + " members. Continue?")) return;
+        await api("/admin/campaigns/" + encodeURIComponent(btn.dataset.campaignSend) + "/send", {
+          method: "POST",
+          body: { confirm: true }
+        });
+        toast("Campaign sending started.");
+        loadNotifications().catch(showError);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+
+  $("content").querySelectorAll("[data-campaign-test]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        const userId = prompt("Member user id for the test phone:");
+        if (!userId) return;
+        const response = await api(
+          "/admin/campaigns/" + encodeURIComponent(btn.dataset.campaignTest) + "/test",
+          { method: "POST", body: { userId: userId.trim() } }
+        );
+        toast(response.message || "Test sent.");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+
+  $("content").querySelectorAll("[data-log-retry]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await api("/admin/notification-log/" + encodeURIComponent(btn.dataset.logRetry) + "/retry", { method: "POST" });
+        toast("Retry sent.");
+        loadNotifications().catch(showError);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+
+  $("content").querySelectorAll("[data-template-edit]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const item = templates.find((t) => t.type === btn.dataset.templateEdit);
+      if (!item) return;
+      const title = prompt("Title (40 characters max, use {amount} and other values):", item.title);
+      if (title === null) return;
+      const body = prompt("Message (120 characters max):", item.body);
+      if (body === null) return;
+      try {
+        await api("/admin/notification-templates/" + encodeURIComponent(item.type), {
+          method: "PUT",
+          body: { title, body, isActive: true }
+        });
+        toast("Template saved.");
+        loadNotifications().catch(showError);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+
   $("content").querySelectorAll("[data-notif-delete]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (!confirm("Delete this notification?")) return;
       try {
         await api("/admin/notifications/" + encodeURIComponent(btn.dataset.notifDelete), { method: "DELETE" });
-        loadNotifications();
+        loadNotifications().catch(showError);
       } catch (err) {
         toast(err.message, true);
       }

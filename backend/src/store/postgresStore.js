@@ -590,26 +590,49 @@ export function createPostgresStore(pool) {
       return mapped;
     },
 
-    async getNotificationsForUser(userId) {
+    async getNotificationsForUser(userId, { page = 1, limit = 20 } = {}) {
+      const take = Math.min(Math.max(Number(limit) || 20, 1), 100);
+      const skip = (Math.max(Number(page) || 1, 1) - 1) * take;
       const { rows } = await pool.query(
         `SELECT n.*, (nr.user_id IS NOT NULL) AS is_read
          FROM notifications n
          LEFT JOIN notification_reads nr
            ON nr.notification_id = n.id AND nr.user_id = $1
-         WHERE n.user_id IS NULL OR n.user_id = $1
+         WHERE (n.user_id IS NULL OR n.user_id = $1)
+           AND COALESCE(nr.hidden, FALSE) = FALSE
          ORDER BY n.created_at DESC
-         LIMIT 100`,
-        [userId]
+         LIMIT $2 OFFSET $3`,
+        [userId, take, skip]
       );
       return rows.map((r) => ({
         id: r.id,
+        type: r.type ?? "notice",
         title: r.title,
         description: r.description,
+        body: r.body ?? r.description,
         category: r.category,
+        priority: r.priority ?? "normal",
+        imageUrl: r.image_url ?? null,
+        deepLink: r.data_json?.deep_link ?? "",
         dateLabel: r.date_label,
         timeLabel: r.time_label,
+        createdAt: r.created_at,
         isRead: Boolean(r.is_read)
       }));
+    },
+
+    async getUnreadNotificationCount(userId) {
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS count
+         FROM notifications n
+         LEFT JOIN notification_reads nr
+           ON nr.notification_id = n.id AND nr.user_id = $1
+         WHERE (n.user_id IS NULL OR n.user_id = $1)
+           AND COALESCE(nr.hidden, FALSE) = FALSE
+           AND nr.user_id IS NULL`,
+        [userId]
+      );
+      return Number(rows?.[0]?.count ?? 0);
     },
 
     async markNotificationRead(userId, notificationId) {
@@ -627,15 +650,129 @@ export function createPostgresStore(pool) {
       return true;
     },
 
-    async upsertFcmToken({ userId, token, platform, topics }) {
+    async markNotificationsRead(userId, ids = []) {
+      const list = (Array.isArray(ids) ? ids : []).map((v) => String(v)).filter(Boolean);
+      if (list.length === 0) return 0;
+      const { rowCount } = await pool.query(
+        `INSERT INTO notification_reads (notification_id, user_id)
+         SELECT n.id, $1 FROM notifications n
+         WHERE n.id = ANY($2::varchar[]) AND (n.user_id IS NULL OR n.user_id = $1)
+         ON CONFLICT (notification_id, user_id) DO NOTHING`,
+        [userId, list]
+      );
+      return rowCount ?? 0;
+    },
+
+    async markAllNotificationsRead(userId) {
+      const { rowCount } = await pool.query(
+        `INSERT INTO notification_reads (notification_id, user_id)
+         SELECT n.id, $1 FROM notifications n
+         WHERE (n.user_id IS NULL OR n.user_id = $1)
+         ON CONFLICT (notification_id, user_id) DO NOTHING`,
+        [userId]
+      );
+      return rowCount ?? 0;
+    },
+
+    async deleteNotificationForUser(userId, notificationId) {
+      const { rows } = await pool.query(
+        `SELECT id, user_id FROM notifications WHERE id = $1 AND (user_id IS NULL OR user_id = $2) LIMIT 1`,
+        [notificationId, userId]
+      );
+      if (rows.length === 0) return false;
+      if (rows[0].user_id) {
+        await pool.query(`DELETE FROM notifications WHERE id = $1`, [notificationId]);
+        return true;
+      }
       await pool.query(
-        `INSERT INTO fcm_tokens (user_id, token, platform, topics, updated_at)
-         VALUES ($1, $2, $3, $4, NOW())
+        `INSERT INTO notification_reads (notification_id, user_id, hidden)
+         VALUES ($1, $2, TRUE)
+         ON CONFLICT (notification_id, user_id) DO UPDATE SET hidden = TRUE`,
+        [notificationId, userId]
+      );
+      return true;
+    },
+
+    async deleteAllNotificationsForUser(userId) {
+      const { rowCount } = await pool.query(
+        `INSERT INTO notification_reads (notification_id, user_id, hidden)
+         SELECT n.id, $1, TRUE FROM notifications n
+         WHERE (n.user_id IS NULL OR n.user_id = $1)
+         ON CONFLICT (notification_id, user_id) DO UPDATE SET hidden = TRUE`,
+        [userId]
+      );
+      return rowCount ?? 0;
+    },
+
+    async getNotificationPrefs(userId) {
+      await pool.query(
+        `INSERT INTO notification_prefs (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
+        [userId]
+      );
+      const { rows } = await pool.query(
+        `SELECT * FROM notification_prefs WHERE user_id = $1 LIMIT 1`,
+        [userId]
+      );
+      const row = rows[0] ?? {};
+      return {
+        money_updates: true,
+        game_results: row.game_results !== false,
+        offers: row.offers !== false,
+        sound: row.sound !== false,
+        quiet_hours: row.quiet_hours === true
+      };
+    },
+
+    async saveNotificationPrefs(userId, patch = {}) {
+      await pool.query(
+        `INSERT INTO notification_prefs (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
+        [userId]
+      );
+      const { rows: prefRows } = await pool.query(
+        `SELECT * FROM notification_prefs WHERE user_id = $1 LIMIT 1`,
+        [userId]
+      );
+      const current = {
+        game_results: prefRows[0]?.game_results !== false,
+        offers: prefRows[0]?.offers !== false,
+        sound: prefRows[0]?.sound !== false,
+        quiet_hours: prefRows[0]?.quiet_hours === true
+      };
+      const pick = (value, fallback) => (typeof value === "boolean" ? value : fallback);
+      const next = {
+        game_results: pick(patch.game_results, current.game_results),
+        offers: pick(patch.offers, current.offers),
+        sound: pick(patch.sound, current.sound),
+        quiet_hours: pick(patch.quiet_hours, current.quiet_hours)
+      };
+      await pool.query(
+        `UPDATE notification_prefs
+         SET money_updates = TRUE, game_results = $2, offers = $3, sound = $4,
+             quiet_hours = $5, updated_at = NOW()
+         WHERE user_id = $1`,
+        [userId, next.game_results, next.offers, next.sound, next.quiet_hours]
+      );
+      return { money_updates: true, ...next };
+    },
+
+    async upsertFcmToken({ userId, token, platform, topics, appVersion }) {
+      await pool.query(
+        `INSERT INTO fcm_tokens (user_id, token, platform, topics, app_version, last_seen_at, is_active, updated_at)
+         VALUES ($1, $2, $3, $4, $5, NOW(), TRUE, NOW())
          ON CONFLICT (user_id, token) DO UPDATE
            SET platform = EXCLUDED.platform,
                topics = EXCLUDED.topics,
+               app_version = COALESCE(EXCLUDED.app_version, fcm_tokens.app_version),
+               last_seen_at = NOW(),
+               is_active = TRUE,
                updated_at = NOW()`,
-        [userId, token, platform || "android", isMysql ? JSON.stringify(topics ?? []) : topics ?? []]
+        [
+          userId,
+          token,
+          platform || "android",
+          isMysql ? JSON.stringify(topics ?? []) : topics ?? [],
+          appVersion ? String(appVersion).slice(0, 32) : null
+        ]
       );
     },
 

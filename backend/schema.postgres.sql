@@ -237,7 +237,72 @@ CREATE TABLE IF NOT EXISTS notification_reads (
     notification_id VARCHAR(32) NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
     user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     read_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    hidden          BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (notification_id, user_id)
+);
+
+-- 8a. Notification system v1.0 (types, priority, deep links, campaigns).
+-- ADD COLUMN IF NOT EXISTS keeps old databases working.
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS type VARCHAR(40);
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS body TEXT;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS data_json JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS priority VARCHAR(10) NOT NULL DEFAULT 'normal';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS image_url TEXT;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS campaign_id VARCHAR(32);
+ALTER TABLE notification_reads ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS notification_prefs (
+    user_id         UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    money_updates   BOOLEAN NOT NULL DEFAULT TRUE,
+    game_results    BOOLEAN NOT NULL DEFAULT TRUE,
+    offers          BOOLEAN NOT NULL DEFAULT TRUE,
+    sound           BOOLEAN NOT NULL DEFAULT TRUE,
+    quiet_hours     BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS notification_templates (
+    type            VARCHAR(40) PRIMARY KEY,
+    title           VARCHAR(80) NOT NULL,
+    body            VARCHAR(200) NOT NULL,
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+    id              VARCHAR(32) PRIMARY KEY,
+    title           VARCHAR(60) NOT NULL,
+    body            VARCHAR(160) NOT NULL,
+    type            VARCHAR(20) NOT NULL DEFAULT 'notice',
+    image_url       TEXT,
+    deep_link       TEXT,
+    audience_json   JSONB NOT NULL DEFAULT '{}'::jsonb,
+    scheduled_at    TIMESTAMPTZ,
+    status          VARCHAR(16) NOT NULL DEFAULT 'draft',
+    sent_count      INTEGER NOT NULL DEFAULT 0,
+    fail_count      INTEGER NOT NULL DEFAULT 0,
+    created_by      VARCHAR(160) NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS notification_log (
+    id              VARCHAR(32) PRIMARY KEY,
+    notification_id VARCHAR(32) NOT NULL,
+    user_id         UUID,
+    channel         VARCHAR(10) NOT NULL,
+    status          VARCHAR(16) NOT NULL,
+    error_text      TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_notification_log_status ON notification_log (status, created_at DESC);
+
+-- One row per member who got a campaign row. A retry cannot send it twice.
+CREATE TABLE IF NOT EXISTS campaign_deliveries (
+    campaign_id     VARCHAR(32) NOT NULL,
+    user_id         UUID NOT NULL,
+    notification_id VARCHAR(32) NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (campaign_id, user_id)
 );
 
 -- 9. Push Notification Device Tokens (FCM)
@@ -247,9 +312,15 @@ CREATE TABLE IF NOT EXISTS fcm_tokens (
     token           TEXT NOT NULL,
     platform        VARCHAR(24) NOT NULL DEFAULT 'android',
     topics          TEXT[] NOT NULL DEFAULT '{}',
+    app_version     VARCHAR(32),
+    last_seen_at    TIMESTAMPTZ,
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (user_id, token)
 );
+ALTER TABLE fcm_tokens ADD COLUMN IF NOT EXISTS app_version VARCHAR(32);
+ALTER TABLE fcm_tokens ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+ALTER TABLE fcm_tokens ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- 10. Customer Support Tickets
 CREATE TABLE IF NOT EXISTS support_tickets (

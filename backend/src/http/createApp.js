@@ -30,6 +30,8 @@ import {
   verifyPaytmChecksum
 } from "../services/upiGateway.js";
 import { createFcmService } from "../services/fcmService.js";
+import { createNotificationService } from "../services/notificationService.js";
+import { registerNotificationAdminRoutes } from "./notificationAdminRoutes.js";
 import { createAgentMailService } from "../services/agentMailService.js";
 import { WEBSITE_CONFIG_DEFAULTS, registerAdminPanelRoutes } from "./adminPanelApi.js";
 import { memberDepositGuard, memberWithdrawGuard } from "../store/adminFinanceStore.js";
@@ -215,6 +217,12 @@ function sendWithEtag(req, res, payload, cacheControl) {
 
 export function createApp({ store, config, otpDispatcher, fcmService }) {
   const resolvedFcmService = fcmService || createFcmService({ pool: store?.pool, config: config || {} });
+  // Notification Spec v1.0: one service sends every event. Business code must
+  // never call FCM directly.
+  const notificationService = createNotificationService({
+    pool: store?.pool,
+    fcmService: resolvedFcmService
+  });
   // AgentMail gives support its own inbox. It creates the inbox on the first send.
   const agentMailService = createAgentMailService({ pool: store?.pool, config: config || {} });
   const app = express();
@@ -314,6 +322,16 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       refreshExpiresAt
     });
     return { accessToken, refreshToken };
+  }
+
+  async function notifyAfterCommit(type, args) {
+    // Spec 6.2: send after the commit. A failed push must never break the money flow.
+    try {
+      return await notificationService.send({ type, ...args });
+    } catch (err) {
+      console.error(`[notifications] ${type} failed:`, err?.message ?? err);
+      return null;
+    }
   }
 
   async function requireMemberAuth(req, res, next) {
@@ -1416,6 +1434,14 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
           method,
           destination
         });
+        await notifyAfterCommit("withdraw_processing", {
+          userId: req.memberSession.user_id,
+          payload: {
+            amount,
+            hours: 24,
+            ref_id: result?.withdrawal?.id ?? ""
+          }
+        });
         return res.status(201).json(result);
       } catch (err) {
         if (err?.statusCode) {
@@ -1488,12 +1514,78 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     })
   );
 
+  /* --------------------------------------------------------------- inbox */
+
+  // Spec 7.1: GET /notifications?page=1&limit=20. A call without `page` still
+  // returns the plain list, so an old app build keeps working.
   app.get(
     "/notifications",
     asyncHandler(requireMemberAuth),
     asyncHandler(async (req, res) => {
-      const items = await store.getNotificationsForUser(req.memberSession.user_id);
-      return res.status(200).json(items);
+      const userId = req.memberSession.user_id;
+      if (req.query.page === undefined && req.query.limit === undefined) {
+        const items = await store.getNotificationsForUser(userId, { page: 1, limit: 100 });
+        return res.status(200).json(items);
+      }
+      const page = Math.max(Number(req.query.page) || 1, 1);
+      const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
+      const [items, unread] = await Promise.all([
+        store.getNotificationsForUser(userId, { page, limit }),
+        store.getUnreadNotificationCount(userId)
+      ]);
+      return res.status(200).json({
+        items,
+        page,
+        limit,
+        unread_count: unread,
+        has_more: items.length === limit
+      });
+    })
+  );
+
+  app.get(
+    "/notifications/unread-count",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const count = await store.getUnreadNotificationCount(req.memberSession.user_id);
+      return res.status(200).json({ unread_count: count });
+    })
+  );
+
+  app.post(
+    "/notifications/read",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const userId = req.memberSession.user_id;
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+      if (req.body?.all === true) {
+        const count = await store.markAllNotificationsRead(userId);
+        return res.status(200).json({ message: "All notifications marked as read.", updated: count });
+      }
+      if (ids.length === 0) {
+        return res.status(400).json({ message: "Send notification ids or all: true." });
+      }
+      const updated = await store.markNotificationsRead(userId, ids);
+      return res.status(200).json({ message: "Notifications marked as read.", updated });
+    })
+  );
+
+  app.delete(
+    "/notifications/:id",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const ok = await store.deleteNotificationForUser(req.memberSession.user_id, req.params.id);
+      if (!ok) return res.status(404).json({ message: "Notification not found." });
+      return res.status(200).json({ message: "Notification deleted." });
+    })
+  );
+
+  app.delete(
+    "/notifications",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      const count = await store.deleteAllNotificationsForUser(req.memberSession.user_id);
+      return res.status(200).json({ message: "All notifications deleted.", deleted: count });
     })
   );
 
@@ -1509,25 +1601,59 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     })
   );
 
-  app.post(
-    "/notifications/fcm-token",
+  /* ------------------------------------------------------- device tokens */
+
+  const savePushToken = asyncHandler(async (req, res) => {
+    const token = String(req.body?.token ?? "").trim();
+    const platform = String(req.body?.platform ?? "android").trim().toLowerCase();
+    const appVersion = String(req.body?.app_version ?? req.body?.appVersion ?? "").trim();
+    const topics = Array.isArray(req.body?.topics) ? req.body.topics.map((t) => String(t)) : [];
+    if (!token) {
+      return res.status(400).json({ message: "FCM registration token is required." });
+    }
+    if (!["android", "ios", "web"].includes(platform)) {
+      return res.status(400).json({ message: "Platform must be android, ios or web." });
+    }
+    await store.upsertFcmToken({
+      userId: req.memberSession.user_id,
+      token,
+      platform,
+      topics,
+      appVersion
+    });
+    return res.status(200).json({ message: "FCM device token synced." });
+  });
+
+  // Spec 7.1 path. The old path stays as an alias for the released app.
+  app.post("/user/push-token", asyncHandler(requireMemberAuth), savePushToken);
+  app.post("/notifications/fcm-token", asyncHandler(requireMemberAuth), savePushToken);
+
+  /* ------------------------------------------------------------- settings */
+
+  app.get(
+    "/user/notification-prefs",
     asyncHandler(requireMemberAuth),
     asyncHandler(async (req, res) => {
-      const token = String(req.body?.token ?? "").trim();
-      const platform = String(req.body?.platform ?? "android").trim();
-      const topics = Array.isArray(req.body?.topics)
-        ? req.body.topics.map((t) => String(t))
-        : [];
-      if (!token) {
-        return res.status(400).json({ message: "FCM registration token is required." });
+      const prefs = await store.getNotificationPrefs(req.memberSession.user_id);
+      return res.status(200).json(prefs);
+    })
+  );
+
+  app.put(
+    "/user/notification-prefs",
+    asyncHandler(requireMemberAuth),
+    asyncHandler(async (req, res) => {
+      // Money and security notifications cannot be switched off (spec 4.5).
+      if (req.body?.money_updates === false) {
+        return res.status(400).json({ message: "Payment updates are always on. You cannot switch them off." });
       }
-      await store.upsertFcmToken({
-        userId: req.memberSession.user_id,
-        token,
-        platform,
-        topics
+      const prefs = await store.saveNotificationPrefs(req.memberSession.user_id, {
+        game_results: req.body?.game_results,
+        offers: req.body?.offers,
+        sound: req.body?.sound,
+        quiet_hours: req.body?.quiet_hours
       });
-      return res.status(200).json({ message: "FCM device token synced." });
+      return res.status(200).json(prefs);
     })
   );
 
@@ -2208,7 +2334,21 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       if (result.notFound) return res.status(404).json({ message: "Deposit request not found." });
       if (result.invalid) return res.status(400).json({ message: result.invalid });
       if (result.conflict) return res.status(409).json({ message: result.conflict });
-      return res.status(200).json(result.deposit);
+      const deposit = result.deposit;
+      await notifyAfterCommit(
+        action === "APPROVE" ? "deposit_approved" : "deposit_rejected",
+        {
+          userId: deposit.userId,
+          payload: {
+            amount: deposit.amount,
+            utr_last4: utr || deposit.utr || deposit.referenceCode || "",
+            balance: deposit.walletBalance ?? deposit.balanceAfter ?? 0,
+            reason: adminNote,
+            ref_id: deposit.id
+          }
+        }
+      );
+      return res.status(200).json(deposit);
     })
   );
 
@@ -2243,7 +2383,20 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       if (result.notFound) return res.status(404).json({ message: "Withdrawal request not found." });
       if (result.invalid) return res.status(400).json({ message: result.invalid });
       if (result.conflict) return res.status(409).json({ message: result.conflict });
-      return res.status(200).json(result.withdrawal);
+      const withdrawal = result.withdrawal;
+      await notifyAfterCommit(
+        action === "APPROVE" ? "withdraw_approved" : "withdraw_rejected",
+        {
+          userId: withdrawal.userId,
+          payload: {
+            amount: withdrawal.amount,
+            txn_ref: txnRef || withdrawal.txnRef || withdrawal.txn_ref || withdrawal.id,
+            reason: adminNote,
+            ref_id: withdrawal.id
+          }
+        }
+      );
+      return res.status(200).json(withdrawal);
     })
   );
 
@@ -2516,6 +2669,16 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     fcmService: resolvedFcmService
   });
 
+  // Notification Spec v1.0: campaigns, per-user messages, failed push retry
+  // and the template editor.
+  registerNotificationAdminRoutes(app, {
+    store,
+    requireAdminAuth,
+    requireAdminRole,
+    asyncHandler,
+    notificationService
+  });
+
   // AgentMail console: the support inbox, its sent mail and the replies that
   // arrived through the signed webhook.
   app.get(
@@ -2625,7 +2788,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  const CONSOLE_VERSION = "2.6.4";
+  const CONSOLE_VERSION = "2.7.0";
   app.use(
     "/admin-web",
     express.static(adminWebDir, {

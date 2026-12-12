@@ -179,6 +179,12 @@ CREATE TABLE IF NOT EXISTS notifications (
     user_id         CHAR(36) REFERENCES users(id) ON DELETE CASCADE,
     title           VARCHAR(180) NOT NULL,
     description     TEXT NOT NULL,
+    body            TEXT NULL,
+    type            VARCHAR(40) NULL,
+    priority        VARCHAR(10) NOT NULL DEFAULT 'normal',
+    data_json       JSON NULL,
+    image_url       TEXT NULL,
+    campaign_id     VARCHAR(32) NULL,
     category        VARCHAR(32) NOT NULL DEFAULT 'ANNOUNCEMENT',
     date_label      VARCHAR(32) NOT NULL,
     time_label      VARCHAR(32) NOT NULL,
@@ -189,7 +195,62 @@ CREATE TABLE IF NOT EXISTS notification_reads (
     notification_id VARCHAR(32) NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
     user_id         CHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     read_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    hidden          TINYINT(1) NOT NULL DEFAULT 0,
     PRIMARY KEY (notification_id, user_id)
+);
+
+-- 8a. Notification system v1.0 (types, priority, deep links, campaigns)
+CREATE TABLE IF NOT EXISTS notification_prefs (
+    user_id         CHAR(36) PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    money_updates   TINYINT(1) NOT NULL DEFAULT 1,
+    game_results    TINYINT(1) NOT NULL DEFAULT 1,
+    offers          TINYINT(1) NOT NULL DEFAULT 1,
+    sound           TINYINT(1) NOT NULL DEFAULT 1,
+    quiet_hours     TINYINT(1) NOT NULL DEFAULT 0,
+    updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notification_templates (
+    type            VARCHAR(40) PRIMARY KEY,
+    title           VARCHAR(80) NOT NULL,
+    body            VARCHAR(200) NOT NULL,
+    is_active       TINYINT(1) NOT NULL DEFAULT 1,
+    updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+    id              VARCHAR(32) PRIMARY KEY,
+    title           VARCHAR(60) NOT NULL,
+    body            VARCHAR(160) NOT NULL,
+    type            VARCHAR(20) NOT NULL DEFAULT 'notice',
+    image_url       TEXT,
+    deep_link       TEXT,
+    audience_json   JSON NOT NULL,
+    scheduled_at    DATETIME NULL,
+    status          VARCHAR(16) NOT NULL DEFAULT 'draft',
+    sent_count      INT NOT NULL DEFAULT 0,
+    fail_count      INT NOT NULL DEFAULT 0,
+    created_by      VARCHAR(160) NOT NULL DEFAULT '',
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notification_log (
+    id              VARCHAR(32) PRIMARY KEY,
+    notification_id VARCHAR(32) NOT NULL,
+    user_id         CHAR(36) NULL,
+    channel         VARCHAR(10) NOT NULL,
+    status          VARCHAR(16) NOT NULL,
+    error_text      TEXT,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_notification_log_status ON notification_log (status, created_at);
+
+CREATE TABLE IF NOT EXISTS campaign_deliveries (
+    campaign_id     VARCHAR(32) NOT NULL,
+    user_id         CHAR(36) NOT NULL,
+    notification_id VARCHAR(32) NOT NULL,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (campaign_id, user_id)
 );
 
 -- 9. Push Notification Device Tokens (FCM)
@@ -199,6 +260,9 @@ CREATE TABLE IF NOT EXISTS fcm_tokens (
     token           VARCHAR(400) NOT NULL,
     platform        VARCHAR(24) NOT NULL DEFAULT 'android',
     topics          JSON NOT NULL DEFAULT ('{}'),
+    app_version     VARCHAR(32) NULL,
+    last_seen_at    DATETIME NULL,
+    is_active       TINYINT(1) NOT NULL DEFAULT 1,
     updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (user_id, token)
 );
