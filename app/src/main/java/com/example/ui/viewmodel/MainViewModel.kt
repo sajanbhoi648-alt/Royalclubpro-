@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.fcm.FcmSyncBridge
 import com.example.data.fcm.NotificationChannelHelper
+import com.example.data.fcm.WinCelebrationStore
 import com.example.data.firebase.FirebaseFirestoreRepository
 import com.example.data.firebase.safeFirebaseAuth
 import com.example.data.firebase.safeFirebaseUser
@@ -38,7 +39,11 @@ import com.example.domain.model.FaqItem
 import com.example.domain.model.GameModeInfo
 import com.example.domain.model.LiveAlert
 import com.example.domain.model.MarketDataSanitizer
+import com.example.domain.model.MarketBidSession
+import com.example.domain.model.MarketLiveClock
+import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketScheduleItem
+import com.example.domain.model.MemberBidPlacementBundle
 import com.example.domain.model.MemberProfile
 import com.example.domain.model.MembershipTier
 import com.example.domain.model.NotificationCategory
@@ -49,10 +54,13 @@ import com.example.domain.model.PaymentGatewayOption
 import com.example.domain.model.PaymentOrder
 import com.example.domain.model.PayoutDetails
 import com.example.domain.model.SupportCategory
+import com.example.domain.model.SupportChatDraftAttachment
+import com.example.domain.model.SupportChatThread
 import com.example.domain.model.SupportTicket
 import com.example.domain.model.TicketPriority
 import com.example.domain.model.TicketStatus
 import com.example.domain.model.UserRole
+import com.example.domain.model.WinCelebration
 import com.example.domain.model.WithdrawalRecord
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -158,6 +166,10 @@ data class RoyalClubUiState(
     val notifications: List<NotificationItem> = emptyList(),
     val notificationFilter: NotificationFilter = NotificationFilter.ALL,
     val supportTickets: List<SupportTicket> = emptyList(),
+    val supportChatThreads: List<SupportChatThread> = emptyList(),
+    val activeSupportChat: SupportChatThread? = null,
+    val isSupportChatLoading: Boolean = false,
+    val isSendingSupportChat: Boolean = false,
     val faqs: List<FaqItem> = RoyalClubPreviewCatalog.staticFaqs,
     val adminUsers: List<AdminUserRecord> = emptyList(),
     val adminAuditLogs: List<AdminAuditEntry> = emptyList(),
@@ -181,7 +193,8 @@ data class RoyalClubUiState(
     val isPaymentProcessing: Boolean = false,
     val adminPaymentGateways: List<AdminPaymentGateway> = emptyList(),
     val systemPopup: SystemPopup? = null,
-    val liveAlert: LiveAlert? = null
+    val liveAlert: LiveAlert? = null,
+    val winCelebration: WinCelebration? = null
 ) {
     val walletDisplay: String
         get() {
@@ -337,8 +350,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.collect { snapshot ->
                 if (snapshot.isAuthenticated && !wasAuthenticated) {
                     syncDevicePushToken()
+                    showPendingWinCelebrations()
                 }
                 wasAuthenticated = snapshot.isAuthenticated
+            }
+        }
+
+        viewModelScope.launch(safeCoroutineHandler) {
+            FcmSyncBridge.winCelebrations.collect { celebration ->
+                try {
+                    _state.update { current ->
+                        current.copy(winCelebration = current.winCelebration ?: celebration)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(VIEWMODEL_TAG, "Win celebration receive error: ${t.message}")
+                }
             }
         }
 
@@ -661,15 +689,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showMarketClosedPopup(market: MarketScheduleItem) {
+        val status = liveStatusOf(market)
+        val message = if (status == null) {
+            "${market.marketName} is closed for today.\nOpen: ${market.openTime} • Close: ${market.closeTime}"
+        } else {
+            "${market.marketName} is not taking bids right now.\n${status.label}"
+        }
         _state.update {
             it.copy(
                 systemPopup = SystemPopup.MarketClosed(
                     title = "Market Closed",
-                    message = "${market.marketName} is closed for today.\nOpen: ${market.openTime} • Close: ${market.closeTime}",
+                    message = message,
                     badge = "CLOSED FOR TODAY"
                 )
             )
         }
+    }
+
+    /**
+     * Popup for a bid that arrived in the wrong session: an open bid after the
+     * open time, or any bid after the close time.
+     */
+    fun showBidWindowClosedPopup(market: MarketScheduleItem, sessionLabel: String = "") {
+        if (!market.isOpen) {
+            showMarketClosedPopup(market)
+            return
+        }
+        val status = liveStatusOf(market)
+        if (status == null) {
+            showMarketClosedPopup(market)
+            return
+        }
+        val title: String
+        val message: String
+        val badge: String
+        when {
+            status.phase == MarketLivePhase.CLOSED -> {
+                title = "Market Closed"
+                message = "${market.marketName} closed at ${market.closeTime} for today.\nOpens again at ${market.openTime}."
+                badge = "CLOSED FOR TODAY"
+            }
+
+            status.session == MarketBidSession.CLOSE -> {
+                title = "Open Bid Closed"
+                message = "Open bids for ${market.marketName} closed at ${market.openTime}.\nClose bids run now until ${market.closeTime}."
+                badge = "OPEN BID CLOSED"
+            }
+
+            else -> {
+                title = "Close Bid Closed"
+                message = "Close bids for ${market.marketName} closed at ${market.closeTime}.\nThe market is closed for today. Opens at ${market.openTime}."
+                badge = "CLOSE BID CLOSED"
+            }
+        }
+        _state.update {
+            it.copy(
+                systemPopup = SystemPopup.MarketClosed(
+                    title = title,
+                    message = message,
+                    badge = badge
+                )
+            )
+        }
+    }
+
+    private fun liveStatusOf(market: MarketScheduleItem): com.example.domain.model.MarketLiveStatus? {
+        val hasTiming = MarketLiveClock.minutesOfDay(market.openTime) != null &&
+            MarketLiveClock.minutesOfDay(market.closeTime) != null
+        if (!hasTiming) return null
+        return runCatching { MarketLiveClock.status(market.openTime, market.closeTime) }.getOrNull()
+    }
+
+    /** True when the admin switch is on and the market is inside a live session. */
+    fun isMarketLiveNow(market: MarketScheduleItem): Boolean {
+        if (!market.isOpen) return false
+        val status = liveStatusOf(market) ?: return true
+        return status.phase == MarketLivePhase.RUNNING
     }
 
     fun requestLogoutConfirmation() {
@@ -858,28 +953,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 firestoreRepo.observeBids(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync bids") }
                     .collect { bids ->
-                        _state.update { it.copy(bidsReference = bids) }
+                        // The server list is the record of truth. Firestore may
+                        // answer with an empty or older list, and that must never
+                        // wipe the bids the member can see.
+                        if (!backendFinanceLoaded) {
+                            _state.update { it.copy(bidsReference = bids) }
+                        }
                     }
             }
             launch(safeCoroutineHandler) {
                 firestoreRepo.observePassbook(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync passbook") }
                     .collect { entries ->
-                        _state.update { it.copy(passbookReference = entries) }
+                        if (!backendFinanceLoaded) {
+                            _state.update { it.copy(passbookReference = entries) }
+                        }
                     }
             }
             launch(safeCoroutineHandler) {
                 firestoreRepo.observeDeposits(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync deposits") }
                     .collect { items ->
-                        _state.update { it.copy(deposits = items) }
+                        if (!backendFinanceLoaded) {
+                            _state.update { it.copy(deposits = items) }
+                        }
                     }
             }
             launch(safeCoroutineHandler) {
                 firestoreRepo.observeWithdrawals(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync withdrawals") }
                     .collect { items ->
-                        _state.update { it.copy(withdrawals = items) }
+                        if (!backendFinanceLoaded) {
+                            _state.update { it.copy(withdrawals = items) }
+                        }
                     }
             }
             launch(safeCoroutineHandler) {
@@ -1917,6 +2023,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val hasToken = NetworkClientFactory.hasActiveToken()
+                // Bids, passbook and fund history come from the server database.
+                // Firestore is only a mirror, so the app must read the server too.
+                val financeBundle = if (hasToken) coroutineScope {
+                    val bidsDeferred = async { repository.fetchUserBids() }
+                    val passbookDeferred = async { repository.fetchUserPassbook() }
+                    val depositsDeferred = async { repository.fetchUserDeposits() }
+                    val withdrawalsDeferred = async { repository.fetchUserWithdrawals() }
+                    DashboardFinanceBundle(
+                        bids = bidsDeferred.await(),
+                        passbook = passbookDeferred.await(),
+                        deposits = depositsDeferred.await(),
+                        withdrawals = withdrawalsDeferred.await()
+                    )
+                } else null
                 val (profileRes, annRes, notifRes, marketsRes) = coroutineScope {
                     val profileDeferred = if (hasToken) async { repository.fetchProfile() } else null
                     val annDeferred = async { repository.fetchAnnouncements() }
@@ -1983,6 +2103,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         is ApiResult.Loading -> MarketDataSanitizer.sanitizeList(current.markets)
                     }
 
+                    // Server history wins, and records only held on the phone are
+                    // kept. A failed call never empties a list.
+                    val serverBids = (financeBundle?.bids as? ApiResult.Success)?.data as? List<BidReferenceItem>
+                    val nextBids = serverBids
+                        ?.let { mergeHistory(it, current.bidsReference) { bid -> bid.id } }
+                        ?: current.bidsReference
+                    val serverPassbook = (financeBundle?.passbook as? ApiResult.Success)?.data
+                        as? List<PassbookReferenceItem>
+                    val nextPassbook = serverPassbook
+                        ?.let { mergeHistory(it, current.passbookReference) { row -> row.id } }
+                        ?: current.passbookReference
+                    val serverDeposits = (financeBundle?.deposits as? ApiResult.Success)?.data
+                        as? List<DepositRecord>
+                    val nextDeposits = serverDeposits
+                        ?.let { mergeHistory(it, current.deposits) { row -> row.id } }
+                        ?: current.deposits
+                    val serverWithdrawals = (financeBundle?.withdrawals as? ApiResult.Success)?.data
+                        as? List<WithdrawalRecord>
+                    val nextWithdrawals = serverWithdrawals
+                        ?.let { mergeHistory(it, current.withdrawals) { row -> row.id } }
+                        ?: current.withdrawals
+
                     updatedMarketsForCache = nextMarkets
                     updatedAnnouncementsForCache = nextAnns
                     updatedNotificationsForCache = nextNotifs
@@ -1996,6 +2138,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         announcements = nextAnns,
                         notifications = nextNotifs,
                         markets = nextMarkets,
+                        bidsReference = nextBids,
+                        passbookReference = nextPassbook,
+                        deposits = nextDeposits,
+                        withdrawals = nextWithdrawals,
                         activeError = error,
                         systemPopup = error?.let {
                             apiErrorToPopup(it, "Sync Failed") { refreshDashboardData() }
@@ -2004,6 +2150,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
 
+                if (financeBundle?.bids is ApiResult.Success) {
+                    backendFinanceLoaded = true
+                    detectWinCelebrations(_state.value.bidsReference)
+                }
                 val marketsSyncedFromServer = marketsRes is ApiResult.Success
                 syncLiveAlerts(
                     nextAnnouncements = updatedAnnouncementsForCache,
@@ -2072,14 +2222,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Shows a win that arrived while the app was closed. */
+    private fun showPendingWinCelebrations() {
+        val pending = WinCelebrationStore.takeAll(getApplication<Application>())
+        if (pending.isEmpty()) return
+        _state.update { current ->
+            current.copy(winCelebration = current.winCelebration ?: pending.first())
+        }
+    }
+
+    /** Called by the congratulations popup when the member closes it. */
+    fun dismissWinCelebration() {
+        _state.update { current -> current.copy(winCelebration = null) }
+        showPendingWinCelebrations()
+    }
+
+    /**
+     * Backup for a missing push: a bid that turns WON in the member's own
+     * history also raises the congratulations popup. Old wins are primed and
+     * stay silent.
+     */
+    private var seenWonBidIds: MutableSet<String>? = null
+
+    private fun detectWinCelebrations(bids: List<BidReferenceItem>) {
+        val won = bids.filter {
+            it.statusLabel.contains("WON", ignoreCase = true) ||
+                it.statusLabel.contains("WIN", ignoreCase = true)
+        }
+        val known = seenWonBidIds
+        if (known == null) {
+            seenWonBidIds = won.mapTo(HashSet()) { it.id }
+            return
+        }
+        val fresh = won.filterNot { it.id in known }
+        if (fresh.isEmpty()) return
+        known.addAll(fresh.map { it.id })
+        if (!_state.value.isAuthenticated) return
+        val celebration = WinCelebration(
+            id = "win-" + fresh.joinToString("_") { it.id },
+            marketName = fresh.first().marketName,
+            numbers = fresh.joinToString(", ") { it.numberValue },
+            winAmount = fresh.sumOf { it.amount * it.multiplier },
+            winCount = fresh.size,
+            gameType = fresh.first().gameType
+        )
+        _state.update { current ->
+            current.copy(winCelebration = current.winCelebration ?: celebration)
+        }
+    }
+
+    /** True once the server sent the member's own bid history. */
+    private var backendFinanceLoaded = false
+
+    /** Server rows first, then the rows the server does not have yet. */
+    private fun <T> mergeHistory(server: List<T>, local: List<T>, id: (T) -> String): List<T> {
+        if (server.isEmpty()) return local
+        if (local.isEmpty()) return server
+        val serverIds = server.mapTo(HashSet()) { id(it) }
+        return server + local.filterNot { id(it) in serverIds }
+    }
+
+    private data class DashboardFinanceBundle(
+        val bids: ApiResult<List<BidReferenceItem>>,
+        val passbook: ApiResult<List<PassbookReferenceItem>>,
+        val deposits: ApiResult<List<DepositRecord>>,
+        val withdrawals: ApiResult<List<WithdrawalRecord>>
+    )
+
     private fun startDashboardAutoRefresh() {
         dashboardAutoRefreshJob?.cancel()
         dashboardAutoRefreshJob = viewModelScope.launch(safeCoroutineHandler) {
             while (true) {
-                delay(15_000)
+                // Load once right away, so history is on screen after sign in.
                 if (_state.value.isAuthenticated && RoyalClubApiConfig.isConfigured) {
                     refreshDashboardData()
                 }
+                delay(15_000)
             }
         }
     }
@@ -2319,6 +2537,120 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun loadSupportChats() {
+        if (!RoyalClubApiConfig.isConfigured || !NetworkClientFactory.hasActiveToken()) return
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.fetchSupportChatThreads()) {
+                is ApiResult.Success -> _state.update { it.copy(supportChatThreads = res.data) }
+                is ApiResult.Error, is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun openSupportChat(threadId: String) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            _state.update { it.copy(isSupportChatLoading = true) }
+            when (val res = repository.openSupportChat(threadId)) {
+                is ApiResult.Success -> _state.update {
+                    it.copy(isSupportChatLoading = false, activeSupportChat = res.data)
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(isSupportChatLoading = false, activeError = res.error)
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun startSupportChat(
+        category: SupportCategory,
+        reason: String,
+        message: String,
+        onStarted: () -> Unit
+    ) {
+        if (reason.isBlank() || message.trim().length < 5) {
+            val msg = "Choose a reason and write at least 5 characters about the problem."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Chat Not Started", msg)
+                )
+            }
+            return
+        }
+        viewModelScope.launch(safeCoroutineHandler) {
+            _state.update { it.copy(isSupportChatLoading = true, activeError = null, systemPopup = null) }
+            when (val res = repository.startSupportChat(category, reason, message.trim())) {
+                is ApiResult.Success -> {
+                    _state.update { current ->
+                        current.copy(
+                            isSupportChatLoading = false,
+                            activeSupportChat = res.data,
+                            supportChatThreads = listOf(res.data) + current.supportChatThreads
+                        )
+                    }
+                    onStarted()
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(isSupportChatLoading = false, activeError = res.error)
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun sendSupportChatMessage(
+        body: String,
+        attachment: SupportChatDraftAttachment?,
+        onSent: () -> Unit
+    ) {
+        val threadId = _state.value.activeSupportChat?.id ?: return
+        if (body.isBlank() && attachment == null) return
+        viewModelScope.launch(safeCoroutineHandler) {
+            _state.update { it.copy(isSendingSupportChat = true) }
+            when (val res = repository.sendSupportChatMessage(threadId, body.trim(), attachment)) {
+                is ApiResult.Success -> {
+                    _state.update { current ->
+                        current.copy(
+                            isSendingSupportChat = false,
+                            activeSupportChat = res.data,
+                            supportChatThreads = current.supportChatThreads.map {
+                                if (it.id == res.data.id) res.data else it
+                            }
+                        )
+                    }
+                    onSent()
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(isSendingSupportChat = false, activeError = res.error)
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Reloads the open chat, so new admin replies show up while the screen is open. */
+    fun refreshActiveSupportChat() {
+        val threadId = _state.value.activeSupportChat?.id ?: return
+        if (_state.value.isSendingSupportChat) return
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.openSupportChat(threadId)) {
+                is ApiResult.Success -> _state.update { current ->
+                    if (current.activeSupportChat?.id == threadId) {
+                        current.copy(activeSupportChat = res.data)
+                    } else {
+                        current
+                    }
+                }
+                is ApiResult.Error, is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun leaveSupportChat() {
+        _state.update { it.copy(activeSupportChat = null) }
+    }
+
     fun adminUpdateMarketSchedule(marketId: String, resultDisplay: String, isOpen: Boolean) {
         if (!_state.value.isAdminAuthenticated) {
             _state.update {
@@ -2522,6 +2854,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * True when the admin switch is on and the clock is inside the session that
+     * this bid needs: open bids until the open time, close bids after it.
+     * A market with no timing strings is left to the admin switch.
+     */
+    private fun bettingWindowOpen(market: MarketScheduleItem, sessionLabel: String): Boolean {
+        if (!market.isOpen) return false
+        val status = liveStatusOf(market) ?: return true
+        return status.accepts(sessionLabel)
+    }
+
+    /** One bid request is in flight at a time, so a tap cannot post twice. */
+    private var bidsInFlight = false
+
+    private sealed interface BidCheck {
+        data class Invalid(val message: String) : BidCheck
+        data class Insufficient(val required: Double) : BidCheck
+    }
+
+    /** Shared rule set for a new bid and a repeated bid. */
+    private fun bidCheck(bids: List<DraftBidItem>): BidCheck? {
+        if (bids.isEmpty()) {
+            return BidCheck.Invalid("Add at least one number selection before placing a bid.")
+        }
+        if (bids.minOf { it.amount } < 10) {
+            return BidCheck.Invalid("Minimum bid amount is ₹10.")
+        }
+        if (bids.maxOf { it.amount } > 10_000) {
+            return BidCheck.Invalid("Maximum bid amount per selection is ₹10,000.")
+        }
+        val total = bids.sumOf { it.amount }.toDouble()
+        if (total > _state.value.walletBalance) {
+            return BidCheck.Insufficient(total)
+        }
+        return null
+    }
+
+    private fun showBidCheck(issue: BidCheck) {
+        when (issue) {
+            is BidCheck.Invalid -> _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(issue.message),
+                    systemPopup = SystemPopup.ValidationError("Invalid Bid", issue.message)
+                )
+            }
+
+            is BidCheck.Insufficient -> _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(
+                        "Insufficient wallet balance for ₹${issue.required.toInt()} total stake."
+                    ),
+                    systemPopup = SystemPopup.InsufficientBalance(
+                        title = "Insufficient Balance",
+                        message = "Your wallet balance (${it.walletDisplay}) is lower than total bid stake (₹${issue.required.toInt()}). Add funds to continue.",
+                        requiredAmount = issue.required,
+                        currentBalance = it.walletBalance
+                    )
+                )
+            }
+        }
+    }
+
     fun requestBidConfirmation(
         market: MarketScheduleItem,
         mode: GameModeInfo,
@@ -2538,58 +2932,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        if (!market.isOpen) {
-            showMarketClosedPopup(market)
+        if (!bettingWindowOpen(market, session)) {
+            showBidWindowClosedPopup(market, session)
             return
         }
-        if (bids.isEmpty()) {
-            _state.update {
-                it.copy(
-                    systemPopup = SystemPopup.ValidationError(
-                        title = "No Bids Added",
-                        message = "Add at least one number selection before placing a bid."
-                    )
-                )
-            }
-            return
-        }
-        val minBid = bids.minOf { it.amount }
-        val maxBid = bids.maxOf { it.amount }
         val totalCost = bids.sumOf { it.amount }.toDouble()
-        if (minBid < 10) {
-            _state.update {
-                it.copy(
-                    systemPopup = SystemPopup.ValidationError(
-                        title = "Minimum Bid ₹10",
-                        message = "Each bid amount must be at least ₹10."
-                    )
-                )
-            }
-            return
-        }
-        if (maxBid > 10_000 || totalCost > 100_000.0) {
-            _state.update {
-                it.copy(
-                    systemPopup = SystemPopup.ValidationError(
-                        title = "Maximum Bid Limit",
-                        message = "Maximum allowed stake per bid is ₹10,000."
-                    )
-                )
-            }
-            return
-        }
-        val currentBalance = _state.value.walletBalance
-        if (totalCost > currentBalance) {
-            _state.update {
-                it.copy(
-                    systemPopup = SystemPopup.InsufficientBalance(
-                        title = "Insufficient Balance",
-                        message = "Your wallet balance (${it.walletDisplay}) is lower than total bid stake (₹${totalCost.toInt()}). Add funds to continue.",
-                        requiredAmount = totalCost,
-                        currentBalance = currentBalance
-                    )
-                )
-            }
+        bidCheck(bids)?.let { issue ->
+            showBidCheck(issue)
             return
         }
 
@@ -2648,125 +2997,67 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        if (!market.isOpen) {
-            showMarketClosedPopup(market)
+        if (!bettingWindowOpen(market, session)) {
+            showBidWindowClosedPopup(market, session)
             return
         }
-        if (bids.isEmpty()) {
-            _state.update {
-                it.copy(
-                    activeError = ApiError.ValidationError("Add at least one number selection before placing a bid."),
-                    systemPopup = SystemPopup.ValidationError("No Bids Added", "Add at least one number selection before placing a bid.")
-                )
-            }
-            return
-        }
-        val minBid = bids.minOf { it.amount }
-        val maxBid = bids.maxOf { it.amount }
-        if (minBid < 10 || maxBid > 10_000) {
-            val msg = if (minBid < 10) "Minimum bid amount is ₹10." else "Maximum bid amount per selection is ₹10,000."
-            _state.update {
-                it.copy(
-                    activeError = ApiError.ValidationError(msg),
-                    systemPopup = SystemPopup.ValidationError("Invalid Bid Amount", msg)
-                )
-            }
-            return
-        }
+        if (bidsInFlight) return
         val totalCost = bids.sumOf { it.amount }.toDouble()
-        val currentBalance = _state.value.walletBalance
-        if (totalCost > currentBalance) {
-            _state.update {
-                it.copy(
-                    activeError = ApiError.ValidationError("Insufficient wallet balance for ₹${totalCost.toInt()} total stake."),
-                    systemPopup = SystemPopup.InsufficientBalance(
-                        title = "Insufficient Balance",
-                        message = "Your wallet balance (${it.walletDisplay}) is lower than total bid stake (₹${totalCost.toInt()}). Add funds to continue.",
-                        requiredAmount = totalCost,
-                        currentBalance = currentBalance
-                    )
-                )
-            }
+        bidCheck(bids)?.let { issue ->
+            showBidCheck(issue)
             return
         }
-        val stamp = currentTimestampLabel()
-        var runningBalance = currentBalance
-        val newBids = mutableListOf<BidReferenceItem>()
-        val newPassbook = mutableListOf<PassbookReferenceItem>()
-        bids.forEachIndexed { idx, item ->
-            val before = runningBalance
-            val after = before - item.amount
-            runningBalance = after
-            val bidId = "BID-${System.currentTimeMillis().toString().takeLast(6)}$idx"
-            val txnId = "TXN-${System.currentTimeMillis().toString().takeLast(6)}$idx"
-            newBids += BidReferenceItem(
-                id = bidId,
-                marketName = market.marketName,
-                sessionLabel = session.uppercase(),
-                referenceValue = item.number,
-                dateLabel = stamp,
-                statusLabel = "PLACED",
-                gameType = "${mode.name} (${item.typeLabel})",
-                numberValue = item.number,
-                amount = item.amount.toDouble(),
-                multiplier = item.multiplier
-            )
-            newPassbook += PassbookReferenceItem(
-                id = txnId,
-                title = "Bid",
-                referenceCode = txnId,
-                dateTimeLabel = stamp,
-                categoryLabel = "DEBIT",
-                transactionType = "BID PLACED",
-                gameType = mode.name,
-                session = session.uppercase(),
-                numberValue = item.number,
-                isDebit = true,
-                amount = item.amount.toDouble(),
-                balanceBefore = before,
-                balanceAfter = after
-            )
-        }
-        _state.update { current ->
-            val nextBalanceDisplay = "₹${formatBalanceRaw(runningBalance)}"
-            current.copy(
-                walletBalance = runningBalance,
-                memberProfile = current.memberProfile?.copy(
-                    referenceBadgeValue = formatBalanceRaw(runningBalance)
-                ),
-                bidsReference = newBids.reversed() + current.bidsReference,
-                passbookReference = newPassbook.reversed() + current.passbookReference,
-                systemPopup = SystemPopup.Success(
-                    badge = "BID PLACED",
-                    title = "Bid Placed Successfully",
-                    message = "${bids.size} bid(s) placed on ${market.marketName}.",
-                    detailLines = listOf(
-                        "Market" to market.marketName,
-                        "Mode / Session" to "${mode.name} ($session)",
-                        "Total Stake" to "₹${totalCost.toInt()}",
-                        "Remaining Balance" to nextBalanceDisplay
+        submitBidsToBackend(market, mode, session, bids, totalCost.toInt(), onSuccess)
+    }
+
+    /** Sends the draft bids to the backend and mirrors the reply in the app. */
+    private fun submitBidsToBackend(
+        market: MarketScheduleItem,
+        mode: GameModeInfo,
+        session: String,
+        bids: List<DraftBidItem>,
+        totalCost: Int,
+        onSuccess: () -> Unit
+    ) {
+        bidsInFlight = true
+        viewModelScope.launch {
+            try {
+                when (
+                    val result = repository.placeMemberBids(
+                        marketId = market.id,
+                        marketName = market.marketName,
+                        sessionLabel = session.uppercase(),
+                        bids = bids
                     )
-                )
-            )
-        }
-        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
-        if (activeFirebaseUid != null) {
-            viewModelScope.launch {
-                firestoreRepo.recordBidsAndPassbook(activeFirebaseUid, runningBalance, newBids, newPassbook)
-                    .onFailure { err ->
-                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync bids"))
-                        _state.update {
-                            it.copy(
-                                activeError = apiErr,
-                                systemPopup = apiErrorToPopup(apiErr, "Bid Sync Failed") {
-                                    placeBids(market, mode, session, bids, onSuccess)
-                                }
+                ) {
+                    is ApiResult.Success -> applyPlacedBids(
+                        bundle = result.data,
+                        popupFor = { balance ->
+                            SystemPopup.Success(
+                                badge = "BID PLACED",
+                                title = "Bid Placed Successfully",
+                                message = "${bids.size} bid(s) placed on ${market.marketName}.",
+                                detailLines = listOf(
+                                    "Market" to market.marketName,
+                                    "Mode / Session" to "${mode.name} ($session)",
+                                    "Total Stake" to "₹$totalCost",
+                                    "Remaining Balance" to "₹$balance"
+                                )
                             )
-                        }
+                        },
+                        onDone = onSuccess
+                    )
+
+                    is ApiResult.Error -> reportBidFailure(result.error) {
+                        placeBids(market, mode, session, bids, onSuccess)
                     }
+
+                    ApiResult.Loading -> Unit
+                }
+            } finally {
+                bidsInFlight = false
             }
         }
-        onSuccess()
     }
 
     fun repeatLatestBid() {
@@ -2791,79 +3082,115 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        val currentBalance = _state.value.walletBalance
-        if (latest.amount > currentBalance) {
-            _state.update {
-                it.copy(
-                    activeError = ApiError.ValidationError("Insufficient balance to repeat bid."),
-                    systemPopup = SystemPopup.InsufficientBalance(
-                        title = "Insufficient Balance",
-                        message = "Your wallet balance (${it.walletDisplay}) is lower than ₹${latest.amount.toInt()} required to repeat this bid.",
-                        requiredAmount = latest.amount,
-                        currentBalance = currentBalance
-                    )
-                )
-            }
+        if (bidsInFlight) return
+        val draft = DraftBidItem(
+            id = "REPEAT-${System.currentTimeMillis()}",
+            number = latest.numberValue,
+            amount = latest.amount.toInt(),
+            typeLabel = latest.gameType,
+            multiplier = latest.multiplier
+        )
+        bidCheck(listOf(draft))?.let { issue ->
+            showBidCheck(issue)
             return
         }
-        val stamp = currentTimestampLabel()
-        val after = currentBalance - latest.amount
-        val bidId = "BID-${System.currentTimeMillis().toString().takeLast(7)}"
-        val txnId = "TXN-${System.currentTimeMillis().toString().takeLast(7)}"
-        val repeated = latest.copy(
-            id = bidId,
-            dateLabel = stamp,
-            statusLabel = "PLACED"
-        )
-        val ledger = PassbookReferenceItem(
-            id = txnId,
-            title = "Bid Repeat",
-            referenceCode = txnId,
-            dateTimeLabel = stamp,
-            categoryLabel = "DEBIT",
-            transactionType = "BID REPEAT",
-            gameType = latest.gameType,
-            session = latest.sessionLabel,
-            numberValue = latest.numberValue,
-            isDebit = true,
-            amount = latest.amount,
-            balanceBefore = currentBalance,
-            balanceAfter = after
-        )
-        _state.update { current ->
-            val nextDisplay = "₹${formatBalanceRaw(after)}"
-            current.copy(
-                walletBalance = after,
-                memberProfile = current.memberProfile?.copy(referenceBadgeValue = formatBalanceRaw(after)),
-                bidsReference = listOf(repeated) + current.bidsReference,
-                passbookReference = listOf(ledger) + current.passbookReference,
-                systemPopup = SystemPopup.Success(
-                    badge = "BID PLACED",
-                    title = "Bid Repeated",
-                    message = "Repeated ${latest.marketName} (${latest.numberValue}) successfully.",
-                    detailLines = listOf(
-                        "Market" to latest.marketName,
-                        "Number" to latest.numberValue,
-                        "Stake" to "₹${latest.amount.toInt()}",
-                        "Remaining Balance" to nextDisplay
+        repeatBidOnBackend(latest, draft)
+    }
+
+    /** Places the last bid again through the backend. */
+    private fun repeatBidOnBackend(latest: BidReferenceItem, draft: DraftBidItem) {
+        val market = _state.value.markets.firstOrNull {
+            it.marketName.equals(latest.marketName, ignoreCase = true)
+        }
+        if (market != null && !bettingWindowOpen(market, latest.sessionLabel)) {
+            showBidWindowClosedPopup(market, latest.sessionLabel)
+            return
+        }
+        bidsInFlight = true
+        viewModelScope.launch {
+            try {
+                when (
+                    val result = repository.placeMemberBids(
+                        marketId = market?.id ?: "",
+                        marketName = latest.marketName,
+                        sessionLabel = latest.sessionLabel.uppercase(),
+                        bids = listOf(draft)
                     )
-                )
+                ) {
+                    is ApiResult.Success -> applyPlacedBids(
+                        bundle = result.data,
+                        popupFor = { balance ->
+                            SystemPopup.Success(
+                                badge = "BID PLACED",
+                                title = "Bid Repeated",
+                                message = "Repeated ${latest.marketName} (${latest.numberValue}) successfully.",
+                                detailLines = listOf(
+                                    "Market" to latest.marketName,
+                                    "Number" to latest.numberValue,
+                                    "Stake" to "₹${latest.amount.toInt()}",
+                                    "Remaining Balance" to "₹$balance"
+                                )
+                            )
+                        },
+                        onDone = {}
+                    )
+
+                    is ApiResult.Error -> reportBidFailure(result.error) {
+                        repeatBidOnBackend(latest, draft)
+                    }
+
+                    ApiResult.Loading -> Unit
+                }
+            } finally {
+                bidsInFlight = false
+            }
+        }
+    }
+
+    /** Mirrors a backend bid reply into the app state and Firestore. */
+    private suspend fun applyPlacedBids(
+        bundle: MemberBidPlacementBundle,
+        popupFor: (String) -> SystemPopup.Success,
+        onDone: () -> Unit
+    ) {
+        val nextBalance = bundle.walletBalance
+        val balanceText = formatBalanceRaw(nextBalance)
+        // The bid is on the server now, so Firestore must stop replacing the list.
+        backendFinanceLoaded = true
+        _state.update { current ->
+            current.copy(
+                walletBalance = nextBalance,
+                memberProfile = current.memberProfile?.copy(
+                    referenceBadgeValue = balanceText
+                ),
+                bidsReference = bundle.bids.reversed() + current.bidsReference,
+                passbookReference = bundle.passbookEntries.reversed() + current.passbookReference,
+                systemPopup = popupFor(balanceText)
             )
         }
+        // Firestore is only a mirror. The bid is already saved on the server,
+        // so a mirror failure must not block the member or ask again.
         val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
         if (activeFirebaseUid != null) {
-            viewModelScope.launch {
-                firestoreRepo.recordBidsAndPassbook(activeFirebaseUid, after, listOf(repeated), listOf(ledger))
-                    .onFailure { err ->
-                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync repeated bid"))
-                        _state.update {
-                            it.copy(
-                                activeError = apiErr,
-                                systemPopup = apiErrorToPopup(apiErr, "Bid Sync Failed") { repeatLatestBid() }
-                            )
-                        }
-                    }
+            firestoreRepo.recordBidsAndPassbook(
+                activeFirebaseUid,
+                nextBalance,
+                bundle.bids,
+                bundle.passbookEntries
+            ).onFailure { err ->
+                Log.w("RoyalClubBids", "Firestore mirror failed: ${err.message}")
             }
+        }
+        onDone()
+    }
+
+    /** One error popup for both bid paths, with the same retry action. */
+    private fun reportBidFailure(error: ApiError, retry: () -> Unit) {
+        _state.update {
+            it.copy(
+                activeError = error,
+                systemPopup = apiErrorToPopup(error, "Bid Failed", retry)
+            )
         }
     }
 
@@ -3583,6 +3910,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         resetOtpCooldownJob?.cancel()
         pendingBidRequest = null
         pendingRetryAction = null
+        backendFinanceLoaded = false
         stopFirestoreListenersBeforeSignOut()
         NetworkClientFactory.clearAllTokens()
         viewModelScope.launch {

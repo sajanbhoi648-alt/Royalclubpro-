@@ -36,7 +36,11 @@ import com.example.data.remote.RenflairResponseParser
 import com.example.data.remote.RenflairSmsClient
 import com.example.data.remote.RoyalClubApiService
 import com.example.data.remote.SessionActionRequestDto
+import com.example.data.remote.SendSupportChatMessageRequestDto
 import com.example.data.remote.SignupRequestDto
+import com.example.data.remote.StartSupportChatRequestDto
+import com.example.data.remote.SupportChatAttachmentRequestDto
+import com.example.data.remote.SupportChatThreadDto
 import com.example.data.remote.SupportTicketRequestDto
 import com.example.domain.model.AccountPreferences
 import com.example.domain.model.AdminAuditEntry
@@ -77,6 +81,10 @@ import com.example.domain.model.PaymentOrderResult
 import com.example.domain.model.PayoutDetails
 import com.example.domain.model.ReferralMemberStats
 import com.example.domain.model.SupportCategory
+import com.example.domain.model.SupportChatAttachment
+import com.example.domain.model.SupportChatDraftAttachment
+import com.example.domain.model.SupportChatMessage
+import com.example.domain.model.SupportChatThread
 import com.example.domain.model.SupportTicket
 import com.example.domain.model.TicketPriority
 import com.example.domain.model.TicketStatus
@@ -153,6 +161,19 @@ interface RoyalClubRepository {
     ): ApiResult<SupportTicket>
 
     suspend fun fetchSupportTickets(): ApiResult<List<SupportTicket>>
+
+    suspend fun fetchSupportChatThreads(): ApiResult<List<SupportChatThread>>
+    suspend fun startSupportChat(
+        category: SupportCategory,
+        reason: String,
+        message: String
+    ): ApiResult<SupportChatThread>
+    suspend fun openSupportChat(threadId: String): ApiResult<SupportChatThread>
+    suspend fun sendSupportChatMessage(
+        threadId: String,
+        body: String,
+        attachment: SupportChatDraftAttachment?
+    ): ApiResult<SupportChatThread>
     suspend fun adminLogin(adminEmail: String, password: String): ApiResult<AdminAuthSession>
     suspend fun adminLogout(): ApiResult<Unit>
     suspend fun adminFetchSummary(): ApiResult<AdminDashboardSummary>
@@ -1074,6 +1095,75 @@ override suspend fun signup(
         }
     }
 
+    override suspend fun fetchSupportChatThreads(): ApiResult<List<SupportChatThread>> {
+        return when (val res = executeBackendCall { it.getSupportChatThreads() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                withContext(Dispatchers.Default) { res.data.map { dto -> dto.toSupportChatThread() } }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun startSupportChat(
+        category: SupportCategory,
+        reason: String,
+        message: String
+    ): ApiResult<SupportChatThread> {
+        return when (
+            val res = executeBackendCall {
+                it.startSupportChat(
+                    StartSupportChatRequestDto(
+                        category = category.name,
+                        reason = reason,
+                        message = message
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toSupportChatThread())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun openSupportChat(threadId: String): ApiResult<SupportChatThread> {
+        return when (val res = executeBackendCall { it.getSupportChatThread(threadId) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toSupportChatThread())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun sendSupportChatMessage(
+        threadId: String,
+        body: String,
+        attachment: SupportChatDraftAttachment?
+    ): ApiResult<SupportChatThread> {
+        return when (
+            val res = executeBackendCall {
+                it.sendSupportChatMessage(
+                    threadId,
+                    SendSupportChatMessageRequestDto(
+                        body = body,
+                        attachment = attachment?.let { draft ->
+                            SupportChatAttachmentRequestDto(
+                                kind = draft.kind,
+                                mime = draft.mime,
+                                fileName = draft.fileName,
+                                dataBase64 = draft.dataBase64
+                            )
+                        }
+                    )
+                )
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toSupportChatThread())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
     override suspend fun fetchSessionSnapshot(): ApiResult<Pair<AuthSession, PayoutDetails?>> {
         return when (val res = executeRawBackendCall(isProtectedEndpoint = true) { it.getSessionProfile() }) {
             is ApiResult.Success -> {
@@ -1807,4 +1897,36 @@ object RoyalClubPreviewCatalog {
             recentDateLabel(3)
         )
     }
+}
+
+private fun SupportChatThreadDto.toSupportChatThread(): SupportChatThread {
+    return SupportChatThread(
+        id = id,
+        category = SupportCategory.entries.firstOrNull { it.name == category } ?: SupportCategory.TECHNICAL,
+        reason = reason,
+        status = TicketStatus.entries.firstOrNull { it.name == status } ?: TicketStatus.OPEN,
+        unread = unread,
+        lastMessage = lastMessage,
+        lastMessageAt = lastMessageAt,
+        createdAt = createdAt,
+        messages = messages.map { it.toSupportChatMessage() }
+    )
+}
+
+private fun com.example.data.remote.SupportChatMessageDto.toSupportChatMessage(): SupportChatMessage {
+    return SupportChatMessage(
+        id = id,
+        isFromAdmin = sender.equals("ADMIN", ignoreCase = true),
+        senderName = senderName.ifBlank { if (sender.equals("ADMIN", ignoreCase = true)) "Support Team" else "You" },
+        body = body,
+        attachment = attachment?.let {
+            SupportChatAttachment(
+                id = it.id,
+                kind = it.kind,
+                url = it.url,
+                fileName = it.fileName
+            )
+        },
+        createdAt = createdAt
+    )
 }

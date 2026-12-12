@@ -47,6 +47,7 @@ import com.example.domain.model.FaqItem
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.MainBackground
@@ -83,6 +84,7 @@ fun FaqScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.HELP,
                 title = "HELP & FAQ",
                 subtitle = "Frequently Asked Questions",
                 onBack = onBack

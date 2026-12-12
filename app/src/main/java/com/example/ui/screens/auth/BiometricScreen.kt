@@ -65,6 +65,7 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
@@ -172,6 +173,7 @@ fun BiometricScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.SECURITY,
                 title = "MPIN & FINGERPRINT",
                 subtitle = "Dual Security Verification",
                 onBack = onBack

@@ -648,6 +648,7 @@ async function ensureMarkets() {
 /* ------------------------------------------------------------------ router */
 
 function render() {
+  stopChatPolling();
   $("pageTitle").textContent = ROUTE_TITLES[state.route] || state.route;
   const crumb = $("pageCrumb");
   if (crumb) crumb.textContent = ROUTE_GROUPS[state.route] || "";
@@ -2364,29 +2365,67 @@ async function loadAnnouncements() {
 
 /* ---------------------------------------------------------- support chat */
 
+const chatDesk = {
+  threads: [],
+  filter: "OPEN",
+  query: "",
+  activeId: "",
+  timer: null,
+  attachment: null
+};
+
+const CHAT_STATUS_LABELS = {
+  OPEN: "Open",
+  IN_PROGRESS: "In progress",
+  RESOLVED: "Closed"
+};
+
+const CHAT_KIND_LABELS = { IMAGE: "Photo", VIDEO: "Video", AUDIO: "Audio" };
+
+function stopChatPolling() {
+  if (chatDesk.timer) {
+    clearInterval(chatDesk.timer);
+    chatDesk.timer = null;
+  }
+}
+
+function chatInitials(name) {
+  const parts = String(name || "Member").trim().split(/\s+/).slice(0, 2);
+  const text = parts.map((part) => part.charAt(0)).join("").toUpperCase();
+  return text || "M";
+}
+
 function chatAttachmentHtml(attachment) {
   if (!attachment) return "";
-  const url = API_BASE + attachment.url;
+  const url = /^https?:/i.test(attachment.url) ? attachment.url : API_BASE + attachment.url;
   if (attachment.kind === "IMAGE") {
-    return '<div><a href="' + esc(url) + '" target="_blank" rel="noopener"><img src="' + esc(url) + '" alt="Chat photo" style="max-width:220px;border-radius:10px;margin-top:6px" /></a></div>';
+    return (
+      '<a class="chat-photo" href="' + esc(url) + '" target="_blank" rel="noopener">' +
+      '<img src="' + esc(url) + '" alt="Chat photo" loading="lazy" />' +
+      "</a>"
+    );
   }
-  const label = attachment.kind === "VIDEO" ? "Open video" : "Open audio";
-  return '<div style="margin-top:6px"><a href="' + esc(url) + '" target="_blank" rel="noopener">🎬 ' + label + "</a></div>";
+  const isVideo = attachment.kind === "VIDEO";
+  return (
+    '<a class="chat-file" href="' + esc(url) + '" target="_blank" rel="noopener">' +
+    (isVideo ? "Open video" : "Open audio") +
+    (attachment.fileName ? " • " + esc(attachment.fileName) : "") +
+    "</a>"
+  );
 }
 
 function chatBubbleHtml(message) {
   const isAdmin = String(message.sender || "").toUpperCase() === "ADMIN";
-  const bg = isAdmin ? "#ede7fb" : "#ffffff";
-  const align = isAdmin ? "flex-end" : "flex-start";
+  const name = isAdmin ? message.senderName || "Support Team" : message.senderName || "Member";
   return (
-    '<div style="display:flex;justify-content:' + align + ';margin-bottom:8px">' +
-      '<div style="background:' + bg + ';border:1px solid #e6e1f0;border-radius:12px;padding:8px 10px;max-width:78%">' +
-        '<div style="font-size:11px;font-weight:700;color:#6b4fa8">' + esc(isAdmin ? (message.senderName || "Support Team") : "Member") + "</div>" +
-        (message.body ? '<div style="white-space:pre-wrap">' + esc(message.body) + "</div>" : "") +
-        chatAttachmentHtml(message.attachment) +
-        '<div style="font-size:10px;color:#8b8398;margin-top:4px">' + esc(message.createdAt || "") + "</div>" +
+    '<div class="chat-msg ' + (isAdmin ? "out" : "in") + '">' +
+      '<div class="chat-bubble">' +
+      (isAdmin ? "" : '<div class="chat-sender">' + esc(name) + "</div>") +
+      (message.body ? '<div class="chat-text">' + esc(message.body) + "</div>" : "") +
+      chatAttachmentHtml(message.attachment) +
+      '<div class="chat-meta">' + esc(message.createdAt || "") + (isAdmin ? "  ✓✓" : "") + "</div>" +
       "</div>" +
-    "</div>"
+      "</div>"
   );
 }
 
@@ -2402,108 +2441,329 @@ function readFileAsBase64(file) {
   });
 }
 
-async function loadSupportTickets() {
-  const items = await api("/admin/support/chats");
-  $("content").innerHTML = panel(
-    "Support Chat",
-    '<p class="muted">Live chat between members and the support desk. Open a chat to reply with text, a screenshot, a video or an audio note.</p>' +
-      table(
-        ["Chat ID", "Member", "Phone", "Problem", "Reason", "Status", "Last Message", "Unread", "Action"],
-        items.map((t) => [
-          esc(t.id),
-          esc(t.userName || "Member"),
-          esc(t.userPhone || ""),
-          esc(t.category),
-          esc(t.reason || "—"),
-          pill(t.status),
-          esc(String(t.lastMessage || "—").slice(0, 60)),
-          String(t.adminUnread || 0),
-          '<button class="btn small" data-chat="' + esc(t.id) + '">Open Chat</button>'
-        ]),
-        "No support chats yet."
-      )
-  );
+function chatFileKind(file) {
+  const mime = String((file && file.type) || "");
+  if (mime.startsWith("image/")) return "IMAGE";
+  if (mime.startsWith("video/")) return "VIDEO";
+  if (mime.startsWith("audio/")) return "AUDIO";
+  return "";
+}
 
-  $("content").querySelectorAll("[data-chat]").forEach((btn) => {
-    btn.addEventListener("click", () => openSupportChat(btn.dataset.chat));
+function visibleChatThreads() {
+  const query = chatDesk.query.trim().toLowerCase();
+  return chatDesk.threads.filter((thread) => {
+    if (chatDesk.filter === "OPEN" && thread.status === "RESOLVED") return false;
+    if (chatDesk.filter === "RESOLVED" && thread.status !== "RESOLVED") return false;
+    if (!query) return true;
+    return [thread.userName, thread.userPhone, thread.reason, thread.category, thread.id]
+      .join(" ")
+      .toLowerCase()
+      .includes(query);
   });
 }
 
-async function openSupportChat(chatId) {
-  try {
-    const thread = await api("/admin/support/chats/" + encodeURIComponent(chatId));
-    const messages = (thread.messages || []).map(chatBubbleHtml).join("") || '<p class="muted">No messages yet.</p>';
-    openModal(
-      "Chat • " + thread.reason + " • " + thread.id,
-      '<div class="detail-grid">' +
-        "<div><b>Member</b><br>" + esc(thread.userName || "Member") + "</div>" +
-        "<div><b>Phone</b><br>" + esc(thread.userPhone || "") + "</div>" +
-        "<div><b>Problem</b><br>" + esc(thread.category) + "</div>" +
-        "<div><b>Reason</b><br>" + esc(thread.reason || "—") + "</div>" +
-        "<div><b>Status</b><br>" + esc(thread.status) + "</div>" +
-        "<div><b>Started</b><br>" + esc(thread.createdAt || "") + "</div>" +
-        "</div>" +
-        '<div id="chatBox" style="max-height:340px;overflow:auto;background:#f7f5fb;border:1px solid #e6e1f0;border-radius:12px;padding:10px;margin-top:12px">' +
-        messages +
-        "</div>" +
-        '<div class="form-grid" style="margin-top:12px">' +
-        field("Reply", '<textarea id="chatReply" rows="3" placeholder="Type your reply..."></textarea>') +
-        field("Attach file (photo, video or audio, max 6 MB)", '<input id="chatFile" type="file" accept="image/*,video/*,audio/*" />') +
-        '<div class="form-actions">' +
-        button("chatSend", "Send Reply", "btn primary") +
-        button("chatClose", "Close Chat", "btn") +
-        "</div></div>"
-    );
-  } catch (err) {
-    toast(err.message, true);
+function chatThreadHtml(thread) {
+  const unread = Number(thread.adminUnread || 0);
+  const preview = String(thread.lastMessage || "").trim() || thread.category || "";
+  return (
+    '<button type="button" class="chat-thread' + (thread.id === chatDesk.activeId ? " active" : "") + '" data-chat-thread="' + esc(thread.id) + '">' +
+    '<span class="chat-avatar">' + esc(chatInitials(thread.userName)) + "</span>" +
+    '<span class="chat-thread-body">' +
+    '<span class="chat-thread-top"><b>' + esc(thread.userName || "Member") + "</b>" +
+    "<i>" + esc(thread.lastMessageAt || "") + "</i></span>" +
+    '<span class="chat-thread-sub">' + esc(preview.slice(0, 64)) + "</span>" +
+    '<span class="chat-thread-tags"><span class="chat-tag">' + esc(thread.reason || thread.category || "Support") + "</span>" +
+    (thread.status === "RESOLVED"
+      ? '<span class="chat-tag done">Closed</span>'
+      : '<span class="chat-tag open">Open</span>') +
+    (unread > 0 ? '<span class="chat-unread">' + unread + "</span>" : "") +
+    "</span></span></button>"
+  );
+}
+
+function renderChatThreads() {
+  const box = $("chatThreadList");
+  if (!box) return;
+  const list = visibleChatThreads();
+  box.innerHTML = list.length
+    ? list.map(chatThreadHtml).join("")
+    : '<p class="chat-empty-small">' +
+      (chatDesk.filter === "RESOLVED" ? "No closed chats yet." : "No chats yet.") +
+      "</p>";
+  box.querySelectorAll("[data-chat-thread]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.chatThread) openChatThread(btn.dataset.chatThread);
+    });
+  });
+  const count = $("chatOpenCount");
+  if (count) {
+    const openCount = chatDesk.threads.filter((thread) => thread.status !== "RESOLVED").length;
+    count.textContent = openCount + (openCount === 1 ? " open chat" : " open chats");
+  }
+}
+
+function chatEmptyPaneHtml() {
+  return (
+    '<div class="chat-empty">' +
+    '<div class="chat-empty-icon">💬</div>' +
+    "<h3>Select a chat</h3>" +
+    '<p class="muted">Pick a member chat on the left. Reply with text, a photo, a video or an audio note.</p>' +
+    "</div>"
+  );
+}
+
+function scrollChatToEnd() {
+  const box = $("chatMessages");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function renderChatAttachmentPreview() {
+  const box = $("chatAttachPreview");
+  if (!box) return;
+  const pending = chatDesk.attachment;
+  if (!pending) {
+    box.hidden = true;
+    box.innerHTML = "";
     return;
   }
+  box.hidden = false;
+  box.innerHTML =
+    '<span class="chat-attach-chip"><b>' + esc(CHAT_KIND_LABELS[pending.kind] || "File") + "</b>" +
+    esc(pending.file.name) +
+    "</span>" +
+    '<button type="button" class="chat-attach-clear" id="chatAttachClear" aria-label="Remove attachment">×</button>';
+  $("chatAttachClear").addEventListener("click", () => {
+    chatDesk.attachment = null;
+    renderChatAttachmentPreview();
+  });
+}
 
-  $("chatBox").scrollTop = $("chatBox").scrollHeight;
+async function loadSupportTickets() {
+  stopChatPolling();
+  chatDesk.activeId = "";
+  chatDesk.attachment = null;
+  chatDesk.query = "";
+  chatDesk.threads = await api("/admin/support/chats");
+  $("content").innerHTML = panel(
+    "Support Chat",
+    '<div class="chat-desk" id="chatDesk">' +
+    '<aside class="chat-list">' +
+    '<div class="chat-list-head">' +
+    '<div><h3>Live chats</h3><span id="chatOpenCount" class="muted tiny"></span></div>' +
+    '<button type="button" class="btn small" id="chatRefresh">Refresh</button>' +
+    "</div>" +
+    '<input id="chatSearch" class="chat-search" type="search" placeholder="Search name, phone or reason" autocomplete="off" />' +
+    '<div class="chat-filters">' +
+    '<button type="button" class="chat-filter active" data-chat-filter="OPEN">Open</button>' +
+    '<button type="button" class="chat-filter" data-chat-filter="RESOLVED">Closed</button>' +
+    '<button type="button" class="chat-filter" data-chat-filter="ALL">All</button>' +
+    "</div>" +
+    '<div class="chat-threads" id="chatThreadList"></div>' +
+    "</aside>" +
+    '<section class="chat-pane" id="chatPane">' + chatEmptyPaneHtml() + "</section>" +
+    "</div>"
+  );
 
-  $("chatSend").addEventListener("click", async (event) => {
-    event.preventDefault();
-    const body = $("chatReply").value.trim();
-    const file = $("chatFile").files && $("chatFile").files[0];
-    try {
-      let attachment = null;
-      if (file) {
-        if (file.size > 6 * 1024 * 1024) throw new Error("The file is larger than 6 MB.");
-        const mime = file.type || "";
-        const kind = mime.startsWith("image/")
-          ? "IMAGE"
-          : mime.startsWith("video/")
-            ? "VIDEO"
-            : mime.startsWith("audio/")
-              ? "AUDIO"
-              : "";
-        if (!kind) throw new Error("Choose an image, a video or an audio file.");
-        attachment = { kind, mime, fileName: file.name, dataBase64: await readFileAsBase64(file) };
-      }
-      if (!body && !attachment) throw new Error("Write a message or attach a file.");
-      await api("/admin/support/chats/" + encodeURIComponent(chatId) + "/messages", {
-        method: "POST",
-        body: { body, attachment }
+  $("chatRefresh").addEventListener("click", () => {
+    Promise.resolve(loadSupportTickets()).catch(showError);
+  });
+  $("chatSearch").addEventListener("input", () => {
+    chatDesk.query = $("chatSearch").value;
+    renderChatThreads();
+  });
+  $("content").querySelectorAll("[data-chat-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      chatDesk.filter = btn.dataset.chatFilter;
+      $("content").querySelectorAll("[data-chat-filter]").forEach((node) => {
+        node.classList.toggle("active", node === btn);
       });
-      toast("Reply sent.");
-      closeModal();
-      await loadSupportTickets();
-    } catch (err) {
-      toast(err.message, true);
-    }
+      renderChatThreads();
+    });
   });
 
-  $("chatClose").addEventListener("click", async (event) => {
-    event.preventDefault();
-    try {
-      await api("/admin/support/chats/" + encodeURIComponent(chatId) + "/close", { method: "POST", body: {} });
-      toast("Chat closed.");
-      closeModal();
-      await loadSupportTickets();
-    } catch (err) {
-      toast(err.message, true);
+  renderChatThreads();
+  const first = visibleChatThreads()[0];
+  if (first) openChatThread(first.id);
+}
+
+async function openChatThread(threadId) {
+  stopChatPolling();
+  chatDesk.activeId = threadId;
+  chatDesk.attachment = null;
+  const desk = $("chatDesk");
+  if (desk) desk.classList.add("has-active");
+  renderChatThreads();
+  $("chatPane").innerHTML = '<div class="chat-empty"><span class="muted">Loading chat…</span></div>';
+  try {
+    const thread = await api("/admin/support/chats/" + encodeURIComponent(threadId));
+    renderChatPane(thread);
+    startChatPolling(threadId);
+    refreshChatListQuietly();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function renderChatPane(thread) {
+  const closed = thread.status === "RESOLVED";
+  $("chatPane").innerHTML =
+    '<div class="chat-pane-head">' +
+    '<button type="button" class="chat-back" id="chatBack" aria-label="Back to chats">‹</button>' +
+    '<span class="chat-avatar big">' + esc(chatInitials(thread.userName)) + "</span>" +
+    '<div class="chat-pane-who">' +
+    "<b>" + esc(thread.userName || "Member") + "</b>" +
+    '<span class="muted tiny">' + esc(thread.userPhone || "") + " • " +
+    esc(CHAT_STATUS_LABELS[thread.status] || thread.status) + "</span>" +
+    "</div>" +
+    (closed ? "" : '<button type="button" class="btn small" id="chatClose">Close chat</button>') +
+    "</div>" +
+    '<div class="chat-ticket">' +
+    "<span><b>Problem</b> " + esc(thread.category || "—") + "</span>" +
+    "<span><b>Reason</b> " + esc(thread.reason || "—") + "</span>" +
+    "<span><b>Chat ID</b> " + esc(thread.id) + "</span>" +
+    "</div>" +
+    '<div class="chat-messages" id="chatMessages">' +
+    ((thread.messages || []).map(chatBubbleHtml).join("") ||
+      '<p class="chat-empty-small">No messages yet.</p>') +
+    "</div>" +
+    (closed
+      ? '<div class="chat-closed">This chat is closed. The member can start a new chat.</div>'
+      : '<div class="chat-composer">' +
+      '<input id="chatFile" type="file" accept="image/*,video/*,audio/*" hidden />' +
+      '<button type="button" class="chat-round" id="chatAttach" title="Attach photo, video or audio">+</button>' +
+      '<div class="chat-input-wrap">' +
+      '<div class="chat-attach-preview" id="chatAttachPreview" hidden></div>' +
+      '<textarea id="chatReply" rows="1" placeholder="Message"></textarea>' +
+      "</div>" +
+      '<button type="button" class="chat-round send" id="chatSend" title="Send reply">➤</button>' +
+      "</div>");
+
+  scrollChatToEnd();
+  $("chatBack").addEventListener("click", backToChatList);
+  if (closed) return;
+
+  $("chatClose").addEventListener("click", () => closeChatThread(thread.id));
+  $("chatAttach").addEventListener("click", () => $("chatFile").click());
+  $("chatFile").addEventListener("change", () => {
+    const file = $("chatFile").files && $("chatFile").files[0];
+    if (!file) return;
+    if (file.size > 6 * 1024 * 1024) {
+      toast("The file is larger than 6 MB.", true);
+      $("chatFile").value = "";
+      return;
+    }
+    const kind = chatFileKind(file);
+    if (!kind) {
+      toast("Choose an image, a video or an audio file.", true);
+      $("chatFile").value = "";
+      return;
+    }
+    chatDesk.attachment = { file, kind };
+    renderChatAttachmentPreview();
+    $("chatFile").value = "";
+  });
+  $("chatSend").addEventListener("click", () => sendChatReply(thread.id));
+  $("chatReply").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendChatReply(thread.id);
     }
   });
+  $("chatReply").focus();
+}
+
+async function sendChatReply(threadId) {
+  const input = $("chatReply");
+  const sendBtn = $("chatSend");
+  if (!input || !sendBtn || sendBtn.disabled) return;
+  const body = input.value.trim();
+  const pending = chatDesk.attachment;
+  if (!body && !pending) {
+    toast("Write a message or attach a file.", true);
+    return;
+  }
+  sendBtn.disabled = true;
+  try {
+    let attachment = null;
+    if (pending) {
+      attachment = {
+        kind: pending.kind,
+        mime: pending.file.type || "",
+        fileName: pending.file.name,
+        dataBase64: await readFileAsBase64(pending.file)
+      };
+    }
+    await api("/admin/support/chats/" + encodeURIComponent(threadId) + "/messages", {
+      method: "POST",
+      body: { body, attachment }
+    });
+    chatDesk.attachment = null;
+    input.value = "";
+    renderChatAttachmentPreview();
+    await refreshChatMessages(threadId);
+    refreshChatListQuietly();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+async function refreshChatMessages(threadId) {
+  const box = $("chatMessages");
+  if (!box) return;
+  const thread = await api("/admin/support/chats/" + encodeURIComponent(threadId));
+  if (chatDesk.activeId !== threadId) return;
+  box.innerHTML =
+    (thread.messages || []).map(chatBubbleHtml).join("") ||
+    '<p class="chat-empty-small">No messages yet.</p>';
+  scrollChatToEnd();
+}
+
+async function refreshChatListQuietly() {
+  try {
+    chatDesk.threads = await api("/admin/support/chats");
+    renderChatThreads();
+  } catch {
+    /* keep the list that is already on screen */
+  }
+}
+
+function startChatPolling(threadId) {
+  stopChatPolling();
+  chatDesk.timer = setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (chatDesk.activeId !== threadId) return;
+    refreshChatMessages(threadId).catch(() => {});
+    refreshChatListQuietly();
+  }, 8000);
+}
+
+async function closeChatThread(threadId) {
+  if (!window.confirm("Close this chat? The member can start a new chat.")) return;
+  try {
+    await api("/admin/support/chats/" + encodeURIComponent(threadId) + "/close", {
+      method: "POST",
+      body: {}
+    });
+    toast("Chat closed.");
+    stopChatPolling();
+    await loadSupportTickets();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function backToChatList() {
+  stopChatPolling();
+  chatDesk.activeId = "";
+  chatDesk.attachment = null;
+  const desk = $("chatDesk");
+  if (desk) desk.classList.remove("has-active");
+  const pane = $("chatPane");
+  if (pane) pane.innerHTML = chatEmptyPaneHtml();
+  renderChatThreads();
 }
 
 /* ------------------------------------------------------------- audit logs */

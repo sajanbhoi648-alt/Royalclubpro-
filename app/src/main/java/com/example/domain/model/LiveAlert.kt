@@ -1,7 +1,26 @@
 package com.example.domain.model
 
 /** What kind of admin update the member is looking at. */
-enum class LiveAlertKind { NOTIFICATION, RESULT, ANNOUNCEMENT }
+enum class LiveAlertKind { NOTIFICATION, RESULT, ANNOUNCEMENT, WIN }
+
+/**
+ * One result that paid the member. The app shows it as a full-screen
+ * congratulations popup.
+ */
+data class WinCelebration(
+    val id: String,
+    val marketName: String,
+    val numbers: String,
+    val winAmount: Double,
+    val winCount: Int = 1,
+    val gameType: String = ""
+) {
+    val amountDisplay: String
+        get() {
+            val rounded = kotlin.math.round(winAmount * 100.0) / 100.0
+            return if (rounded % 1.0 == 0.0) "₹${rounded.toLong()}" else "₹$rounded"
+        }
+}
 
 /**
  * One update sent from the admin panel: a notice, an announcement or a newly

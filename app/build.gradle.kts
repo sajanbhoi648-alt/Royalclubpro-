@@ -16,11 +16,13 @@ android {
   defaultConfig {
     applicationId = "com.aistudio.royalclubpro.kxrmpz"
     minSdk = 24
-    // Kept at 30 so the result notification uses the whole area. Android 12+
-    // adds a grey system template around custom views for apps that target 31+.
-    targetSdk = 30
-    versionCode = 55
-    versionName = "1.55"
+    // 35 keeps the APK installable: Play Protect blocks apps that target an API
+    // level two or more releases behind the phone's Android version, and Android
+    // 15+ refuses very old targets. Results use a plain text notification, so no
+    // custom view template is involved.
+    targetSdk = 35
+    versionCode = 70
+    versionName = "1.70"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -56,6 +58,17 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
+    }
+    // Small, fast-to-download build for the website. Same code as release, but shrunk by R8 and
+    // signed with the debug key so it installs without the upload key password.
+    create("fast") {
+      initWith(getByName("release"))
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      signingConfig = signingConfigs.getByName("debugConfig")
+      matchingFallbacks += listOf("release")
+      ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
   }
   compileOptions {

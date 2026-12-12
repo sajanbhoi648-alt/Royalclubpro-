@@ -50,6 +50,7 @@ import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.LiveResultPillBox
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
@@ -93,6 +94,7 @@ fun GameTimingScreen(
             .testTag("screen_game_timing")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.SCHEDULE,
             title = "GAME TIMING",
             subtitle = "MARKET OPEN & CLOSE SCHEDULE",
             walletDisplay = uiState.walletDisplay,
@@ -318,6 +320,7 @@ fun GameRatesScreen(
             .testTag("screen_game_rates")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.RATES,
             title = "GAME RATES",
             subtitle = "OFFICIAL PAYOUT MULTIPLIERS",
             walletDisplay = uiState.walletDisplay,

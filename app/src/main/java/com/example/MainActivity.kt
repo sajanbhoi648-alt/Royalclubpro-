@@ -1,11 +1,13 @@
 package com.example
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -87,6 +89,7 @@ import androidx.navigation.toRoute
 import com.example.domain.model.ApiError
 import com.example.domain.model.MarketDataSanitizer
 import com.example.ui.components.GlacierAlertHost
+import com.example.ui.components.WinCelebrationOverlay
 import com.example.ui.components.OfflineErrorScreen
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RcpLogoBadge
@@ -426,6 +429,9 @@ fun RoyalClubProApp(
     }
     var showAppUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var showInviteDrawerDialog by rememberSaveable { mutableStateOf(false) }
+    var showExitConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    // A tap that lands right after back must not reopen the page we just left.
+    var lastBackHandledAt by remember { mutableStateOf(0L) }
     var chartModalMarketId by rememberSaveable { mutableStateOf<String?>(null) }
     val safeMarkets = remember(uiState.markets) {
         MarketDataSanitizer.sanitizeList(uiState.markets)
@@ -556,7 +562,9 @@ fun RoyalClubProApp(
         else -> null
     }
 
-    val showNavigationChrome = uiState.isAuthenticated && activeMainTab != null
+    val supportChatOpen = currentDestination?.hasRoute<AppRoute.SupportRoute>() == true &&
+        uiState.activeSupportChat != null
+    val showNavigationChrome = uiState.isAuthenticated && activeMainTab != null && !supportChatOpen
 
     fun navigateToDashboardClearingAuth() {
         navController.navigate(AppRoute.DashboardRoute) {
@@ -578,6 +586,7 @@ fun RoyalClubProApp(
     }
 
     fun safeNavigateSingleTop(route: AppRoute) {
+        if (System.currentTimeMillis() - lastBackHandledAt < 400L) return
         runCatching {
             navController.navigate(route) { launchSingleTop = true }
         }.onFailure { err ->
@@ -587,7 +596,9 @@ fun RoyalClubProApp(
 
     fun safePopBackStack(): Boolean {
         return runCatching {
-            navController.popBackStack()
+            val popped = navController.popBackStack()
+            if (popped) lastBackHandledAt = System.currentTimeMillis()
+            popped
         }.getOrElse { err ->
             Log.w(MAIN_ACTIVITY_TAG, "popBackStack failed safely: ${err.message}")
             false
@@ -597,6 +608,27 @@ fun RoyalClubProApp(
     fun navigateFromDrawer(route: AppRoute) {
         coroutineScope.launch { drawerState.close() }
         safeNavigateSingleTop(route)
+    }
+
+    // Phone back button: page back on inner screens, exit confirm on root screens.
+    val isRootBackDestination = currentDestination == null ||
+        currentDestination.hasRoute<AppRoute.DashboardRoute>() ||
+        currentDestination.hasRoute<AppRoute.MyBidsRoute>() ||
+        currentDestination.hasRoute<AppRoute.PassbookRoute>() ||
+        currentDestination.hasRoute<AppRoute.AddFundsRoute>() ||
+        currentDestination.hasRoute<AppRoute.SupportRoute>() ||
+        currentDestination.hasRoute<AppRoute.LoginRoute>() ||
+        currentDestination.hasRoute<AppRoute.SplashRoute>()
+
+    BackHandler {
+        if (supportChatOpen) {
+            viewModel.leaveSupportChat()
+        } else if (isRootBackDestination) {
+            showExitConfirmDialog = true
+        } else {
+            lastBackHandledAt = System.currentTimeMillis()
+            if (!safePopBackStack()) navigateToDashboardClearingAuth()
+        }
     }
 
     fun handleSignOut() {
@@ -1052,7 +1084,7 @@ fun RoyalClubProApp(
                                         chartModalMarketId = market.id.ifBlank { safeMarkets.firstOrNull()?.id }
                                     },
                                     onOpenMarketPlay = { market ->
-                                        if (market.isOpen) {
+                                        if (market.isOpen && viewModel.isMarketLiveNow(market)) {
                                             val targetId = market.id.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
                                             if (targetId.isNotBlank()) {
                                                 viewModel.openMarketPlayPage(targetId)
@@ -1092,7 +1124,7 @@ fun RoyalClubProApp(
                                         chartModalMarketId = market.id.ifBlank { safeMarkets.firstOrNull()?.id }
                                     },
                                     onOpenMarketPlay = { market ->
-                                        if (market.isOpen) {
+                                        if (market.isOpen && viewModel.isMarketLiveNow(market)) {
                                             val targetId = market.id.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
                                             if (targetId.isNotBlank()) {
                                                 viewModel.openMarketPlayPage(targetId)
@@ -1117,7 +1149,7 @@ fun RoyalClubProApp(
                                 GameTimingScreen(
                                     uiState = uiState,
                                     onOpenMarketPlay = { market ->
-                                        if (market.isOpen) {
+                                        if (market.isOpen && viewModel.isMarketLiveNow(market)) {
                                             val targetId = market.id.ifBlank { safeMarkets.firstOrNull()?.id.orEmpty() }
                                             if (targetId.isNotBlank()) {
                                                 viewModel.openMarketPlayPage(targetId)
@@ -1460,7 +1492,12 @@ fun RoyalClubProApp(
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onDismissError = viewModel::clearError,
-                                    onSubmitTicket = viewModel::submitSupportTicket,
+                                    onLoadChats = viewModel::loadSupportChats,
+                                    onOpenChat = viewModel::openSupportChat,
+                                    onStartChat = viewModel::startSupportChat,
+                                    onSendChatMessage = viewModel::sendSupportChatMessage,
+                                    onRefreshChat = viewModel::refreshActiveSupportChat,
+                                    onLeaveChat = viewModel::leaveSupportChat,
                                     onOpenFaq = { navController.navigate(AppRoute.FaqRoute) },
                                     onExternalLaunchFallback = { msg ->
                                         coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
@@ -1556,6 +1593,29 @@ fun RoyalClubProApp(
                     }
                 }
             }
+        }
+
+        if (showExitConfirmDialog) {
+            ProModalDialog(
+                badge = "EXIT APP",
+                title = "ROYAL CLUB PRO",
+                description = "Do you want to exit the app?",
+                confirmText = "Yes, Exit",
+                cancelText = "No",
+                onDismiss = {
+                    showExitConfirmDialog = false
+                    // No: stay inside the app, on the home page.
+                    if (uiState.isAuthenticated &&
+                        currentDestination?.hasRoute<AppRoute.DashboardRoute>() != true
+                    ) {
+                        navigateToDashboardClearingAuth()
+                    }
+                },
+                onConfirm = {
+                    showExitConfirmDialog = false
+                    (context as? Activity)?.finish()
+                }
+            )
         }
 
         if (showAppUpdateDialog) {
@@ -1664,6 +1724,14 @@ fun RoyalClubProApp(
                     }
                 },
                 onRetry = viewModel::retryFailedSystemPopup
+            )
+        }
+
+        // A winning result shows this full-screen congratulation popup.
+        uiState.winCelebration?.let { celebration ->
+            WinCelebrationOverlay(
+                celebration = celebration,
+                onDismiss = viewModel::dismissWinCelebration
             )
         }
 

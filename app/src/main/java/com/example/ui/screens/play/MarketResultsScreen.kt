@@ -48,6 +48,7 @@ import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.InterFontFamily
@@ -114,6 +115,7 @@ fun MarketResultsScreen(
             .testTag("screen_market_results")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.RESULTS,
             title = "Bid Result History",
             subtitle = "MARKET RESULTS",
             walletDisplay = uiState.walletDisplay,

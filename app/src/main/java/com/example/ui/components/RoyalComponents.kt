@@ -21,6 +21,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +52,22 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.QrCode
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CloudOff
@@ -101,6 +118,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -123,6 +142,7 @@ import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.AuroraLine
 import com.example.ui.theme.AuthInputFill
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
@@ -132,11 +152,13 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.DarkSlateCard
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.HeaderPeach
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaAccent
 import com.example.ui.theme.MainBackground
+import com.example.R
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MontserratFontFamily
@@ -145,15 +167,18 @@ import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.RoyalAuroraGradient
 import com.example.ui.theme.RoyalBadgeBorderGradient
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalButtonTextStyle
 import com.example.ui.theme.RoyalCrestFontFamily
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalHeroGradient
 import com.example.ui.theme.RoyalMutedButtonGradient
 import com.example.ui.theme.RoyalNumericStyle
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
+import com.example.ui.theme.SoftShadowTint
 import com.example.ui.theme.TickerPeach
 import com.example.ui.theme.VioletGradientStart
 import com.example.ui.theme.WarmDivider
@@ -196,54 +221,70 @@ fun RoyalCrownIcon(
 }
 
 /**
- * Circular peach badge with a Red-to-Hot-Pink gradient border,
- * a Hot Pink stylized "R" in the center, and a Golden Crown on top.
+ * Official Royal Club Pro crest logo (the real brand image), framed by a polished
+ * gold ring with a warm gold glow and a soft glass highlight.
  */
 @Composable
 fun RcpLogoBadge(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp
 ) {
-    val borderWidth = if (size >= 60.dp) 3.dp else 2.dp
-    val crownWidth = size * 0.44f
-    val crownHeight = size * 0.24f
-    val letterSize = (size.value * 0.46f).sp
+    val borderWidth = if (size >= 60.dp) 2.5.dp else 1.6.dp
 
     Box(
         modifier = modifier
             .size(size)
-            .shadow(4.dp, CircleShape, ambientColor = CrownPink, spotColor = CrownRed)
-            .clip(CircleShape)
-            .background(TickerPeach)
-            .border(
-                width = borderWidth,
-                brush = RoyalBadgeBorderGradient,
-                shape = CircleShape
+            .shadow(
+                elevation = if (size >= 60.dp) 8.dp else 4.dp,
+                shape = CircleShape,
+                ambientColor = BrightGold.copy(alpha = 0.55f),
+                spotColor = BrightGold.copy(alpha = 0.65f)
             ),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.offset(y = (-1).dp)
-        ) {
-            RoyalCrownIcon(
-                modifier = Modifier
-                    .width(crownWidth)
-                    .height(crownHeight)
-            )
-            Text(
-                text = "R",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = RoyalCrestFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = letterSize,
-                    lineHeight = letterSize
-                ),
-                color = CrownPink,
-                modifier = Modifier.offset(y = (-2).dp)
-            )
-        }
+        // Real crest artwork, clipped to a perfect circle.
+        Image(
+            painter = painterResource(id = R.drawable.img_launcher_crest),
+            contentDescription = "Royal Club Pro logo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+        )
+
+        // Glass depth: light on top, shade at the bottom.
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.18f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.14f)
+                        )
+                    )
+                )
+        )
+
+        // Polished gold ring.
+        Box(
+            modifier = Modifier
+                .size(size)
+                .border(
+                    width = borderWidth,
+                    brush = Brush.sweepGradient(
+                        listOf(
+                            BrightGold,
+                            Color.White.copy(alpha = 0.75f),
+                            RoyalGold,
+                            BrightGold
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
     }
 }
 
@@ -253,6 +294,64 @@ fun RoyalVipSquareEmblem(
     size: Dp = 36.dp
 ) {
     RcpLogoBadge(modifier = modifier, size = size)
+}
+
+/**
+ * Small icon that matches the page, shown at the start of the top bar.
+ * [LOGO] keeps the brand crest; every other page shows its own icon instead.
+ */
+enum class RoyalPageBadge {
+    LOGO, MARKETS, SCHEDULE, RATES, FUNDS, BANK, UPI, HISTORY, PLAY, RESULTS,
+    PROFILE, NOTIFICATIONS, SETTINGS, SUPPORT, HELP, LEGAL, SECURITY, LOGIN, NOTICE
+}
+
+private fun RoyalPageBadge.iconVector(): ImageVector = when (this) {
+    RoyalPageBadge.LOGO -> Icons.Rounded.Home
+    RoyalPageBadge.MARKETS -> Icons.Rounded.ShowChart
+    RoyalPageBadge.SCHEDULE -> Icons.Rounded.Schedule
+    RoyalPageBadge.RATES -> Icons.Rounded.LocalOffer
+    RoyalPageBadge.FUNDS -> Icons.Rounded.AccountBalanceWallet
+    RoyalPageBadge.BANK -> Icons.Rounded.AccountBalance
+    RoyalPageBadge.UPI -> Icons.Rounded.QrCode
+    RoyalPageBadge.HISTORY -> Icons.Rounded.History
+    RoyalPageBadge.PLAY -> Icons.Rounded.Casino
+    RoyalPageBadge.RESULTS -> Icons.Rounded.EmojiEvents
+    RoyalPageBadge.PROFILE -> Icons.Rounded.Person
+    RoyalPageBadge.NOTIFICATIONS -> Icons.Rounded.NotificationsActive
+    RoyalPageBadge.SETTINGS -> Icons.Rounded.Settings
+    RoyalPageBadge.SUPPORT -> Icons.Rounded.SupportAgent
+    RoyalPageBadge.HELP -> Icons.Rounded.HelpOutline
+    RoyalPageBadge.LEGAL -> Icons.Rounded.Gavel
+    RoyalPageBadge.SECURITY -> Icons.Rounded.Security
+    RoyalPageBadge.LOGIN -> Icons.Rounded.PhoneAndroid
+    RoyalPageBadge.NOTICE -> Icons.Rounded.Campaign
+}
+
+@Composable
+fun RoyalPageBadgeIcon(badge: RoyalPageBadge, size: Dp = 34.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .shadow(elevation = 3.dp, shape = CircleShape)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        BrightGold.copy(alpha = 0.26f),
+                        RoyalGold.copy(alpha = 0.10f)
+                    )
+                )
+            )
+            .border(1.dp, RoyalGold.copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = badge.iconVector(),
+            contentDescription = null,
+            tint = RoyalGold,
+            modifier = Modifier.size(size * 0.56f)
+        )
+    }
 }
 
 /**
@@ -272,11 +371,12 @@ fun RoyalVipStickyBar(
     onRefresh: (() -> Unit)? = null,
     isRefreshing: Boolean = false,
     onNotificationClick: (() -> Unit)? = null,
+    badge: RoyalPageBadge = RoyalPageBadge.LOGO,
     extraAction: @Composable (() -> Unit)? = null
 ) {
     Surface(
-        color = HeaderPeach,
-        shadowElevation = 2.dp,
+        color = GlassSurface,
+        shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -334,7 +434,11 @@ fun RoyalVipStickyBar(
                     Spacer(Modifier.width(8.dp))
                 }
 
-                RoyalVipSquareEmblem(size = 34.dp)
+                if (badge == RoyalPageBadge.LOGO) {
+                    RoyalVipSquareEmblem(size = 34.dp)
+                } else {
+                    RoyalPageBadgeIcon(badge = badge, size = 34.dp)
+                }
                 Spacer(Modifier.width(9.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -519,7 +623,20 @@ fun RoyalVipStickyBar(
                     extraAction()
                 }
             }
-            HorizontalDivider(color = WarmOutline.copy(alpha = 0.55f))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                WarmOutline.copy(alpha = 0f),
+                                AuroraLine,
+                                WarmOutline.copy(alpha = 0f)
+                            )
+                        )
+                    )
+            )
         }
     }
 }
@@ -533,6 +650,7 @@ fun RoyalTopBar(
     unreadCount: Int = 0,
     onWalletClick: (() -> Unit)? = null,
     onNotificationClick: (() -> Unit)? = null,
+    badge: RoyalPageBadge = RoyalPageBadge.LOGO,
     actions: @Composable () -> Unit = {}
 ) {
     RoyalVipStickyBar(
@@ -543,6 +661,7 @@ fun RoyalTopBar(
         onBack = onBack,
         onWalletClick = onWalletClick,
         onNotificationClick = onNotificationClick,
+        badge = badge,
         extraAction = actions
     )
 }
@@ -552,14 +671,19 @@ fun RoyalCard(
     modifier: Modifier = Modifier,
     containerColor: Color = CardBackground,
     borderColor: Color = WarmOutline,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.shadow(
+            elevation = 8.dp,
+            shape = RoundedCornerShape(22.dp),
+            ambientColor = SoftShadowTint,
+            spotColor = SoftShadowTint
+        ),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, borderColor)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -661,13 +785,14 @@ fun RoyalPrimaryButton(
                 scaleY = scale
             }
             .shadow(
-                elevation = if (enabled && !isLoading) 6.dp else 0.dp,
+                elevation = if (enabled && !isLoading) 10.dp else 0.dp,
                 shape = RoundedCornerShape(16.dp),
                 ambientColor = MagentaGradientEnd,
                 spotColor = VioletGradientStart
             )
             .clip(RoundedCornerShape(16.dp))
-            .background(buttonBrush),
+            .background(buttonBrush)
+            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
@@ -1080,12 +1205,12 @@ fun RoyalWalletSummaryCard(
         shadowElevation = 4.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Dark slate/charcoal top banner
+            // Midnight brand banner
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(DarkSlateCard)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .background(RoyalHeroGradient)
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1142,10 +1267,11 @@ fun RoyalWalletSummaryCard(
                             text = walletDisplay,
                             style = RoyalNumericStyle.copy(
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp,
-                                lineHeight = 24.sp
+                                fontSize = 21.sp,
+                                lineHeight = 25.sp,
+                                letterSpacing = (-0.3).sp
                             ),
-                            color = RoyalGold
+                            color = MainText
                         )
                         Text(
                             text = "Current Balance",
@@ -1615,19 +1741,31 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = MontserratFontFamily,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.2.sp,
-                lineHeight = 22.sp
-            ),
-            color = MainText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f, fill = false)
-        )
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.5.dp)
+                    .height(17.dp)
+                    .clip(CircleShape)
+                    .background(RoyalAuroraGradient)
+            )
+            Spacer(Modifier.width(9.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.1.sp,
+                    lineHeight = 22.sp
+                ),
+                color = MainText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (actionLabel != null && onActionClick != null) {
             TextButton(onClick = onActionClick) {
                 Text(
@@ -1700,9 +1838,10 @@ fun RoyalBottomNavBar(
             .background(Color.Transparent)
     ) {
         Surface(
-            color = CardBackground,
-            shadowElevation = 10.dp,
+            color = GlassSurface,
+            shadowElevation = 14.dp,
             border = BorderStroke(1.dp, WarmOutline),
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 18.dp)
@@ -1774,10 +1913,10 @@ fun RoyalBottomNavBar(
                             Spacer(Modifier.height(2.dp))
                             Box(
                                 modifier = Modifier
-                                    .height(2.5.dp)
+                                    .height(3.dp)
                                     .width(pillWidth)
                                     .clip(CircleShape)
-                                    .background(NavyGradientStart)
+                                    .background(RoyalAuroraGradient)
                             )
                         }
                     }

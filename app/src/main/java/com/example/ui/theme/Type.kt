@@ -71,45 +71,55 @@ val RoyalButtonTextStyle = TextStyle(
     lineHeightStyle = RoyalLineHeightStyle
 )
 
+// Small uppercase eyebrow label used above section titles and on hero cards.
+val RoyalEyebrowStyle = TextStyle(
+    fontFamily = InterFontFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 10.sp,
+    lineHeight = 13.sp,
+    letterSpacing = 1.4.sp,
+    lineHeightStyle = RoyalLineHeightStyle
+)
+
 val RoyalTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = MontserratFontFamily,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 32.sp,
+        fontSize = 34.sp,
         lineHeight = 40.sp,
-        letterSpacing = (-0.25).sp,
+        letterSpacing = (-0.8).sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     displayMedium = TextStyle(
         fontFamily = MontserratFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.15).sp,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 29.sp,
+        lineHeight = 35.sp,
+        letterSpacing = (-0.6).sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     displaySmall = TextStyle(
         fontFamily = MontserratFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
+        fontSize = 25.sp,
         lineHeight = 32.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = (-0.4).sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     headlineLarge = TextStyle(
         fontFamily = MontserratFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 22.sp,
-        lineHeight = 29.sp,
-        letterSpacing = (-0.1).sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.3).sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     headlineMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = MontserratFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
-        lineHeight = 27.sp,
-        letterSpacing = (-0.15).sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.25).sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     headlineSmall = TextStyle(
@@ -117,7 +127,7 @@ val RoyalTypography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
-        letterSpacing = (-0.1).sp,
+        letterSpacing = (-0.2).sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     titleLarge = TextStyle(
@@ -173,7 +183,7 @@ val RoyalTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.5.sp,
         lineHeight = 19.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.35.sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     labelMedium = TextStyle(
@@ -181,7 +191,7 @@ val RoyalTypography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.4.sp,
         lineHeightStyle = RoyalLineHeightStyle
     ),
     labelSmall = TextStyle(
@@ -189,7 +199,7 @@ val RoyalTypography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.25.sp,
+        letterSpacing = 0.5.sp,
         lineHeightStyle = RoyalLineHeightStyle
     )
 )

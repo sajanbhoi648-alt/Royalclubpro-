@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -64,12 +66,16 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.DraftBidItem
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.GameModeInfo
+import com.example.domain.model.MarketBidSession
+import com.example.domain.model.MarketLiveClock
+import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.clampModeIndex
 import com.example.domain.model.getGameModeSafe
 import com.example.ui.components.BannerLiveResultBox
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
@@ -95,6 +101,7 @@ import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -131,13 +138,51 @@ fun buildDedicatedModeDetailScreen(
         uiState.markets.firstOrNull { it.id == marketId } ?: uiState.markets.firstOrNull()
     }
 
+    // The button follows the phone clock, so a bid cannot go in after close.
+    var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            clockNow = System.currentTimeMillis()
+        }
+    }
+    val liveStatus = remember(selectedMarket?.openTime, selectedMarket?.closeTime, clockNow) {
+        val market = selectedMarket
+        val hasTiming = market != null &&
+            MarketLiveClock.minutesOfDay(market.openTime) != null &&
+            MarketLiveClock.minutesOfDay(market.closeTime) != null
+        if (market == null || !hasTiming) null
+        else MarketLiveClock.status(market.openTime, market.closeTime, clockNow)
+    }
     val isFullOnly = remember(mode.index) { BidCalculators.isFullCycleOnly(mode) }
+    // The open bid closes at the open time; after that only the close bid runs.
+    val openSessionAllowed = liveStatus == null ||
+        (liveStatus.phase == MarketLivePhase.RUNNING && liveStatus.session == MarketBidSession.OPEN)
+    val closeSessionAllowed = liveStatus == null ||
+        (liveStatus.phase == MarketLivePhase.RUNNING && liveStatus.session == MarketBidSession.CLOSE)
     var selectedSession by rememberSaveable(safeIndex) {
-        mutableStateOf(if (isFullOnly) "FULL" else "OPEN")
+        mutableStateOf(
+            when {
+                isFullOnly -> "FULL"
+                liveStatus?.session == MarketBidSession.CLOSE -> "CLOSE"
+                else -> "OPEN"
+            }
+        )
     }
-    LaunchedEffect(safeIndex) {
-        selectedSession = if (BidCalculators.isFullCycleOnly(mode)) "FULL" else "OPEN"
+    LaunchedEffect(safeIndex, liveStatus?.session) {
+        selectedSession = when {
+            BidCalculators.isFullCycleOnly(mode) -> "FULL"
+            liveStatus?.session == MarketBidSession.CLOSE -> "CLOSE"
+            liveStatus?.session == MarketBidSession.OPEN -> "OPEN"
+            else -> selectedSession
+        }
     }
+    val sessionAllowed = when (selectedSession) {
+        "CLOSE" -> closeSessionAllowed
+        "FULL" -> openSessionAllowed
+        else -> openSessionAllowed
+    }
+    val biddingAllowed = selectedMarket?.isOpen == true && sessionAllowed
 
     val draftBids = remember(safeIndex) { mutableStateListOf<DraftBidItem>() }
     var localNotice by remember(safeIndex) { mutableStateOf<String?>(null) }
@@ -148,7 +193,8 @@ fun buildDedicatedModeDetailScreen(
 
     val totalBids = draftBids.size
     val totalAmount = draftBids.sumOf { it.amount }
-    val estWin = draftBids.sumOf { it.amount.toLong() * it.multiplier.toLong() }
+    // Only one number wins a session, so the win is the best single payout.
+    val maxWin = draftBids.maxOfOrNull { it.amount.toLong() * it.multiplier.toLong() } ?: 0L
 
     Column(
         modifier = Modifier
@@ -157,6 +203,7 @@ fun buildDedicatedModeDetailScreen(
             .testTag("screen_mode_detail")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.PLAY,
             title = "${selectedMarket?.marketName ?: "MARKET"} - ${mode.name}",
             subtitle = "PLACE BET",
             walletDisplay = uiState.walletDisplay,
@@ -239,21 +286,42 @@ fun buildDedicatedModeDetailScreen(
                                 SessionChip(
                                     label = "FULL",
                                     selected = true,
-                                    onClick = { selectedSession = "FULL" }
+                                    enabled = openSessionAllowed,
+                                    onClick = { if (openSessionAllowed) selectedSession = "FULL" }
                                 )
                             } else {
                                 SessionChip(
                                     label = "Open",
                                     selected = selectedSession == "OPEN",
-                                    onClick = { selectedSession = "OPEN" }
+                                    enabled = openSessionAllowed,
+                                    onClick = { if (openSessionAllowed) selectedSession = "OPEN" }
                                 )
                                 SessionChip(
                                     label = "Close",
                                     selected = selectedSession == "CLOSE",
-                                    onClick = { selectedSession = "CLOSE" }
+                                    enabled = closeSessionAllowed,
+                                    onClick = { if (closeSessionAllowed) selectedSession = "CLOSE" }
                                 )
                             }
                         }
+                    }
+
+                    liveStatus?.let { status ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = if (selectedMarket.isOpen) status.label else "Closed for today",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            ),
+                            color = when {
+                                !selectedMarket.isOpen || status.phase == MarketLivePhase.CLOSED -> SecondaryText
+                                status.session == MarketBidSession.CLOSE -> VioletGradientStart
+                                else -> EmeraldSuccess
+                            },
+                            modifier = Modifier.testTag("session_live_status")
+                        )
                     }
 
                     Spacer(Modifier.height(12.dp))
@@ -376,6 +444,12 @@ fun buildDedicatedModeDetailScreen(
                             color = SecondaryText
                         )
                     } else {
+                        Text(
+                            text = "Only one number wins a session. Max Win shows that one winning payout, not a total.",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                            color = SecondaryText,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -460,28 +534,25 @@ fun buildDedicatedModeDetailScreen(
                 border = BorderStroke(1.dp, WarmOutline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        SummaryStat("Total Bids", totalBids.toString())
-                        SummaryStat("Amount", "₹$totalAmount")
-                        SummaryStat("Est. Win", "₹$estWin", highlight = true)
+                        SummaryStat("Total Bids", totalBids.toString(), modifier = Modifier.weight(1f))
+                        SummaryStat("Amount", "₹$totalAmount", modifier = Modifier.weight(1f))
+                        SummaryStat("Max Win", "₹$maxWin", highlight = true, modifier = Modifier.weight(1f))
                     }
 
-                    Spacer(Modifier.width(10.dp))
-
-                    val canSubmit = selectedMarket.isOpen && draftBids.isNotEmpty()
+                    val canSubmit = biddingAllowed && draftBids.isNotEmpty()
                     val ctaBrush = when {
-                        !selectedMarket.isOpen -> Brush.horizontalGradient(listOf(RoseContainer, RoseContainer))
+                        !biddingAllowed -> Brush.horizontalGradient(listOf(RoseContainer, RoseContainer))
                         canSubmit -> RoyalButtonGradient
                         else -> Brush.horizontalGradient(
                             listOf(
@@ -493,7 +564,7 @@ fun buildDedicatedModeDetailScreen(
                     Button(
                         onClick = {
                             when {
-                                !selectedMarket.isOpen -> onMarketClosed(selectedMarket)
+                                !biddingAllowed -> onMarketClosed(selectedMarket)
                                 draftBids.isEmpty() -> onShowMessage("Add at least one number selection before placing a bid.")
                                 else -> onPlaceBids(selectedMarket, mode, selectedSession, draftBids.toList()) {
                                     draftBids.clear()
@@ -503,18 +574,29 @@ fun buildDedicatedModeDetailScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
-                            contentColor = if (selectedMarket.isOpen) Color.White else RoseError
+                            contentColor = if (biddingAllowed) Color.White else RoseError
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                         modifier = Modifier
-                            .height(48.dp)
+                            .fillMaxWidth()
+                            .height(52.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(ctaBrush)
                             .testTag("place_bid_submit_button")
                     ) {
                         Text(
-                            text = if (selectedMarket.isOpen) "PLACE BID" else "MARKET CLOSED",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            text = when {
+                                biddingAllowed -> "PLACE BID"
+                                selectedMarket.isOpen != true -> "MARKET CLOSED"
+                                liveStatus?.phase == MarketLivePhase.CLOSED -> "MARKET CLOSED"
+                                liveStatus?.session == MarketBidSession.CLOSE -> "OPEN BID CLOSED"
+                                else -> "CLOSE BID CLOSED"
+                            },
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                letterSpacing = 0.4.sp
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -529,6 +611,7 @@ fun buildDedicatedModeDetailScreen(
 private fun SessionChip(
     label: String,
     selected: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Surface(
@@ -536,6 +619,7 @@ private fun SessionChip(
         color = if (selected) RoyalGold else SoftBackground,
         border = BorderStroke(1.dp, if (selected) RoyalGold else WarmOutline),
         modifier = Modifier
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .testTag("session_toggle_${label.lowercase()}")
@@ -554,11 +638,16 @@ private fun SessionChip(
 }
 
 @Composable
-private fun SummaryStat(label: String, value: String, highlight: Boolean = false) {
-    Column {
+private fun SummaryStat(
+    label: String,
+    value: String,
+    highlight: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 13.sp),
             color = SecondaryText,
             maxLines = 1
         )
@@ -567,7 +656,8 @@ private fun SummaryStat(label: String, value: String, highlight: Boolean = false
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 12.5.sp,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
                 fontFeatureSettings = "tnum"
             ),
             color = if (highlight) PrimaryPurple else MainText,

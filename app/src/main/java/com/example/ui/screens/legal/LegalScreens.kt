@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
@@ -98,6 +99,7 @@ private fun LegalDocumentScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.LEGAL,
                 title = topBarTitle,
                 subtitle = "Legal & Compliance",
                 onBack = onBack

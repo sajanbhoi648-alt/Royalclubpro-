@@ -57,6 +57,7 @@ import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.MarketScheduleItem
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkSlateCard
@@ -310,6 +311,7 @@ fun MarketChartsScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.MARKETS,
             title = headerTitle,
             subtitle = null,
             walletDisplay = null,

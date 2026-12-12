@@ -145,6 +145,7 @@ private fun GlacierDigits(message: String) {
 /** Cool accent per alert kind. */
 private fun glacierAccent(kind: LiveAlertKind): Color = when (kind) {
     LiveAlertKind.RESULT -> Color(0xFFFFE082)
+    LiveAlertKind.WIN -> Color(0xFFFFD54F)
     LiveAlertKind.ANNOUNCEMENT -> Color(0xFF7DD3FC)
     LiveAlertKind.NOTIFICATION -> Color(0xFFA5F3FC)
 }
@@ -323,6 +324,7 @@ private fun GlacierAlertCard(
                         Icon(
                             imageVector = when (alert.kind) {
                                 LiveAlertKind.RESULT -> Icons.Rounded.EmojiEvents
+                                LiveAlertKind.WIN -> Icons.Rounded.EmojiEvents
                                 LiveAlertKind.ANNOUNCEMENT -> Icons.Rounded.NotificationsActive
                                 LiveAlertKind.NOTIFICATION -> Icons.Rounded.Campaign
                             },

@@ -72,6 +72,7 @@ import androidx.core.content.ContextCompat
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalOutlinedButton
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.EmeraldContainer
@@ -133,6 +134,7 @@ fun SettingsScreen(
             .testTag("screen_settings")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.SETTINGS,
             title = "SETTINGS",
             subtitle = "LANGUAGE & APP PREFERENCES",
             walletDisplay = uiState.walletDisplay,

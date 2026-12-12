@@ -19,10 +19,10 @@ const DEFAULT_CONFIG = {
   logoImage: "./assets/logo.jpg",
   downloadButtonText: "DOWNLOAD APP",
   downloadHeading: "Get Royal Club Pro",
-  downloadVersion: "Version 1.62",
-  downloadSize: "22 MB",
+  downloadVersion: "Version 1.70",
+  downloadSize: "6 MB",
   downloadNote: "Android 8 and above",
-  downloadUrl: "./RoyalClubPro-v1.62.apk",
+  downloadUrl: "./RoyalClubPro-v1.70.apk",
   ctaDownloadText: "Download App",
   ctaHowToText: "How to Play",
   trustCards:
@@ -120,6 +120,33 @@ function renderTrust() {
     .join("");
 }
 
+/* Point every download button at the admin link. If that file is missing on the
+ * server (a broken or older link saved in the admin panel), fall back to the
+ * APK that ships with the site, so a download never fails. */
+function setDownloadLinks(apkUrl) {
+  const apply = (url) => {
+    ["downloadLink", "heroDownloadBtn", "headCta", "ctaDownload"].forEach((id) => {
+      const link = document.getElementById(id);
+      if (!link || !url) return;
+      link.href = url;
+      if (/^https?:\/\//i.test(url)) {
+        link.removeAttribute("download");
+      } else {
+        link.setAttribute("download", "");
+      }
+    });
+  };
+  apply(apkUrl);
+  if (!apkUrl) return;
+  fetch(apkUrl, { method: "HEAD", cache: "no-store" })
+    .then((res) => {
+      if (!res.ok && apkUrl !== DEFAULT_CONFIG.downloadUrl) {
+        apply(DEFAULT_CONFIG.downloadUrl);
+      }
+    })
+    .catch(() => {});
+}
+
 function renderSite() {
   const brand = String(CFG.brandName || DEFAULT_CONFIG.brandName).trim();
   const nameHtml = brandHtml(brand);
@@ -188,17 +215,7 @@ function renderSite() {
     .filter(Boolean)
     .join(" • ");
   setText("downloadMeta", meta);
-  const apkUrl = String(CFG.downloadUrl || DEFAULT_CONFIG.downloadUrl).trim();
-  ["downloadLink", "heroDownloadBtn", "headCta", "ctaDownload"].forEach((id) => {
-    const link = document.getElementById(id);
-    if (!link || !apkUrl) return;
-    link.href = apkUrl;
-    if (/^https?:\/\//i.test(apkUrl)) {
-      link.removeAttribute("download");
-    } else {
-      link.setAttribute("download", "");
-    }
-  });
+  setDownloadLinks(String(CFG.downloadUrl || DEFAULT_CONFIG.downloadUrl).trim());
   setText("downloadBtnText", "Download APK");
 
   setText("footLegal", CFG.footerText);

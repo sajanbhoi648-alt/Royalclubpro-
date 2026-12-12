@@ -73,10 +73,10 @@ private val darkBackdropBrush = Brush.verticalGradient(
 )
 
 private val lightBackdropBrush = Brush.verticalGradient(
-    0.0f to Color(0xFFFFFCF8),
-    0.42f to Color(0xFFFDF6EE),
-    0.78f to Color(0xFFFBEFE2),
-    1.0f to Color(0xFFFDF7F0)
+    0.0f to Color(0xFFFCFDFF),
+    0.42f to Color(0xFFF4F6FC),
+    0.78f to Color(0xFFEDF0FA),
+    1.0f to Color(0xFFF7F9FE)
 )
 
 @Composable
@@ -175,10 +175,10 @@ fun CinematicBackdrop(
             val alpha = if (isDark) {
                 (0.18f * (1f - progress)).coerceAtLeast(0.012f)
             } else {
-                (0.10f * (1f - progress)).coerceAtLeast(0.008f)
+                (0.09f * (1f - progress)).coerceAtLeast(0.007f)
             }
             drawCircle(
-                color = (if (isDark) Color(0xFFFFE6B4) else RoyalGold).copy(alpha = alpha),
+                color = (if (isDark) Color(0xFFFFE6B4) else Color(0xFF6D5BE8)).copy(alpha = alpha),
                 radius = particle.radius * density,
                 center = Offset(size.width * particle.xFraction + drift, y)
             )
@@ -189,7 +189,7 @@ fun CinematicBackdrop(
                 colors = if (isDark) {
                     listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
                 } else {
-                    listOf(Color.Transparent, Color(0xFF8A5A2B).copy(alpha = 0.07f))
+                    listOf(Color.Transparent, Color(0xFF3B2F8F).copy(alpha = 0.05f))
                 },
                 center = focus,
                 radius = size.maxDimension * 0.95f
@@ -275,8 +275,8 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
             val y = size.height * (1.04f - progress * 1.12f)
             val drift = sin(progress * 5.5f * PI.toFloat()) * 9f * density
             drawCircle(
-                color = (if (isDark) Color(0xFFFFE6B4) else RoyalGold).copy(
-                    alpha = (if (isDark) 0.16f else 0.09f) * (1f - progress)
+                color = (if (isDark) Color(0xFFFFE6B4) else Color(0xFF6D5BE8)).copy(
+                    alpha = (if (isDark) 0.16f else 0.08f) * (1f - progress)
                 ),
                 radius = particle.radius * density,
                 center = Offset(size.width * particle.xFraction + drift, y)

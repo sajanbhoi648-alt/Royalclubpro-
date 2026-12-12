@@ -62,6 +62,7 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalGradientPillButton
 import com.example.ui.components.RoyalPaginationBar
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.EmeraldSuccess
@@ -96,6 +97,7 @@ fun MyBidsScreen(
             .testTag("screen_my_bids")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.RESULTS,
             title = "My Bids",
             subtitle = "BIDS & MARKET RESULTS",
             walletDisplay = uiState.walletDisplay,
@@ -170,6 +172,7 @@ fun BidHistoryScreen(
             .testTag("screen_bid_history")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.HISTORY,
             title = "BID HISTORY",
             subtitle = "MARKET BID RECORDS",
             onBack = onBack,
@@ -262,10 +265,22 @@ fun BidHistoryScreen(
                             .fillMaxWidth(),
                         contentPadding = PaddingValues(20.dp)
                     ) {
-                        Text("No Bids Placed Yet", style = MaterialTheme.typography.titleSmall, color = MainText)
+                        Text(
+                            text = if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
+                                "Loading Your Bids"
+                            } else {
+                                "No Bids Placed Yet"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MainText
+                        )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Select a market from the Home screen to place your first bid.",
+                            text = if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
+                                "Please wait while your bid records load."
+                            } else {
+                                "Select a market from the Home screen to place your first bid."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText
                         )
@@ -475,6 +490,7 @@ fun PassbookScreen(
             .testTag("screen_passbook")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.HISTORY,
             title = "Passbook",
             subtitle = "TRANSACTION LEDGER",
             walletDisplay = uiState.walletDisplay,

@@ -48,6 +48,7 @@ import com.example.domain.model.PaymentOrder
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.components.RoyalWalletSummaryCard
 import com.example.ui.theme.CardBackground
@@ -88,6 +89,7 @@ fun AddFundsScreen(
             .testTag("screen_add_funds")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.FUNDS,
             title = "Add Fund",
             subtitle = "INSTANT WALLET TOP-UP",
             walletDisplay = uiState.walletDisplay,

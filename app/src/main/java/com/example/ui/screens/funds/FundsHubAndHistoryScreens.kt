@@ -68,6 +68,7 @@ import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPaginationBar
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.components.RoyalWalletSummaryCard
 import com.example.ui.screens.dashboard.launchExternalUrl
@@ -108,6 +109,7 @@ fun FundsHubScreen(
             .testTag("screen_funds_hub")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.FUNDS,
             title = "Funds",
             subtitle = "WALLET & BANKING",
             walletDisplay = uiState.walletDisplay,
@@ -197,6 +199,7 @@ fun WithdrawalScreen(
             .testTag("screen_withdrawals")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.FUNDS,
             title = "Withdraw Fund",
             subtitle = "PAYOUT REQUEST",
             walletDisplay = uiState.walletDisplay,
@@ -483,6 +486,7 @@ fun AddBankDetailsScreen(
             .testTag("screen_add_bank_details")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.BANK,
             title = "Add Bank Details",
             subtitle = "WITHDRAWAL BANK",
             walletDisplay = uiState.walletDisplay,
@@ -569,6 +573,7 @@ fun AddUpiDetailsScreen(
             .testTag("screen_add_upi_details")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.UPI,
             title = "Add UPI Details",
             subtitle = "INSTANT UPI PAYOUT",
             walletDisplay = uiState.walletDisplay,
@@ -644,6 +649,7 @@ fun FundDepositHistoryScreen(
             .testTag("screen_deposit_history")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.HISTORY,
             title = "Fund Deposit History",
             subtitle = "CREDIT RECORDS",
             walletDisplay = uiState.walletDisplay,
@@ -733,6 +739,7 @@ fun FundWithdrawHistoryScreen(
             .testTag("screen_withdraw_history")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.HISTORY,
             title = "Fund Withdraw History",
             subtitle = "PAYOUT RECORDS",
             walletDisplay = uiState.walletDisplay,

@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -91,6 +92,7 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.LiveMarketResultSummary
 import com.example.domain.model.MarketBoardFilter
 import com.example.domain.model.MarketDataSanitizer
+import com.example.domain.model.MarketBidSession
 import com.example.domain.model.MarketLiveClock
 import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketLiveStatus
@@ -534,13 +536,22 @@ private fun RoyalBrandHeroBanner(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(26.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.38f)),
-        shadowElevation = 7.dp,
+        border = BorderStroke(
+            1.dp,
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(
+                    BrightGold.copy(alpha = 0.55f),
+                    Color.White.copy(alpha = 0.20f),
+                    MagentaGradientEnd.copy(alpha = 0.45f)
+                )
+            )
+        ),
+        shadowElevation = 12.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onClick)
             .testTag("home_brand_hero_banner")
     ) {
@@ -617,8 +628,8 @@ private fun RoyalBrandHeroBanner(
 
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                color = Color.White.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.45f))
             ) {
                 Text(
                     text = "RESULTS",
@@ -750,19 +761,19 @@ private fun RoyalMarketCard(
             .getOrElse { MarketLiveStatus(MarketLivePhase.CLOSED, "Timing not set") }
     }
 
-    val isRunningForClose = market.isOpen && resultSummary.status == ResultDeclarationStatus.OPEN_DECLARED
+    // The clock owns the sessions: open bids close at the open time,
+    // close bids run until the close time, then the market is closed.
+    val marketLive = market.isOpen && liveStatus.phase == MarketLivePhase.RUNNING
+    val openBidActive = marketLive && liveStatus.session == MarketBidSession.OPEN
+    val closeBidActive = marketLive && liveStatus.session == MarketBidSession.CLOSE
     val statusText = when {
         !market.isOpen -> "Closed for Today"
-        liveStatus.phase == MarketLivePhase.UPCOMING -> liveStatus.label
         liveStatus.phase == MarketLivePhase.CLOSED -> "Closed • opens ${safeOpenTime}"
-        isRunningForClose -> "${liveStatus.label} • close running"
         else -> liveStatus.label
     }
     val statusColor = when {
-        !market.isOpen -> SecondaryText
-        liveStatus.phase == MarketLivePhase.UPCOMING -> RoyalGold
-        liveStatus.phase == MarketLivePhase.CLOSED -> SecondaryText
-        isRunningForClose -> VioletGradientStart
+        !marketLive -> SecondaryText
+        closeBidActive -> VioletGradientStart
         else -> EmeraldSuccess
     }
 
@@ -809,12 +820,13 @@ private fun RoyalMarketCard(
                 Text(
                     text = safeName.uppercase(),
                     style = RoyalMarketTitleStyle.copy(
-                        fontSize = 14.sp,
+                        fontSize = 15.5.sp,
+                        lineHeight = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.35.sp
                     ),
                     color = MainText,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -822,8 +834,8 @@ private fun RoyalMarketCard(
                     text = formattedResult,
                     style = RoyalNumericStyle.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
                         letterSpacing = 0.25.sp
                     ),
                     color = NavyGradientStart,
@@ -832,134 +844,107 @@ private fun RoyalMarketCard(
                     modifier = Modifier.testTag("market_result_box_${market.id}")
                 )
 
-                Row(
+                // Timings on two lines, so both times always show in full.
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
                         .clickable(onClick = onOpenChart)
-                        .testTag("market_schedule_results_${market.id}"),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .testTag("market_schedule_results_${market.id}")
                 ) {
                     Text(
                         text = "Open Bids: $safeOpenTime",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
-                            fontSize = 10.sp,
-                            lineHeight = 13.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = if (openBidActive) FontWeight.Bold else FontWeight.Medium,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = SecondaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = WarmDivider
+                        color = if (openBidActive) EmeraldSuccess else SecondaryText,
+                        maxLines = 1
                     )
                     Text(
                         text = "Close Bids: $safeCloseTime",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
-                            fontSize = 10.sp,
-                            lineHeight = 13.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = if (closeBidActive) FontWeight.Bold else FontWeight.Medium,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = SecondaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        color = if (closeBidActive) VioletGradientStart else SecondaryText,
+                        maxLines = 1
                     )
                 }
             }
 
             Spacer(Modifier.width(8.dp))
 
-            // Right: Status + Play Icon Circle (unclipped, generous width & 48dp touch target)
+            // Right: full status text + a big Play button (42dp tall, easy to tap)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .widthIn(min = 84.dp)
+                    .width(98.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onOpenPlay)
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .padding(horizontal = 1.dp)
                     .testTag("market_play_button_${market.id}")
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    if (market.isOpen) {
+                    if (marketLive) {
                         RoyalPulseDot(color = statusColor, dotSize = 5.dp)
                     }
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
-                            fontSize = 9.5.sp,
-                            lineHeight = 12.sp,
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = statusColor,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2
                     )
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
 
-                if (!market.isOpen) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(PurpleContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Closed for Today",
-                            tint = VioletGradientStart,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(RoyalButtonGradient),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Play ${market.marketName}",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (marketLive) RoyalButtonGradient
+                            else Brush.horizontalGradient(listOf(PurpleContainer, PurpleContainer))
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (marketLive) Icons.Rounded.PlayArrow else Icons.Rounded.Lock,
+                        contentDescription = if (marketLive) "Play ${market.marketName}" else "Market closed",
+                        tint = if (marketLive) Color.White else VioletGradientStart,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        text = if (marketLive) "PLAY" else "CLOSED",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.3.sp
+                        ),
+                        color = if (marketLive) Color.White else VioletGradientStart,
+                        maxLines = 1
+                    )
                 }
-
-                Spacer(Modifier.height(2.dp))
-
-                Text(
-                    text = "Play Game",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = InterFontFamily,
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    color = if (market.isOpen) PrimaryPurple else SecondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }

@@ -97,6 +97,38 @@ fun RoyalVipDrawerContent(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
+            // Official brand crest at the top of the drawer.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                RcpLogoBadge(size = 38.dp)
+                Column {
+                    Text(
+                        text = "ROYAL CLUB PRO",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            letterSpacing = 0.4.sp
+                        ),
+                        color = DarkPurple
+                    )
+                    Text(
+                        text = "PREMIUM MEMBER CLUB",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.5.sp,
+                            letterSpacing = 1.2.sp
+                        ),
+                        color = SecondaryText
+                    )
+                }
+            }
+
             // Top White Rounded Profile Header Card with Peach-bordered Circular User Icon
             Surface(
                 shape = RoundedCornerShape(18.dp),

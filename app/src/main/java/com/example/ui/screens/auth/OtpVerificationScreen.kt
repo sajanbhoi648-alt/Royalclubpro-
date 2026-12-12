@@ -59,6 +59,7 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalAuthTextField
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.InterFontFamily
@@ -104,6 +105,7 @@ fun OtpVerificationScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.SECURITY,
                 title = "OTP VERIFICATION",
                 subtitle = when (flowType) {
                     "SIGNUP" -> "Verify Registration"

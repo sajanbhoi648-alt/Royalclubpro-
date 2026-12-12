@@ -81,6 +81,7 @@ import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalPulseDot
 import com.example.ui.components.RoyalSkeletonList
 import com.example.ui.components.RoyalTextField
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
@@ -135,6 +136,7 @@ fun AnnouncementCenterScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.NOTICE,
                 title = "NOTICE BOARD",
                 subtitle = "Updates & Published Market Results",
                 walletDisplay = uiState.walletDisplay,

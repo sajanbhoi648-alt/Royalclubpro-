@@ -7,6 +7,7 @@ import com.example.domain.model.LiveAlert
 import com.example.domain.model.LiveAlertKind
 import com.example.domain.model.NotificationCategory
 import com.example.domain.model.NotificationItem
+import com.example.domain.model.WinCelebration
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,6 +41,14 @@ object FcmSyncBridge {
     fun emitLiveAlert(alert: LiveAlert) {
         _liveAlerts.tryEmit(alert)
     }
+
+    private val _winCelebrations = MutableSharedFlow<WinCelebration>(extraBufferCapacity = 8)
+    val winCelebrations: SharedFlow<WinCelebration> = _winCelebrations.asSharedFlow()
+
+    /** Asks the open app to show the congratulations popup. */
+    fun emitWinCelebration(celebration: WinCelebration) {
+        _winCelebrations.tryEmit(celebration)
+    }
 }
 
 class RoyalClubMessagingService : FirebaseMessagingService() {
@@ -62,6 +71,7 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
 
         val type = message.data["type"]?.lowercase(Locale.US) ?: "notification"
         val isResult = type == "result"
+        val isWin = type == "win"
 
         // One event, one notification. A repeated delivery (token + topic, or a
         // retry) stops here, before a banner or a shade card is drawn.
@@ -69,6 +79,11 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             ?: message.messageId
             ?: "${type}_${message.data["market"].orEmpty()}_${message.data["session"].orEmpty()}_${message.data["result"].orEmpty()}"
         if (NotificationEventGuard.isDuplicate(eventId)) return
+
+        if (isWin) {
+            showWinCelebration(message, eventId)
+            return
+        }
 
         val categoryRaw = message.data["category"]?.uppercase(Locale.US) ?: "ANNOUNCEMENT"
         val category = when (categoryRaw) {
@@ -144,6 +159,44 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
                 },
                 title = if (isResult) marketName else title,
                 message = if (isResult) resultDisplay else body
+            )
+        )
+    }
+
+    /**
+     * A result paid this member. Show the popup now when the app is open,
+     * otherwise keep it and post a win notification.
+     */
+    private fun showWinCelebration(message: RemoteMessage, eventId: String) {
+        val data = message.data
+        val marketName = data["market"]?.takeIf { it.isNotBlank() } ?: "ROYAL CLUB PRO"
+        val amount = data["win_amount"]?.toDoubleOrNull() ?: 0.0
+        val celebration = WinCelebration(
+            id = eventId,
+            marketName = marketName,
+            numbers = data["numbers"]?.takeIf { it.isNotBlank() }
+                ?: data["number"].orEmpty(),
+            winAmount = amount,
+            winCount = data["win_count"]?.toIntOrNull() ?: 1,
+            gameType = data["game_type"].orEmpty()
+        )
+
+        if (AppVisibilityTracker.isVisible && isScreenOn()) {
+            FcmSyncBridge.emitWinCelebration(celebration)
+            return
+        }
+
+        // Closed or in the background: keep it for the next open and post one
+        // congratulations notification on the phone.
+        WinCelebrationStore.save(this, celebration)
+        LiveAlertNotifier.show(
+            this,
+            LiveAlert(
+                id = eventId,
+                kind = LiveAlertKind.WIN,
+                badge = "CONGRATULATIONS",
+                title = "You Won ${celebration.amountDisplay}",
+                message = "$marketName • ${celebration.numbers}".trim().trimEnd('•', ' ')
             )
         )
     }

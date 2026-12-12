@@ -70,6 +70,7 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
@@ -119,6 +120,7 @@ fun MpinScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.SECURITY,
                 title = if (isSetupMode) "CONFIGURE MPIN" else "MPIN ACCESS",
                 subtitle = if (isSetupMode) "Set Your 4-Digit Security PIN" else "Quick Member Unlock",
                 onBack = onBack

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LooksOne
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,7 +39,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,19 +60,25 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.GameModeCategory
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.GameModeInfo
+import com.example.domain.model.MarketLiveClock
+import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketScheduleItem
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
+import com.example.ui.theme.VioletGradientStart
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
+import kotlinx.coroutines.delay
 
 /**
  * Clean VIP Market Game Modes Grid (SCREEN_MARKET_PLAY = 20):
@@ -88,6 +99,23 @@ fun buildMarketPlayPage(
         uiState.markets.firstOrNull { it.id == initialMarketId } ?: uiState.markets.firstOrNull()
     }
 
+    // The phone clock decides if the cards can open a mode, so a closed market
+    // cannot be entered even when the admin switch is still on.
+    var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            clockNow = System.currentTimeMillis()
+        }
+    }
+    val liveStatus = remember(selectedMarket?.openTime, selectedMarket?.closeTime, clockNow) {
+        val market = selectedMarket
+        if (market == null) null
+        else runCatching { MarketLiveClock.status(market.openTime, market.closeTime, clockNow) }.getOrNull()
+    }
+    val marketPlayable = selectedMarket?.isOpen == true &&
+        (liveStatus == null || liveStatus.phase == MarketLivePhase.RUNNING)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -95,6 +123,7 @@ fun buildMarketPlayPage(
             .testTag("screen_market_play")
     ) {
         RoyalVipStickyBar(
+            badge = RoyalPageBadge.PLAY,
             title = selectedMarket?.marketName ?: "MARKET PLAY",
             subtitle = "GAME MODES",
             walletDisplay = uiState.walletDisplay,
@@ -176,8 +205,9 @@ fun buildMarketPlayPage(
                             rowItems.forEach { mode ->
                                 VipGameModeCard(
                                     mode = mode,
+                                    isPlayable = marketPlayable,
                                     onClick = {
-                                        if (selectedMarket.isOpen) {
+                                        if (marketPlayable) {
                                             onOpenModeDetail(selectedMarket.id, mode.index)
                                         } else {
                                             onMarketClosed(selectedMarket)
@@ -185,7 +215,7 @@ fun buildMarketPlayPage(
                                     },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(186.dp)
+                                        .height(208.dp)
                                 )
                             }
                             repeat(columnCount - rowItems.size) {
@@ -206,6 +236,7 @@ fun buildMarketPlayPage(
 @Composable
 private fun VipGameModeCard(
     mode: GameModeInfo,
+    isPlayable: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -244,7 +275,7 @@ private fun VipGameModeCard(
                     Text(
                         text = style.badgeLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
+                            fontSize = 9.5.sp,
                             lineHeight = 12.sp,
                             fontWeight = FontWeight.ExtraBold
                         ),
@@ -264,7 +295,7 @@ private fun VipGameModeCard(
                         text = "${mode.multiplier}x",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             lineHeight = 13.sp,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
@@ -281,7 +312,7 @@ private fun VipGameModeCard(
 
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(50.dp)
                     .shadow(2.dp, CircleShape, ambientColor = style.gradientStart, spotColor = style.gradientStart)
                     .clip(CircleShape)
                     .background(gradient),
@@ -291,7 +322,7 @@ private fun VipGameModeCard(
                     imageVector = modeIcon,
                     contentDescription = mode.name,
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
 
@@ -302,8 +333,8 @@ private fun VipGameModeCard(
                     text = mode.name,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp,
-                        lineHeight = 17.sp
+                        fontSize = 14.5.sp,
+                        lineHeight = 18.sp
                     ),
                     color = MainText,
                     textAlign = TextAlign.Center,
@@ -316,8 +347,8 @@ private fun VipGameModeCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
                         fontFeatureSettings = "tnum"
                     ),
                     color = SecondaryText,
@@ -328,35 +359,35 @@ private fun VipGameModeCard(
 
             Spacer(Modifier.height(10.dp))
 
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(gradient),
-                contentAlignment = Alignment.Center
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (isPlayable) gradient
+                        else Brush.horizontalGradient(listOf(PurpleContainer, PurpleContainer))
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "PLAY",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.6.sp
-                        ),
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.width(2.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                Icon(
+                    imageVector = if (isPlayable) Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = if (isPlayable) Color.White else VioletGradientStart,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    text = if (isPlayable) "PLAY" else "CLOSED",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.6.sp
+                    ),
+                    color = if (isPlayable) Color.White else VioletGradientStart,
+                    maxLines = 1
+                )
             }
         }
     }

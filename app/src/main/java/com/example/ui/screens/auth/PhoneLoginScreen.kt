@@ -54,6 +54,7 @@ import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
@@ -87,6 +88,7 @@ fun PhoneLoginScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.LOGIN,
                 title = "PHONE LOGIN",
                 subtitle = "SMS OTP Authentication",
                 onBack = onBack

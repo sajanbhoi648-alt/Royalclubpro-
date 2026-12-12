@@ -72,6 +72,7 @@ import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.BrightGold
@@ -121,6 +122,7 @@ fun ProfileScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.PROFILE,
                 title = "MEMBER PROFILE",
                 subtitle = member?.memberId ?: "ROYAL CLUB PRO",
                 walletDisplay = uiState.walletDisplay,

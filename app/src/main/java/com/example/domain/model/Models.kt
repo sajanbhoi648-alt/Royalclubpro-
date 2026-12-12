@@ -411,6 +411,42 @@ data class SupportTicket(
     val adminReply: String = ""
 )
 
+data class SupportChatAttachment(
+    val id: String = "",
+    val kind: String = "",
+    val url: String = "",
+    val fileName: String = ""
+)
+
+data class SupportChatMessage(
+    val id: String,
+    val isFromAdmin: Boolean,
+    val senderName: String = "",
+    val body: String = "",
+    val attachment: SupportChatAttachment? = null,
+    val createdAt: String = ""
+)
+
+data class SupportChatThread(
+    val id: String,
+    val category: SupportCategory,
+    val reason: String = "",
+    val status: TicketStatus = TicketStatus.OPEN,
+    val unread: Int = 0,
+    val lastMessage: String = "",
+    val lastMessageAt: String = "",
+    val createdAt: String = "",
+    val messages: List<SupportChatMessage> = emptyList()
+)
+
+/** A file the member picked to send with the next chat message. */
+data class SupportChatDraftAttachment(
+    val kind: String,
+    val mime: String,
+    val fileName: String,
+    val dataBase64: String
+)
+
 data class FaqItem(
     val id: String,
     val category: String,

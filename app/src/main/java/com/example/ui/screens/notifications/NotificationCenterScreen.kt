@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -79,6 +82,7 @@ import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalPulseDot
 import com.example.ui.components.RoyalSkeletonList
+import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
@@ -98,6 +102,7 @@ import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
+import com.example.ui.theme.SoftShadowTint
 import com.example.ui.theme.TickerPeach
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.NotificationFilter
@@ -159,6 +164,7 @@ fun NotificationCenterScreen(
         containerColor = MainBackground,
         topBar = {
             RoyalTopBar(
+                badge = RoyalPageBadge.NOTIFICATIONS,
                 title = "NOTIFICATIONS",
                 subtitle = "${uiState.unreadNotificationCount} unread • FCM Sync",
                 onBack = onBack,
@@ -204,13 +210,37 @@ fun NotificationCenterScreen(
                     enter = expandVertically(tween(240)) + fadeIn(tween(220)),
                     exit = shrinkVertically(tween(200)) + fadeOut(tween(180))
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = TickerPeach,
-                        border = BorderStroke(1.dp, GoldOutline),
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp)
+                            .shadow(
+                                elevation = 10.dp,
+                                shape = RoundedCornerShape(18.dp),
+                                ambientColor = DarkPurple.copy(alpha = 0.35f),
+                                spotColor = DarkPurple.copy(alpha = 0.45f)
+                            )
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF1B0A3D),
+                                        Color(0xFF2A1155),
+                                        Color(0xFF3A1270)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        BrightGold.copy(alpha = 0.85f),
+                                        RoyalGold.copy(alpha = 0.25f),
+                                        BrightGold.copy(alpha = 0.85f)
+                                    )
+                                ),
+                                shape = RoundedCornerShape(18.dp)
+                            )
                     ) {
                         Row(
                             modifier = Modifier
@@ -236,7 +266,7 @@ fun NotificationCenterScreen(
                                             fontFamily = MontserratFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = DarkPurple,
+                                        color = Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -244,9 +274,10 @@ fun NotificationCenterScreen(
                                         text = "Today • ${todayDateText()}",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = InterFontFamily,
-                                            fontSize = 10.sp
+                                            fontSize = 10.sp,
+                                            letterSpacing = 0.6.sp
                                         ),
-                                        color = SecondaryText,
+                                        color = BrightGold.copy(alpha = 0.82f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -257,18 +288,23 @@ fun NotificationCenterScreen(
                                 color = Color.Transparent,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(RoyalButtonGradient)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(BrightGold, RoyalGold, BrightGold)
+                                        )
+                                    )
                                     .clickable(onClick = onMarkAllRead)
                             ) {
                                 Text(
                                     text = "Mark All Read",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.sp
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.3.sp
                                     ),
-                                    color = CardBackground,
+                                    color = DarkPurple,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -295,15 +331,15 @@ fun NotificationCenterScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MagentaGradientEnd,
-                                selectedLabelColor = CardBackground,
+                                selectedContainerColor = RoyalGold,
+                                selectedLabelColor = DarkPurple,
                                 containerColor = CardBackground,
                                 labelColor = MainText
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
-                                borderColor = WarmOutline
+                                borderColor = if (selected) BrightGold else WarmOutline
                             )
                         )
                     }
@@ -530,29 +566,55 @@ private fun NotificationCard(
         NotificationCategory.ACCOUNT -> Triple(Icons.Outlined.ManageAccounts, PurpleContainer, PrimaryPurple)
     }
 
-    val cardBg = if (item.isRead) CardBackground else SoftBackground
-    val cardBorder = if (item.isRead) WarmOutline else GoldOutline
+    val cardShape = RoundedCornerShape(20.dp)
+    val cardBrush = if (item.isRead) {
+        Brush.verticalGradient(listOf(CardBackground, CardBackground))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFFFFEFB), Color(0xFFFFF7E8)))
+    }
+    val cardBorderBrush = if (item.isRead) {
+        Brush.linearGradient(listOf(WarmOutline, WarmOutline))
+    } else {
+        Brush.linearGradient(
+            listOf(
+                BrightGold,
+                RoyalGold.copy(alpha = 0.35f),
+                BrightGold.copy(alpha = 0.9f)
+            )
+        )
+    }
     val timestampText = listOf(item.dateLabel.trim(), item.timeLabel.trim())
         .filter { it.isNotEmpty() }
         .joinToString("  •  ")
 
-    RoyalCard(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .shadow(
+                elevation = if (item.isRead) 2.dp else 8.dp,
+                shape = cardShape,
+                ambientColor = if (item.isRead) SoftShadowTint else RoyalGold.copy(alpha = 0.45f),
+                spotColor = if (item.isRead) SoftShadowTint else RoyalGold.copy(alpha = 0.55f)
+            )
+            .clip(cardShape)
+            .background(cardBrush)
+            .border(width = 1.dp, brush = cardBorderBrush, shape = cardShape)
             .clickable(onClick = onClick)
-            .testTag("notification_card_${item.id}"),
-        containerColor = cardBg,
-        borderColor = cardBorder,
-        contentPadding = PaddingValues(0.dp)
+            .testTag("notification_card_${item.id}")
     ) {
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            // Unread accent rail
+            // Accent rail: polished gold for unread, soft line for read.
             Box(
                 modifier = Modifier
                     .width(4.dp)
                     .fillMaxHeight()
-                    .background(if (item.isRead) Color.Transparent else RoyalGold)
+                    .background(
+                        if (item.isRead) {
+                            Brush.verticalGradient(listOf(WarmOutline, WarmOutline))
+                        } else {
+                            Brush.verticalGradient(listOf(BrightGold, RoyalGold, BrightGold))
+                        }
+                    )
             )
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(
@@ -561,16 +623,25 @@ private fun NotificationCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(iconBg),
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(iconBg, iconBg.copy(alpha = 0.72f))
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = iconTint.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(14.dp)
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = item.category.label,
                             tint = iconTint,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
@@ -582,18 +653,24 @@ private fun NotificationCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = iconBg
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(iconBg, iconBg.copy(alpha = 0.75f))
+                                        )
+                                    )
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = item.category.label.uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.4.sp
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.7.sp,
+                                        fontSize = 9.5.sp
                                     ),
-                                    color = iconTint,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    color = iconTint
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -611,22 +688,35 @@ private fun NotificationCard(
                                         Spacer(Modifier.width(5.dp))
                                     }
                                 }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (item.isRead) SoftBackground else GoldContainer,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (item.isRead) WarmOutline else GoldOutline
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (item.isRead) {
+                                                Brush.linearGradient(
+                                                    listOf(SoftBackground, SoftBackground)
+                                                )
+                                            } else {
+                                                Brush.linearGradient(
+                                                    listOf(BrightGold, RoyalGold)
+                                                )
+                                            }
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (item.isRead) WarmOutline else BrightGold.copy(alpha = 0.5f),
+                                            shape = CircleShape
+                                        )
+                                        .padding(horizontal = 9.dp, vertical = 2.5.dp)
                                 ) {
                                     Text(
                                         text = if (item.isRead) "Read" else "Unread",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 9.5.sp,
-                                            fontWeight = if (item.isRead) FontWeight.Medium else FontWeight.ExtraBold
+                                            fontWeight = if (item.isRead) FontWeight.Medium else FontWeight.ExtraBold,
+                                            letterSpacing = 0.3.sp
                                         ),
-                                        color = if (item.isRead) SecondaryText else DarkPurple,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        color = if (item.isRead) SecondaryText else DarkPurple
                                     )
                                 }
                             }

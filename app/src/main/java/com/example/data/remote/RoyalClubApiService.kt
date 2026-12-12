@@ -136,6 +136,58 @@ data class SupportTicketDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class SupportChatAttachmentRequestDto(
+    val kind: String,
+    val mime: String,
+    val fileName: String,
+    val dataBase64: String
+)
+
+@JsonClass(generateAdapter = true)
+data class SupportChatAttachmentDto(
+    val id: String = "",
+    val kind: String = "",
+    val url: String = "",
+    val fileName: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class SupportChatMessageDto(
+    val id: String,
+    val sender: String = "USER",
+    val senderName: String = "",
+    val body: String = "",
+    val attachment: SupportChatAttachmentDto? = null,
+    val createdAt: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class SupportChatThreadDto(
+    val id: String,
+    val category: String = "TECHNICAL",
+    val reason: String = "",
+    val status: String = "OPEN",
+    val unread: Int = 0,
+    val lastMessage: String = "",
+    val lastMessageAt: String = "",
+    val createdAt: String = "",
+    val messages: List<SupportChatMessageDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class StartSupportChatRequestDto(
+    val category: String,
+    val reason: String,
+    val message: String
+)
+
+@JsonClass(generateAdapter = true)
+data class SendSupportChatMessageRequestDto(
+    val body: String,
+    val attachment: SupportChatAttachmentRequestDto? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class ApiMessageDto(
     val message: String
 )
@@ -274,6 +326,24 @@ interface RoyalClubApiService {
 
     @POST("support/tickets")
     suspend fun submitSupportTicket(@Body body: SupportTicketRequestDto): Response<SupportTicketDto>
+
+    @GET("support/chat/threads")
+    suspend fun getSupportChatThreads(): Response<List<SupportChatThreadDto>>
+
+    @POST("support/chat/threads")
+    suspend fun startSupportChat(@Body body: StartSupportChatRequestDto): Response<SupportChatThreadDto>
+
+    @GET("support/chat/threads/{id}")
+    suspend fun getSupportChatThread(@Path("id") threadId: String): Response<SupportChatThreadDto>
+
+    @POST("support/chat/threads/{id}/messages")
+    suspend fun sendSupportChatMessage(
+        @Path("id") threadId: String,
+        @Body body: SendSupportChatMessageRequestDto
+    ): Response<SupportChatThreadDto>
+
+    @POST("support/chat/threads/{id}/close")
+    suspend fun closeSupportChat(@Path("id") threadId: String): Response<SupportChatThreadDto>
 
     @GET("app-config")
     suspend fun getAppConfig(): Response<AppConfigDto>
