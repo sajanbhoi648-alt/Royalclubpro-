@@ -71,10 +71,10 @@ export const WEBSITE_CONFIG_DEFAULTS = {
   logoImage: "./assets/logo.jpg",
   downloadButtonText: "DOWNLOAD APP",
   downloadHeading: "Get Royal Club Pro",
-  downloadVersion: "Version 1.62",
-  downloadSize: "22 MB",
+  downloadVersion: "Version 1.70",
+  downloadSize: "6 MB",
   downloadNote: "Android 8 and above",
-  downloadUrl: "./RoyalClubPro-v1.62.apk",
+  downloadUrl: "./RoyalClubPro-v1.70.apk",
   ctaDownloadText: "Download App",
   ctaHowToText: "How to Play",
   trustCards:

@@ -305,6 +305,72 @@ function clockNow() {
   return new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 }
 
+/* ------------------------------------------------------------ clock helpers
+ * Market timings are written as "10:20 AM". These helpers format them while
+ * you type and add minutes to them, so the timing fields fill by themselves.
+ */
+
+function parseClock(text) {
+  const raw = String(text ?? "").trim().toUpperCase().replace(/[.\s]+/g, " ");
+  if (!raw) return null;
+  const match = raw.match(/^(\d{1,2})[: ]?(\d{2})?\s*(AM|PM)?$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = match[2] === undefined ? 0 : Number(match[2]);
+  const meridiem = match[3] || "";
+  if (hour > 23 || minute > 59) return null;
+  if (meridiem && hour > 12) return null;
+  const hour24 = meridiem
+    ? (hour % 12) + (meridiem === "PM" ? 12 : 0)
+    : hour;
+  return { hour24, minute };
+}
+
+function formatClockMinutes(total) {
+  const minutes = ((Math.round(total) % 1440) + 1440) % 1440;
+  const hour24 = Math.floor(minutes / 60);
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return (
+    String(hour12).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0") + " " +
+    (hour24 >= 12 ? "PM" : "AM")
+  );
+}
+
+/* "10:20 am", "1020", "10.20" and "22:20" all become "10:20 PM" style text. */
+function normalizeClock(text) {
+  const parsed = parseClock(text);
+  if (!parsed) return String(text ?? "").trim();
+  return formatClockMinutes(parsed.hour24 * 60 + parsed.minute);
+}
+
+function clockToMinutes(text) {
+  const parsed = parseClock(text);
+  return parsed ? parsed.hour24 * 60 + parsed.minute : null;
+}
+
+function addMinutesToClock(text, minutes) {
+  const base = clockToMinutes(text);
+  if (base === null) return "";
+  return formatClockMinutes(base + Number(minutes));
+}
+
+/* Format every timing box of the form when the writer leaves it. */
+function bindClockInputs(root) {
+  if (!root) return;
+  root.querySelectorAll("input[data-clock]").forEach((input) => {
+    input.addEventListener("blur", () => {
+      const value = input.value.trim();
+      if (!value) return;
+      const fixed = normalizeClock(value);
+      if (fixed && fixed !== value) input.value = fixed;
+    });
+  });
+}
+
+function timeInput(id, value = "", attrs = "") {
+  return '<input id="' + id + '" value="' + esc(value) + '" data-clock="1" inputmode="text" autocomplete="off" ' + attrs + " />";
+}
+
 /* Top banner for a declared result. It slides down from the top edge. */
 function showResultNotice(info) {
   const stack = $("noticeStack");
@@ -409,8 +475,8 @@ function pill(text) {
   return '<span class="pill ' + esc(value.toUpperCase().replace(/[^A-Z]/g, "")) + '">' + esc(value) + "</span>";
 }
 
-function field(labelText, inputHtml) {
-  return "<label>" + esc(labelText) + inputHtml + "</label>";
+function field(labelText, inputHtml, cls = "") {
+  return '<label' + (cls ? ' class="' + cls + '"' : "") + ">" + esc(labelText) + inputHtml + "</label>";
 }
 
 function textInput(id, value = "", attrs = "") {
@@ -1172,21 +1238,80 @@ async function loadWebsite() {
 
 /* ----------------------------------------------------------------- markets */
 
+/* Common satta timings. One tap fills both timing boxes. */
+const MARKET_TIMING_PRESETS = [
+  ["10:15 AM", "11:15 AM"],
+  ["01:00 PM", "02:00 PM"],
+  ["02:30 PM", "04:30 PM"],
+  ["05:00 PM", "07:00 PM"],
+  ["07:30 PM", "09:30 PM"],
+  ["09:20 PM", "11:50 PM"]
+];
+
+/* The last used market settings come back on the next new market, so the
+ * writer does not type the same timings again and again. */
+function savedMarketDefaults() {
+  try {
+    return JSON.parse(localStorage.getItem("rcp_market_defaults") || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
 function marketForm(market) {
   const m = market || {};
+  if (!m.id) {
+    const saved = savedMarketDefaults();
+    ["marketType", "gameStatus", "openTime", "closeTime", "saturdayOpen", "sundayOpen"].forEach((key) => {
+      if (m[key] === undefined && saved[key] !== undefined) m[key] = saved[key];
+    });
+  }
+  const others = (state.markets || []).filter((x) => x.id !== m.id);
   return (
-    '<form id="marketForm" class="form-grid">' +
-    field("ID", textInput("mkId", m.id || "", "readonly")) +
-    field("Market Name", textInput("mkName", m.marketName || "")) +
-    field("Market Type", selectInput("mkType", [["regular", "Regular"], ["starline", "StarLine"], ["disawar", "Disawar"]], m.marketType || "regular")) +
-    field("Game Status", selectInput("mkGameStatus", [["OPEN", "OPEN"], ["CLOSE", "CLOSE"]], m.gameStatus || "OPEN")) +
-    field("Game Opened", selectInput("mkOpened", [["yes", "YES"], ["no", "NO"]], m.isOpen ? "yes" : "no")) +
-    field("Saturday Open", selectInput("mkSat", [["yes", "YES"], ["no", "NO"]], m.saturdayOpen === false ? "no" : "yes")) +
-    field("Sunday Open", selectInput("mkSun", [["yes", "YES"], ["no", "NO"]], m.sundayOpen === false ? "no" : "yes")) +
-    field("Open Time", textInput("mkOpenTime", m.openTime || "", 'placeholder="10:20 AM"')) +
-    field("Close Time", textInput("mkCloseTime", m.closeTime || "", 'placeholder="12:00 PM"')) +
-    field("Open Result", textInput("mkOpenResult", m.openResult || "---", 'placeholder="128"')) +
-    field("Close Result", textInput("mkCloseResult", m.closeResult || "---", 'placeholder="359"')) +
+    '<form id="marketForm" class="form-grid market-grid">' +
+    field("ID", textInput("mkId", m.id || "", "readonly"), "wide") +
+    field("Market Name", textInput("mkName", m.marketName || ""), "wide") +
+    field("Market Type", selectInput("mkType", [["regular", "Regular"], ["starline", "StarLine"], ["disawar", "Disawar"]], m.marketType || "regular"), "half") +
+    field("Game Status", selectInput("mkGameStatus", [["OPEN", "OPEN"], ["CLOSE", "CLOSE"]], m.gameStatus || "OPEN"), "half") +
+    field("Game Opened", selectInput("mkOpened", [["yes", "YES"], ["no", "NO"]], m.isOpen ? "yes" : "no"), "half") +
+    field(
+      "Copy timing from",
+      selectInput("mkCopyFrom", [["", "Choose a market"], ...others.map((x) => [x.id, x.marketName])]) +
+        '<div class="field-hint">Fills both timings, type and weekend days.</div>',
+      "half"
+    ) +
+    field("Saturday Open", selectInput("mkSat", [["yes", "YES"], ["no", "NO"]], m.saturdayOpen === false ? "no" : "yes"), "half") +
+    field("Sunday Open", selectInput("mkSun", [["yes", "YES"], ["no", "NO"]], m.sundayOpen === false ? "no" : "yes"), "half") +
+    '<div class="timing-help full">' +
+    '<span class="timing-help-title">Quick timing</span>' +
+    MARKET_TIMING_PRESETS.map(
+      ([open, close]) =>
+        '<button type="button" class="chip" data-timing-open="' + esc(open) + '" data-timing-close="' + esc(close) + '">' +
+        esc(open) + " – " + esc(close) + "</button>"
+    ).join("") +
+    "</div>" +
+    field("Open Time", timeInput("mkOpenTime", m.openTime || "", 'placeholder="10:20 AM"')) +
+    field("Close Time", timeInput("mkCloseTime", m.closeTime || "", 'placeholder="12:00 PM"')) +
+    field(
+      "Close after",
+      selectInput("mkDuration", [["", "Manual"], ["60", "1 hour"], ["90", "1.5 hours"], ["120", "2 hours"], ["150", "2.5 hours"], ["180", "3 hours"], ["240", "4 hours"]]) +
+        '<div class="field-hint">Fills the close time from the open time.</div>'
+    ) +
+    field(
+      "Open Result",
+      textInput("mkOpenResult", m.openResult || "", 'placeholder="128 or ---" maxlength="3" inputmode="numeric"') +
+        '<div class="field-hint">Open pana or open digit.</div>'
+    ) +
+    field(
+      "Close Result",
+      textInput("mkCloseResult", m.closeResult || "", 'placeholder="359 or ---" maxlength="3" inputmode="numeric"') +
+        '<div class="field-hint">Close pana or close digit.</div>'
+    ) +
+    field(
+      "Jodi (auto)",
+      textInput("mkJodi", "", 'readonly placeholder="Auto"') +
+        '<div class="field-hint">Open digit + close digit. Saves by itself.</div>'
+    ) +
     '<div class="form-actions">' +
     '<button class="btn primary" type="submit">' + (m.id ? "Save Market" : "Create Market") + "</button>" +
     (m.id ? '<button type="button" class="btn" id="marketReset">New Market</button>' : "") +
@@ -1194,8 +1319,65 @@ function marketForm(market) {
   );
 }
 
+function resultDigit(value) {
+  const text = String(value ?? "").trim();
+  if (!text || /^-+$/.test(text)) return "";
+  const digits = text.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 1) return digits;
+  return panaDigit(digits);
+}
+
 function bindMarketForm() {
-  $("marketForm").addEventListener("submit", async (event) => {
+  const form = $("marketForm");
+  bindClockInputs(form);
+
+  const syncJodi = () => {
+    const open = resultDigit($("mkOpenResult").value);
+    const close = resultDigit($("mkCloseResult").value);
+    $("mkJodi").value = open && close ? open + close : "";
+  };
+  syncJodi();
+  ["mkOpenResult", "mkCloseResult"].forEach((id) => {
+    $(id).addEventListener("input", syncJodi);
+  });
+
+  const fillClose = () => {
+    const minutes = $("mkDuration").value;
+    if (!minutes) return;
+    const open = $("mkOpenTime").value.trim();
+    if (!open) {
+      toast("Write the open time first.", true);
+      $("mkOpenTime").focus();
+      return;
+    }
+    $("mkCloseTime").value = addMinutesToClock(open, minutes);
+  };
+  $("mkDuration").addEventListener("change", fillClose);
+  $("mkOpenTime").addEventListener("blur", fillClose);
+
+  form.querySelectorAll("[data-timing-open]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      $("mkOpenTime").value = chip.dataset.timingOpen;
+      $("mkCloseTime").value = chip.dataset.timingClose;
+      $("mkDuration").value = "";
+    });
+  });
+
+  /* Copy every setting from an existing market, so the writer types less. */
+  $("mkCopyFrom").addEventListener("change", () => {
+    const source = (state.markets || []).find((x) => x.id === $("mkCopyFrom").value);
+    if (!source) return;
+    $("mkType").value = source.marketType || "regular";
+    $("mkOpenTime").value = source.openTime || "";
+    $("mkCloseTime").value = source.closeTime || "";
+    $("mkSat").value = source.saturdayOpen === false ? "no" : "yes";
+    $("mkSun").value = source.sundayOpen === false ? "no" : "yes";
+    $("mkDuration").value = "";
+    toast("Timing copied from " + source.marketName + ".");
+  });
+
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const id = $("mkId").value.trim();
     const body = {
@@ -1205,10 +1387,10 @@ function bindMarketForm() {
       isOpen: $("mkOpened").value === "yes",
       saturdayOpen: $("mkSat").value === "yes",
       sundayOpen: $("mkSun").value === "yes",
-      openTime: $("mkOpenTime").value.trim(),
-      closeTime: $("mkCloseTime").value.trim(),
-      openResult: $("mkOpenResult").value.trim(),
-      closeResult: $("mkCloseResult").value.trim()
+      openTime: normalizeClock($("mkOpenTime").value.trim()),
+      closeTime: normalizeClock($("mkCloseTime").value.trim()),
+      openResult: $("mkOpenResult").value.trim() || "---",
+      closeResult: $("mkCloseResult").value.trim() || "---"
     };
     if (!body.marketName || !body.openTime || !body.closeTime) {
       toast("Enter market name, open time and close time.", true);
@@ -1217,6 +1399,21 @@ function bindMarketForm() {
     try {
       if (id) await api("/admin/markets/" + encodeURIComponent(id), { method: "PATCH", body });
       else await api("/admin/markets", { method: "POST", body });
+      try {
+        localStorage.setItem(
+          "rcp_market_defaults",
+          JSON.stringify({
+            marketType: body.marketType,
+            gameStatus: body.gameStatus,
+            openTime: body.openTime,
+            closeTime: body.closeTime,
+            saturdayOpen: body.saturdayOpen,
+            sundayOpen: body.sundayOpen
+          })
+        );
+      } catch {
+        /* the form still works without storage */
+      }
       toast(id ? "Market saved." : "Market created.");
       state.markets = null;
       state.editingMarketId = "";
@@ -1300,7 +1497,7 @@ async function loadMarketRecords(type = "") {
       (type === "starline" ? "StarLine" : "") + " Records",
       '<form id="recordFilter" class="form-grid">' +
         field("Market", selectInput("recMarket", [['', 'All markets']].concat(list.map((m) => [m.marketName, m.marketName])))) +
-        field("Date", textInput("recDate", "", 'placeholder="09/12/2026"')) +
+        field("Date", textInput("recDate", "", 'placeholder="Today if empty"')) +
         field("User", textInput("recUser", "", 'placeholder="Name / phone"')) +
         field("Status", selectInput("recStatus", [["", "All"], ["PLACED", "PLACED"], ["WON", "WON"], ["LOST", "LOST"], ["SETTLED", "SETTLED"]])) +
         '<div class="form-actions"><button class="btn primary" type="submit">GET</button></div>' +
@@ -1454,6 +1651,18 @@ async function loadResults(type = "") {
         ) +
         "</div>"
     );
+
+  /* The session fills by itself: before the close time it is open, else close. */
+  const autoSession = () => {
+    const market = markets.find((x) => x.id === $("rsMarket").value);
+    if (!market) return;
+    const closeMinutes = clockToMinutes(market.closeTime);
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    $("rsSession").value = closeMinutes === null || nowMinutes < closeMinutes ? "OPEN" : "CLOSE";
+  };
+  $("rsMarket").addEventListener("change", autoSession);
+  autoSession();
 
   const declare = async () => {
     const body = {
@@ -2805,14 +3014,25 @@ async function loadSettleBids() {
     '<form id="settleForm" class="form-grid">' +
       field("Market", selectInput("stMarket", markets.map((m) => [m.id, m.marketName]))) +
       field("Session", selectInput("stSession", [["ALL", "All sessions"], ["OPEN", "Open"], ["CLOSE", "Close"]])) +
-      field("Open Panna", textInput("stOpenPanna", "", 'placeholder="128" maxlength="3"')) +
-      field("Jodi", textInput("stJodi", "", 'placeholder="42" maxlength="2"')) +
-      field("Close Panna", textInput("stClosePanna", "", 'placeholder="359" maxlength="3"')) +
+      field("Open Panna", textInput("stOpenPanna", "", 'placeholder="128" maxlength="3" inputmode="numeric"')) +
+      field("Jodi (auto)", textInput("stJodi", "", 'placeholder="Auto" maxlength="2" inputmode="numeric"')) +
+      field("Close Panna", textInput("stClosePanna", "", 'placeholder="359" maxlength="3" inputmode="numeric"')) +
       '<div class="form-actions">' + button("stSubmit", "Settle Bids", "btn primary") + "</div>" +
       "</form>" +
-      '<p class="note">Enter the result numbers for this market. Bids that need a missing number stay pending and can be settled later.</p>' +
+      '<p class="note">Enter the result numbers for this market. The jodi fills by itself from the two pannas. Bids that need a missing number stay pending and can be settled later.</p>' +
       '<div id="settleOut" class="cards"></div>'
   );
+
+  const syncSettleJodi = () => {
+    const open = panaDigit($("stOpenPanna").value);
+    const close = panaDigit($("stClosePanna").value);
+    if (open && close) $("stJodi").value = open + close;
+    else if (!$("stJodi").dataset.manual) $("stJodi").value = "";
+  };
+  ["stOpenPanna", "stClosePanna"].forEach((id) => $(id).addEventListener("input", syncSettleJodi));
+  $("stJodi").addEventListener("input", () => {
+    $("stJodi").dataset.manual = "1";
+  });
 
   $("stSubmit").addEventListener("click", async (event) => {
     event.preventDefault();

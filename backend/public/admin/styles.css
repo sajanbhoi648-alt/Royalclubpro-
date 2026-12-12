@@ -611,9 +611,33 @@ td.actions { display: flex; gap: 6px; }
 /* --------------------------------------------------------------- forms */
 
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end; }
+.market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.market-grid .wide { grid-column: 1 / -1; }
+.market-grid .half { grid-column: span 1; }
+.market-grid .form-actions { grid-column: 1 / -1; }
+@media (min-width: 1000px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .market-grid .wide { grid-column: span 2; } }
 .form-grid .form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .form-grid label textarea { min-height: 92px; }
 .field-hint { font-size: 11px; font-weight: 500; color: #94a3b8; margin-top: 2px; }
+
+/* Quick timing chips above the market timing boxes. */
+.timing-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.timing-help-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.chip {
+  border: 1px solid var(--line-strong);
+  background: #f8fafd;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s var(--ease), border-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+.chip:hover { background: #fdf8e9; border-color: var(--gold-soft); color: var(--gold-deep); }
+.chip:active { transform: scale(0.98); }
 .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; font-weight: 500; }
 .check input { width: auto; accent-color: var(--gold); }
 
@@ -727,11 +751,11 @@ code {
 body.nav-open .nav-backdrop { opacity: 1; pointer-events: auto; }
 body.nav-open { overflow: hidden; }
 
-@media (min-width: 901px) {
+@media (min-width: 1101px) {
   .nav-backdrop { display: none; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .app { grid-template-columns: 1fr; }
 
   .sidebar {
@@ -785,6 +809,12 @@ body.nav-open { overflow: hidden; }
   .row { gap: 10px; }
   .row > label { flex: 1 1 100%; }
   .form-grid { grid-template-columns: 1fr; gap: 12px; }
+  .market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  .market-grid select { min-width: 0; }
+  .market-grid .wide { grid-column: 1 / -1; }
+  .market-grid .half { grid-column: span 1; }
+  .timing-help { gap: 6px; }
+  .chip { padding: 8px 12px; font-size: 12px; }
   .form-grid .form-actions { width: 100%; }
   .form-grid .form-actions .btn { flex: 1 1 auto; }
 
@@ -1012,7 +1042,7 @@ body.nav-open { overflow: hidden; }
 .chat-attach-chip b { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #6d5bd0; }
 .chat-attach-clear { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .chat-desk { grid-template-columns: 1fr; height: calc(100vh - 190px); min-height: 420px; }
   .chat-pane { display: none; }
   .chat-desk.has-active .chat-list { display: none; }
