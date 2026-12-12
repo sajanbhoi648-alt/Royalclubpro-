@@ -355,17 +355,16 @@ const canHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").m
 
 const REVEAL_SELECTOR = [
   ".hero-copy > *",
-  ".hero-art",
+  ".hero-stage",
   ".trust-card",
-  ".cta-card",
-  ".section .tag",
-  ".section h2",
+  ".sec-head",
   ".winners",
   ".rates",
   ".tt-card",
   ".games",
   ".rec-col",
   ".steps > div",
+  ".faq details",
   ".download-in > *",
   ".foot-top > *"
 ].join(",");
@@ -464,8 +463,75 @@ function refreshMotion() {
   }
 }
 
+/* seamless result ticker: the track is doubled, the CSS loops it by half */
+function initTicker() {
+  const track = document.getElementById("tickerTrack");
+  if (!track || track.dataset.looped) return;
+  track.dataset.looped = "1";
+  track.innerHTML += track.innerHTML;
+}
+
+/* count-up numbers in the hero */
+function initCounters() {
+  const nodes = document.querySelectorAll("[data-count]");
+  if (!nodes.length) return;
+  if (!canAnimate()) {
+    nodes.forEach((el) => {
+      el.textContent = Number(el.dataset.count || 0).toLocaleString("en-US") + (el.dataset.suffix || "");
+    });
+    return;
+  }
+  const run = (el) => {
+    const target = Number(el.dataset.count || 0);
+    const suffix = el.dataset.suffix || "";
+    const start = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - start) / 1200);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(target * eased).toLocaleString("en-US") + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  if (!("IntersectionObserver" in window)) {
+    nodes.forEach(run);
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      run(entry.target);
+      io.unobserve(entry.target);
+    });
+  }, { threshold: 0.4 });
+  nodes.forEach((el) => io.observe(el));
+}
+
+/* highlight the nav link of the section on screen */
+function initNavSpy() {
+  const links = Array.from(document.querySelectorAll(".nav a[href^='#']"));
+  if (!links.length || !("IntersectionObserver" in window)) return;
+  const map = new Map();
+  links.forEach((link) => {
+    const target = document.querySelector(link.getAttribute("href"));
+    if (target) map.set(target, link);
+  });
+  const spy = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      links.forEach((l) => l.classList.remove("is-active"));
+      const link = map.get(entry.target);
+      if (link) link.classList.add("is-active");
+    });
+  }, { rootMargin: "-45% 0px -50% 0px" });
+  map.forEach((_link, section) => spy.observe(section));
+}
+
 initProgress();
 initHeroParallax();
+initTicker();
+initCounters();
+initNavSpy();
 refreshMotion();
 
 initNav();
