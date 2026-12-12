@@ -125,7 +125,7 @@ function renderTrust() {
  * APK that ships with the site, so a download never fails. */
 function setDownloadLinks(apkUrl) {
   const apply = (url) => {
-    ["downloadLink", "heroDownloadBtn", "headCta", "ctaDownload"].forEach((id) => {
+    ["downloadLink", "heroDownloadBtn", "headCta", "ctaDownload", "barDownload"].forEach((id) => {
       const link = document.getElementById(id);
       if (!link || !url) return;
       link.href = url;
@@ -217,6 +217,7 @@ function renderSite() {
   setText("downloadMeta", meta);
   setDownloadLinks(String(CFG.downloadUrl || DEFAULT_CONFIG.downloadUrl).trim());
   setText("downloadBtnText", "Download APK");
+  setText("barDownloadText", CFG.ctaDownloadText || "Download");
 
   setText("footLegal", CFG.footerText);
   setText("ageNote", CFG.ageNote);
@@ -527,6 +528,29 @@ function initNavSpy() {
   map.forEach((_link, section) => spy.observe(section));
 }
 
+/* Hide the fixed mobile download bar over the download section, the menu and
+ * the legal dialog, so it never sits on another button. */
+function initMobileBar() {
+  const bar = document.getElementById("mobileBar");
+  if (!bar) return;
+  const hideOn = [document.getElementById("download"), document.getElementById("legal")].filter(Boolean);
+  const seen = new Set();
+  const nav = document.getElementById("nav");
+  const burger = document.getElementById("burger");
+  const sync = () =>
+    bar.classList.toggle("is-hidden", seen.size > 0 || nav.classList.contains("open"));
+  const watcher = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) seen.add(entry.target);
+      else seen.delete(entry.target);
+    });
+    sync();
+  }, { threshold: 0 });
+  hideOn.forEach((el) => watcher.observe(el));
+  burger.addEventListener("click", sync);
+  nav.querySelectorAll("a").forEach((a) => a.addEventListener("click", sync));
+}
+
 initProgress();
 initHeroParallax();
 initTicker();
@@ -536,6 +560,7 @@ refreshMotion();
 
 initNav();
 initLegal();
+initMobileBar();
 loadConfig();
 loadMarkets();
 // Keep results fresh: the site shows what the admin declares in the app.
