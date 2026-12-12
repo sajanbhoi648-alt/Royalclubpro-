@@ -59,14 +59,21 @@ android {
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
-    // Small, fast-to-download build for the website. Same code as release, but shrunk by R8 and
-    // signed with the debug key so it installs without the upload key password.
+    // Small, fast-to-download build for the website. Same code as release, shrunk by R8.
+    // Sign it with the upload key when the keystore is present. The debug key is public,
+    // so Play Protect cannot trust an app signed with it and shows an extra scan warning.
+    // The debug key is used only for local builds that have no keystore.
     create("fast") {
       initWith(getByName("release"))
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("debugConfig")
+      val uploadKeystore = file(System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks")
+      signingConfig = if (uploadKeystore.exists() && !System.getenv("STORE_PASSWORD").isNullOrBlank()) {
+        signingConfigs.getByName("release")
+      } else {
+        signingConfigs.getByName("debugConfig")
+      }
       matchingFallbacks += listOf("release")
       ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

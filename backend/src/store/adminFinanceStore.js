@@ -321,6 +321,19 @@ export function evaluateBidWin({ bid, openPanna, jodi, closePanna }) {
   return decision.ready && decision.win;
 }
 
+/**
+ * Winning bids for one declared session. OPEN pays open-side bids. CLOSE pays
+ * close-side bids plus the full-cycle bids (jodi, sangam) that need both sides.
+ */
+export function winningBidsForSession({ bids = [], session = "OPEN", openPanna = "", jodi = "", closePanna = "" }) {
+  const allowedSides = String(session ?? "").toUpperCase() === "OPEN" ? ["OPEN"] : ["CLOSE", "FULL"];
+  return bids.filter((bid) => {
+    if (!allowedSides.includes(bidSide(bid?.session_label))) return false;
+    const decision = settleDecision({ bid, openPanna, jodi, closePanna });
+    return decision.ready && decision.win;
+  });
+}
+
 export function createAdminFinanceStore({
   pool,
   invalidateMarketsCache,

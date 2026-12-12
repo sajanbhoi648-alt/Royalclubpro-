@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bidRule, bidSide, settleDecision, evaluateBidWin } from "../src/store/adminFinanceStore.js";
+import { bidRule, bidSide, settleDecision, evaluateBidWin, winningBidsForSession } from "../src/store/adminFinanceStore.js";
 
 // Declared result used in most cases: open 128 (ank 1), close 359 (ank 7),
 // so the jodi is 17.
@@ -81,4 +81,56 @@ test("bid side is read from the session label", () => {
 test("evaluateBidWin keeps the old signature", () => {
   assert.equal(evaluateBidWin({ bid: bid("SINGLE", "OPEN", "1"), ...result }), true);
   assert.equal(evaluateBidWin({ bid: bid("SANGAM", "FULL", "128-7"), ...result }), true);
+});
+
+test("open session winners are only open-side bids", () => {
+  const bids = [
+    bid("SINGLE", "OPEN", "1"),
+    bid("PANNA", "OPEN", "128"),
+    bid("SINGLE", "OPEN", "7"),
+    bid("SINGLE", "CLOSE", "7"),
+    bid("JODI", "FULL", "17")
+  ];
+  const winners = winningBidsForSession({ bids, session: "OPEN", ...result });
+  assert.equal(winners.length, 2);
+  assert.deepEqual(
+    winners.map((w) => w.number_value),
+    ["1", "128"]
+  );
+});
+
+test("close session winners include close-side and full-cycle bids", () => {
+  const bids = [
+    bid("SINGLE", "OPEN", "1"),
+    bid("SINGLE", "CLOSE", "7"),
+    bid("TP", "CLOSE", "359"),
+    bid("JODI", "FULL", "17"),
+    bid("JODI", "FULL", "71")
+  ];
+  const winners = winningBidsForSession({ bids, session: "CLOSE", ...result });
+  assert.deepEqual(
+    winners.map((w) => w.number_value),
+    ["7", "359", "17"]
+  );
+});
+
+test("close session waits while the open side is missing", () => {
+  const bids = [bid("JODI", "FULL", "17"), bid("SINGLE", "CLOSE", "7")];
+  const winners = winningBidsForSession({
+    bids,
+    session: "CLOSE",
+    openPanna: "",
+    jodi: "",
+    closePanna: "359"
+  });
+  assert.deepEqual(
+    winners.map((w) => w.number_value),
+    ["7"]
+  );
+});
+
+test("winningBidsForSession keeps an unknown game tag out of the winners", () => {
+  const bids = [bid("MYSTERY", "OPEN", "1"), bid("SINGLE", "OPEN", "1")];
+  const winners = winningBidsForSession({ bids, session: "OPEN", ...result });
+  assert.equal(winners.length, 1);
 });

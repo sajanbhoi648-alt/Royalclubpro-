@@ -78,6 +78,22 @@ jobs:
           fi
           echo "Verified APK: $EXPECTED_APK ($(wc -c < "$EXPECTED_APK") bytes)"
 
+      - name: Build website (fast) APK
+        shell: bash
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          gradle :app:assembleFast --stacktrace --no-daemon
+          FAST_APK="app/build/outputs/apk/fast/app-fast.apk"
+          if [ ! -s "$FAST_APK" ]; then
+            echo "::error::Fast APK not found at $FAST_APK"
+            find app/build/outputs/apk -type f -name '*.apk' || true
+            exit 1
+          fi
+          echo "Verified fast APK: $FAST_APK ($(wc -c < "$FAST_APK") bytes)"
+
       - name: Upload release APK artifact
         id: upload_apk
         uses: actions/upload-artifact@v4
@@ -99,9 +115,12 @@ jobs:
           RELEASE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/apk-release-asset.XXXXXX")"
           RELEASE_PATH="${RELEASE_DIR}/${RELEASE_FILENAME}"
           cp "$SOURCE_APK" "$RELEASE_PATH"
+          WEBSITE_PATH="${RELEASE_DIR}/royalclubpro.apk"
+          cp "app/build/outputs/apk/fast/app-fast.apk" "$WEBSITE_PATH"
           {
             echo "asset_path=$RELEASE_PATH"
             echo "asset_filename=$RELEASE_FILENAME"
+            echo "website_path=$WEBSITE_PATH"
           } >> "$GITHUB_OUTPUT"
 
       - name: Publish APK to GitHub Releases
@@ -111,10 +130,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ASSET_PATH: ${{ steps.prepare_asset.outputs.asset_path }}
           ASSET_FILENAME: ${{ steps.prepare_asset.outputs.asset_filename }}
+          WEBSITE_PATH: ${{ steps.prepare_asset.outputs.website_path }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release create "release-apk-build-${GITHUB_RUN_NUMBER}" "$ASSET_PATH" \
+          # royalclubpro.apk keeps a fixed name, so the website can link to
+          # .../releases/latest/download/royalclubpro.apk and always get the
+          # newest APK signed with the upload key.
+          gh release create "release-apk-build-${GITHUB_RUN_NUMBER}" \
+            "$ASSET_PATH" "$WEBSITE_PATH" \
             --title "Release APK Build #${GITHUB_RUN_NUMBER}" \
-            --notes "Release APK signed with upload keystore. Build #${GITHUB_RUN_NUMBER}." \
+            --notes "APKs signed with the upload keystore. Build #${GITHUB_RUN_NUMBER}. Website APK: royalclubpro.apk" \
             --target "$GITHUB_SHA" --latest
