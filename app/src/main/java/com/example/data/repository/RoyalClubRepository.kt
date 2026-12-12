@@ -1246,7 +1246,11 @@ override suspend fun signup(
                 )
             }
         )
-        return when (val res = executeBackendCall { it.placeMemberBids(req) }) {
+        return when (
+            val res = executeBackendCall {
+                it.placeMemberBids(req, java.util.UUID.randomUUID().toString())
+            }
+        ) {
             is ApiResult.Success -> ApiResult.Success(
                 MemberBidPlacementBundle(
                     walletBalance = res.data.walletBalance,
@@ -1281,7 +1285,8 @@ override suspend fun signup(
                         method = method,
                         referenceCode = referenceCode,
                         proofNote = proofNote
-                    )
+                    ),
+                    java.util.UUID.randomUUID().toString()
                 )
             }
         ) {
@@ -1307,7 +1312,8 @@ override suspend fun signup(
         return when (
             val res = executeBackendCall {
                 it.createMemberWithdrawal(
-                    CreateWithdrawalRequestDto(amount = amount, method = method, destination = destination)
+                    CreateWithdrawalRequestDto(amount = amount, method = method, destination = destination),
+                    java.util.UUID.randomUUID().toString()
                 )
             }
         ) {

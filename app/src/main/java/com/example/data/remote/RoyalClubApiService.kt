@@ -7,6 +7,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -355,19 +356,29 @@ interface RoyalClubApiService {
     suspend fun getUserBids(): Response<List<MemberBidDto>>
 
     @POST("bids")
-    suspend fun placeMemberBids(@Body body: PlaceBidsRequestDto): Response<PlaceBidsResponseDto>
+    suspend fun placeMemberBids(
+        @Body body: PlaceBidsRequestDto,
+        // One key per tap, so a double tap cannot charge twice (app spec 15).
+        @Header("Idempotency-Key") idempotencyKey: String? = null
+    ): Response<PlaceBidsResponseDto>
 
     @GET("deposits")
     suspend fun getUserDeposits(): Response<List<MemberDepositDto>>
 
     @POST("deposits")
-    suspend fun createMemberDeposit(@Body body: CreateDepositRequestDto): Response<MemberDepositDto>
+    suspend fun createMemberDeposit(
+        @Body body: CreateDepositRequestDto,
+        @Header("Idempotency-Key") idempotencyKey: String? = null
+    ): Response<MemberDepositDto>
 
     @GET("withdrawals")
     suspend fun getUserWithdrawals(): Response<List<MemberWithdrawalDto>>
 
     @POST("withdrawals")
-    suspend fun createMemberWithdrawal(@Body body: CreateWithdrawalRequestDto): Response<MemberWithdrawalResponseDto>
+    suspend fun createMemberWithdrawal(
+        @Body body: CreateWithdrawalRequestDto,
+        @Header("Idempotency-Key") idempotencyKey: String? = null
+    ): Response<MemberWithdrawalResponseDto>
 
     @GET("passbook")
     suspend fun getUserPassbook(): Response<List<MemberPassbookDto>>

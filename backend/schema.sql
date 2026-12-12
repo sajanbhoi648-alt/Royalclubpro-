@@ -375,7 +375,17 @@ INSERT IGNORE INTO app_config (id) VALUES ('default') ;
 
 
 
--- 15. UPI Payment Gateway (Merchant accounts connected from the Admin Panel)
+-- 15. Idempotency keys for money calls (deposit, withdrawal, bet)
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+    `key`           VARCHAR(220) PRIMARY KEY,
+    user_id         CHAR(36) NOT NULL,
+    route           VARCHAR(40) NOT NULL,
+    status_code     INT NOT NULL,
+    body            JSON NOT NULL,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 16. UPI Payment Gateway (Merchant accounts connected from the Admin Panel)
 CREATE TABLE IF NOT EXISTS payment_gateways (
     id              VARCHAR(40) PRIMARY KEY,
     label           VARCHAR(80) NOT NULL,

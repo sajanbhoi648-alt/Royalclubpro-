@@ -32,6 +32,7 @@ import {
 import { createFcmService } from "../services/fcmService.js";
 import { createAgentMailService } from "../services/agentMailService.js";
 import { WEBSITE_CONFIG_DEFAULTS, registerAdminPanelRoutes } from "./adminPanelApi.js";
+import { memberDepositGuard, memberWithdrawGuard } from "../store/adminFinanceStore.js";
 
 const VALID_NOTIFICATION_CATEGORIES = new Set(["ANNOUNCEMENT", "SECURITY", "ACCOUNT"]);
 const VALID_SUPPORT_CATEGORIES = new Set([
@@ -45,6 +46,52 @@ const VALID_TICKET_PRIORITIES = new Set(["NORMAL", "HIGH", "URGENT"]);
 const VALID_TICKET_STATUSES = new Set(["OPEN", "IN_PROGRESS", "RESOLVED"]);
 const SUPPORT_CHAT_KINDS = new Set(["IMAGE", "VIDEO", "AUDIO"]);
 const MAX_SUPPORT_ATTACHMENT_BYTES = 6 * 1024 * 1024;
+
+/**
+ * App spec section 15: a money call (deposit, withdrawal, bet) may carry an
+ * Idempotency-Key header, one key per tap. A repeated key returns the first
+ * stored answer, so a double tap cannot move money twice.
+ */
+function idempotentRoute(store, route, handler) {
+  return async (req, res, next) => {
+    const rawKey = String(req.get("Idempotency-Key") ?? "").trim();
+    const userId = String(req.memberSession?.user_id ?? "");
+    if (!rawKey || rawKey.length > 120 || !userId || !store.pool) {
+      return handler(req, res, next);
+    }
+    const key = `${userId}:${route}:${rawKey}`;
+    try {
+      const { rows } = await store.pool.query(
+        `SELECT status_code, body FROM idempotency_keys WHERE key = $1 LIMIT 1`,
+        [key]
+      );
+      if (rows[0]) {
+        return res.status(Number(rows[0].status_code) || 200).json(rows[0].body);
+      }
+    } catch {
+      // The table may not exist on an old database. Run the call normally.
+    }
+    const sendJson = res.json.bind(res);
+    let saved = null;
+    res.json = (body) => {
+      if (res.statusCode >= 200 && res.statusCode < 300) saved = { status: res.statusCode, body };
+      return sendJson(body);
+    };
+    await handler(req, res, next);
+    if (saved) {
+      try {
+        await store.pool.query(
+          `INSERT INTO idempotency_keys (key, user_id, route, status_code, body)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (key) DO NOTHING`,
+          [key, userId, route, saved.status, JSON.stringify(saved.body)]
+        );
+      } catch {
+        // Losing the saved key is not a money error. The row is already written.
+      }
+    }
+  };
+}
 
 /**
  * Reads one chat attachment. The app sends the file as base64, because the
@@ -1046,7 +1093,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   app.post(
     "/bids",
     asyncHandler(requireMemberAuth),
-    asyncHandler(async (req, res) => {
+    idempotentRoute(store, "bids", asyncHandler(async (req, res) => {
       const marketId = String(req.body?.marketId ?? "").trim();
       const marketName = String(req.body?.marketName ?? "").trim();
       const sessionLabel = String(req.body?.sessionLabel ?? "OPEN").trim().toUpperCase();
@@ -1079,7 +1126,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         }
         throw err;
       }
-    })
+    }))
   );
 
   app.get(
@@ -1094,15 +1141,19 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   app.post(
     "/deposits",
     asyncHandler(requireMemberAuth),
-    asyncHandler(async (req, res) => {
+    idempotentRoute(store, "deposits", asyncHandler(async (req, res) => {
       const amount = Number(req.body?.amount);
       const method = String(req.body?.method ?? "").trim();
       const referenceCode = String(req.body?.referenceCode ?? "").trim();
       const proofNote = String(req.body?.proofNote ?? "").trim();
 
-      if (!Number.isFinite(amount) || amount < 100 || amount > 500000) {
-        return res.status(400).json({ message: "Deposit amount must be between ₹100 and ₹5,00,000." });
-      }
+      // App spec 7.2: the same UTR must not open a second deposit.
+      const duplicateReference =
+        referenceCode && typeof store.findDepositByReference === "function"
+          ? await store.findDepositByReference(req.memberSession.user_id, referenceCode)
+          : null;
+      const guard = memberDepositGuard({ amount, referenceCode, duplicateReference });
+      if (guard) return res.status(guard.status).json({ message: guard.message });
       if (!method || method.length > 48) {
         return res.status(400).json({ message: "Select a valid payment method." });
       }
@@ -1114,7 +1165,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         proofNote
       });
       return res.status(201).json(created);
-    })
+    }))
   );
 
   // ---------------------------------------------------------------------
@@ -1343,14 +1394,18 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
   app.post(
     "/withdrawals",
     asyncHandler(requireMemberAuth),
-    asyncHandler(async (req, res) => {
+    idempotentRoute(store, "withdrawals", asyncHandler(async (req, res) => {
       const amount = Number(req.body?.amount);
       const method = String(req.body?.method ?? "UPI").trim().toUpperCase();
       const destination = String(req.body?.destination ?? "").trim();
 
-      if (!Number.isFinite(amount) || amount < 200 || amount > 500000) {
-        return res.status(400).json({ message: "Withdrawal amount must be between ₹200 and ₹5,00,000." });
-      }
+      // App spec 8.2: one withdrawal in review at a time.
+      const hasPendingWithdrawal =
+        typeof store.hasPendingWithdrawal === "function"
+          ? await store.hasPendingWithdrawal(req.memberSession.user_id)
+          : false;
+      const guard = memberWithdrawGuard({ amount, hasPendingWithdrawal });
+      if (guard) return res.status(guard.status).json({ message: guard.message });
       if (!destination || destination.length < 3) {
         return res.status(400).json({ message: "Valid UPI or Bank payout destination is required." });
       }
@@ -1368,7 +1423,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         }
         throw err;
       }
-    })
+    }))
   );
 
   app.get(
@@ -2570,7 +2625,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  const CONSOLE_VERSION = "2.6.3";
+  const CONSOLE_VERSION = "2.6.4";
   app.use(
     "/admin-web",
     express.static(adminWebDir, {

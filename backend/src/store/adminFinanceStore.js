@@ -224,6 +224,36 @@ function mapWithdrawalRow(r) {
  * A guard returns null when the request can go on.
  */
 
+/* ------------------------------------------- member side rules (app spec)
+ * The app checks these before it sends the request. The server checks them
+ * again, because the app is never trusted with money (spec A1 and A3).
+ */
+
+export function memberDepositGuard({ amount, referenceCode = "", duplicateReference = null }) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value < 100 || value > 500000) {
+    return { status: 400, message: "Deposit amount must be between ₹100 and ₹5,00,000." };
+  }
+  if (String(referenceCode ?? "").trim() && duplicateReference) {
+    return {
+      status: 409,
+      message: "This UTR was already used for an earlier deposit. Check your deposit history."
+    };
+  }
+  return null;
+}
+
+export function memberWithdrawGuard({ amount, hasPendingWithdrawal = false }) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value < 200 || value > 500000) {
+    return { status: 400, message: "Withdrawal amount must be between ₹200 and ₹5,00,000." };
+  }
+  if (hasPendingWithdrawal) {
+    return { status: 409, message: "You already have a withdrawal in review. Wait for its decision." };
+  }
+  return null;
+}
+
 export function isBlockedUser(user) {
   if (!user) return false;
   const status = `${user.status ?? ""} ${user.status_label ?? ""}`.toLowerCase();
@@ -731,12 +761,32 @@ export function createAdminFinanceStore({
       }
     },
 
+    async findDepositByReference(userId, referenceCode) {
+      const ref = String(referenceCode ?? "").trim();
+      if (!ref) return null;
+      const { rows } = await pool.query(
+        `SELECT id, status FROM deposits
+         WHERE user_id = $1 AND UPPER(COALESCE(reference_code, '')) = UPPER($2)
+         ORDER BY created_at DESC LIMIT 1`,
+        [userId, ref]
+      );
+      return rows[0] ?? null;
+    },
+
+    async hasPendingWithdrawal(userId) {
+      const { rows } = await pool.query(
+        `SELECT 1 FROM withdrawals WHERE user_id = $1 AND UPPER(status) = 'PENDING' LIMIT 1`,
+        [userId]
+      );
+      return rows.length > 0;
+    },
+
     async createMemberDeposit(userId, { amount, method, referenceCode = "", proofNote = "" }) {
       const id = generateId("DEP");
       const stamp = formatTimestampLabel(new Date());
       const { rows } = await pool.query(
-        `INSERT INTO deposits (id, user_id, method, amount, status, reference_code, proof_note, timestamp_label)
-         VALUES ($1, $2, $3, $4, 'PENDING', $5, $6, $7)
+        `INSERT INTO deposits (id, user_id, method, amount, status, reference_code, utr, proof_note, timestamp_label)
+         VALUES ($1, $2, $3, $4, 'PENDING', $5, $5, $6, $7)
          RETURNING *`,
         [id, userId, method, amount, referenceCode, proofNote, stamp]
       );
@@ -755,6 +805,16 @@ export function createAdminFinanceStore({
         if (!user) {
           const err = new Error("Member account not found.");
           err.statusCode = 404;
+          throw err;
+        }
+        const { rows: pendingRows } = await client.query(
+          `SELECT 1 FROM withdrawals WHERE user_id = $1 AND UPPER(status) = 'PENDING' LIMIT 1`,
+          [userId]
+        );
+        const guard = memberWithdrawGuard({ amount, hasPendingWithdrawal: pendingRows.length > 0 });
+        if (guard) {
+          const err = new Error(guard.message);
+          err.statusCode = guard.status;
           throw err;
         }
         const before = Number(user.wallet_balance ?? 0);
