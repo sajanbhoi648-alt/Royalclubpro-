@@ -2328,6 +2328,12 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         return res.status(400).json({ message: "Pay0 API key (Key ID) is required." });
       }
 
+      // Prevent duplicate gateway names.
+      const existingGateways = await store.listPaymentGateways();
+      if (existingGateways.some((g) => String(g.label ?? "").trim().toLowerCase() === label.toLowerCase())) {
+        return res.status(409).json({ message: "A payment gateway with this name already exists." });
+      }
+
       const created = await store.createPaymentGateway(
         {
           label,
