@@ -15,7 +15,56 @@ import crypto from "node:crypto";
  * standard UPI deep link (upi://pay) so no payment SDK is required.
  */
 
-export const PAYMENT_PROVIDERS = new Set(["UPI_STATIC", "RAZORPAY", "CASHFREE", "PAYTM"]);
+export const PAYMENT_PROVIDERS = new Set(["UPI_STATIC", "RAZORPAY", "CASHFREE", "PAYTM", "PAY0"]);
+
+/**
+ * Pay0 (pay0.shop) uses a simple form API.
+ *  - key_id      = API key ("user_token" in their docs)
+ *  - key_secret  = Secret key (the webhook HMAC key)
+ * Docs: create-order, check-order-status, and a POST webhook with an
+ * HMAC-SHA256(order_id, secret) hash field.
+ */
+export function pay0BaseUrl() {
+  return String(process.env.PAY0_API_BASE || "https://api.pay0.shop/api/v1").replace(/\/+$/, "");
+}
+
+/** The webhook hash from the Pay0 docs: HMAC-SHA256(order_id, secret). */
+export function pay0WebhookHash(orderId, secret) {
+  return crypto
+    .createHmac("sha256", String(secret ?? ""))
+    .update(String(orderId ?? ""))
+    .digest("hex");
+}
+
+/** Constant-time check of the webhook hash. */
+export function verifyPay0WebhookHash({ orderId, secret, hash }) {
+  if (!orderId || !secret || !hash) return false;
+  const expected = Buffer.from(pay0WebhookHash(orderId, secret), "hex");
+  let given;
+  try {
+    given = Buffer.from(String(hash).trim(), "hex");
+  } catch {
+    return false;
+  }
+  if (given.length === 0 || given.length !== expected.length) return false;
+  return crypto.timingSafeEqual(given, expected);
+}
+
+async function pay0Post(path, form) {
+  const t = withTimeout();
+  try {
+    const res = await fetch(`${pay0BaseUrl()}${path}`, {
+      method: "POST",
+      signal: t.signal,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(form).toString()
+    });
+    const body = await res.json().catch(() => ({}));
+    return { res, body };
+  } finally {
+    t.done();
+  }
+}
 
 const FALLBACK_KEY_MATERIAL = "royal-club-pro-upi-gateway-v1";
 
@@ -154,6 +203,51 @@ export async function createProviderOrder(gateway, { amount, orderRef, note, use
 
   if (provider === "UPI_STATIC") {
     return { providerOrderId: "", upiIntent, checkoutUrl: "" };
+  }
+
+  if (provider === "PAY0") {
+    if (!keyId) {
+      const err = new Error("Pay0 API key is not configured for this gateway.");
+      err.statusCode = 400;
+      throw err;
+    }
+    const digits = String(user?.phone_digits ?? user?.phone ?? "").replace(/\D/g, "");
+    const mobile = digits.length > 10 ? digits.slice(-10) : digits || "9999999999";
+    try {
+      const { res, body } = await pay0Post("/create-order", {
+        customer_mobile: mobile,
+        customer_name: String(user?.full_name ?? "Royal Club Member").slice(0, 60),
+        user_token: keyId,
+        amount: Number(amount).toFixed(2),
+        "order-id": String(orderRef),
+        redirect_url:
+          String(process.env.PAY0_REDIRECT_URL || callbackUrl || "").trim() ||
+          `${process.env.PUBLIC_BASE_URL || ""}/payments/return`,
+        remark1: String(note || "Wallet Top-Up").slice(0, 60),
+        remark2: String(user?.member_id ?? "").slice(0, 60)
+      });
+      if (!res.ok || !body?.status) {
+        const err = new Error(
+          body?.message || `Pay0 order failed (HTTP ${res.status}).`
+        );
+        err.statusCode = 502;
+        throw err;
+      }
+      const providerOrderId = String(
+        body?.result?.orderId ?? body?.result?.order_id ?? orderRef
+      );
+      const paymentUrl = String(
+        body?.result?.payment_url ?? body?.result?.paymentUrl ?? ""
+      );
+      return { providerOrderId, upiIntent, checkoutUrl: paymentUrl };
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        const timeoutErr = new Error("Pay0 did not answer in time. Try again.");
+        timeoutErr.statusCode = 504;
+        throw timeoutErr;
+      }
+      throw err;
+    }
   }
 
   if (provider === "RAZORPAY") {
@@ -302,6 +396,22 @@ export async function fetchProviderOrderStatus(gateway, providerOrderId) {
 
   const keyId = String(gateway.key_id ?? "");
   const keySecret = decryptSecret(gateway.key_secret);
+  if (provider === "PAY0") {
+    if (!keyId) return "PENDING";
+    try {
+      const { res, body } = await pay0Post("/check-order-status", {
+        user_token: keyId,
+        "order-id": String(providerOrderId)
+      });
+      if (!res.ok || !body?.status) return "PENDING";
+      const status = String(body?.result?.txnStatus ?? "").toUpperCase();
+      if (status === "SUCCESS") return "PAID";
+      if (status === "FAILED" || status === "FAILURE") return "FAILED";
+      return "PENDING";
+    } catch {
+      return "PENDING";
+    }
+  }
   if (!keyId || !keySecret) return "PENDING";
 
   const t = withTimeout();

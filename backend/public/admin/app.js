@@ -2765,17 +2765,17 @@ async function loadPaymentGateways() {
       "Connect UPI Gateway",
       '<form id="gatewayForm" class="form-grid">' +
         field("Gateway Name", textInput("gwLabel", "", 'placeholder="Main UPI" maxlength="80"')) +
-        field("Provider", selectInput("gwProvider", [["UPI_STATIC", "UPI Static (manual QR)"], ["RAZORPAY", "Razorpay"], ["CASHFREE", "Cashfree"], ["PAYTM", "Paytm"]])) +
+        field("Provider", selectInput("gwProvider", [["UPI_STATIC", "UPI Static (manual QR)"], ["PAY0", "Pay0 (pay0.shop)"], ["RAZORPAY", "Razorpay"], ["CASHFREE", "Cashfree"], ["PAYTM", "Paytm"]])) +
         field("Merchant Name", textInput("gwMerchant", "")) +
         field("Merchant UPI ID", textInput("gwUpi", "", 'placeholder="name@bank"')) +
-        field("Key ID", textInput("gwKeyId", "")) +
-        field("Key Secret", '<input id="gwKeySecret" type="password" autocomplete="off" />') +
-        field("Webhook Secret", '<input id="gwWebhookSecret" type="password" autocomplete="off" />') +
+        field("Key ID", textInput("gwKeyId", "", 'placeholder="Pay0: API key (user_token)"')) +
+        field("Key Secret", '<input id="gwKeySecret" type="password" autocomplete="off" placeholder="Pay0: Secret key" />') +
+        field("Webhook Secret", '<input id="gwWebhookSecret" type="password" autocomplete="off" placeholder="Pay0: secret used for the hash" />') +
         field("Sort Order", numberInput("gwSort", 0)) +
         field("Status", checkInput("gwActive", true, "Active")) +
         '<div class="form-actions"><button class="btn primary" type="submit">Connect Gateway</button></div>' +
         "</form>" +
-        '<p class="field-hint">UPI Static needs only the merchant UPI ID. Other providers need a Key ID and Key Secret.</p>'
+        '<p class="field-hint">UPI Static needs only the merchant UPI ID. Pay0 needs the API key (user_token) and the Secret key; the merchant UPI ID can stay empty. Other providers need a Key ID and Key Secret.</p>' + '<p class="field-hint">Pay0 webhook URL: <code>https://api.royalclubpro.store/payments/webhook/pay0</code></p>'
     ) +
     panel(
       "Connected Gateways",

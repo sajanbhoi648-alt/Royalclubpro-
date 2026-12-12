@@ -27,6 +27,7 @@ import {
   createProviderOrder,
   decryptSecret,
   fetchProviderOrderStatus,
+  verifyPay0WebhookHash,
   verifyPaytmChecksum
 } from "../services/upiGateway.js";
 import { createFcmService } from "../services/fcmService.js";
@@ -1223,7 +1224,8 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       if (!selected) {
         return res.status(404).json({ message: "Selected payment gateway is not available." });
       }
-      if (!selected.upiId) {
+      // Pay0 sends the member to its own payment page, so it needs no UPI ID.
+      if (!selected.upiId && selected.provider !== "PAY0") {
         return res
           .status(409)
           .json({ message: `${selected.label} has no merchant UPI ID saved. Contact support.` });
@@ -1237,7 +1239,10 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       const orderRef = generateId("UPO");
 
       const callbackBase = String(config.publicBaseUrl ?? "").replace(/\/+$/, "");
-      const callbackUrl = callbackBase ? `${callbackBase}/payments/webhook/paytm` : "";
+      const providerName = String(gatewayRow.provider ?? "UPI_STATIC").toUpperCase();
+      const callbackUrl = callbackBase
+        ? `${callbackBase}/payments/webhook/${providerName === "PAY0" ? "pay0" : "paytm"}`
+        : "";
 
       let providerOrder;
       try {
@@ -1329,6 +1334,52 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
         await store.markPaymentOrderFailed(orderId, "Paytm reported a failed payment.");
       }
       return res.status(200).json({ success: true });
+    })
+  );
+
+  /**
+   * Pay0 (pay0.shop) webhook. Pay0 posts form fields and an
+   * HMAC-SHA256(order_id, secret) hash. The wallet is credited only when the
+   * hash and the amount match (their docs, "Webhook Hash Verification").
+   */
+  app.post(
+    "/payments/webhook/pay0",
+    asyncHandler(async (req, res) => {
+      const body = req.body ?? {};
+      const orderId = String(body.order_id ?? body.orderId ?? body["order-id"] ?? "").trim();
+      const status = String(body.status ?? "").trim().toUpperCase();
+      const hash = String(body.hash ?? "").trim();
+      const utr = String(body.utr ?? "").trim();
+
+      if (!orderId || !hash) {
+        return res.status(200).type("text/plain").send("OK");
+      }
+      const found = await store.getPaymentOrderForWebhook(orderId);
+      if (!found || !found.gateway) {
+        return res.status(200).type("text/plain").send("OK");
+      }
+      const secret =
+        decryptSecret(found.gateway.webhook_secret) || decryptSecret(found.gateway.key_secret);
+      if (!verifyPay0WebhookHash({ orderId, secret, hash })) {
+        return res.status(403).type("text/plain").send("Invalid signature.");
+      }
+
+      if (status === "SUCCESS") {
+        const paidAmount = Number(body.amount ?? 0);
+        if (paidAmount > 0 && Math.abs(paidAmount - Number(found.order.amount)) > 0.01) {
+          return res.status(200).type("text/plain").send("Amount mismatch.");
+        }
+        const credited = await store.markPaymentOrderPaid(orderId, {
+          providerPaymentId: utr,
+          adminNote: "Pay0 webhook confirmed"
+        });
+        return res.status(200).type("text/plain").send("OK");
+      }
+
+      if (status === "FAILED" || status === "FAILURE") {
+        await store.markPaymentOrderFailed(orderId, "Pay0 reported a failed payment.");
+      }
+      return res.status(200).type("text/plain").send("OK");
     })
   );
 
@@ -2235,7 +2286,8 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
       if (!PAYMENT_PROVIDERS.has(provider)) {
         return res.status(400).json({ message: "Choose a supported payment provider." });
       }
-      if (!isValidUpiId(upiId)) {
+      // Pay0 uses its own payment page, so a merchant UPI ID is optional there.
+      if (provider !== "PAY0" && !isValidUpiId(upiId)) {
         return res.status(400).json({ message: "Enter a valid merchant UPI ID, for example name@bank." });
       }
       if (provider !== "UPI_STATIC" && (!keyId || !keySecret)) {
@@ -2788,7 +2840,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     "public",
     "admin"
   );
-  const CONSOLE_VERSION = "2.7.0";
+  const CONSOLE_VERSION = "2.7.1";
   app.use(
     "/admin-web",
     express.static(adminWebDir, {

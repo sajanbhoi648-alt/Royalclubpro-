@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/scripts/seed.js && node src/server.js",
     "seed": "node src/scripts/seed.js",
-    "test": "node --test test/bidRules.test.js test/declareResult.test.js test/digitBidLoad.test.js test/reviewGuards.test.js test/memberGuards.test.js test/notifications.test.js test/api.test.js"
+    "test": "node --test test/bidRules.test.js test/declareResult.test.js test/digitBidLoad.test.js test/reviewGuards.test.js test/memberGuards.test.js test/notifications.test.js test/paymentPay0.test.js test/api.test.js"
   },
   "dependencies": {
     "agentmail": "0.5.57",
