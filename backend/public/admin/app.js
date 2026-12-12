@@ -1396,6 +1396,15 @@ function bindMarketForm() {
       toast("Enter market name, open time and close time.", true);
       return;
     }
+    if (clockToMinutes(body.openTime) === null || clockToMinutes(body.closeTime) === null) {
+      toast("Open time and close time must look like 10:20 AM.", true);
+      return;
+    }
+    const badResult = [body.openResult, body.closeResult].find((v) => v !== "---" && !/^\d{1,3}$/.test(v));
+    if (badResult !== undefined) {
+      toast("Result must be 1 to 3 digits, or leave it empty.", true);
+      return;
+    }
     try {
       if (id) await api("/admin/markets/" + encodeURIComponent(id), { method: "PATCH", body });
       else await api("/admin/markets", { method: "POST", body });
@@ -1451,42 +1460,53 @@ async function loadManageMarkets(type = "") {
     panel(editing ? "Edit " + label + ": " + editing.marketName : "Create New " + label, marketForm(editing || { marketType: type || "regular" })) +
     panel(
       (type === "starline" ? "StarLine " : "") + "Markets (" + list.length + ")",
-      table(
-        [
-          "Market Name",
-          "Type",
-          "Open Time",
-          "Close Time",
-          "Game Status",
-          "Open Result",
-          "Close Result",
-          "Sat",
-          "Sun",
-          "Action"
-        ],
-        list.map((m) => [
-          esc(m.marketName),
-          esc(m.marketType || "regular"),
-          esc(m.openTime),
-          esc(m.closeTime),
-          esc(m.gameStatus || (m.isOpen ? "OPEN" : "CLOSE")),
-          esc(m.openResult || "---"),
-          esc(m.closeResult || "---"),
-          esc(m.saturdayOpen === false ? "NO" : "YES"),
-          esc(m.sundayOpen === false ? "NO" : "YES"),
-          '<button class="btn small" data-edit-market="' + esc(m.id) + '">Edit</button>'
-        ]),
-        "No markets yet. Use the form above to create one."
-      )
+      '<div class="form-grid" style="margin-bottom:12px">' +
+        field("Search", textInput("mkSearch", "", 'placeholder="Market name" autocomplete="off"')) +
+        "</div>" +
+        '<div id="marketTable"></div>'
     );
 
   bindMarketForm();
-  $("content").querySelectorAll("[data-edit-market]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.editingMarketId = btn.dataset.editMarket;
-      loadManageMarkets(type).catch(showError);
+
+  const renderMarketTable = () => {
+    const q = ($("mkSearch")?.value || "").trim().toLowerCase();
+    const rows = q ? list.filter((m) => String(m.marketName || "").toLowerCase().includes(q)) : list;
+    $("marketTable").innerHTML = table(
+      [
+        "Market Name",
+        "Type",
+        "Open Time",
+        "Close Time",
+        "Game Status",
+        "Open Result",
+        "Close Result",
+        "Sat",
+        "Sun",
+        "Action"
+      ],
+      rows.map((m) => [
+        esc(m.marketName),
+        esc(m.marketType || "regular"),
+        esc(m.openTime),
+        esc(m.closeTime),
+        esc(m.gameStatus || (m.isOpen ? "OPEN" : "CLOSE")),
+        esc(m.openResult || "---"),
+        esc(m.closeResult || "---"),
+        esc(m.saturdayOpen === false ? "NO" : "YES"),
+        esc(m.sundayOpen === false ? "NO" : "YES"),
+        '<button class="btn small" data-edit-market="' + esc(m.id) + '">Edit</button>'
+      ]),
+      q ? "No market matches this name." : "No markets yet. Use the form above to create one."
+    );
+    $("marketTable").querySelectorAll("[data-edit-market]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.editingMarketId = btn.dataset.editMarket;
+        loadManageMarkets(type).catch(showError);
+      });
     });
-  });
+  };
+  renderMarketTable();
+  $("mkSearch").addEventListener("input", renderMarketTable);
 }
 
 async function loadMarketRecords(type = "") {
@@ -1634,22 +1654,12 @@ async function loadResults(type = "") {
         '<div id="resultOut"></div>'
     ) +
     panel(
-      "Previous Results",
-      '<div id="historyTable">' +
-        table(
-          ["Date", "Market", "Session", "Pana", "Digit", "Declared By", "Action"],
-          history.map((h) => [
-            esc(h.createdAt),
-            esc(h.marketName),
-            esc(h.session),
-            esc(h.pana),
-            esc(h.digit),
-            esc(h.declaredBy),
-            '<button class="btn danger small" data-revert="' + esc(h.id) + '">Revert</button>'
-          ]),
-          "No declared results yet."
-        ) +
-        "</div>"
+      "Previous Results (" + history.length + ")",
+      '<div class="form-grid" style="margin-bottom:12px">' +
+        field("Search", textInput("rsHistSearch", "", 'placeholder="Market, pana or digit" autocomplete="off"')) +
+        field("Session", selectInput("rsHistSession", [["", "All sessions"], ["OPEN", "Open"], ["CLOSE", "Close"]])) +
+        "</div>" +
+        '<div id="historyTable"></div>'
     );
 
   /* The session fills by itself: before the close time it is open, else close. */
@@ -1664,17 +1674,21 @@ async function loadResults(type = "") {
   $("rsMarket").addEventListener("change", autoSession);
   autoSession();
 
-  const declare = async () => {
+  /* preview: true lists the winners and writes nothing. */
+  const declare = async (preview = false) => {
+    const pana = $("rsPana").value.trim();
     const body = {
       date: $("rsDate").value,
       marketId: $("rsMarket").value,
       session: $("rsSession").value,
       percentage: $("rsPercentage").value,
-      pana: $("rsPana").value.trim(),
-      digit: panaDigit($("rsPana").value),
-      settle: $("rsSettle").checked
+      pana,
+      digit: panaDigit(pana),
+      settle: $("rsSettle").checked,
+      preview
     };
-    if (!body.marketId) throw new Error("Select a market.");
+    if (!body.marketId) throw new Error("Select a market first.");
+    if (!/^\d{3}$/.test(pana)) throw new Error("Pana must have exactly 3 digits.");
     return api("/admin/markets/declare-result", { method: "POST", body });
   };
 
@@ -1686,24 +1700,25 @@ async function loadResults(type = "") {
 
   $("rsShowWinners").addEventListener("click", async () => {
     try {
-      const r = await declare();
+      const r = await declare(true);
       $("resultOut").innerHTML = panel(
-        "Winners • " + r.resultDisplay,
-        table(
-          ["Member", "Phone", "Session", "Type", "Number", "Amount", "Win Amount"],
-          (r.winners || []).map((w) => [
-            esc(w.memberId || w.name),
-            esc(w.phone),
-            esc(w.session),
-            esc(w.gameType),
-            esc(w.number),
-            money(w.amount),
-            money(w.winAmount)
-          ]),
-          "No winning bids for this number."
-        )
+        "Winners Preview • " + r.resultDisplay,
+        '<p class="muted tiny">Preview only. Nothing is saved. Check the list, then press Save Result.</p>' +
+          table(
+            ["Member", "Phone", "Session", "Type", "Number", "Amount", "Win Amount"],
+            (r.winners || []).map((w) => [
+              esc(w.memberId || w.name),
+              esc(w.phone),
+              esc(w.session),
+              esc(w.gameType),
+              esc(w.number),
+              money(w.amount),
+              money(w.winAmount)
+            ]),
+            "No winning bids for this number."
+          )
       );
-      loadResults(type);
+      toast("Preview ready. Result is not saved.");
     } catch (err) {
       toast(err.message, true);
     }
@@ -1725,8 +1740,10 @@ async function loadResults(type = "") {
         info.settled = r.settle.settledCount + " / " + r.settle.wonCount + " won";
       }
       showResultNotice(info);
+      toast("Result saved.");
       $("rsPana").value = "";
       $("rsDigit").value = "";
+      $("resultOut").innerHTML = "";
       state.markets = null;
       loadResults(type);
     } catch (err) {
@@ -1734,19 +1751,50 @@ async function loadResults(type = "") {
     }
   });
 
-  $("content").querySelectorAll("[data-revert]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      if (!confirm("Revert this result to the previous value?")) return;
-      try {
-        await api("/admin/results/" + encodeURIComponent(btn.dataset.revert) + "/revert", { method: "POST" });
-        toast("Result reverted.");
-        state.markets = null;
-        loadResults(type);
-      } catch (err) {
-        toast(err.message, true);
-      }
+  /* The history table redraws from the full list, so the filter is instant. */
+  const renderHistory = () => {
+    const q = ($("rsHistSearch")?.value || "").trim().toLowerCase();
+    const sessionFilter = $("rsHistSession")?.value || "";
+    const list = history.filter((h) => {
+      if (sessionFilter && String(h.session || "").toUpperCase() !== sessionFilter) return false;
+      if (!q) return true;
+      return [h.marketName, h.pana, h.digit, h.declaredBy, h.createdAt]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
     });
-  });
+    $("historyTable").innerHTML = table(
+      ["Date", "Market", "Session", "Pana", "Digit", "Declared By", "Action"],
+      list.map((h) => [
+        esc(h.createdAt),
+        esc(h.marketName),
+        esc(h.session),
+        esc(h.pana),
+        esc(h.digit),
+        esc(h.declaredBy),
+        '<button class="btn danger small" data-revert="' + esc(h.id) + '">Revert</button>'
+      ]),
+      q || sessionFilter ? "No result matches this filter." : "No declared results yet."
+    );
+    $("historyTable").querySelectorAll("[data-revert]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Revert this result? The other session stays as it is. Paid winnings are not taken back.")) return;
+        btn.disabled = true;
+        try {
+          await api("/admin/results/" + encodeURIComponent(btn.dataset.revert) + "/revert", { method: "POST" });
+          toast("Result reverted.");
+          state.markets = null;
+          loadResults(type);
+        } catch (err) {
+          btn.disabled = false;
+          toast(err.message, true);
+        }
+      });
+    });
+  };
+  renderHistory();
+  $("rsHistSearch").addEventListener("input", renderHistory);
+  $("rsHistSession").addEventListener("change", renderHistory);
 }
 
 async function loadPredictor(type = "") {

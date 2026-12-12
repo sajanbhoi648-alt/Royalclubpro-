@@ -22,7 +22,8 @@ const DEFAULT_CONFIG = {
   downloadVersion: "Version 1.70",
   downloadSize: "6 MB",
   downloadNote: "Android 8 and above",
-  downloadUrl: "./RoyalClubPro-v1.70.apk",
+  downloadUrl:
+    "https://github.com/sajanbhoi648-alt/Royalclubpro-/releases/latest/download/royalclubpro.apk",
   ctaDownloadText: "Download App",
   ctaHowToText: "How to Play",
   trustCards:
@@ -120,6 +121,10 @@ function renderTrust() {
     .join("");
 }
 
+/* The APK that ships with the site. It is used when the configured download
+ * link is broken, so a download never fails. */
+const LOCAL_APK = "./RoyalClubPro-v1.70.apk";
+
 /* Point every download button at the admin link. If that file is missing on the
  * server (a broken or older link saved in the admin panel), fall back to the
  * APK that ships with the site, so a download never fails. */
@@ -140,9 +145,7 @@ function setDownloadLinks(apkUrl) {
   if (!apkUrl) return;
   fetch(apkUrl, { method: "HEAD", cache: "no-store" })
     .then((res) => {
-      if (!res.ok && apkUrl !== DEFAULT_CONFIG.downloadUrl) {
-        apply(DEFAULT_CONFIG.downloadUrl);
-      }
+      if (!res.ok && apkUrl !== LOCAL_APK) apply(LOCAL_APK);
     })
     .catch(() => {});
 }

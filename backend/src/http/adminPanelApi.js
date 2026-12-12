@@ -9,7 +9,7 @@ import {
   hashToken,
   verifySecretAsync
 } from "../crypto/security.js";
-import { bidSide, settleDecision } from "../store/adminFinanceStore.js";
+import { winningBidsForSession } from "../store/adminFinanceStore.js";
 
 const RESULT_PLACEHOLDER = "--- - -- - ---";
 
@@ -74,7 +74,8 @@ export const WEBSITE_CONFIG_DEFAULTS = {
   downloadVersion: "Version 1.70",
   downloadSize: "6 MB",
   downloadNote: "Android 8 and above",
-  downloadUrl: "./RoyalClubPro-v1.70.apk",
+  downloadUrl:
+    "https://github.com/sajanbhoi648-alt/Royalclubpro-/releases/latest/download/royalclubpro.apk",
   ctaDownloadText: "Download App",
   ctaHowToText: "How to Play",
   trustCards:
@@ -848,6 +849,8 @@ export function registerAdminPanelRoutes(app, deps) {
       const isoDate = cleanDate(req.body?.date);
       // Settlement is on by default. A caller must send settle:false to skip it.
       const settle = req.body?.settle === undefined ? true : Boolean(req.body.settle);
+      // A preview lists the winners and writes nothing.
+      const preview = req.body?.preview === true;
 
       if (!marketId) return res.status(400).json({ message: "Select a market." });
       if (!["OPEN", "CLOSE"].includes(session)) {
@@ -874,6 +877,48 @@ export function registerAdminPanelRoutes(app, deps) {
       const display = `${openPana || "***"} - ${jodi} - ${closePana || "***"}`;
       const stamp = label(new Date());
       const chartLabel = isoDate ? dateLabelFromIso(isoDate) : dateLabelFromIso(new Date().toISOString().slice(0, 10));
+      const winnerPayload = (w) => ({
+        id: w.id,
+        memberId: w.member_id,
+        name: w.full_name,
+        phone: w.phone,
+        session: w.session_label,
+        gameType: w.game_type,
+        number: w.number_value,
+        amount: toNumber(w.amount),
+        winAmount: toNumber(w.amount) * toNumber(w.multiplier, 95)
+      });
+      const pendingRows = await db(
+        `SELECT b.id, b.user_id, u.member_id, u.full_name, u.phone, b.session_label, b.game_type,
+                b.number_value, b.amount, b.multiplier
+         FROM bids b JOIN users u ON u.id = b.user_id
+         WHERE b.market_name = $1
+           AND UPPER(COALESCE(b.status_label, 'PLACED')) = 'PLACED'
+         ORDER BY b.created_at DESC LIMIT 500`,
+        [market.market_name]
+      );
+      const winners = {
+        rows: winningBidsForSession({
+          bids: pendingRows.rows,
+          session,
+          openPanna: openPana,
+          jodi,
+          closePanna: closePana
+        })
+      };
+
+      if (preview) {
+        return res.status(200).json({
+          message: "Preview only. The result is not saved.",
+          preview: true,
+          resultDisplay: display,
+          openPana,
+          closePana,
+          jodi,
+          chartLabel,
+          winners: winners.rows.map(winnerPayload)
+        });
+      }
 
       await db(
         `UPDATE markets
@@ -900,29 +945,6 @@ export function registerAdminPanelRoutes(app, deps) {
         action: `Declared ${session} Result (${pana} / ${digit})`,
         target: market.market_name
       });
-
-      const pendingRows = await db(
-        `SELECT b.id, b.user_id, u.member_id, u.full_name, u.phone, b.session_label, b.game_type,
-                b.number_value, b.amount, b.multiplier
-         FROM bids b JOIN users u ON u.id = b.user_id
-         WHERE b.market_name = $1
-           AND UPPER(COALESCE(b.status_label, 'PLACED')) = 'PLACED'
-         ORDER BY b.created_at DESC LIMIT 500`,
-        [market.market_name]
-      );
-      const allowedSides = session === "OPEN" ? ["OPEN"] : ["CLOSE", "FULL"];
-      const winners = {
-        rows: pendingRows.rows.filter((row) => {
-          if (!allowedSides.includes(bidSide(row.session_label))) return false;
-          const decision = settleDecision({
-            bid: row,
-            openPanna,
-            jodi,
-            closePanna
-          });
-          return decision.ready && decision.win;
-        })
-      };
 
       let settleResult = null;
       if (settle) {
@@ -1025,17 +1047,7 @@ export function registerAdminPanelRoutes(app, deps) {
         closePana,
         jodi,
         chartLabel,
-        winners: winners.rows.map((w) => ({
-          id: w.id,
-          memberId: w.member_id,
-          name: w.full_name,
-          phone: w.phone,
-          session: w.session_label,
-          gameType: w.game_type,
-          number: w.number_value,
-          amount: toNumber(w.amount),
-          winAmount: toNumber(w.amount) * toNumber(w.multiplier, 95)
-        })),
+        winners: winners.rows.map(winnerPayload),
         settle: settleResult,
         winPushes,
         push
@@ -1079,16 +1091,31 @@ export function registerAdminPanelRoutes(app, deps) {
       );
       const history = rows[0];
       if (!history) return res.status(404).json({ message: "Result record not found." });
+      const marketRes = await db(`SELECT * FROM markets WHERE id = $1 LIMIT 1`, [history.market_id]);
+      if (!marketRes.rows[0]) return res.status(404).json({ message: "Market not found." });
+      // Revert only the session that was undone. The other side stays as it is.
+      const revertSession = String(history.session ?? "").toUpperCase();
+      const keptOpen =
+        revertSession === "OPEN" ? "" : marketRes.rows[0].open_result && /\d/.test(marketRes.rows[0].open_result) ? marketRes.rows[0].open_result : "";
+      const keptClose =
+        revertSession === "CLOSE" ? "" : marketRes.rows[0].close_result && /\d/.test(marketRes.rows[0].close_result) ? marketRes.rows[0].close_result : "";
+      const keptOpenDigit = keptOpen ? digitFromPana(keptOpen) : "*";
+      const keptCloseDigit = keptClose ? digitFromPana(keptClose) : "*";
+      const nextDisplay =
+        keptOpen || keptClose
+          ? `${keptOpen || "***"} - ${keptOpenDigit}${keptCloseDigit} - ${keptClose || "***"}`
+          : history.previous_result || RESULT_PLACEHOLDER;
       await db(
-        `UPDATE markets SET result_display = $2, open_result = '---', close_result = '---', updated_at = NOW()
+        `UPDATE markets SET result_display = $2, open_result = $3, close_result = $4,
+                            declared_at = $5, updated_at = NOW()
          WHERE id = $1`,
-        [history.market_id, history.previous_result || RESULT_PLACEHOLDER]
+        [history.market_id, nextDisplay, keptOpen || "---", keptClose || "---", label(new Date())]
       );
       await db(
         `INSERT INTO market_chart_rows (market_id, date_label, result_display, sort_order)
          VALUES ($1, $2, $3, 0)
          ON CONFLICT (market_id, date_label) DO UPDATE SET result_display = EXCLUDED.result_display`,
-        [history.market_id, dateLabelFromIso(new Date().toISOString().slice(0, 10)), history.previous_result]
+        [history.market_id, dateLabelFromIso(new Date().toISOString().slice(0, 10)), nextDisplay]
       );
       await db(`DELETE FROM market_result_history WHERE id = $1`, [req.params.id]);
       await store.recordAdminAudit({
