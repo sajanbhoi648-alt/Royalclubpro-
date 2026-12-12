@@ -102,7 +102,7 @@ const NAV = [
       ["markets/results", "Results", "flag"],
       ["markets/predictor", "Predictor", "target"],
       ["markets/win-history", "Win History", "trophy"],
-      ["markets/digit-bid-load", "Digit Bid Load", "activity"],
+      ["markets/digit-bid-load", "Market Record", "activity"],
       ["markets/settle-bids", "Settle Bids", "check"]
     ]
   },
@@ -1856,18 +1856,40 @@ async function loadWinHistory(type = "") {
   );
 }
 
+const MARKET_RECORD_COLUMNS = [
+  ["jodi", "Jodi Digit"],
+  ["halfSangamA", "Half Sangam A"],
+  ["halfSangamB", "Half Sangam B"],
+  ["fullSangam", "Full Sangam"],
+  ["singleDigit", "Single Digit"],
+  ["singlePana", "Single Pana"],
+  ["doublePana", "Double Pana"],
+  ["triplePana", "Triple Pana"]
+];
+
+/* General Markets Record: one row of totals per game type for a date,
+ * a market and a market time. The table can be copied to the clipboard. */
 async function loadDigitBidLoad() {
-  const markets = await ensureMarkets();
+  await ensureMarkets();
   $("content").innerHTML = panel(
-    "Digit Bid Load",
+    "General Markets Record",
     '<form id="loadForm" class="form-grid">' +
       field("Date", dateInput("dlDate")) +
       field("Market Name", selectInput("dlMarket", marketOptions("", true))) +
-      field("Market Type", selectInput("dlType", [["", "All"], ["OPEN", "Open"], ["CLOSE", "Close"]])) +
-      '<div class="form-actions"><button class="btn primary" type="submit">GET</button></div>' +
+      field(
+        "Market Time",
+        selectInput("dlType", [["", "All"], ["OPEN", "Open"], ["CLOSE", "Close"]]) +
+          '<div class="field-hint">Open shows open bids. Close shows close, jodi and sangam bids.</div>'
+      ) +
+      '<div class="form-actions">' +
+        '<button class="btn primary" type="submit">GET</button> ' +
+        '<button class="btn" type="button" id="dlCopy">Copy to Clipboard</button>' +
+        "</div>" +
       "</form>" +
-      '<div id="loadOut" class="cards"></div>'
+      '<div id="loadOut"></div>'
   );
+
+  let lastRecord = null;
   const load = async () => {
     const params = new URLSearchParams({
       date: $("dlDate").value,
@@ -1875,22 +1897,67 @@ async function loadDigitBidLoad() {
       type: $("dlType").value
     });
     const r = await api("/admin/digit-bid-load?" + params.toString());
+    lastRecord = r;
     $("loadOut").innerHTML =
-      card("Jodi", money(r.jodi)) +
-      card("Half Sangam A", money(r.halfSangamA)) +
-      card("Half Sangam B", money(r.halfSangamB)) +
-      card("Full Sangam", money(r.fullSangam)) +
-      card("Single Digit", money(r.singleDigit)) +
-      card("Single Pana", money(r.singlePana)) +
-      card("Double Pana", money(r.doublePana)) +
-      card("Triple Pana", money(r.triplePana)) +
-      card("Total", money(r.totalAmount), "Bids: " + r.totalBids);
+      '<p class="muted tiny">Date ' +
+      esc(r.date) +
+      " • " +
+      esc(r.market) +
+      " • " +
+      esc(r.marketTime === "ALL" ? "All sessions" : r.marketTime) +
+      " • Bids " +
+      esc(r.totalBids) +
+      " • Total " +
+      money(r.totalAmount) +
+      "</p>" +
+      table(
+        ["Sr No."].concat(MARKET_RECORD_COLUMNS.map(([, label]) => label)),
+        [["Total."].concat(MARKET_RECORD_COLUMNS.map(([key]) => money(r[key])))],
+        "No bids for this date."
+      );
   };
+
+  $("dlCopy").addEventListener("click", () => {
+    if (!lastRecord) {
+      toast("Press GET first.", true);
+      return;
+    }
+    const lines = [
+      ["Sr No."].concat(MARKET_RECORD_COLUMNS.map(([, label]) => label)).join("\t"),
+      ["Total."].concat(MARKET_RECORD_COLUMNS.map(([key]) => String(Number(lastRecord[key]) || 0))).join("\t")
+    ].join("\n");
+    const done = () => toast("Record copied to clipboard.");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lines).then(done, () => copyWithArea(lines, done));
+    } else {
+      copyWithArea(lines, done);
+    }
+  });
+
   $("loadForm").addEventListener("submit", (event) => {
     event.preventDefault();
     load().catch(showError);
   });
   load().catch(showError);
+}
+
+/* Older phone browsers have no clipboard API. The textarea is the fallback. */
+function copyWithArea(text, done) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "readonly");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try {
+    document.execCommand("copy");
+    done();
+  } catch {
+    toast("Copy did not work on this browser.", true);
+  } finally {
+    area.remove();
+  }
 }
 
 /* -------------------------------------------------------------- game types */

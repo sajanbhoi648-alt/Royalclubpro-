@@ -1224,8 +1224,22 @@ export function registerAdminPanelRoutes(app, deps) {
     ...guarded,
     asyncHandler(async (req, res) => {
       const date = cleanDate(req.query?.date);
-      const market = String(req.query?.market ?? "").trim();
+      const marketInput = String(req.query?.market ?? "").trim();
       const type = String(req.query?.type ?? "").trim().toUpperCase();
+      if (type && !["OPEN", "CLOSE"].includes(type)) {
+        return res.status(400).json({ message: "Market time must be OPEN, CLOSE or empty." });
+      }
+      // The page sends a market id. Bids store the market name, so resolve one
+      // to the other. A name still works too.
+      let marketName = "";
+      if (marketInput) {
+        const found = await db(
+          `SELECT market_name FROM markets WHERE id = $1 OR UPPER(market_name) = UPPER($1) LIMIT 1`,
+          [marketInput]
+        );
+        if (!found.rows[0]) return res.status(404).json({ message: "Market not found." });
+        marketName = found.rows[0].market_name;
+      }
       const { rows } = await db(
         `SELECT
            COALESCE(SUM(CASE WHEN UPPER(game_type) LIKE '%JODI%' THEN amount END), 0) AS jodi,
@@ -1239,13 +1253,17 @@ export function registerAdminPanelRoutes(app, deps) {
            COUNT(*)::int AS total_bids,
            COALESCE(SUM(amount), 0)::numeric(14,2) AS total_amount
          FROM bids
-         WHERE ($1 = '' OR DATE(created_at) = NULLIF($1, '')::date)
+         WHERE ($1::date IS NULL OR DATE(created_at) = $1::date)
            AND ($2 = '' OR UPPER(market_name) = UPPER($2))
-           AND ($3 = '' OR UPPER(COALESCE(session_label, '')) LIKE $3 || '%')`,
-        [date, market, type]
+           AND ($3 = '' OR UPPER(COALESCE(session_label, '')) = $3
+                OR ($3 = 'CLOSE' AND UPPER(COALESCE(session_label, '')) = 'FULL'))`,
+        [date || null, marketName, type]
       );
       const r = rows[0] || {};
       return res.status(200).json({
+        date: date || new Date().toISOString().slice(0, 10),
+        market: marketName || "All markets",
+        marketTime: type || "ALL",
         jodi: toNumber(r.jodi),
         halfSangamA: toNumber(r.half_sangam_a),
         halfSangamB: toNumber(r.half_sangam_b),
