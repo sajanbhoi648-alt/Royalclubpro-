@@ -1,7 +1,8 @@
 // Pay0 (pay0.shop) payment gateway client for wallet top-ups.
 // Keys come from the hosting environment, never from the app.
 
-const BASE = (process.env.PAY0_BASE_URL || "https://api.pay0.shop/api/v1").replace(/\/+$/, "");
+// The docs show api.pay0.shop/api/v1, but the live endpoints answer on this base.
+const BASE = (process.env.PAY0_BASE_URL || "https://pay0.shop/api").replace(/\/+$/, "");
 
 const apiKey = () => String(process.env.PAY0_API_KEY || "").trim();
 export const pay0Enabled = () => apiKey().length > 0;
@@ -22,7 +23,9 @@ async function postForm(path, fields) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error(`Payment gateway replied with an invalid answer (${res.status}).`);
+    throw new Error(
+      `The payment gateway answered with an error (HTTP ${res.status}). Check the gateway API address and keys.`,
+    );
   }
   return data ?? {};
 }
