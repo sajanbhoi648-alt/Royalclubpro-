@@ -108,14 +108,27 @@ export function requirePermission(permission) {
   };
 }
 
-export function createUserSession(res, userId) {
+export function createUserSession(res, userId, meta = {}) {
   const accessToken = newToken();
   const refreshToken = newToken();
   const expires = new Date(Date.now() + 30 * 86400000).toISOString();
+  const deviceId = String(meta.deviceId || "").trim();
+  const deviceName = String(meta.deviceName || "").trim();
+  const ip = String(meta.ip || "").trim();
+  // One device at a time: a new sign-in ends every older session of this user.
+  if (deviceId) db.prepare("DELETE FROM user_sessions WHERE user_id = ?").run(userId);
   db.prepare(
-    `INSERT INTO user_sessions (id, user_id, access_token, refresh_token, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(newId(), userId, accessToken, refreshToken, now(), expires);
+    `INSERT INTO user_sessions (id, user_id, access_token, refresh_token, created_at, expires_at,
+      device_id, device_name, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(newId(), userId, accessToken, refreshToken, now(), expires, deviceId || null, deviceName || null, ip || null);
+  if (deviceId) {
+    db.prepare("UPDATE users SET last_login_at = ?, last_login_ip = ?, last_login_device = ? WHERE id = ?").run(
+      now(),
+      ip || null,
+      deviceName || deviceId,
+      userId,
+    );
+  }
   setSessionCookie(res, USER_COOKIE, accessToken, 30 * 86400);
   return { accessToken, refreshToken };
 }

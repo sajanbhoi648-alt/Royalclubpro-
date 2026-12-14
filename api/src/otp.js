@@ -187,7 +187,15 @@ otpRouter.post([...PATHS], async (req, res, next) => {
         return;
       }
 
-      const tokens = createUserSession(res, user.id);
+      // One-device login: keep the device details the app sent.
+      const tokens = createUserSession(res, user.id, {
+        deviceId: String(body.deviceId ?? body.device_id ?? "").trim(),
+        deviceName: String(body.deviceName ?? body.device_name ?? "").trim(),
+        ip: String(req.headers["x-forwarded-for"] || req.ip || "")
+          .split(",")[0]
+          .trim()
+          .replace(/^::ffff:/, ""),
+      });
       res.json(authPayload(user, tokens));
       return;
     }

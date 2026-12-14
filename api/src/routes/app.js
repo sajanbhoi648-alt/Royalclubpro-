@@ -10,7 +10,14 @@ import {
   userPublic,
 } from "../auth.js";
 import { HttpError, asInt, bad, today } from "../http.js";
-import { saveDeviceToken } from "../fcm.js";
+import { saveDeviceToken, sendPush } from "../fcm.js";
+import { emailEnabled, sendLoginAlertEmail } from "../email.js";
+import {
+  emailOtpConfigured,
+  hasPendingOtp,
+  issueWithdrawOtp,
+  verifyWithdrawOtp,
+} from "../withdrawOtp.js";
 import { cutoffOf, istClock, marketState } from "../marketTime.js";
 import { bidJson, marketJson, transactionJson } from "../serialize.js";
 import {
@@ -26,6 +33,43 @@ export const appRouter = Router();
 
 const findByPhone = (phone) => db.prepare("SELECT * FROM users WHERE phone = ?").get(phone);
 
+/** Device details sent by the app, used for one-device login and login alerts. */
+function deviceMeta(req) {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return {
+    deviceId: String(body.deviceId ?? body.device_id ?? req.headers["x-device-id"] ?? "").trim(),
+    deviceName: String(body.deviceName ?? body.device_name ?? "").trim(),
+    ip: forwarded || String(req.ip || "").replace(/^::ffff:/, ""),
+  };
+}
+
+/** In-app alert plus push: a new phone signed in to this account. */
+function warnAboutNewLogin(user, meta) {
+  const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+  const device = meta.deviceName || "New device";
+  const body = `${device} se login hua. Time: ${when}. Aap nahi the to password badlo.`;
+  const id = newId();
+  db.prepare(
+    "INSERT INTO notifications (id, user_id, title, body, read, created_at) VALUES (?, ?, ?, ?, 0, ?)",
+  ).run(id, user.id, "New login on your account", body, now());
+  sendPush({
+    userId: user.id,
+    title: "New login on your account",
+    body,
+    data: { type: "LOGIN_ALERT", navigate_to: "notifications" },
+  }).catch((error) => console.error(`login alert push failed: ${error.message}`));
+  if (emailEnabled() && user.email) {
+    sendLoginAlertEmail({
+      to: user.email,
+      name: user.name,
+      device,
+      ip: meta.ip,
+      at: when,
+    }).catch((error) => console.error(`login alert email failed: ${error.message}`));
+  }
+}
+
 appRouter.post("/auth/login", (req, res) => {
   const phone = String(req.body?.phone ?? "").trim();
   const password = String(req.body?.password ?? "");
@@ -35,7 +79,9 @@ appRouter.post("/auth/login", (req, res) => {
     throw new HttpError(401, "Invalid phone number or password.");
   }
   if (user.disabled) throw new HttpError(403, user.block_reason || "Your account is blocked.");
-  const tokens = createUserSession(res, user.id);
+  const meta = deviceMeta(req);
+  const tokens = createUserSession(res, user.id, meta);
+  warnAboutNewLogin(user, meta);
   const payload = userPublic(user);
   res.json({ ...payload, user: payload, ...tokens, requiresOtp: false });
 });
@@ -51,7 +97,11 @@ appRouter.post("/auth/refresh", (req, res) => {
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(session.user_id);
   if (!user || user.disabled) throw new HttpError(401, "Session expired. Sign in again.");
   db.prepare("DELETE FROM user_sessions WHERE id = ?").run(session.id);
-  const tokens = createUserSession(res, user.id);
+  const tokens = createUserSession(res, user.id, {
+    deviceId: session.device_id,
+    deviceName: session.device_name,
+    ip: session.ip,
+  });
   const payload = userPublic(user);
   res.json({ ...payload, user: payload, ...tokens, requiresOtp: false });
 });
@@ -92,7 +142,7 @@ appRouter.post("/auth/signup", (req, res) => {
     credit(referrer.id, settings.referralBonusPaise, "bonus", "Referral bonus", "referral");
   }
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(id);
-  const tokens = createUserSession(res, id);
+  const tokens = createUserSession(res, id, deviceMeta(req));
   const payload = userPublic(user);
   res.status(201).json({ ...payload, user: payload, ...tokens, requiresOtp: false });
 });
@@ -597,6 +647,49 @@ appRouter.get("/withdrawals", requireUser, (req, res) => {
   );
 });
 
+// Sends the withdrawal OTP to the member's email address.
+appRouter.post("/withdrawals/otp", requireUser, async (req, res, next) => {
+  try {
+    const settings = getSettings();
+    if (!settings.withdrawEnabled) throw bad("Withdrawals are paused right now.");
+    const amountPaise = asInt(
+      req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
+    );
+    if (amountPaise < settings.minWithdrawalPaise) {
+      throw bad(`Minimum withdrawal is ₹${(settings.minWithdrawalPaise / 100).toFixed(0)}.`);
+    }
+    if (amountPaise > settings.maxWithdrawalPaise) {
+      throw bad(`Maximum withdrawal is ₹${(settings.maxWithdrawalPaise / 100).toFixed(0)}.`);
+    }
+    const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+    if (!user) throw new HttpError(401, "Authentication required.");
+    if (user.balance_paise < amountPaise) throw bad("Wallet balance is too low.");
+
+    // The app may send a new email in the same request. It is saved for next time.
+    let email = String(user.email || "").trim();
+    const asked = String(req.body?.email || "").trim();
+    if (asked && /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(asked)) {
+      if (asked.toLowerCase() !== email.toLowerCase()) {
+        db.prepare("UPDATE users SET email = ? WHERE id = ?").run(asked, user.id);
+      }
+      email = asked;
+    }
+    if (!email) throw bad("Add your email address first. The OTP is sent to your email.");
+    if (!emailOtpConfigured()) {
+      throw new HttpError(503, "Email OTP is not set up on the server yet. Please contact support.");
+    }
+    const info = await issueWithdrawOtp({
+      userId: user.id,
+      email,
+      name: user.name,
+      amountPaise,
+    });
+    res.json({ sent: true, email: info.email, message: `OTP sent to ${info.email}` });
+  } catch (error) {
+    next(error);
+  }
+});
+
 appRouter.post("/withdrawals", requireUser, (req, res) => {
   const settings = getSettings();
   if (!settings.withdrawEnabled) throw bad("Withdrawals are paused right now.");
@@ -615,6 +708,16 @@ appRouter.post("/withdrawals", requireUser, (req, res) => {
     .prepare("SELECT COALESCE(SUM(amount_paise),0) AS n FROM withdrawals WHERE user_id = ? AND status = 'pending'")
     .get(user.id).n;
   if (pending > 0) throw bad("You already have a pending withdrawal request.");
+
+  // Every withdrawal needs the code sent to the member's email.
+  const otp = String(req.body?.otp ?? "").trim();
+  if (!hasPendingOtp(user.id)) throw bad("Press Send OTP first. The code goes to your email.");
+  if (!otp) throw bad("Enter the OTP sent to your email.");
+  const verified = verifyWithdrawOtp(user.id, otp);
+  if (verified.amountPaise !== amountPaise) {
+    throw bad("This OTP was for a different amount. Please request a new OTP.");
+  }
+
   const method = req.body?.method === "bank" ? "bank" : "upi";
   const details = req.body?.paymentDetails ?? req.body?.details ?? JSON.parse(user.bank_details || "{}");
   const id = newId();

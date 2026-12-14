@@ -285,6 +285,13 @@ const addColumn = (table, column, type) => {
 };
 addColumn("deposits", "payment_url", "TEXT");
 addColumn("deposits", "utr", "TEXT");
+// One-device login and login alerts.
+addColumn("user_sessions", "device_id", "TEXT");
+addColumn("user_sessions", "device_name", "TEXT");
+addColumn("user_sessions", "ip", "TEXT");
+addColumn("users", "last_login_at", "TEXT");
+addColumn("users", "last_login_ip", "TEXT");
+addColumn("users", "last_login_device", "TEXT");
 
 export function getSettings() {
   const row = db.prepare("SELECT json FROM settings WHERE id = 1").get();
