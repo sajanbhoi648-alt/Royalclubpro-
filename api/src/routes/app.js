@@ -108,10 +108,32 @@ function userStats(userId) {
   };
 }
 
+// The app prints the market times as they arrive, so it gets "3:45 PM".
+// The admin panel keeps the 24 hour "15:45" that its time input needs.
+const to12Hour = (value) => {
+  const text = String(value ?? "").trim();
+  if (!text || /(am|pm)/i.test(text)) return text;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(text);
+  if (!match) return text;
+  const hour24 = Number(match[1]);
+  const suffix = hour24 < 12 ? "AM" : "PM";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${match[2]} ${suffix}`;
+};
+
 appRouter.get("/markets", (req, res) => {
   const date = String(req.query.date ?? today());
   const rows = db.prepare("SELECT * FROM markets WHERE active = 1 ORDER BY sort_order, name").all();
-  res.json(rows.map((row) => marketJson(row, date)));
+  res.json(
+    rows.map((row) => {
+      const market = marketJson(row, date);
+      market.openTime = to12Hour(market.openTime);
+      market.closeTime = to12Hour(market.closeTime);
+      market.openBidLastTime = to12Hour(market.openBidLastTime);
+      market.closeBidLastTime = to12Hour(market.closeBidLastTime);
+      return market;
+    }),
+  );
 });
 
 appRouter.get("/bids", requireUser, (req, res) => {
