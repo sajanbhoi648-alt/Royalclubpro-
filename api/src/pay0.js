@@ -6,9 +6,10 @@ const LIVE_BASE = "https://pay0.shop/api";
 const BASE = (process.env.PAY0_BASE_URL || LIVE_BASE).replace(/\/+$/, "");
 const bases = () => (BASE === LIVE_BASE ? [BASE] : [BASE, LIVE_BASE]);
 
-// Keys pasted from a phone often carry spaces, line breaks or quotes.
+// Keys pasted from a phone often carry spaces, line breaks, quotes or hidden characters.
 const clean = (value) => String(value || "").replace(/[\s"']/g, "");
-const apiKey = () => clean(process.env.PAY0_API_KEY);
+const apiKey = () => String(process.env.PAY0_API_KEY || "").replace(/[^A-Za-z0-9]/g, "");
+export const pay0KeyLength = () => apiKey().length;
 export const pay0Enabled = () => apiKey().length > 0;
 export const pay0Secret = () => clean(process.env.PAY0_SECRET_KEY);
 

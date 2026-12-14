@@ -17,6 +17,7 @@ import {
   checkPay0Order,
   createPay0Order,
   pay0Enabled,
+  pay0KeyLength,
   pay0Secret,
 } from "../pay0.js";
 
@@ -444,6 +445,21 @@ appRouter.get("/payments/gateways", (_req, res) => {
       upiId: "",
     },
   ]);
+});
+
+// Shows whether the gateway accepts the saved key. No key is ever returned.
+appRouter.get("/payments/gateway-health", async (_req, res) => {
+  const report = { configured: pay0Enabled(), keyLength: pay0KeyLength(), accepted: null, message: "" };
+  if (report.configured) {
+    try {
+      await checkPay0Order("health-check");
+      report.accepted = true;
+    } catch (error) {
+      report.message = String(error?.message || "unknown");
+      report.accepted = !/invalid user token|invalid api key/i.test(report.message);
+    }
+  }
+  res.json(report);
 });
 
 appRouter.post("/payments/orders", requireUser, async (req, res, next) => {
