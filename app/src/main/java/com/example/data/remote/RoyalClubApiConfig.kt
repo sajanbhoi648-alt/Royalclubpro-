@@ -6,10 +6,10 @@ import com.example.BuildConfig
  * Central configuration for connecting ROYAL CLUB PRO to your live backend and support channels.
  *
  * Configure [ROYAL_CLUB_API_BASE_URL] in AI Studio Secrets or `.env`
- * (e.g., "https://api.royalclubpro.store/v1/") to enable live REST auth and data sync.
+ * (e.g., "https://api.royalclubpro.com/api/v1/") to enable live REST auth and data sync.
  */
 object RoyalClubApiConfig {
-    const val DEFAULT_BASE_URL = "https://api.royalclubpro.store/"
+    const val DEFAULT_BASE_URL = "https://api.royalclubpro.com/api/"
 
     val BASE_URL: String
         get() = normalizeBaseUrl(BuildConfig.ROYAL_CLUB_API_BASE_URL).ifBlank { DEFAULT_BASE_URL }

@@ -54,7 +54,7 @@ class RealAuthSessionTest {
 
     @Test
     fun apiConfigDefaultsDirectlyToRenderBackend() {
-        assertEquals("https://api.royalclubpro.store/", RoyalClubApiConfig.BASE_URL)
+        assertEquals("https://api.royalclubpro.com/api/", RoyalClubApiConfig.BASE_URL)
         assertTrue(RoyalClubApiConfig.isConfigured)
     }
 

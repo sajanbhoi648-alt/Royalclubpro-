@@ -3,6 +3,7 @@ package com.example
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import androidx.compose.ui.graphics.Color
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -92,6 +93,7 @@ import com.example.ui.components.GlacierAlertHost
 import com.example.ui.components.WinCelebrationOverlay
 import com.example.ui.components.OfflineErrorScreen
 import com.example.ui.components.ProModalDialog
+import com.example.ui.components.QuitConfirmDialog
 import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalAnimatedSnackbarHost
 import com.example.ui.components.RoyalBottomNavBar
@@ -100,7 +102,9 @@ import com.example.ui.components.RoyalNavigationRail
 import com.example.ui.components.RoyalOutlinedButton
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalSystemPopupDialog
+import com.example.ui.components.RoyalGlobalLoader
 import com.example.ui.components.RoyalVipDrawerContent
+import com.example.ui.components.SessionExpiredSheet
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.admin.AdminLoginScreen
 import com.example.ui.screens.admin.AdminPanelScreen
@@ -130,6 +134,15 @@ import com.example.domain.model.SCREEN_MODE_DETAIL
 import com.example.domain.model.clampModeIndex
 import com.example.ui.screens.legal.PrivacyPolicyScreen
 import com.example.ui.screens.legal.TermsScreen
+import com.example.ui.screens.menu.ChangeMpinMenuScreen
+import com.example.ui.screens.menu.GamesRatesMenuScreen
+import com.example.ui.screens.menu.HowToPlayMenuScreen
+import com.example.ui.screens.menu.MenuSettingScreen
+import com.example.ui.screens.menu.MyProfileMenuScreen
+import com.example.ui.screens.menu.NotificationsMenuScreen
+import com.example.ui.screens.menu.PrivacyPolicyMenuScreen
+import com.example.ui.screens.menu.TermsMenuScreen
+import com.example.ui.screens.menu.UserIdeaMenuScreen
 import com.example.ui.screens.notifications.NotificationCenterScreen
 import com.example.ui.screens.play.ChartsSelectionModal
 import com.example.ui.screens.play.GameRatesScreen
@@ -146,6 +159,8 @@ import com.example.data.ai.configureAppCheck
 import com.example.ui.screens.support.FaqScreen
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.HomeNavyDeep
+import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MontserratFontFamily
@@ -474,6 +489,14 @@ fun RoyalClubProApp(
         }
     }
 
+    // A 401 while signed in (dead token) swaps the app to the session sheet.
+    LaunchedEffect(uiState.activeError, uiState.isAuthenticated) {
+        val err = uiState.activeError
+        if (err is ApiError.Unauthorized && uiState.isAuthenticated) {
+            viewModel.markSessionExpired()
+        }
+    }
+
     LaunchedEffect(uiState.transientMessage) {
         val msg = uiState.transientMessage
         if (!msg.isNullOrBlank()) {
@@ -516,6 +539,10 @@ fun RoyalClubProApp(
                 dest.hasRoute<AppRoute.GameRatesRoute>() ||
                 dest.hasRoute<AppRoute.ProfileRoute>() ||
                 dest.hasRoute<AppRoute.SettingsRoute>() ||
+                dest.hasRoute<AppRoute.ChangeMpinRoute>() ||
+                dest.hasRoute<AppRoute.HowToPlayRoute>() ||
+                dest.hasRoute<AppRoute.UserIdeaRoute>() ||
+                dest.hasRoute<AppRoute.GamesRatesRoute>() ||
                 dest.hasRoute<AppRoute.NotificationsRoute>() ||
                 dest.hasRoute<AppRoute.SupportRoute>() ||
                 dest.hasRoute<AppRoute.FaqRoute>() ||
@@ -564,7 +591,10 @@ fun RoyalClubProApp(
 
     val supportChatOpen = currentDestination?.hasRoute<AppRoute.SupportRoute>() == true &&
         uiState.activeSupportChat != null
-    val showNavigationChrome = uiState.isAuthenticated && activeMainTab != null && !supportChatOpen
+    // The bottom bar belongs to the Home screen only. Other pages hide it.
+    val showNavigationChrome = uiState.isAuthenticated &&
+        currentDestination?.hasRoute<AppRoute.DashboardRoute>() == true &&
+        !supportChatOpen
 
     fun navigateToDashboardClearingAuth() {
         navController.navigate(AppRoute.DashboardRoute) {
@@ -610,7 +640,7 @@ fun RoyalClubProApp(
         safeNavigateSingleTop(route)
     }
 
-    // Phone back button: page back on inner screens, exit confirm on root screens.
+    // Phone back button: inner screens go back, root tabs go home, home asks to quit.
     val isRootBackDestination = currentDestination == null ||
         currentDestination.hasRoute<AppRoute.DashboardRoute>() ||
         currentDestination.hasRoute<AppRoute.MyBidsRoute>() ||
@@ -619,12 +649,17 @@ fun RoyalClubProApp(
         currentDestination.hasRoute<AppRoute.SupportRoute>() ||
         currentDestination.hasRoute<AppRoute.LoginRoute>() ||
         currentDestination.hasRoute<AppRoute.SplashRoute>()
+    val isHomeDestination = currentDestination?.hasRoute<AppRoute.DashboardRoute>() == true
 
     BackHandler {
         if (supportChatOpen) {
             viewModel.leaveSupportChat()
-        } else if (isRootBackDestination) {
+        } else if (isHomeDestination || !uiState.isAuthenticated) {
+            // Home screen (or login): the next back press asks to quit.
             showExitConfirmDialog = true
+        } else if (isRootBackDestination) {
+            // Other tabs (My Bids, Passbook, Funds, Support): back goes home first.
+            navigateToDashboardClearingAuth()
         } else {
             lastBackHandledAt = System.currentTimeMillis()
             if (!safePopBackStack()) navigateToDashboardClearingAuth()
@@ -687,20 +722,31 @@ fun RoyalClubProApp(
                     isAdminAuthenticated = uiState.isAdminAuthenticated,
                     memberName = uiState.memberProfile?.fullName.orEmpty(),
                     memberPhone = uiState.memberProfile?.phone.orEmpty(),
+                    darkModeEnabled = uiState.preferences.darkModeEnabled,
+                    versionName = BuildConfig.VERSION_NAME,
                     onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
                     onNavigate = ::navigateFromDrawer,
                     onOpenCharts = {
                         coroutineScope.launch { drawerState.close() }
-                        chartModalMarketId = safeMarkets.firstOrNull()?.id
+                        safeNavigateSingleTop(AppRoute.MarketResultsRoute)
                     },
-                    onCheckAppUpdate = {
+                    onShareApp = {
                         coroutineScope.launch { drawerState.close() }
-                        showAppUpdateDialog = true
+                        runCatching {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "ROYAL CLUB PRO")
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "Play on ROYAL CLUB PRO. Get the app here: https://royalclubpro.app"
+                                )
+                            }
+                            context.startActivity(
+                                Intent.createChooser(sendIntent, "Share ROYAL CLUB PRO")
+                            )
+                        }
                     },
-                    onInviteFriends = {
-                        coroutineScope.launch { drawerState.close() }
-                        showInviteDrawerDialog = true
-                    },
+                    onToggleDarkMode = viewModel::setDarkMode,
                     onSignOut = {
                         coroutineScope.launch { drawerState.close() }
                         viewModel.requestLogoutConfirmation()
@@ -709,12 +755,12 @@ fun RoyalClubProApp(
             }
         ) {
             Scaffold(
-                containerColor = MainBackground,
+                containerColor = if (uiState.preferences.darkModeEnabled) HomeNavyDeep else HomePeachTop,
                 snackbarHost = { RoyalAnimatedSnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
                     if (showNavigationChrome && !useNavigationRail) {
                         RoyalBottomNavBar(
-                            currentRoute = activeMainTab,
+                            currentRoute = activeMainTab ?: AppRoute.DashboardRoute,
                             unreadCount = uiState.unreadNotificationCount,
                             onNavigate = ::navigateMainTab
                         )
@@ -728,7 +774,7 @@ fun RoyalClubProApp(
                 ) {
                     if (showNavigationChrome && useNavigationRail) {
                         RoyalNavigationRail(
-                            currentRoute = activeMainTab,
+                            currentRoute = activeMainTab ?: AppRoute.DashboardRoute,
                             unreadCount = uiState.unreadNotificationCount,
                             onNavigate = ::navigateMainTab
                         )
@@ -741,22 +787,22 @@ fun RoyalClubProApp(
                             enterTransition = {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
                                     initialOffset = { (it * 0.12f).toInt() }
-                                ) + fadeIn(tween(150, easing = FastOutSlowInEasing))
+                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing))
                             },
                             exitTransition = {
-                                fadeOut(tween(130, easing = FastOutSlowInEasing))
+                                fadeOut(tween(220, easing = FastOutSlowInEasing))
                             },
                             popEnterTransition = {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
                                     initialOffset = { (it * 0.12f).toInt() }
-                                ) + fadeIn(tween(150, easing = FastOutSlowInEasing))
+                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing))
                             },
                             popExitTransition = {
-                                fadeOut(tween(130, easing = FastOutSlowInEasing))
+                                fadeOut(tween(220, easing = FastOutSlowInEasing))
                             }
                         ) {
                             composable<AppRoute.SplashRoute> {
@@ -982,6 +1028,7 @@ fun RoyalClubProApp(
                                 val linkedLabel = uiState.memberProfile?.let { member ->
                                     member.email.ifBlank { member.phone.ifBlank { member.fullName } }
                                 }
+                                var mpinSetupSaved by rememberSaveable { mutableStateOf(false) }
                                 MpinScreen(
                                     isSetupMode = args.isSetupMode,
                                     isLoading = uiState.isLoading,
@@ -1003,10 +1050,19 @@ fun RoyalClubProApp(
                                     onSubmitMpin = { mpin ->
                                         viewModel.submitMpin(mpin, args.isSetupMode) {
                                             if (args.isSetupMode) {
-                                                navController.popBackStack()
+                                                mpinSetupSaved = true
                                             } else {
                                                 navigateToDashboardClearingAuth()
                                             }
+                                        }
+                                    },
+                                    isSetupSaved = mpinSetupSaved,
+                                    onGoToLogin = {
+                                        mpinSetupSaved = false
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.LoginRoute) {
+                                            popUpTo(0) { inclusive = true }
+                                            launchSingleTop = true
                                         }
                                     },
                                     onNavigateBiometric = {
@@ -1271,7 +1327,7 @@ fun RoyalClubProApp(
                             composable<AppRoute.MyBidsRoute> {
                                 MyBidsScreen(
                                     uiState = uiState,
-                                    onBack = null,
+                                    onBack = { navigateToDashboardClearingAuth() },
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                     onOpenAddFunds = {
                                         navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
@@ -1298,19 +1354,20 @@ fun RoyalClubProApp(
                             composable<AppRoute.PassbookRoute> {
                                 PassbookScreen(
                                     uiState = uiState,
-                                    onBack = null,
+                                    onBack = { navigateToDashboardClearingAuth() },
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                     onOpenAddFunds = {
                                         navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
                                     },
-                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) }
+                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
+                                    onRefresh = viewModel::refreshDashboardData
                                 )
                             }
 
                             composable<AppRoute.AddFundsRoute> {
                                 FundsHubScreen(
                                     uiState = uiState,
-                                    onBack = null,
+                                    onBack = { navigateToDashboardClearingAuth() },
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onOpenAddFund = {
@@ -1419,75 +1476,81 @@ fun RoyalClubProApp(
                             }
 
                             composable<AppRoute.ProfileRoute> {
-                                ProfileScreen(
-                                    uiState = uiState,
+                                MyProfileMenuScreen(
+                                    member = uiState.memberProfile,
+                                    language = uiState.preferences.appLanguage,
+                                    dark = uiState.preferences.darkModeEnabled,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.ChangeMpinRoute> {
+                                ChangeMpinMenuScreen(
+                                    dark = uiState.preferences.darkModeEnabled,
                                     onBack = { navController.popBackStack() },
-                                    onDismissError = viewModel::clearError,
-                                    onUpdateProfile = viewModel::updateProfileDetails,
-                                    onAvatarPicked = viewModel::updateLocalAvatar,
-                                    onOpenMpinSetup = {
-                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = true))
-                                    },
-                                    onOpenBiometric = {
-                                        navController.navigate(AppRoute.BiometricRoute)
-                                    },
-                                    onOpenSettings = { navController.navigate(AppRoute.SettingsRoute) },
-                                    onVerifyPhone = { phoneNumber ->
-                                        viewModel.requestMemberPhoneVerificationOtp(phoneNumber) { sentContact ->
-                                            navController.navigate(
-                                                AppRoute.OtpVerificationRoute(
-                                                    contact = sentContact,
-                                                    flowType = "VERIFY_PHONE"
-                                                )
-                                            ) {
-                                                launchSingleTop = true
-                                            }
+                                    onSave = { oldMpin, newMpin ->
+                                        viewModel.changeMpin(oldMpin, newMpin) {
+                                            navController.popBackStack()
                                         }
-                                    },
-                                    onSignOut = viewModel::requestLogoutConfirmation
+                                    }
                                 )
                             }
 
                             composable<AppRoute.SettingsRoute> {
-                                SettingsScreen(
-                                    uiState = uiState,
+                                MenuSettingScreen(
+                                    dark = uiState.preferences.darkModeEnabled,
                                     onBack = { navController.popBackStack() },
-                                    onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
-                                    onSelectLanguage = viewModel::setAppLanguage,
+                                    mainNotification = uiState.preferences.announcementsPushEnabled,
+                                    marketNotification = uiState.preferences.marketPushEnabled,
+                                    starlineNotification = uiState.preferences.starlinePushEnabled,
+                                    jackpotNotification = uiState.preferences.jackpotPushEnabled,
+                                    biometricEnabled = uiState.preferences.biometricEnabled,
+                                    language = uiState.preferences.appLanguage,
+                                    onToggleMainNotification = viewModel::setAnnouncementsPush,
+                                    onToggleMarketNotification = viewModel::setMarketPush,
+                                    onToggleStarlineNotification = viewModel::setStarlinePush,
+                                    onToggleJackpotNotification = viewModel::setJackpotPush,
                                     onToggleBiometric = viewModel::setBiometricEnabled,
-                                    onToggleAnnouncementsPush = viewModel::setAnnouncementsPush,
-                                    onToggleSecurityAlertsPush = viewModel::setSecurityAlertsPush,
-                                    onToggleCompactDashboard = viewModel::setCompactDashboard,
-                                    onToggleSimulatedOffline = viewModel::toggleSimulatedOffline,
-                                    onOpenProfile = { navController.navigate(AppRoute.ProfileRoute) },
-                                    onOpenMpinSetup = {
-                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = true))
-                                    },
-                                    onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onOpenSupport = { navigateMainTab(AppRoute.SupportRoute) },
-                                    onOpenFaq = { navController.navigate(AppRoute.FaqRoute) },
-                                    onOpenPrivacyPolicy = { navController.navigate(AppRoute.PrivacyPolicyRoute) },
-                                    onOpenTerms = { navController.navigate(AppRoute.TermsRoute) },
-                                    onSignOut = viewModel::requestLogoutConfirmation
+                                    onSelectLanguage = viewModel::setAppLanguage
                                 )
                             }
 
                             composable<AppRoute.NotificationsRoute> {
-                                NotificationCenterScreen(
-                                    uiState = uiState,
+                                NotificationsMenuScreen(
+                                    notifications = uiState.notifications,
+                                    isLoading = uiState.isLoading || uiState.isRefreshing,
+                                    dark = uiState.preferences.darkModeEnabled,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.HowToPlayRoute> {
+                                HowToPlayMenuScreen(
+                                    dark = uiState.preferences.darkModeEnabled,
                                     onBack = { navController.popBackStack() },
-                                    onSelectFilter = viewModel::setNotificationFilter,
-                                    onMarkRead = viewModel::markNotificationRead,
-                                    onMarkAllRead = viewModel::markAllNotificationsRead,
-                                    onRefresh = viewModel::refreshDashboardData,
-                                    onDismissError = viewModel::clearError
+                                    initialLanguage = "English"
+                                )
+                            }
+
+                            composable<AppRoute.UserIdeaRoute> {
+                                UserIdeaMenuScreen(
+                                    dark = uiState.preferences.darkModeEnabled,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<AppRoute.GamesRatesRoute> {
+                                GamesRatesMenuScreen(
+                                    markets = safeMarkets,
+                                    dark = uiState.preferences.darkModeEnabled,
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
 
                             composable<AppRoute.SupportRoute> {
                                 CustomerSupportScreen(
                                     uiState = uiState,
-                                    onBack = null,
+                                    onBack = { navigateToDashboardClearingAuth() },
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
@@ -1524,13 +1587,15 @@ fun RoyalClubProApp(
                             }
 
                             composable<AppRoute.PrivacyPolicyRoute> {
-                                PrivacyPolicyScreen(
+                                PrivacyPolicyMenuScreen(
+                                    dark = uiState.preferences.darkModeEnabled,
                                     onBack = { navController.popBackStack() }
                                 )
                             }
 
                             composable<AppRoute.TermsRoute> {
-                                TermsScreen(
+                                TermsMenuScreen(
+                                    dark = uiState.preferences.darkModeEnabled,
                                     onBack = { navController.popBackStack() }
                                 )
                             }
@@ -1596,15 +1661,10 @@ fun RoyalClubProApp(
         }
 
         if (showExitConfirmDialog) {
-            ProModalDialog(
-                badge = "EXIT APP",
-                title = "ROYAL CLUB PRO",
-                description = "Do you want to exit the app?",
-                confirmText = "Yes, Exit",
-                cancelText = "No",
+            QuitConfirmDialog(
                 onDismiss = {
+                    // NO: stay inside the app, on the home page.
                     showExitConfirmDialog = false
-                    // No: stay inside the app, on the home page.
                     if (uiState.isAuthenticated &&
                         currentDestination?.hasRoute<AppRoute.DashboardRoute>() != true
                     ) {
@@ -1612,6 +1672,7 @@ fun RoyalClubProApp(
                     }
                 },
                 onConfirm = {
+                    // YES: leave the app.
                     showExitConfirmDialog = false
                     (context as? Activity)?.finish()
                 }
@@ -1732,6 +1793,23 @@ fun RoyalClubProApp(
             WinCelebrationOverlay(
                 celebration = celebration,
                 onDismiss = viewModel::dismissWinCelebration
+            )
+        }
+
+        // One loader for every page and every API call.
+        RoyalGlobalLoader(visible = uiState.isLoading && !uiState.sessionExpired)
+
+        if (uiState.sessionExpired) {
+            SessionExpiredSheet(
+                visible = true,
+                onLogin = {
+                    // Drop the dead token, then open the login page.
+                    viewModel.confirmSessionExpiredLogin()
+                    navController.navigate(AppRoute.LoginRoute) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 

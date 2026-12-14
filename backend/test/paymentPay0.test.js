@@ -80,7 +80,7 @@ test("a Pay0 order is created with the documented form fields", async () => {
         orderRef: "UPO123",
         note: "Wallet Top-Up",
         user: { member_id: "M-1", full_name: "Test Member", phone: "9876543210" },
-        callbackUrl: "https://api.royalclubpro.store/payments/webhook/pay0"
+        callbackUrl: "https://api.royalclubpro.com/api/payments/webhook/pay0"
       });
 
       assert.equal(result.providerOrderId, "PAY0-7788");
@@ -98,7 +98,7 @@ test("a Pay0 order is created with the documented form fields", async () => {
       assert.equal(form.get("customer_name"), "Test Member");
       assert.equal(
         form.get("redirect_url"),
-        "https://api.royalclubpro.store/payments/webhook/pay0"
+        "https://api.royalclubpro.com/api/payments/webhook/pay0"
       );
     }
   );

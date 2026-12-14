@@ -1,8 +1,11 @@
 package com.example.data.fcm
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -27,6 +30,14 @@ object LiveAlertNotifier {
         try {
             val appContext = context.applicationContext ?: context
             NotificationChannelHelper.ensureChannelsCreated(appContext)
+
+            // Android 13+ needs the runtime permission before a notify call.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    appContext,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) return
 
             val manager = NotificationManagerCompat.from(appContext)
             if (!manager.areNotificationsEnabled()) return

@@ -26,7 +26,7 @@ environment: `DB_HOST` means MySQL, a `postgres://` URL means PostgreSQL.
 
 ## 2. Deploy on Hostinger
 
-1. hPanel → **Websites** → `api.royalclubpro.store` → **Databases** → create a MySQL
+1. hPanel → **Websites** → `api.royalclubpro.com` → **Databases** → create a MySQL
    database and a user. Note the host (`localhost`), database name, user and
    password.
 2. hPanel → the `api` site → **Environment variables**. Hostinger copies the
@@ -41,7 +41,7 @@ environment: `DB_HOST` means MySQL, a `postgres://` URL means PostgreSQL.
    - Set: `NODE_ENV=production`, `DATABASE_SSL=false`,
      `OTP_PROVIDER=none`, `SIGNUP_REQUIRE_OTP=false`,
      `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`,
-     `PUBLIC_BASE_URL=https://api.royalclubpro.store`,
+     `PUBLIC_BASE_URL=https://api.royalclubpro.com/api`,
      `PAYMENT_ENCRYPTION_KEY=<random 32+ characters>`.
    `npm start` runs the seed first, so the first deploy creates the tables, the
    markets and the admin account.
@@ -52,7 +52,7 @@ environment: `DB_HOST` means MySQL, a `postgres://` URL means PostgreSQL.
    - Entry file: `src/server.js`
    - Node version: `22`
 4. Upload the backend archive (or connect the GitHub repo) and deploy.
-5. Open `https://api.royalclubpro.store/health`. It must return `{"ok":true}`.
+5. Open `https://api.royalclubpro.com/api/health`. It must return `{"ok":true}`.
 
 On the first start the app creates all tables, default markets, and the admin
 account from the bootstrap variables.
@@ -70,7 +70,7 @@ npm start         # needs DB_HOST/DB_NAME/DB_USER/DB_PASSWORD (or DATABASE_URL)
 
 Set `ROYAL_CLUB_API_BASE_URL` in the project `.env`/Secrets and rebuild the APK.
 The fallback in `app/src/main/java/com/example/data/remote/RoyalClubApiConfig.kt`
-points to `https://api.royalclubpro.store/`.
+points to `https://api.royalclubpro.com/api/`.
 
 ## 5. AgentMail support inbox
 

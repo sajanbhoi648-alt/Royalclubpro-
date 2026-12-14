@@ -5,7 +5,8 @@
 <IfModule mod_headers.c>
   <FilesMatch "\.apk$">
     Header set Content-Type "application/vnd.android.package-archive"
-    Header set Cache-Control "public, max-age=31536000, immutable"
+    Header set Content-Disposition "attachment"
+    Header set Cache-Control "public, max-age=3600"
     Header set Accept-Ranges "bytes"
   </FilesMatch>
   <FilesMatch "\.(css|js)$">

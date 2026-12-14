@@ -289,6 +289,29 @@ data class AdminAuditDto(
 )
 
 interface RoyalClubApiService {
+    // --- Live admin API (api.royalclubpro.com/api) ---------------------------
+    @POST("auth/login")
+    suspend fun comLogin(@Body body: ComLoginRequest): Response<ResponseBody>
+
+    @POST("auth/refresh")
+    suspend fun comRefresh(@Body body: ComRefreshRequest): Response<ResponseBody>
+
+    @GET("me")
+    suspend fun comMe(): Response<ResponseBody>
+
+    @GET("markets")
+    suspend fun comMarkets(): Response<List<ComMarketDto>>
+
+    @GET("banners")
+    suspend fun comBanners(): Response<List<ComBannerDto>>
+
+    @GET("faqs")
+    suspend fun comFaqs(): Response<List<ComFaqDto>>
+
+    @GET("settings")
+    suspend fun comSettings(): Response<ComSettingsDto>
+    // ------------------------------------------------------------------------
+
     @POST("login.php")
     suspend fun loginWithEmail(@Body body: EmailLoginRequestDto): Response<ResponseBody>
 

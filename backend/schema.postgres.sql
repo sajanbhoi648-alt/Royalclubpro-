@@ -452,7 +452,7 @@ CREATE TABLE IF NOT EXISTS app_config (
     support_phone           VARCHAR(40) NOT NULL DEFAULT '+91 9172264511',
     support_whatsapp        VARCHAR(40) NOT NULL DEFAULT '+91 9172264511',
     support_telegram        VARCHAR(160) NOT NULL DEFAULT 'https://t.me/RoyalClubMatka',
-    support_email           VARCHAR(160) NOT NULL DEFAULT 'support@royalclubpro.store',
+    support_email           VARCHAR(160) NOT NULL DEFAULT 'support@royalclubpro.com',
     support_hours           VARCHAR(120) NOT NULL DEFAULT 'Mon – Sun • 08:00 AM – 11:30 PM IST (24/7 Priority Desk)',
     min_bid                 INTEGER NOT NULL DEFAULT 10,
     max_bid                 INTEGER NOT NULL DEFAULT 10000,

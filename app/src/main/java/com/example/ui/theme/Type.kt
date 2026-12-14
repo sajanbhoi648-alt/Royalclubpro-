@@ -14,13 +14,52 @@ private val RoyalLineHeightStyle = LineHeightStyle(
     trim = LineHeightStyle.Trim.None
 )
 
-// Android's native SansSerif ships real optical weight faces (400 Regular, 500 Medium,
-// 600 SemiBold, 700 Bold, 900 Black), ensuring headings and Bold/Medium text render sharply
-// instead of collapsing to a single 400 weight from single-file static TTFs.
-val MontserratFontFamily: FontFamily = FontFamily.SansSerif
+// App fonts. Every face is a real static file, so bold text stays sharp.
+// Poppins  : brand and screen titles.
+// Inter    : body text, labels and buttons (the app default).
+// Roboto   : numbers, amounts and times.
+// Montserrat: market and card titles.
+// Barlow Condensed: the navy ticker and small uppercase labels.
+val PoppinsFontFamily = FontFamily(
+    Font(R.font.poppins_regular, FontWeight.Normal),
+    Font(R.font.poppins_medium, FontWeight.Medium),
+    Font(R.font.poppins_semibold, FontWeight.SemiBold),
+    Font(R.font.poppins_bold, FontWeight.Bold)
+)
 
-// Crisp UI sans-serif with full optical weight range and tabular numeral support
-val InterFontFamily: FontFamily = FontFamily.SansSerif
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold)
+)
+
+val RobotoFontFamily = FontFamily(
+    Font(R.font.roboto_regular, FontWeight.Normal),
+    Font(R.font.roboto_medium, FontWeight.Medium),
+    Font(R.font.roboto_bold, FontWeight.Bold)
+)
+
+val MontserratFontFamily = FontFamily(
+    Font(R.font.montserrat_semibold, FontWeight.SemiBold),
+    Font(R.font.montserrat_bold, FontWeight.Bold),
+    Font(R.font.montserrat_extrabold, FontWeight.ExtraBold)
+)
+
+val BarlowCondensedFontFamily = FontFamily(
+    Font(R.font.barlow_condensed_medium, FontWeight.Medium),
+    Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_condensed_bold, FontWeight.Bold)
+)
+
+// Default text family of the app.
+val AppSansFontFamily: FontFamily = InterFontFamily
+
+// Archivo Regular: used for the result numbers on the Home market cards.
+// It has tight digits, so "136-01-128" reads as one clean block.
+val ArchivoFontFamily = FontFamily(
+    Font(R.font.archivo_regular, FontWeight.Normal)
+)
 
 // Flowing cursive script font exclusively for the brand banner tagline ("Welcome to Success")
 val PacificoFontFamily = FontFamily(
@@ -34,7 +73,7 @@ val RoyalCrestFontFamily = FontFamily(
 )
 
 val RoyalBalanceStyle = TextStyle(
-    fontFamily = InterFontFamily,
+    fontFamily = RobotoFontFamily,
     fontWeight = FontWeight.Bold,
     fontSize = 24.sp,
     lineHeight = 30.sp,
@@ -44,7 +83,7 @@ val RoyalBalanceStyle = TextStyle(
 )
 
 val RoyalNumericStyle = TextStyle(
-    fontFamily = InterFontFamily,
+    fontFamily = RobotoFontFamily,
     fontWeight = FontWeight.Bold,
     fontSize = 14.sp,
     lineHeight = 19.sp,
@@ -73,17 +112,17 @@ val RoyalButtonTextStyle = TextStyle(
 
 // Small uppercase eyebrow label used above section titles and on hero cards.
 val RoyalEyebrowStyle = TextStyle(
-    fontFamily = InterFontFamily,
+    fontFamily = BarlowCondensedFontFamily,
     fontWeight = FontWeight.SemiBold,
-    fontSize = 10.sp,
+    fontSize = 11.sp,
     lineHeight = 13.sp,
-    letterSpacing = 1.4.sp,
+    letterSpacing = 1.1.sp,
     lineHeightStyle = RoyalLineHeightStyle
 )
 
 val RoyalTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = MontserratFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 34.sp,
         lineHeight = 40.sp,
@@ -91,7 +130,7 @@ val RoyalTypography = Typography(
         lineHeightStyle = RoyalLineHeightStyle
     ),
     displayMedium = TextStyle(
-        fontFamily = MontserratFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 29.sp,
         lineHeight = 35.sp,
@@ -99,7 +138,7 @@ val RoyalTypography = Typography(
         lineHeightStyle = RoyalLineHeightStyle
     ),
     displaySmall = TextStyle(
-        fontFamily = MontserratFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 25.sp,
         lineHeight = 32.sp,
@@ -107,7 +146,7 @@ val RoyalTypography = Typography(
         lineHeightStyle = RoyalLineHeightStyle
     ),
     headlineLarge = TextStyle(
-        fontFamily = MontserratFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
@@ -115,7 +154,7 @@ val RoyalTypography = Typography(
         lineHeightStyle = RoyalLineHeightStyle
     ),
     headlineMedium = TextStyle(
-        fontFamily = MontserratFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
@@ -156,7 +195,7 @@ val RoyalTypography = Typography(
     ),
     bodyLarge = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.5.sp,
         lineHeight = 23.sp,
         letterSpacing = 0.15.sp,
@@ -164,7 +203,7 @@ val RoyalTypography = Typography(
     ),
     bodyMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 21.sp,
         letterSpacing = 0.15.sp,
@@ -172,7 +211,7 @@ val RoyalTypography = Typography(
     ),
     bodySmall = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 12.5.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.2.sp,
@@ -188,7 +227,7 @@ val RoyalTypography = Typography(
     ),
     labelMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.4.sp,
@@ -196,7 +235,7 @@ val RoyalTypography = Typography(
     ),
     labelSmall = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.5.sp,

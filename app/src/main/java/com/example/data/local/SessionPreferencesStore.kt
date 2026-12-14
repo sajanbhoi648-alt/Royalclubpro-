@@ -174,6 +174,10 @@ class SessionPreferencesStore(private val context: Context) {
         val ANNOUNCEMENTS_PUSH = booleanPreferencesKey("announcements_push")
         val SECURITY_ALERTS_PUSH = booleanPreferencesKey("security_alerts_push")
         val COMPACT_DASHBOARD = booleanPreferencesKey("compact_dashboard")
+        val MARKET_PUSH = booleanPreferencesKey("market_push")
+        val STARLINE_PUSH = booleanPreferencesKey("starline_push")
+        val JACKPOT_PUSH = booleanPreferencesKey("jackpot_push")
+        val DARK_MODE = booleanPreferencesKey("dark_mode")
         val NOTIF_PERMISSION_PROMPTED = booleanPreferencesKey("notif_permission_prompted")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val FCM_TOKEN_PREVIEW = stringPreferencesKey("fcm_token_preview")
@@ -194,6 +198,10 @@ class SessionPreferencesStore(private val context: Context) {
                 announcementsPushEnabled = prefs[Keys.ANNOUNCEMENTS_PUSH] ?: true,
                 securityAlertsPushEnabled = prefs[Keys.SECURITY_ALERTS_PUSH] ?: true,
                 compactDashboardMode = prefs[Keys.COMPACT_DASHBOARD] ?: false,
+                marketPushEnabled = prefs[Keys.MARKET_PUSH] ?: true,
+                starlinePushEnabled = prefs[Keys.STARLINE_PUSH] ?: true,
+                jackpotPushEnabled = prefs[Keys.JACKPOT_PUSH] ?: true,
+                darkModeEnabled = prefs[Keys.DARK_MODE] ?: false,
                 notificationPermissionPrompted = prefs[Keys.NOTIF_PERMISSION_PROMPTED] ?: false,
                 appLanguage = prefs[Keys.APP_LANGUAGE] ?: "हिन्दी",
                 fcmTokenPreview = prefs[Keys.FCM_TOKEN_PREVIEW] ?: "Pending FCM Registration",
@@ -278,6 +286,22 @@ class SessionPreferencesStore(private val context: Context) {
 
     suspend fun setCompactDashboard(enabled: Boolean) {
         safeEdit { it[Keys.COMPACT_DASHBOARD] = enabled }
+    }
+
+    suspend fun setMarketPush(enabled: Boolean) {
+        safeEdit { it[Keys.MARKET_PUSH] = enabled }
+    }
+
+    suspend fun setStarlinePush(enabled: Boolean) {
+        safeEdit { it[Keys.STARLINE_PUSH] = enabled }
+    }
+
+    suspend fun setJackpotPush(enabled: Boolean) {
+        safeEdit { it[Keys.JACKPOT_PUSH] = enabled }
+    }
+
+    suspend fun setDarkMode(enabled: Boolean) {
+        safeEdit { it[Keys.DARK_MODE] = enabled }
     }
 
     suspend fun markNotificationPermissionPrompted() {

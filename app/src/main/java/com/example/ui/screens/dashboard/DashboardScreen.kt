@@ -4,41 +4,50 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -47,97 +56,274 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.GroupAdd
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.app.Activity
+import android.content.ContextWrapper
+import android.view.Window
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.domain.model.LiveMarketResultSummary
-import com.example.domain.model.MarketBoardFilter
-import com.example.domain.model.MarketDataSanitizer
+import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.MarketBidSession
+import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketLiveClock
 import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketLiveStatus
-import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
+import androidx.core.view.WindowCompat
 import com.example.ui.components.ApiErrorBanner
-import com.example.ui.components.CinematicBackdrop
-import com.example.ui.components.CinematicVariant
 import com.example.ui.components.ProModalDialog
-import com.example.ui.components.RoyalCrownIcon
-import com.example.ui.components.RoyalPulseDot
 import com.example.ui.components.RoyalSkeletonList
-import com.example.ui.components.RoyalVipStickyBar
-import com.example.ui.theme.BannerCream
-import com.example.ui.theme.BrightGold
-import com.example.ui.theme.CardBackground
-import com.example.ui.theme.CrownPink
-import com.example.ui.theme.DarkPurple
-import com.example.ui.theme.DarkSlateCard
-import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.GoldOutline
+import com.example.ui.theme.HomeActionGradient
+import com.example.ui.theme.HomeClosedRed
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldDeep
+import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeGoldScript
+import com.example.ui.theme.HomeIconGradient
+import com.example.ui.theme.HomeIconGradientMuted
+import com.example.ui.theme.HomeInk
+import com.example.ui.theme.HomeLiveGreen
+import com.example.ui.theme.HomeMutedInk
+import com.example.ui.theme.HomeNavyDeep
+import com.example.ui.theme.HomeNavyLight
+import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachBottom
+import com.example.ui.theme.HomePeachTop
+import com.example.ui.theme.HomePeachWash
+import com.example.ui.theme.HomePlayGradient
+import com.example.ui.theme.HomeResultInk
+import com.example.ui.theme.HomeStripNavy
+import com.example.ui.theme.ArchivoFontFamily
+import com.example.ui.theme.BarlowCondensedFontFamily
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.MagentaGradientEnd
-import com.example.ui.theme.MainBackground
-import com.example.ui.theme.MainText
 import com.example.ui.theme.MontserratFontFamily
-import com.example.ui.theme.NavyGradientStart
 import com.example.ui.theme.PacificoFontFamily
-import com.example.ui.theme.PrimaryPurple
-import com.example.ui.theme.PurpleContainer
-import com.example.ui.theme.RoyalButtonGradient
-import com.example.ui.theme.RoyalGold
-import com.example.ui.theme.RoyalHeroGradient
-import com.example.ui.theme.RoyalMarketTitleStyle
+import com.example.ui.theme.PoppinsFontFamily
+import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.RoyalNumericStyle
-import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.TelegramBlue
-import com.example.ui.theme.TickerPeach
-import com.example.ui.theme.VioletGradientStart
-import com.example.ui.theme.WarmDivider
-import com.example.ui.theme.WarmOutline
-import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.viewmodel.RoyalClubUiState
-import kotlinx.coroutines.launch
 
+
+private fun findActivityWindow(context: Context): Window? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current.window
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
+}
+
+/**
+ * 360dp is the design width. Narrow screens (for example 320dp) shrink the text
+ * so nothing gets cut. Wider phones and tablets grow the text gently, so the
+ * same screen looks right on every device.
+ */
+private const val HomeDesignWidthDp = 360f
+
+@Composable
+private fun homeTextScale(): Float {
+    val width = LocalConfiguration.current.screenWidthDp.toFloat()
+    return when {
+        width >= HomeDesignWidthDp -> (1f + (width - HomeDesignWidthDp) / HomeDesignWidthDp * 0.35f)
+            .coerceAtMost(1.15f)
+        else -> (width / HomeDesignWidthDp) * 0.95f
+    }
+}
+
+/** Text size of the Home design, scaled for the current screen width. */
+@Composable
+private fun homeText(base: Float): TextUnit = (base * homeTextScale()).sp
+
+// The round megaphone badge uses the Home brand gradient.
+private val HomeTickerBadgeGradient = HomeActionGradient
+
+/**
+ * White pill strip with a gradient megaphone badge and one bold line of text
+ * that slides right to left without a break, with soft fades at both ends.
+ */
+@Composable
+private fun HomeAnnouncementMarquee(
+    message: String,
+    onClick: () -> Unit
+) {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val textStyle = TextStyle(
+        fontFamily = RobotoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = homeText(14.5f),
+        lineHeight = homeText(16f),
+        letterSpacing = 0.2.sp
+    )
+    val gapPx = with(density) { 48.dp.toPx() }
+    // Exact text width, measured once, so the loop is seamless at every screen size.
+    val textWidthPx = remember(message, textStyle.fontSize, density) {
+        runCatching {
+            measurer.measure(
+                text = message,
+                style = textStyle,
+                maxLines = 1,
+                softWrap = false,
+                constraints = Constraints()
+            ).size.width.toFloat()
+        }.getOrDefault(0f)
+    }
+    val cyclePx = textWidthPx + gapPx
+    // Same scroll speed (about 55dp per second) on every phone.
+    val durationMs = with(density) {
+        ((cyclePx / 55.dp.toPx()) * 1000f).toInt().coerceIn(6000, 30000)
+    }
+
+    val transition = rememberInfiniteTransition(label = "home_ticker")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "home_ticker_progress"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(50))
+            .border(width = 1.5.dp, brush = HomeTickerBadgeGradient, shape = RoundedCornerShape(50))
+            .clip(RoundedCornerShape(50))
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .padding(vertical = 5.dp)
+            .testTag("home_ticker_strip"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Gradient circle with a white megaphone.
+        Box(
+            modifier = Modifier
+                .padding(start = 5.dp)
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(HomeTickerBadgeGradient),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Campaign,
+                contentDescription = "Announcements",
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp)
+                .clip(RoundedCornerShape(50))
+                .drawWithContent {
+                    drawContent()
+                    // Soft white fades so the moving text melts into both ends.
+                    val fadeWidth = 20.dp.toPx()
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.White, Color.White.copy(alpha = 0f)),
+                            startX = 0f,
+                            endX = fadeWidth
+                        ),
+                        size = Size(fadeWidth, size.height)
+                    )
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.White.copy(alpha = 0f), Color.White),
+                            startX = size.width - fadeWidth,
+                            endX = size.width
+                        ),
+                        topLeft = Offset(size.width - fadeWidth, 0f),
+                        size = Size(fadeWidth, size.height)
+                    )
+                }
+        ) {
+            Row(
+                modifier = Modifier.graphicsLayer { translationX = -progress * cyclePx },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Three copies keep the strip full at every moment of the loop.
+                repeat(3) {
+                    Text(
+                        text = message,
+                        style = textStyle,
+                        color = HomeInk,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(Modifier.width(48.dp))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     uiState: RoyalClubUiState,
@@ -156,17 +342,30 @@ fun DashboardScreen(
     onExternalLaunchFallback: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val member = uiState.memberProfile
-    var showInviteModal by rememberSaveable { mutableStateOf(false) }
-
-    val tickerMessage = remember(uiState.announcements) {
-        val pinned = uiState.announcements.firstOrNull { it.isPinned } ?: uiState.announcements.firstOrNull()
-        if (pinned != null && pinned.summary.isNotBlank()) {
-            "Minimum Bid ₹10 • Maximum Bid ₹10000 • ${pinned.summary}"
+    // Keep the phone's status and navigation bars in the Home peach colours.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = findActivityWindow(view.context)
+        if (window == null) {
+            onDispose { }
         } else {
-            "Minimum Bid ₹10 • Maximum Bid ₹10000 • RoyalClubMatka"
+            runCatching {
+                window.statusBarColor = HomePeachTop.toArgb()
+                window.navigationBarColor = HomePeachBottom.toArgb()
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = true
+                controller.isAppearanceLightNavigationBars = true
+            }
+            onDispose { }
         }
     }
+    val member = uiState.memberProfile
+    var showInviteModal by rememberSaveable { mutableStateOf(false) }
+    // Closed market tap shows the bidding timing pop-up instead of opening play.
+    var closedMarketInfo by remember { mutableStateOf<MarketScheduleItem?>(null) }
+
+    // Fixed welcome line that runs right to left in the Home pill strip.
+    val tickerMessage = "Welcome to our family ★ Stay tuned for new updates ★"
 
     val marketListState = rememberLazyListState()
     val safeMarkets = remember(uiState.markets) {
@@ -176,307 +375,164 @@ fun DashboardScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(HomePeachWash)
             .testTag("home_dashboard_screen")
     ) {
-        CinematicBackdrop(
-            modifier = Modifier.fillMaxSize(),
-            variant = CinematicVariant.LIGHT,
-            particleCount = 16
-        )
-
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-        // 1. Sticky Top Bar: Hamburger, Crown-"R" badge, "ROYAL CLUB PRO", Wallet balance, Refresh icon
-        RoyalVipStickyBar(
-            title = "ROYAL CLUB PRO",
-            subtitle = "LIVE MARKETS",
-            walletDisplay = uiState.walletDisplay,
-            onOpenMenu = onOpenDrawer,
-            onWalletClick = onOpenAddFunds,
-            onRefresh = onRefresh,
-            isRefreshing = uiState.isRefreshing
-        )
-
-        // 2. Announcement Ticker Strip
-        Surface(
-            color = DarkSlateCard,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenAnnouncements)
-                .testTag("home_ticker_strip")
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = RoyalGold,
-                    modifier = Modifier.size(18.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Campaign,
-                            contentDescription = null,
-                            tint = DarkSlateCard,
-                            modifier = Modifier.size(12.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = tickerMessage,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = InterFontFamily,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+        Column(modifier = Modifier.fillMaxSize()) {
+            HomeTopBar(
+                    title = "ROYAL CLUB",
+                    walletDisplay = uiState.walletDisplay,
+                    onOpenMenu = onOpenDrawer,
+                    onWalletClick = onOpenAddFunds
                 )
-            }
-        }
 
-        // 3. Pinned Home Header Sections (Hero Banner, Quick Action Pills, Contact & Telegram Row)
-        Column(
-            modifier = Modifier
-                .widthIn(max = 820.dp)
-                .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 6.dp)
-                .testTag("home_pinned_header_sections"),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (uiState.activeError != null) {
-                ApiErrorBanner(
-                    error = uiState.activeError,
-                    onDismiss = onDismissError,
-                    onRetry = onRefresh
-                )
-            }
-
-            // Brand Hero Banner: Light gold/cream with Crown, ROYAL CLUB Pro, italic "Welcome to Success"
-            RoyalBrandHeroBanner(
-                onClick = onOpenMarketResults
+            HomeAnnouncementMarquee(
+                message = tickerMessage,
+                onClick = onOpenAnnouncements
             )
 
-            // Quick Action Pills Row: Add Funds, Withdrawal, Invite
-            Row(
+            HomeBrandBanner()
+
+            Column(
                 modifier = Modifier
+                    .widthIn(max = 820.dp)
                     .fillMaxWidth()
-                    .testTag("quick_actions_row"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                HomeGradientQuickPill(
-                    label = "Add Funds",
-                    icon = Icons.Outlined.AccountBalance,
-                    onClick = onOpenAddFunds,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_add_funds_button")
-                )
-                HomeGradientQuickPill(
-                    label = "Withdrawal",
-                    icon = Icons.Outlined.AccountBalanceWallet,
-                    onClick = onOpenWithdrawal,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_withdrawal_button")
-                )
-                HomeGradientQuickPill(
-                    label = "Invite",
-                    icon = Icons.Outlined.GroupAdd,
-                    onClick = { showInviteModal = true },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_invite_button")
+                HomeQuickCard(
+                    onOpenAddFunds = onOpenAddFunds,
+                    onOpenInvite = { showInviteModal = true },
+                    onOpenWithdrawal = onOpenWithdrawal,
+                    onOpenWhatsApp = {
+                        launchExternalUrl(
+                            context = context,
+                            url = "https://wa.me/919172264511?text=Hello%20Royal%20Club%20Pro",
+                            onFallback = {
+                                onExternalLaunchFallback("WhatsApp unavailable. Number: +91 9172264511")
+                            }
+                        )
+                    },
+                    onOpenTelegram = {
+                        launchExternalUrl(
+                            context = context,
+                            url = "https://t.me/RoyalClubMatka",
+                            onFallback = {
+                                onExternalLaunchFallback("Telegram unavailable: t.me/RoyalClubMatka")
+                            }
+                        )
+                    }
                 )
             }
 
-            // Contact & Telegram Row: WhatsApp "+91 9172264511" left; Telegram "t.me/RoyalClubMatka" right
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = CardBackground,
-                border = BorderStroke(1.dp, WarmOutline),
-                shadowElevation = 1.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("contact_telegram_row")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                launchExternalUrl(
-                                    context = context,
-                                    url = "https://wa.me/919172264511?text=Hello%20Royal%20Club%20Pro",
-                                    onFallback = {
-                                        onExternalLaunchFallback("WhatsApp unavailable. Number: +91 9172264511")
-                                    }
-                                )
-                            }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                            .testTag("home_whatsapp_link")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(WhatsAppGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                contentDescription = "WhatsApp Support",
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
-                        Text(
-                            text = "+91 9172264511",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 11.5.sp,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MainText,
-                            maxLines = 1
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                launchExternalUrl(
-                                    context = context,
-                                    url = "https://t.me/RoyalClubMatka",
-                                    onFallback = {
-                                        onExternalLaunchFallback("Telegram unavailable: t.me/RoyalClubMatka")
-                                    }
-                                )
-                            }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                            .testTag("home_telegram_link")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(TelegramBlue),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Telegram Channel",
-                                tint = Color.White,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                        Text(
-                            text = "t.me/RoyalClubMatka",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 11.5.sp
-                            ),
-                            color = TelegramBlue,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            if (uiState.activeError != null) {
+                Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)) {
+                    ApiErrorBanner(
+                        error = uiState.activeError,
+                        onDismiss = onDismissError,
+                        onRetry = onRefresh
+                    )
                 }
             }
-        }
 
-        // 4. Scrollable Market Cards List ONLY (weight(1f) keeps all header & footer sections pinned)
-        Box(
-            modifier = Modifier
-                .widthIn(max = 820.dp)
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
             LazyColumn(
                 state = marketListState,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("live_markets_scroll_list"),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                if (safeMarkets.isEmpty() && uiState.isRefreshing) {
-                    item(key = "markets_loading_skeleton", contentType = "skeleton") {
-                        RoyalSkeletonList(
-                            count = 5,
-                            contentPadding = PaddingValues(vertical = 2.dp)
-                        )
-                    }
-                } else if (safeMarkets.isEmpty()) {
-                    item(key = "no_markets_empty", contentType = "empty_state") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                            border = BorderStroke(1.dp, WarmOutline)
+            if (safeMarkets.isEmpty() && uiState.isRefreshing) {
+                item(key = "markets_loading_skeleton", contentType = "skeleton") {
+                    RoyalSkeletonList(
+                        count = 5,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                    )
+                }
+            } else if (safeMarkets.isEmpty()) {
+                item(key = "no_markets_empty", contentType = "empty_state") {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, HomeOutline)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Text(
+                                text = "No Markets Available",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = HomeInk
+                            )
+                            Button(
+                                onClick = onRefresh,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8E1C8C))
                             ) {
-                                Text(
-                                    text = "No Markets Available",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MainText
-                                )
-                                Button(
-                                    onClick = onRefresh,
-                                    colors = ButtonDefaults.buttonColors(containerColor = NavyGradientStart)
-                                ) {
-                                    Text("Refresh Markets", color = Color.White)
-                                }
+                                Text("Refresh Markets", color = Color.White)
                             }
                         }
                     }
-                } else {
-                    items(
-                        items = safeMarkets,
-                        key = { it.id },
-                        contentType = { "market_card" }
-                    ) { market ->
+                }
+            } else {
+                items(
+                    items = safeMarkets,
+                    key = { it.id },
+                    contentType = { "market_card" }
+                ) { market ->
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 820.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    ) {
                         RoyalMarketCard(
                             market = market,
                             onOpenChart = { onOpenMarketCharts(market) },
-                            onOpenPlay = { onOpenMarketPlay(market) },
-                            modifier = Modifier.animateItem()
+                            onOpenPlay = {
+                                if (isMarketOpenNow(market)) {
+                                    onOpenMarketPlay(market)
+                                } else {
+                                    closedMarketInfo = market
+                                }
+                            }
                         )
                     }
                 }
             }
+            }
+            ServerSyncOverlay(
+                visible = uiState.isAutoSyncing && safeMarkets.isNotEmpty(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp)
+            )
+            }
+            }
         }
-        }
+    }
+
+    closedMarketInfo?.let { market ->
+        BiddingClosedDialog(
+            market = market,
+            onDismiss = { closedMarketInfo = null }
+        )
     }
 
     if (showInviteModal) {
@@ -506,8 +562,8 @@ fun DashboardScreen(
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = TickerPeach,
-                border = BorderStroke(1.dp, RoyalGold)
+                color = Color(0xFFFFF6E6),
+                border = BorderStroke(1.dp, HomeGold)
             ) {
                 Row(
                     modifier = Modifier
@@ -516,14 +572,14 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Referral Code", style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+                    Text("Referral Code", style = MaterialTheme.typography.bodySmall, color = HomeMutedInk)
                     Text(
                         text = member?.memberId?.ifBlank { "Unassigned" } ?: "Unassigned",
                         style = RoyalNumericStyle.copy(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = DarkPurple
+                        color = Color(0xFF4A2A7A)
                     )
                 }
             }
@@ -531,177 +587,473 @@ fun DashboardScreen(
     }
 }
 
+/**
+ * Floating server-sync panel. It shows while new market data is on the way.
+ * It is drawn over the list and takes no layout space, so the cards never move.
+ */
 @Composable
-private fun RoyalBrandHeroBanner(
-    onClick: () -> Unit
+private fun ServerSyncOverlay(visible: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(220)) + slideInVertically(tween(280)) { -it / 2 },
+        exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { -it / 2 },
+        modifier = modifier
+    ) {
+        val tech = rememberInfiniteTransition(label = "server_sync_tech")
+        val orbit by tech.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
+            label = "server_sync_orbit"
+        )
+        val sweep by tech.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1350, easing = LinearEasing)),
+            label = "server_sync_sweep"
+        )
+        val breath by tech.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(780, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "server_sync_breath"
+        )
+
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = HomeStripNavy.copy(alpha = 0.97f),
+            border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.55f)),
+            shadowElevation = 10.dp,
+            modifier = Modifier.testTag("server_sync_overlay")
+        ) {
+            Column(
+                modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 7.dp, bottom = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Radar ring: one bright arc turns while the core pulses.
+                    Canvas(modifier = Modifier.size(18.dp)) {
+                        val radius = size.minDimension / 2f
+                        drawCircle(
+                            color = Color(0xFF8E1C8C).copy(alpha = 0.9f),
+                            radius = radius - 0.8f,
+                            style = Stroke(width = 1.4f)
+                        )
+                        drawCircle(
+                            color = HomeGold.copy(alpha = 0.25f + 0.65f * breath),
+                            radius = radius * 0.42f
+                        )
+                        rotate(orbit) {
+                            drawArc(
+                                color = HomeGold,
+                                startAngle = 0f,
+                                sweepAngle = 110f,
+                                useCenter = false,
+                                topLeft = Offset.Zero,
+                                size = Size(size.width, size.height),
+                                style = Stroke(width = 2.1f, cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    // Data line: a bright packet keeps travelling to the right.
+                    Box(
+                        modifier = Modifier
+                            .width(58.dp)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(22.dp)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color.Transparent, HomeGold, Color.Transparent)
+                                    )
+                                )
+                                .offset(x = 36.dp * sweep)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTopBar(
+    title: String,
+    walletDisplay: String?,
+    onOpenMenu: () -> Unit,
+    onWalletClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(26.dp),
-        color = Color.Transparent,
-        border = BorderStroke(
-            1.dp,
-            androidx.compose.ui.graphics.Brush.linearGradient(
-                listOf(
-                    BrightGold.copy(alpha = 0.55f),
-                    Color.White.copy(alpha = 0.20f),
-                    MagentaGradientEnd.copy(alpha = 0.45f)
-                )
-            )
+    val sheen = rememberInfiniteTransition(label = "home_top_bar_sheen")
+    val sheenX by sheen.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        shadowElevation = 12.dp,
+        label = "home_top_bar_sheen_x"
+    )
+    val goldBrush = Brush.linearGradient(
+        listOf(HomeGoldLight, HomeGold, HomeGoldDeep)
+    )
+
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .clickable(onClick = onClick)
-            .testTag("home_brand_hero_banner")
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        // Menu, crest and app name sit together in one deep navy card.
+        Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(RoyalHeroGradient)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .height(54.dp)
+                .testTag("header_brand_card"),
+            shape = RoundedCornerShape(16.dp),
+            color = HomeNavyDeep,
+            shadowElevation = 6.dp,
+            border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.55f))
         ) {
-            Surface(
-                shape = CircleShape,
-                color = Color.White.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.55f)),
-                modifier = Modifier.size(46.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    RoyalCrownIcon(
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(HomeNavyLight, HomeNavyDeep, Color(0xFF0B0F1C))
+                            )
+                        )
+                )
+                // Slow gold sheen that crosses the card, like polished metal.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithContent {
+                            drawContent()
+                            val band = size.width * 0.38f
+                            val startX = -band + (size.width + band * 2f) * sheenX
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color(0xFFFFF4D6).copy(alpha = 0.14f),
+                                        Color.Transparent
+                                    ),
+                                    start = Offset(startX, 0f),
+                                    end = Offset(startX + band, size.height)
+                                )
+                            )
+                        }
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 7.dp, end = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .width(26.dp)
-                            .height(18.dp)
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.05f))
+                                )
+                            )
+                            .clickable(onClick = onOpenMenu)
+                            .testTag("header_menu_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Menu,
+                            contentDescription = "Open Menu",
+                            tint = HomeGoldLight,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    // Crest sits in a gold ring.
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(goldBrush),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(23.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.img_launcher_crest),
+                                contentDescription = "Royal Club logo",
+                                modifier = Modifier
+                                    .size(21.dp)
+                                    .clip(CircleShape)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = homeText(15.5f),
+                            letterSpacing = 0.5.sp,
+                            brush = goldBrush
+                        ),
+                        color = HomeGoldLight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                }
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.Start
-            ) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(
-                            SpanStyle(
+                    Spacer(Modifier.width(6.dp))
+                    // Wallet balance sits inside the same card, as a gold-trim pill.
+                    Surface(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .clickable(onClick = onWalletClick)
+                            .testTag("header_wallet_badge"),
+                        shape = RoundedCornerShape(11.dp),
+                        color = Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AccountBalanceWallet,
+                                contentDescription = "Wallet Balance",
+                                tint = HomeGoldLight,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = walletDisplay ?: "₹0",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = RobotoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = homeText(13.5f),
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 color = Color.White,
-                                fontFamily = MontserratFontFamily,
-                                fontWeight = FontWeight.ExtraBold
+                                maxLines = 1
                             )
-                        ) {
-                            append("ROYAL CLUB ")
                         }
-                        withStyle(
-                            SpanStyle(
-                                color = BrightGold,
-                                fontFamily = MontserratFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        ) {
-                            append("Pro")
-                        }
-                    },
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    letterSpacing = 0.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "Welcome to Success",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = PacificoFontFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 14.5.sp,
-                        lineHeight = 19.sp
-                    ),
-                    color = Color.White.copy(alpha = 0.82f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.width(10.dp))
-
-            Surface(
-                shape = CircleShape,
-                color = Color.White.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, BrightGold.copy(alpha = 0.45f))
-            ) {
-                Text(
-                    text = "RESULTS",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 9.5.sp,
-                        letterSpacing = 1.1.sp
-                    ),
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HomeGradientQuickPill(
+private fun HomeBrandBanner() {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 5.dp)
+            .testTag("home_brand_hero_banner"),
+        contentAlignment = Alignment.Center
+    ) {
+        // Size the wordmark from the screen width so it always fills the banner
+        // evenly on small and large phones.
+        val titleSize = (maxWidth.value * 0.085f).coerceIn(22f, 31f).sp
+        val starSize = titleSize * 0.88f
+        val scriptSize = (titleSize.value * 0.55f).coerceIn(13f, 17f).sp
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val titleStyle = TextStyle(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Black,
+                fontSize = titleSize,
+                letterSpacing = 0.5.sp
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(text = "★", fontSize = starSize, color = HomeGold)
+                val shine = rememberInfiniteTransition(label = "brand_shine")
+                val shineX by shine.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(3600, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "brand_shine_x"
+                )
+                Box(
+                    modifier = Modifier.drawWithContent {
+                        drawContent()
+                        // Slow gold sheen that crosses the wordmark, like real foil.
+                        val band = size.width * 0.55f
+                        val startX = -band + (size.width + band * 2f) * shineX
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.55f),
+                                    Color.Transparent
+                                ),
+                                start = Offset(startX, 0f),
+                                end = Offset(startX + band, size.height)
+                            )
+                        )
+                    }
+                ) {
+                    // Deep gold layer under the bright one: the embossed look of the reference banner.
+                    Text(
+                        text = "ROYAL CLUB",
+                        style = titleStyle.copy(color = Color(0xFFB07A12)),
+                        maxLines = 1,
+                        modifier = Modifier.offset(y = 1.5.dp)
+                    )
+                    Text(
+                        text = "ROYAL CLUB",
+                        style = titleStyle.copy(
+                            color = HomeGold,
+                            shadow = Shadow(
+                                color = Color(0x66FFFFFF),
+                                offset = Offset(0f, -0.5f),
+                                blurRadius = 2f
+                            )
+                        ),
+                        maxLines = 1
+                    )
+                }
+                Text(text = "★", fontSize = starSize, color = HomeGold)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.padding(top = 1.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(2.dp)
+                        .width(26.dp)
+                        .clip(CircleShape)
+                        .background(HomeGoldScript.copy(alpha = 0.45f))
+                )
+                Text(
+                    text = "~ Welcome to Matka ~",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = PacificoFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = scriptSize,
+                        letterSpacing = 0.2.sp
+                    ),
+                    color = HomeGoldScript,
+                    maxLines = 1
+                )
+                Box(
+                    modifier = Modifier
+                        .height(2.dp)
+                        .width(26.dp)
+                        .clip(CircleShape)
+                        .background(HomeGoldScript.copy(alpha = 0.45f))
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .padding(top = 5.dp)
+                    .height(2.dp)
+                    .width(150.dp)
+                    .clip(CircleShape)
+                    .background(HomeGold.copy(alpha = 0.35f))
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeActionButton(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    height: Dp = 44.dp
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
+        targetValue = if (pressed) 0.96f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "home_pill_scale"
+        label = "home_action_scale"
     )
-    Surface(
+    Box(
         modifier = modifier
-            .height(38.dp)
+            .height(height)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(3.dp, CircleShape, ambientColor = MagentaGradientEnd, spotColor = NavyGradientStart)
-            .clip(CircleShape)
-            .background(RoyalButtonGradient)
+            .shadow(
+                elevation = 3.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = Color(0xFF8E1C8C),
+                spotColor = Color(0xFF8E1C8C)
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .background(HomeActionGradient)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick
             ),
-        shape = CircleShape,
-        color = Color.Transparent
+        contentAlignment = Alignment.Center
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(5.dp))
+            Box(
+                modifier = Modifier
+                    .size(19.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = Color(0xFF8E1C8C),
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.5.sp,
-                    letterSpacing = 0.15.sp
+                    fontSize = homeText(11f),
+                    lineHeight = homeText(13f),
+                    letterSpacing = 0.sp
                 ),
                 color = Color.White,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -710,11 +1062,131 @@ private fun HomeGradientQuickPill(
 }
 
 @Composable
+private fun HomeQuickCard(
+    onOpenAddFunds: () -> Unit,
+    onOpenInvite: () -> Unit,
+    onOpenWithdrawal: () -> Unit,
+    onOpenWhatsApp: () -> Unit,
+    onOpenTelegram: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_quick_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, HomeOutline),
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                HomeActionButton(
+                    label = "Add Funds",
+                    icon = Icons.Outlined.AccountBalance,
+                    onClick = onOpenAddFunds,
+                    modifier = Modifier.weight(1f).testTag("home_add_funds_button")
+                )
+                HomeActionButton(
+                    label = "Invite & Earn",
+                    icon = Icons.Outlined.GroupAdd,
+                    onClick = onOpenInvite,
+                    modifier = Modifier.weight(1f).testTag("home_invite_button")
+                )
+                HomeActionButton(
+                    label = "Withdrawal",
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    onClick = onOpenWithdrawal,
+                    modifier = Modifier.weight(1f).testTag("home_withdrawal_button")
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                HomeContactRow(
+                    icon = Icons.AutoMirrored.Outlined.Chat,
+                    accent = Color(0xFF25D366),
+                    background = Color(0xFFEAF9F0),
+                    label = "WhatsApp",
+                    onClick = onOpenWhatsApp,
+                    modifier = Modifier.weight(1f).testTag("home_whatsapp_link")
+                )
+                HomeContactRow(
+                    icon = Icons.AutoMirrored.Rounded.Send,
+                    accent = Color(0xFF29A9EB),
+                    background = Color(0xFFEAF5FD),
+                    label = "Telegram",
+                    onClick = onOpenTelegram,
+                    modifier = Modifier.weight(1f).testTag("home_telegram_link")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeContactRow(
+    icon: ImageVector,
+    accent: Color,
+    background: Color,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(accent),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = Color.White,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        // Only the name shows. The number and the link stay hidden.
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = homeText(12f),
+                letterSpacing = 0.2.sp
+            ),
+            color = accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = accent.copy(alpha = 0.55f),
+            modifier = Modifier.size(15.dp)
+        )
+    }
+}
+
+@Composable
 private fun RoyalMarketCard(
     market: MarketScheduleItem,
     onOpenChart: () -> Unit,
-    onOpenPlay: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenPlay: () -> Unit
 ) {
     val safeName = remember(market.marketName) {
         (market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
@@ -729,25 +1201,42 @@ private fun RoyalMarketCard(
         (market.resultDisplay as String?).orEmpty().trim()
     }
 
-    val resultSummary = remember(safeRawResult, market.declaredAt, safeOpenTime, safeCloseTime) {
-        runCatching { market.liveResultSummary() }.getOrElse {
-            LiveMarketResultSummary(
-                openPanna = "***",
-                jodi = "**",
-                closePanna = "***",
-                status = ResultDeclarationStatus.PENDING,
-                declaredTimestamp = "Awaiting declaration"
-            )
+    val formattedResult = remember(safeRawResult) {
+        if (safeRawResult.isBlank() || safeRawResult.all { it == '*' || it == '-' || it == ' ' || it == '_' }) {
+            "***-**-***"
+        } else {
+            // Compact form: "248 - 46 - 150" becomes "248-46-150".
+            safeRawResult
+                .replace(Regex("\\s*-\\s*"), "-")
+                .replace(Regex("\\s+"), "")
         }
     }
 
-    val formattedResult = remember(safeRawResult, resultSummary) {
-        if (safeRawResult.isBlank() || safeRawResult.all { it == '*' || it == '-' || it == ' ' || it == '_' }) {
-            "***_**_***"
-        } else {
-            safeRawResult
+    // Card entrance: each card fades and rises once, so the list feels alive.
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, tween(durationMillis = 340, easing = FastOutSlowInEasing))
+    }
+
+    // When the server sends a new result, a light sweep crosses the number.
+    var previousResult by remember { mutableStateOf(formattedResult) }
+    val resultShine = remember { Animatable(1f) }
+    LaunchedEffect(formattedResult) {
+        if (previousResult != formattedResult) {
+            previousResult = formattedResult
+            resultShine.snapTo(0f)
+            resultShine.animateTo(1f, tween(durationMillis = 760, easing = LinearEasing))
         }
     }
+
+    // Slow breathing pulse behind the play button of a live market.
+    val livePulse = rememberInfiniteTransition(label = "market_live_pulse")
+    val pulse by livePulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1700, easing = LinearEasing)),
+        label = "market_live_pulse_value"
+    )
 
     // Live clock: the card shows the real open/close state without a refresh.
     val nowTick by produceState(initialValue = System.currentTimeMillis(), safeOpenTime, safeCloseTime) {
@@ -761,192 +1250,439 @@ private fun RoyalMarketCard(
             .getOrElse { MarketLiveStatus(MarketLivePhase.CLOSED, "Timing not set") }
     }
 
-    // The clock owns the sessions: open bids close at the open time,
-    // close bids run until the close time, then the market is closed.
     val marketLive = market.isOpen && liveStatus.phase == MarketLivePhase.RUNNING
     val openBidActive = marketLive && liveStatus.session == MarketBidSession.OPEN
     val closeBidActive = marketLive && liveStatus.session == MarketBidSession.CLOSE
     val statusText = when {
         !market.isOpen -> "Closed for Today"
-        liveStatus.phase == MarketLivePhase.CLOSED -> "Closed • opens ${safeOpenTime}"
+        liveStatus.phase == MarketLivePhase.CLOSED -> "Closed for Today"
         else -> liveStatus.label
     }
     val statusColor = when {
-        !marketLive -> SecondaryText
-        closeBidActive -> VioletGradientStart
-        else -> EmeraldSuccess
+        !marketLive -> Color(0xFFE53935)
+        closeBidActive -> Color(0xFF8E1C8C)
+        else -> HomeLiveGreen
     }
 
     Surface(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 16f
+                val cardScale = 0.985f + 0.015f * appear.value
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .testTag("market_card_${market.id}"),
-        shape = RoundedCornerShape(18.dp),
-        color = CardBackground,
-        border = BorderStroke(1.dp, if (market.isOpen) GoldOutline.copy(alpha = 0.5f) else WarmOutline),
-        shadowElevation = 2.dp
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        shadowElevation = 3.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(start = 10.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Purple-to-Magenta Gradient Chart Icon Badge
+            // Left: round gradient chart badge with a white line-art chart icon.
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(RoyalButtonGradient)
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(HomePlayGradient)
                     .clickable(onClick = onOpenChart)
                     .testTag("market_chart_button_${market.id}"),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.BarChart,
-                    contentDescription = "View Chart for ${market.marketName}",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
+                Canvas(modifier = Modifier.size(30.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val base = h * 0.86f
+                    val barWidth = w * 0.14f
+                    // Four solid white bars of different heights.
+                    fun bar(leftFrac: Float, topFrac: Float) {
+                        drawRect(
+                            color = Color.White,
+                            topLeft = Offset(w * leftFrac, h * topFrac),
+                            size = Size(barWidth, (base - h * topFrac).coerceAtLeast(0f))
+                        )
+                    }
+                    bar(0.14f, 0.46f)
+                    bar(0.36f, 0.30f)
+                    bar(0.57f, 0.60f)
+                    bar(0.78f, 0.22f)
+                    // White zig-zag trend line across the bars.
+                    val trend = Path().apply {
+                        moveTo(w * 0.12f, h * 0.55f)
+                        lineTo(w * 0.33f, h * 0.37f)
+                        lineTo(w * 0.51f, h * 0.58f)
+                        lineTo(w * 0.63f, h * 0.44f)
+                        lineTo(w * 0.82f, h * 0.66f)
+                    }
+                    drawPath(
+                        path = trend,
+                        color = Color.White,
+                        style = Stroke(
+                            width = 2.4.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
             }
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(6.dp))
 
-            // Center: Market Name, Result, Open/Close Bids Timings
+            // Center: market name, result, open/close bid times.
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = safeName.uppercase(),
-                    style = RoyalMarketTitleStyle.copy(
-                        fontSize = 15.5.sp,
-                        lineHeight = 19.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.35.sp
+                    style = TextStyle(
+                        fontFamily = RobotoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = homeText(15.5f),
+                        lineHeight = homeText(16.5f),
+                        letterSpacing = 0.4.sp
                     ),
-                    color = MainText,
+                    color = Color(0xFF2B2B2B),
+                    textAlign = TextAlign.Center,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(
                     text = formattedResult,
-                    style = RoyalNumericStyle.copy(
+                    style = TextStyle(
+                        fontFamily = RobotoFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        lineHeight = 19.sp,
-                        letterSpacing = 0.25.sp
+                        fontSize = homeText(16f),
+                        lineHeight = homeText(17f),
+                        letterSpacing = 1.sp,
+                        fontFeatureSettings = "tnum"
                     ),
-                    color = NavyGradientStart,
+                    color = Color(0xFF24379E),
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("market_result_box_${market.id}")
-                )
-
-                // Timings on two lines, so both times always show in full.
-                Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .drawWithContent {
+                            drawContent()
+                            val progress = resultShine.value
+                            if (progress < 1f) {
+                                val band = size.width * 0.5f
+                                val startX = -band + (size.width + band * 2f) * progress
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.85f),
+                                            Color.Transparent
+                                        ),
+                                        start = Offset(startX, 0f),
+                                        end = Offset(startX + band, size.height)
+                                    )
+                                )
+                            }
+                        }
+                        .testTag("market_result_box_${market.id}")
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .clickable(onClick = onOpenChart)
-                        .testTag("market_schedule_results_${market.id}")
+                        .testTag("market_schedule_results_${market.id}"),
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "Open Bids: $safeOpenTime",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = if (openBidActive) FontWeight.Bold else FontWeight.Medium,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (openBidActive) EmeraldSuccess else SecondaryText,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = "Close Bids: $safeCloseTime",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = if (closeBidActive) FontWeight.Bold else FontWeight.Medium,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (closeBidActive) VioletGradientStart else SecondaryText,
-                        maxLines = 1
-                    )
+                    Column {
+                        Text(
+                            text = "Open Bids :",
+                            style = TextStyle(
+                                fontFamily = RobotoFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = homeText(10.5f),
+                                lineHeight = homeText(11.5f),
+                                letterSpacing = 0.sp
+                            ),
+                            color = Color(0xFF3A3A3A),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = safeOpenTime,
+                            style = TextStyle(
+                                fontSize = homeText(12f),
+                                lineHeight = homeText(13f),
+                                fontFamily = RobotoFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                letterSpacing = 0.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (openBidActive) HomeLiveGreen else Color(0xFF2E2E2E),
+                            maxLines = 1
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "Close Bids :",
+                            style = TextStyle(
+                                fontFamily = RobotoFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = homeText(10.5f),
+                                lineHeight = homeText(11.5f),
+                                letterSpacing = 0.sp
+                            ),
+                            color = Color(0xFF3A3A3A),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = safeCloseTime,
+                            style = TextStyle(
+                                fontSize = homeText(12f),
+                                lineHeight = homeText(13f),
+                                fontFamily = RobotoFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                letterSpacing = 0.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (closeBidActive) Color(0xFF8E1C8C) else Color(0xFF2E2E2E),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
 
-            // Right: full status text + a big Play button (42dp tall, easy to tap)
+            // Right: status text and the big round Play Game button.
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .width(98.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenPlay)
-                    .padding(horizontal = 1.dp)
-                    .testTag("market_play_button_${market.id}")
+                modifier = Modifier.width(94.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                Text(
+                    text = statusText,
+                    style = TextStyle(
+                        fontFamily = RobotoFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = homeText(10.5f),
+                        lineHeight = homeText(11.5f),
+                        letterSpacing = 0.sp
+                    ),
+                    color = statusColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(2.dp))
+
+                Box(contentAlignment = Alignment.Center) {
+                if (marketLive) {
+                    // Soft ring that grows and fades: the market is running now.
+                    Canvas(modifier = Modifier.size(44.dp)) {
+                        val radius = size.minDimension / 2f
+                        drawCircle(
+                            color = HomeLiveGreen.copy(alpha = (1f - pulse) * 0.4f),
+                            radius = radius + radius * 0.55f * pulse,
+                            style = Stroke(width = 2f)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0xFF8E1C8C),
+                            spotColor = Color(0xFF8E1C8C)
+                        )
+                        .clip(CircleShape)
+                        .background(if (marketLive) HomePlayGradient else HomeIconGradientMuted)
+                        .clickable(onClick = onOpenPlay)
+                        .semantics {
+                            contentDescription = if (marketLive) {
+                                "Play ${market.marketName}"
+                            } else {
+                                "Market closed"
+                            }
+                        }
+                        .testTag("market_play_button_${market.id}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     if (marketLive) {
-                        RoyalPulseDot(color = statusColor, dotSize = 5.dp)
+                        // Big white play triangle, same as the reference icon.
+                        Canvas(modifier = Modifier.size(23.dp)) {
+                            val triangle = Path().apply {
+                                moveTo(size.width * 0.24f, size.height * 0.13f)
+                                lineTo(size.width * 0.88f, size.height * 0.50f)
+                                lineTo(size.width * 0.24f, size.height * 0.87f)
+                                close()
+                            }
+                            drawPath(path = triangle, color = Color.White)
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Market closed",
+                            tint = Color.White,
+                            modifier = Modifier.size(23.dp)
+                        )
                     }
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 10.5.sp,
-                            lineHeight = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = statusColor,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2
+                }
+                }
+
+                Spacer(Modifier.height(1.dp))
+
+                Text(
+                    text = "Play Game",
+                    style = TextStyle(
+                        fontFamily = RobotoFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = homeText(10.5f),
+                        lineHeight = homeText(11.5f),
+                        letterSpacing = 0.sp
+                    ),
+                    color = Color(0xFF333333),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+private fun isMarketOpenNow(market: MarketScheduleItem): Boolean {
+    if (!market.isOpen) return false
+    return runCatching {
+        MarketLiveClock.status(market.openTime, market.closeTime, System.currentTimeMillis())
+    }.getOrNull()?.phase != MarketLivePhase.CLOSED
+}
+
+/** Red X card with the market timing, shown when bidding is already closed. */
+@Composable
+private fun BiddingClosedDialog(
+    market: MarketScheduleItem,
+    onDismiss: () -> Unit
+) {
+    val marketName = (market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
+    val openTime = (market.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
+    val closeTime = (market.closeTime as String?).orEmpty().trim().ifBlank { "--:--" }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 360.dp)
+                .testTag("bidding_closed_dialog"),
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFBE3E3)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Bidding closed",
+                        tint = Color(0xFFE53935),
+                        modifier = Modifier.size(54.dp)
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(12.dp))
 
-                Row(
+                Text(
+                    text = "Bidding is Closed For Today",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFE91E63),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = marketName.uppercase(),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color(0xFF1B1B1B),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                ClosedTimingRow("Open Result Time :", openTime)
+                ClosedTimingRow("Open Bid Last Time :", openTime)
+                ClosedTimingRow("Close Result Time :", closeTime)
+                ClosedTimingRow("Close Bid Last Time :", closeTime)
+
+                Spacer(Modifier.height(18.dp))
+
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (marketLive) RoyalButtonGradient
-                            else Brush.horizontalGradient(listOf(PurpleContainer, PurpleContainer))
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFE00000))
+                        .clickable(onClick = onDismiss)
+                        .testTag("bidding_closed_ok_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (marketLive) Icons.Rounded.PlayArrow else Icons.Rounded.Lock,
-                        contentDescription = if (marketLive) "Play ${market.marketName}" else "Market closed",
-                        tint = if (marketLive) Color.White else VioletGradientStart,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(2.dp))
                     Text(
-                        text = if (marketLive) "PLAY" else "CLOSED",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp,
-                            letterSpacing = 0.3.sp
-                        ),
-                        color = if (marketLive) Color.White else VioletGradientStart,
-                        maxLines = 1
+                        text = "OK",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ClosedTimingRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.5.sp,
+            color = Color(0xFF2F2F2F)
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF111111)
+        )
     }
 }
 

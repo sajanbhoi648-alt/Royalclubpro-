@@ -1,6 +1,6 @@
 package com.example.ui.screens.funds
 
-import com.example.ui.components.cinematicBackground
+import com.example.ui.components.PeachScreenHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,15 +13,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,13 +34,12 @@ import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,39 +57,44 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.ui.components.ApiErrorBanner
-import com.example.ui.components.RoyalCard
-import com.example.ui.components.RoyalPaginationBar
+import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalPrimaryButton
-import com.example.ui.components.RoyalTextField
-import com.example.ui.components.RoyalPageBadge
-import com.example.ui.components.RoyalVipStickyBar
-import com.example.ui.components.RoyalWalletSummaryCard
 import com.example.ui.screens.dashboard.launchExternalUrl
-import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkSlateCard
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.NavyGradientStart
+import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachGold
+import com.example.ui.theme.PeachInk
+import com.example.ui.theme.PeachMutedInk
 import com.example.ui.theme.RoseError
-import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
 import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.viewmodel.RoyalClubUiState
 
 private const val FUNDS_HISTORY_PAGE_SIZE = 6
+
+private val PeachSuccessGreen = Color(0xFF00994D)
+private val PeachAmountTint = Color(0xFFF0A868)
+private val PeachUnderline = Color(0xFFF6B77E)
 
 @Composable
 fun FundsHubScreen(
@@ -105,16 +112,14 @@ fun FundsHubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_funds_hub")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.FUNDS,
+        PeachScreenHeader(
             title = "Funds",
-            subtitle = "WALLET & BANKING",
-            walletDisplay = uiState.walletDisplay,
-            onOpenMenu = if (onBack == null) onOpenDrawer else null,
             onBack = onBack,
+            onOpenMenu = null,
+            walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFund
         )
 
@@ -122,12 +127,12 @@ fun FundsHubScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 760.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 HubOptionCard(
                     icon = Icons.Outlined.AccountBalanceWallet,
@@ -137,7 +142,7 @@ fun FundsHubScreen(
                     testTag = "funds_add_fund_card"
                 )
                 HubOptionCard(
-                    icon = Icons.Outlined.AccountBalanceWallet,
+                    icon = Icons.Outlined.Payments,
                     title = "Withdraw Fund",
                     subtitle = "You can withdraw winnings",
                     onClick = onOpenWithdrawFund,
@@ -151,7 +156,7 @@ fun FundsHubScreen(
                     testTag = "funds_bank_details_card"
                 )
                 HubOptionCard(
-                    icon = Icons.Outlined.Smartphone,
+                    icon = Icons.Outlined.AccountBalance,
                     title = "Add UPI Details",
                     subtitle = "You can add your UPI details for withdrawals",
                     onClick = onOpenAddUpiDetails,
@@ -195,47 +200,40 @@ fun WithdrawalScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_withdrawals")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.FUNDS,
+        PeachScreenHeader(
             title = "Withdraw Fund",
-            subtitle = "PAYOUT REQUEST",
-            walletDisplay = uiState.walletDisplay,
-            onBack = onBack,
-            onWalletClick = onOpenAddFunds
+            onBack = onBack
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 640.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Withdrawal errors are already presented in the system popup dialog,
-                // so no duplicate inline banner is shown here.
-
-                RoyalWalletSummaryCard(
-                    userName = member?.fullName.orEmpty(),
+                PeachWalletCard(
+                    userName = member?.fullName.orEmpty().ifBlank { "Member" },
                     userPhone = member?.phone.orEmpty(),
-                    walletDisplay = uiState.walletDisplay
+                    walletDisplay = uiState.walletDisplay,
+                    onWalletClick = onOpenAddFunds
                 )
 
-                // White WhatsApp Support Card (10:00 AM - 10:00 PM, +91 9172264511)
+                // Call / WhatsApp support card.
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = CardBackground,
-                    border = BorderStroke(1.dp, WarmOutline),
-                    shadowElevation = 2.dp,
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.White,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             launchExternalUrl(
                                 context = context,
@@ -244,128 +242,163 @@ fun WithdrawalScreen(
                             )
                         }
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 14.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(WhatsAppGreen),
-                            contentAlignment = Alignment.Center
+                        Text(
+                            text = "Call or WhatsApp for Withdraw Related Queries",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp
+                            ),
+                            color = PeachInk,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                contentDescription = "WhatsApp Support",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "10:00 AM - 10:00 PM",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MainText
-                            )
-                            Text(
-                                text = "+91 9172264511",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = SecondaryText
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(WhatsAppGreen),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                    contentDescription = "WhatsApp Support",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "10:00 AM - 10:00 PM",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    ),
+                                    color = PeachSuccessGreen
+                                )
+                                Text(
+                                    text = "WhatsApp Support",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = PeachInk
+                                )
+                            }
                         }
                     }
                 }
 
                 Text(
                     text = "Withdraw Fund",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 17.sp
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
                     ),
-                    color = MainText
+                    color = PeachInk,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
                 )
 
-                RoyalTextField(
+                PeachInputRow(
                     value = amount,
                     onValueChange = { amount = it.filter(Char::isDigit).take(7) },
-                    label = "",
                     placeholder = "Enter Amount",
-                    leadingIcon = Icons.Outlined.AccountBalanceWallet,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.testTag("withdraw_amount_input")
+                    icon = Icons.Outlined.Payments,
+                    keyboardType = KeyboardType.Number,
+                    testTag = "withdraw_amount_input"
                 )
 
-                // Radio Selection: Bank / UPI
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = CardBackground,
-                    border = BorderStroke(1.dp, WarmOutline),
-                    modifier = Modifier.fillMaxWidth()
+                // Bank / UPI selection.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { selectedMethod = "Bank" }
-                        ) {
-                            RadioButton(
-                                selected = selectedMethod == "Bank",
-                                onClick = { selectedMethod = "Bank" },
-                                colors = RadioButtonDefaults.colors(selectedColor = NavyGradientStart)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { selectedMethod = "Bank" }
+                    ) {
+                        RadioButton(
+                            selected = selectedMethod == "Bank",
+                            onClick = { selectedMethod = "Bank" },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = PeachInk,
+                                unselectedColor = PeachInk
                             )
-                            Column {
+                        )
+                        Column {
+                            Text(
+                                text = "Bank",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 14.sp
+                                ),
+                                color = PeachInk
+                            )
+                            if (saved.bankAccountNumber.isNotBlank()) {
                                 Text(
-                                    text = "Bank",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MainText
+                                    text = "${saved.bankName.ifBlank { "Bank" }} • ${saved.bankAccountNumber}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PeachMutedInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                if (saved.bankAccountNumber.isNotBlank()) {
-                                    Text(
-                                        text = "${saved.bankName.ifBlank { "Bank" }} • ${saved.bankAccountNumber}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = SecondaryText
-                                    )
-                                }
                             }
                         }
+                    }
 
-                        HorizontalDivider(color = WarmDivider)
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { selectedMethod = "UPI" }
-                        ) {
-                            RadioButton(
-                                selected = selectedMethod == "UPI",
-                                onClick = { selectedMethod = "UPI" },
-                                colors = RadioButtonDefaults.colors(selectedColor = NavyGradientStart)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { selectedMethod = "UPI" }
+                    ) {
+                        RadioButton(
+                            selected = selectedMethod == "UPI",
+                            onClick = { selectedMethod = "UPI" },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = PeachInk,
+                                unselectedColor = PeachInk
                             )
-                            Column {
+                        )
+                        Column {
+                            Text(
+                                text = "UPI",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 14.sp
+                                ),
+                                color = PeachInk
+                            )
+                            if (saved.upiIdOrPhone.isNotBlank()) {
                                 Text(
-                                    text = "UPI",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MainText
+                                    text = saved.upiIdOrPhone,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PeachMutedInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                if (saved.upiIdOrPhone.isNotBlank()) {
-                                    Text(
-                                        text = saved.upiIdOrPhone,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = SecondaryText
-                                    )
-                                }
                             }
                         }
                     }
@@ -384,8 +417,12 @@ fun WithdrawalScreen(
                             amount = ""
                         }
                     },
-                    modifier = Modifier.testTag("request_withdrawal_button")
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("request_withdrawal_button")
                 )
+
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
@@ -394,7 +431,7 @@ fun WithdrawalScreen(
         Dialog(onDismissRequest = { showTermsModal = false }) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = CardBackground,
+                color = Color.White,
                 border = BorderStroke(1.dp, WarmOutline),
                 shadowElevation = 10.dp
             ) {
@@ -466,6 +503,112 @@ fun WithdrawalScreen(
 }
 
 @Composable
+internal fun PeachWalletCard(
+    userName: String,
+    userPhone: String,
+    walletDisplay: String,
+    onWalletClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = Color.White,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(DarkSlateCard)
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = userName,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 13.sp
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = userPhone,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onWalletClick)
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AccountBalanceWallet,
+                    contentDescription = "Wallet",
+                    tint = PeachAmountTint,
+                    modifier = Modifier.size(44.dp)
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "₹$walletDisplay",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 19.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = PeachAmountTint,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "Current Balance",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontSize = 13.sp
+                        ),
+                        color = PeachInk
+                    )
+                }
+                // Two overlapping brand dots.
+                Box(modifier = Modifier.width(54.dp).height(34.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .offset(x = 0.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFEB001B))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .offset(x = 20.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF79E1B))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun AddBankDetailsScreen(
     uiState: RoyalClubUiState,
     onBack: () -> Unit,
@@ -482,73 +625,82 @@ fun AddBankDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_add_bank_details")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.BANK,
-            title = "Add Bank Details",
-            subtitle = "WITHDRAWAL BANK",
-            walletDisplay = uiState.walletDisplay,
+        PeachScreenHeader(
+            title = "Bank Details",
             onBack = onBack
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 640.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Spacer(Modifier.height(30.dp))
+
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    RcpLogoBadge(size = 104.dp)
+                }
+
+                Spacer(Modifier.height(150.dp))
+
                 if (uiState.activeError != null) {
                     ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
                 }
 
-                RoyalTextField(
-                    value = accountNumber,
-                    onValueChange = { accountNumber = it.filter(Char::isDigit).take(24) },
-                    label = "",
-                    placeholder = "Enter Account Number",
-                    leadingIcon = Icons.Outlined.AccountBalance,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.testTag("bank_account_number_input")
-                )
-                RoyalTextField(
+                PeachInputRow(
                     value = holderName,
                     onValueChange = { holderName = it },
-                    label = "",
-                    placeholder = "Enter Account Holder Name",
-                    leadingIcon = Icons.Outlined.Person,
-                    modifier = Modifier.testTag("bank_holder_name_input")
+                    placeholder = "Account Holder Name",
+                    icon = Icons.Outlined.Person,
+                    testTag = "bank_holder_name_input"
                 )
-                RoyalTextField(
-                    value = bankName,
-                    onValueChange = { bankName = it },
-                    label = "",
-                    placeholder = "Enter Bank Name",
-                    leadingIcon = Icons.Outlined.AccountBalanceWallet,
-                    modifier = Modifier.testTag("bank_name_input")
+                PeachInputRow(
+                    value = accountNumber,
+                    onValueChange = { accountNumber = it.filter(Char::isDigit).take(24) },
+                    placeholder = "Account Number",
+                    icon = Icons.Outlined.AccountBalance,
+                    keyboardType = KeyboardType.Number,
+                    testTag = "bank_account_number_input"
                 )
-                RoyalTextField(
+                PeachInputRow(
                     value = ifscCode,
                     onValueChange = { ifscCode = it.uppercase().take(15) },
-                    label = "",
-                    placeholder = "Enter IFSC Code",
-                    leadingIcon = Icons.Outlined.ConfirmationNumber,
-                    modifier = Modifier.testTag("bank_ifsc_input")
+                    placeholder = "IFSC Code",
+                    icon = Icons.Outlined.ConfirmationNumber,
+                    testTag = "bank_ifsc_input"
+                )
+                PeachInputRow(
+                    value = bankName,
+                    onValueChange = { bankName = it },
+                    placeholder = "Bank Name",
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    testTag = "bank_name_input"
                 )
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
 
                 RoyalPrimaryButton(
-                    text = "UPDATE BANK",
+                    text = "SAVE",
                     onClick = { onSaveBankDetails(accountNumber, holderName, bankName, ifscCode) },
-                    modifier = Modifier.testTag("update_bank_button")
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("update_bank_button")
                 )
+
+                Spacer(Modifier.height(20.dp))
             }
         }
     }
@@ -569,56 +721,67 @@ fun AddUpiDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_add_upi_details")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.UPI,
-            title = "Add UPI Details",
-            subtitle = "INSTANT UPI PAYOUT",
-            walletDisplay = uiState.walletDisplay,
+        PeachScreenHeader(
+            title = "UPI Details",
             onBack = onBack
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 640.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Spacer(Modifier.height(30.dp))
+
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    RcpLogoBadge(size = 104.dp)
+                }
+
+                Spacer(Modifier.height(150.dp))
+
                 if (uiState.activeError != null) {
                     ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
                 }
 
-                RoyalTextField(
+                PeachInputRow(
                     value = holderName,
                     onValueChange = { holderName = it },
-                    label = "",
-                    placeholder = "Enter Holder Name",
-                    leadingIcon = Icons.Outlined.Person,
-                    modifier = Modifier.testTag("upi_holder_name_input")
+                    placeholder = "Holder Name",
+                    icon = Icons.Outlined.Person,
+                    testTag = "upi_holder_name_input"
                 )
-                RoyalTextField(
+                PeachInputRow(
                     value = upiId,
                     onValueChange = { upiId = it.trim() },
-                    label = "",
                     placeholder = "Enter UPI ID (e.g. name@upi)",
-                    leadingIcon = Icons.Outlined.Smartphone,
-                    modifier = Modifier.testTag("upi_id_input")
+                    icon = Icons.Outlined.Smartphone,
+                    testTag = "upi_id_input"
                 )
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
 
                 RoyalPrimaryButton(
-                    text = "UPDATE UPI",
+                    text = "SAVE",
                     onClick = { onSaveUpiDetails(holderName, upiId) },
-                    modifier = Modifier.testTag("update_upi_button")
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("update_upi_button")
                 )
+
+                Spacer(Modifier.height(20.dp))
             }
         }
     }
@@ -645,38 +808,38 @@ fun FundDepositHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_deposit_history")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.HISTORY,
+        PeachScreenHeader(
             title = "Fund Deposit History",
-            subtitle = "CREDIT RECORDS",
-            walletDisplay = uiState.walletDisplay,
             onBack = onBack,
+            walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFunds
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (pageItems.isEmpty()) {
                 item(key = "empty_deposits", contentType = "empty_state") {
-                    RoyalCard(
+                    Box(
                         modifier = Modifier
-                            .widthIn(max = 760.dp)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(20.dp)
+                            .fillMaxWidth()
+                            .height(360.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("No Deposit Records Yet", style = MaterialTheme.typography.titleSmall, color = MainText)
-                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Completed wallet deposits will appear here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText
+                            text = "Data Not Found",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp
+                            ),
+                            color = PeachMutedInk
                         )
                     }
                 }
@@ -701,7 +864,7 @@ fun FundDepositHistoryScreen(
                 }
 
                 item(key = "deposits_pagination", contentType = "pagination") {
-                    RoyalPaginationBar(
+                    PeachTextPagination(
                         currentPage = safePage,
                         totalPages = totalPages,
                         onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
@@ -735,38 +898,38 @@ fun FundWithdrawHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_withdraw_history")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.HISTORY,
+        PeachScreenHeader(
             title = "Fund Withdraw History",
-            subtitle = "PAYOUT RECORDS",
-            walletDisplay = uiState.walletDisplay,
             onBack = onBack,
+            walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFunds
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (pageItems.isEmpty()) {
                 item(key = "empty_withdrawals", contentType = "empty_state") {
-                    RoyalCard(
+                    Box(
                         modifier = Modifier
-                            .widthIn(max = 760.dp)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(20.dp)
+                            .fillMaxWidth()
+                            .height(360.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("No Withdrawal Records Yet", style = MaterialTheme.typography.titleSmall, color = MainText)
-                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Submitted withdrawal requests will appear here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText
+                            text = "Data Not Found",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp
+                            ),
+                            color = PeachMutedInk
                         )
                     }
                 }
@@ -796,16 +959,16 @@ fun FundWithdrawHistoryScreen(
                         mode = if (wdr.destination.contains("@")) "Upi" else "Bank"
                     )
                 }
+            }
 
-                item(key = "withdrawals_pagination", contentType = "pagination") {
-                    RoyalPaginationBar(
-                        currentPage = safePage,
-                        totalPages = totalPages,
-                        onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
-                        onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
-                        modifier = Modifier.widthIn(max = 760.dp)
-                    )
-                }
+            item(key = "withdrawals_pagination", contentType = "pagination") {
+                PeachTextPagination(
+                    currentPage = safePage,
+                    totalPages = totalPages,
+                    onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
+                    onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
+                    modifier = Modifier.widthIn(max = 760.dp)
+                )
             }
         }
     }
@@ -823,8 +986,8 @@ private fun FundHistoryCard(
     mode: String
 ) {
     val badgeColor = when {
-        isSuccess -> EmeraldSuccess
-        isPending -> RoyalGold
+        isSuccess -> PeachSuccessGreen
+        isPending -> PeachGold
         else -> RoseError
     }
     val badgeIcon = when {
@@ -833,108 +996,311 @@ private fun FundHistoryCard(
         else -> Icons.Rounded.Cancel
     }
 
-    Card(
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = Color.White,
         modifier = Modifier
             .widthIn(max = 760.dp)
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
-        border = BorderStroke(1.dp, WarmOutline),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 10.dp, top = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = timestamp,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = SecondaryText
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.sp
+                    ),
+                    color = PeachAmountTint
                 )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = badgeIcon,
-                        contentDescription = statusText,
-                        tint = badgeColor,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(if (isSuccess) Color(0xFFCDEFDA) else badgeColor.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = badgeIcon,
+                            contentDescription = statusText,
+                            tint = badgeColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Text(
                         text = statusText,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        ),
                         color = badgeColor
                     )
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = amountText,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = RoyalGold
+                    color = PeachAmountTint,
+                    modifier = Modifier.weight(1f)
                 )
-
-                Text(
-                    text = mode,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = NavyGradientStart
-                )
-            }
-
-            HorizontalDivider(color = WarmDivider)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
+                Column(modifier = Modifier.weight(1.4f)) {
                     Text(
                         text = "Transaction ID",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = SecondaryText
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 13.sp
+                        ),
+                        color = PeachInk
                     )
                     Text(
                         text = transactionId,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = MainText
+                        color = PeachInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
 
-                Column(horizontalAlignment = Alignment.End) {
+            HorizontalDivider(color = Color(0xFF2B2B2B), thickness = 1.dp)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Request Type",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = SecondaryText
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 13.sp
+                        ),
+                        color = PeachInk
                     )
                     Text(
                         text = requestType,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MainText
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        ),
+                        color = PeachInk
+                    )
+                }
+                Column(modifier = Modifier.weight(1.4f)) {
+                    Text(
+                        text = "Deposit Mode",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 13.sp
+                        ),
+                        color = PeachInk
+                    )
+                    Text(
+                        text = mode,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        ),
+                        color = PeachInk
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PeachTextPagination(
+    currentPage: Int,
+    totalPages: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val safeTotal = totalPages.coerceAtLeast(1)
+    val safeCurrent = currentPage.coerceIn(1, safeTotal)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PeachUnderlineAction(
+            text = "PREVIOUS",
+            enabled = safeCurrent > 1,
+            onClick = onPrevious,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("pagination_previous_button")
+        )
+        Text(
+            text = "($safeCurrent/$safeTotal)",
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 14.sp
+            ),
+            color = PeachInk,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier
+                .weight(0.8f)
+                .testTag("pagination_page_indicator")
+        )
+        PeachUnderlineAction(
+            text = "NEXT",
+            enabled = safeCurrent < safeTotal,
+            onClick = onNext,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("pagination_next_button")
+        )
+    }
+}
+
+@Composable
+private fun PeachUnderlineAction(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                letterSpacing = 0.6.sp
+            ),
+            color = if (enabled) PeachInk else PeachMutedInk,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (enabled) PeachUnderline else PeachUnderline.copy(alpha = 0.45f))
+        )
+    }
+}
+
+@Composable
+internal fun PeachInputRow(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    testTag: String
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .shadow(elevation = 3.dp, shape = RoundedCornerShape(30.dp))
+            .clip(RoundedCornerShape(30.dp))
+            .background(Color.White)
+            .padding(horizontal = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(PeachGold),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 15.sp,
+                color = PeachInk
+            ),
+            cursorBrush = SolidColor(PeachInk),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 14.dp, end = 16.dp)
+                .testTag(testTag),
+            decorationBox = { innerTextField ->
+                Box {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp
+                            ),
+                            color = PeachMutedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        )
     }
 }

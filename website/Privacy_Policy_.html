@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Royal Club Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #070b14;
+      --bg-secondary: #0c1220;
+      --bg-card: rgba(13, 19, 34, 0.72);
+      --border-glass: rgba(245, 196, 81, 0.22);
+      --border-ice: rgba(56, 189, 248, 0.16);
+      --accent-gold: #f5c451;
+      --accent-gold-light: #fde68a;
+      --accent-amber: #d97706;
+      --accent-glacier: #38bdf8;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.75;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Royal Club Pro Signature Dark Obsidian, Gold & Glacier Lighting */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(ellipse at 50% -10%, #16213e 0%, #090e1a 50%, #050811 100%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.42;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+
+    .orb-gold-top {
+      width: 560px;
+      height: 560px;
+      background: radial-gradient(circle, rgba(245, 196, 81, 0.25), transparent 70%);
+      top: -180px;
+      right: -80px;
+    }
+
+    .orb-glacier-left {
+      width: 520px;
+      height: 520px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.24), transparent 70%);
+      top: 10%;
+      left: -140px;
+      animation-delay: -6s;
+    }
+
+    .orb-royal-bottom {
+      width: 640px;
+      height: 640px;
+      background: radial-gradient(circle, rgba(217, 119, 6, 0.16), rgba(14, 165, 233, 0.14), transparent 72%);
+      bottom: -240px;
+      left: 30%;
+      animation-delay: -11s;
+    }
+
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      background-image: 
+        linear-gradient(rgba(245, 196, 81, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent 88%);
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(35px, 28px) scale(1.07); }
+    }
+
+    /* Top Reading Progress Bar */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-amber), var(--accent-gold), var(--accent-glacier));
+      z-index: 1000;
+      box-shadow: 0 0 14px rgba(245, 196, 81, 0.85);
+      transition: width 0.1s ease-out;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Hero Header */
+    header.hero {
+      padding: 68px 0 46px;
+      text-align: center;
+      position: relative;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.78));
+      border: 1px solid rgba(245, 196, 81, 0.45);
+      box-shadow: 0 0 30px rgba(245, 196, 81, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      margin-bottom: 22px;
+      backdrop-filter: blur(14px);
+      text-decoration: none;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .brand-pill:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 36px rgba(245, 196, 81, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .brand-pill svg {
+      width: 19px;
+      height: 19px;
+      color: var(--accent-gold);
+      filter: drop-shadow(0 0 8px rgba(245, 196, 81, 0.7));
+    }
+
+    .brand-pill span {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 0.86rem;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #fef08a, #f5c451, #f59e0b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    h1.hero-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 16px;
+      background: linear-gradient(180deg, #ffffff 25%, #fde68a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 10px 35px rgba(245, 196, 81, 0.14);
+    }
+
+    .hero-subtitle {
+      max-width: 660px;
+      margin: 0 auto 28px;
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+    }
+
+    .meta-badges {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .meta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 15px;
+      border-radius: 10px;
+      background: rgba(13, 19, 34, 0.8);
+      border: 1px solid rgba(245, 196, 81, 0.22);
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      backdrop-filter: blur(10px);
+      text-decoration: none;
+      transition: border-color 0.25s ease;
+    }
+
+    .meta-badge:hover {
+      border-color: var(--accent-gold);
+    }
+
+    .meta-badge .dot-gold {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-gold);
+      box-shadow: 0 0 8px var(--accent-gold);
+    }
+
+    .meta-badge .dot-ice {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-glacier);
+      box-shadow: 0 0 8px var(--accent-glacier);
+    }
+
+    /* Main Layout Grid */
+    .layout-grid {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 36px;
+      align-items: start;
+      padding-bottom: 80px;
+    }
+
+    /* Sticky Glass Sidebar TOC */
+    aside.toc-sidebar {
+      position: sticky;
+      top: 28px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 20px;
+      padding: 22px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .toc-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.6px;
+      color: var(--accent-gold);
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(245, 196, 81, 0.16);
+    }
+
+    .toc-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .toc-list a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: all 0.25s ease;
+    }
+
+    .toc-list a:hover,
+    .toc-list a.active {
+      color: #ffffff;
+      background: linear-gradient(90deg, rgba(245, 196, 81, 0.16), transparent);
+      border-left: 2px solid var(--accent-gold);
+    }
+
+    .toc-num {
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.75rem;
+      color: var(--accent-gold);
+      opacity: 0.9;
+    }
+
+    /* Policy Content Cards */
+    .policy-content {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-ice);
+      border-radius: 22px;
+      padding: 32px 36px;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      opacity: 0;
+      transform: translateY(18px);
+    }
+
+    .glass-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(245, 196, 81, 0.55), rgba(56, 189, 248, 0.45), transparent);
+    }
+
+    .glass-card:hover {
+      border-color: rgba(245, 196, 81, 0.35);
+      box-shadow: 0 24px 60px -18px rgba(245, 196, 81, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.18), rgba(217, 119, 6, 0.05));
+      border: 1px solid rgba(245, 196, 81, 0.38);
+      color: var(--accent-gold);
+      flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(245, 196, 81, 0.15);
+    }
+
+    .icon-box.ice {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(14, 165, 233, 0.04));
+      border-color: rgba(56, 189, 248, 0.32);
+      color: var(--accent-glacier);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+    }
+
+    .card-header h2 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .glass-card p {
+      color: #cbd5e1;
+      font-size: 0.98rem;
+      margin-bottom: 14px;
+    }
+
+    .glass-card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .inline-link {
+      color: var(--accent-gold);
+      text-decoration: none;
+      font-weight: 500;
+      border-bottom: 1px dashed rgba(245, 196, 81, 0.5);
+      transition: color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .inline-link:hover {
+      color: var(--accent-gold-light);
+      border-bottom-color: var(--accent-gold-light);
+    }
+
+    /* Highlight Notice Box */
+    .highlight-box {
+      margin: 18px 0;
+      padding: 16px 20px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.09), rgba(15, 23, 42, 0.65));
+      border-left: 3px solid var(--accent-gold);
+      color: #e2e8f0;
+      font-size: 0.94rem;
+    }
+
+    .highlight-box strong {
+      color: #fde68a;
+    }
+
+    /* Third-Party Service Cards Grid */
+    .service-links {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .service-link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(11, 17, 30, 0.9);
+      border: 1px solid rgba(245, 196, 81, 0.24);
+      color: #f8fafc;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.25s ease;
+    }
+
+    .service-link-card:hover {
+      border-color: var(--accent-gold);
+      background: rgba(245, 196, 81, 0.11);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -6px rgba(245, 196, 81, 0.22);
+    }
+
+    .service-link-card span.arrow {
+      color: var(--accent-gold);
+      font-size: 1.1rem;
+      transition: transform 0.25s ease;
+    }
+
+    .service-link-card:hover span.arrow {
+      transform: translateX(3px);
+    }
+
+    /* Custom Styled List */
+    .styled-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .styled-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(11, 17, 30, 0.65);
+      border: 1px solid rgba(245, 196, 81, 0.12);
+      color: #e2e8f0;
+      font-size: 0.95rem;
+    }
+
+    .styled-list li::before {
+      content: "✦";
+      color: var(--accent-gold);
+      font-size: 0.85rem;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Contact Card Special Styling */
+    .contact-card {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(217, 119, 6, 0.16));
+      border: 1px solid rgba(245, 196, 81, 0.42);
+    }
+
+    .contact-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .contact-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 24px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+      color: #070b14;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      text-decoration: none;
+      box-shadow: 0 8px 25px rgba(245, 196, 81, 0.3);
+      transition: all 0.25s ease;
+    }
+
+    .contact-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(245, 196, 81, 0.48);
+    }
+
+    .site-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(245, 196, 81, 0.4);
+      color: #fde68a;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      transition: all 0.25s ease;
+    }
+
+    .site-btn:hover {
+      background: rgba(245, 196, 81, 0.14);
+      border-color: var(--accent-gold);
+      transform: translateY(-2px);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid rgba(245, 196, 81, 0.16);
+      padding: 36px 0 48px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      background: linear-gradient(to top, rgba(5, 8, 17, 0.95), transparent);
+    }
+
+    footer .brand-foot {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      color: var(--accent-gold);
+      letter-spacing: 1.5px;
+      margin-bottom: 6px;
+    }
+
+    footer a {
+      color: #cbd5e1;
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+
+    footer a:hover {
+      color: var(--accent-gold);
+    }
+
+    /* Responsive Design */
+    @media (max-width: 900px) {
+      .layout-grid {
+        grid-template-columns: 1fr;
+      }
+      aside.toc-sidebar {
+        position: static;
+      }
+      .glass-card {
+        padding: 24px 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Reading Progress Bar -->
+  <div class="progress-bar" id="progressBar"></div>
+
+  <!-- Royal Club Pro Ambient Background -->
+  <div class="ambient-bg">
+    <div class="orb orb-gold-top"></div>
+    <div class="orb orb-glacier-left"></div>
+    <div class="orb orb-royal-bottom"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <!-- Hero Section -->
+  <header class="hero">
+    <div class="container">
+      <a href="https://royalclubpro.com" target="_blank" rel="noopener noreferrer" class="brand-pill">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+        </svg>
+        <span>Royal Club Pro</span>
+      </a>
+      <h1 class="hero-title">Privacy Policy</h1>
+      <p class="hero-subtitle">
+        Transparency, data security, and user trust are at the core of the Royal Club Pro experience. Learn how we protect and handle your information.
+      </p>
+      <div class="meta-badges">
+        <div class="meta-badge">
+          <span class="dot-gold"></span>
+          <span>Effective Date: April 12, 2024</span>
+        </div>
+        <a href="https://royalclubpro.com" target="_blank" rel="noopener noreferrer" class="meta-badge">
+          <span class="dot-ice"></span>
+          <span>Official Site: royalclubpro.com</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+    <div class="layout-grid">
+      
+      <!-- Sticky Navigation -->
+      <aside class="toc-sidebar">
+        <div class="toc-title">Quick Navigation</div>
+        <ul class="toc-list">
+          <li><a href="#overview"><span class="toc-num">01</span> Overview & Agreement</a></li>
+          <li><a href="#collection"><span class="toc-num">02</span> Information Collection</a></li>
+          <li><a href="#log-data"><span class="toc-num">03</span> Log Data & Diagnostics</a></li>
+          <li><a href="#cookies"><span class="toc-num">04</span> Cookies Policy</a></li>
+          <li><a href="#providers"><span class="toc-num">05</span> Service Providers</a></li>
+          <li><a href="#security"><span class="toc-num">06</span> Data Security</a></li>
+          <li><a href="#external-links"><span class="toc-num">07</span> Links to Other Sites</a></li>
+          <li><a href="#children"><span class="toc-num">08</span> Children's Privacy</a></li>
+          <li><a href="#changes"><span class="toc-num">09</span> Policy Updates</a></li>
+          <li><a href="#contact"><span class="toc-num">10</span> Contact Us</a></li>
+        </ul>
+      </aside>
+
+      <!-- Sections -->
+      <div class="policy-content">
+
+        <!-- 01 Overview -->
+        <section id="overview" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </div>
+            <h2>1. Overview & User Agreement</h2>
+          </div>
+          <p>
+            <strong>Royal Club Pro</strong> built the <strong>Royal Club Pro</strong> app as a Free app. This SERVICE is provided by Royal Club Pro (<a href="https://royalclubpro.com" target="_blank" rel="noopener noreferrer" class="inline-link">royalclubpro.com</a>) at no cost and is intended for use as is.
+          </p>
+          <p>
+            This page is used to inform visitors regarding our policies with the collection, use, and disclosure of Personal Information if anyone decides to use our Service.
+          </p>
+          <p>
+            If you choose to use our Service, then you agree to the collection and use of information in relation to this policy. The Personal Information that we collect is used for providing and improving the Service. We will not use or share your information with anyone except as described in this Privacy Policy.
+          </p>
+          <p>
+            The terms used in this Privacy Policy have the same meanings as in our Terms and Conditions, which are accessible at <strong>Royal Club Pro</strong> (<a href="https://royalclubpro.com" target="_blank" rel="noopener noreferrer" class="inline-link">royalclubpro.com</a>) unless otherwise defined in this Privacy Policy.
+          </p>
+        </section>
+
+        <!-- 02 Information Collection -->
+        <section id="collection" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box ice">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+              </svg>
+            </div>
+            <h2>2. Information Collection and Use</h2>
+          </div>
+          <p>
+            For a better experience while using our Service, we may require you to provide us with certain personally identifiable information, including but not limited to:
+          </p>
+          <ul class="styled-list">
+            <li><strong>Name</strong> — Used for account personalization and profile identification.</li>
+            <li><strong>Mobile Number</strong> — Used for authentication, verification, and essential service alerts.</li>
+          </ul>
+          <div class="highlight-box">
+            <strong>On-Device Privacy Guarantee:</strong> The information that we request will be retained on your device and is not collected by us in any unauthorized way.
+          </div>
+          <p>
+            The app does use trusted third-party services that may collect information used to identify you. Below are links to the privacy policies of third-party service providers used by Royal Club Pro:
+          </p>
+          <div class="service-links">
+            <a href="https://www.google.com/policies/privacy/" target="_blank" rel="noopener noreferrer" class="service-link-card">
+              <span>Google Play Services</span>
+              <span class="arrow">↗</span>
+            </a>
+            <a href="https://firebase.google.com/policies/analytics" target="_blank" rel="noopener noreferrer" class="service-link-card">
+              <span>Google Analytics for Firebase</span>
+              <span class="arrow">↗</span>
+            </a>
+            <a href="https://firebase.google.com/support/privacy/" target="_blank" rel="noopener noreferrer" class="service-link-card">
+              <span>Firebase Crashlytics</span>
+              <span class="arrow">↗</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- 03 Log Data -->
+        <section id="log-data" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+              </svg>
+            </div>
+            <h2>3. Log Data</h2>
+          </div>
+          <p>
+            We want to inform you that whenever you use our Service, in the case of an error in the app, we collect data and information (through third-party products) on your phone called <strong>Log Data</strong>.
+          </p>
+          <p>
+            This Log Data may include technical diagnostic information such as:
+          </p>
+          <ul class="styled-list">
+            <li>Device Internet Protocol (“IP”) address and device name</li>
+            <li>Operating system version and app configuration at the time of service usage</li>
+            <li>Time and date of your use of the Service, along with crash diagnostics and performance statistics</li>
+          </ul>
+        </section>
+
+        <!-- 04 Cookies -->
+        <section id="cookies" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box ice">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><circle cx="8" cy="9" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="10" cy="15" r="1"/><circle cx="15" cy="15" r="1"/>
+              </svg>
+            </div>
+            <h2>4. Cookies</h2>
+          </div>
+          <p>
+            Cookies are files with a small amount of data that are commonly used as anonymous unique identifiers. These are sent to your browser from the websites that you visit and are stored on your device's internal memory.
+          </p>
+          <p>
+            This Service does not use these “cookies” explicitly. However, the app may use third-party code and libraries that use “cookies” to collect information and improve their services. You have the option to either accept or refuse these cookies and know when a cookie is being sent to your device. If you choose to refuse these cookies, you may not be able to use some portions of this Service.
+          </p>
+        </section>
+
+        <!-- 05 Service Providers -->
+        <section id="providers" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>
+              </svg>
+            </div>
+            <h2>5. Service Providers</h2>
+          </div>
+          <p>
+            We may employ third-party companies and individuals due to the following reasons:
+          </p>
+          <ul class="styled-list">
+            <li>To facilitate our Service</li>
+            <li>To provide the Service on our behalf</li>
+            <li>To perform Service-related services</li>
+            <li>To assist us in analyzing how our Service is used</li>
+          </ul>
+          <p>
+            We want to inform users of this Service that these third parties have access to their Personal Information strictly to perform the tasks assigned to them on our behalf. However, they are obligated not to disclose or use the information for any other purpose.
+          </p>
+        </section>
+
+        <!-- 06 Security -->
+        <section id="security" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </div>
+            <h2>6. Security</h2>
+          </div>
+          <p>
+            We value your trust in providing us your Personal Information, thus we are striving to use commercially acceptable means of protecting it. But remember that no method of transmission over the internet, or method of electronic storage is 100% secure and reliable, and we cannot guarantee its absolute security.
+          </p>
+        </section>
+
+        <!-- 07 External Links -->
+        <section id="external-links" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box ice">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+              </svg>
+            </div>
+            <h2>7. Links to Other Sites</h2>
+          </div>
+          <p>
+            This Service may contain links to other sites. If you click on a third-party link, you will be directed to that site. Note that these external sites are not operated by us. Therefore, we strongly advise you to review the Privacy Policy of these websites. We have no control over and assume no responsibility for the content, privacy policies, or practices of any third-party sites or services.
+          </p>
+        </section>
+
+        <!-- 08 Children's Privacy -->
+        <section id="children" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+            </div>
+            <h2>8. Children’s Privacy</h2>
+          </div>
+          <p>
+            These Services do not address anyone under the age of 13. We do not knowingly collect personally identifiable information from children under 13 years of age. In the case we discover that a child under 13 has provided us with personal information, we immediately delete this from our servers.
+          </p>
+          <p>
+            If you are a parent or guardian and you are aware that your child has provided us with personal information, please contact us so that we will be able to take the necessary actions.
+          </p>
+        </section>
+
+        <!-- 09 Changes -->
+        <section id="changes" class="glass-card">
+          <div class="card-header">
+            <div class="icon-box ice">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+              </svg>
+            </div>
+            <h2>9. Changes to This Privacy Policy</h2>
+          </div>
+          <p>
+            We may update our Privacy Policy from time to time. Thus, you are advised to review this page periodically for any changes. We will notify you of any changes by posting the new Privacy Policy on this page.
+          </p>
+          <div class="highlight-box">
+            <strong>Effective Date:</strong> This policy is effective as of <strong>April 12, 2024 (2024-04-12)</strong>.
+          </div>
+        </section>
+
+        <!-- 10 Contact Us -->
+        <section id="contact" class="glass-card contact-card">
+          <div class="card-header">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
+              </svg>
+            </div>
+            <h2>10. Contact Us</h2>
+          </div>
+          <p>
+            If you have any questions, concerns, or suggestions regarding the <strong>Royal Club Pro</strong> Privacy Policy, please do not hesitate to reach out to our official support team.
+          </p>
+          <div class="contact-actions">
+            <a href="mailto:royalclubpro250@gmail.com" class="contact-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
+              </svg>
+              <span>royalclubpro250@gmail.com</span>
+            </a>
+            <a href="https://royalclubpro.com" target="_blank" rel="noopener noreferrer" class="site-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              </svg>
+              <span>royalclubpro.com</span>
+            </a>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <div class="brand-foot">ROYAL CLUB PRO</div>
+      <p>
+        <a href="https://royalclubpro.com" target="_blank" rel="noopener noreferrer">royalclubpro.com</a> &bull; 
+        <a href="mailto:royalclubpro250@gmail.com">royalclubpro250@gmail.com</a>
+      </p>
+      <p style="margin-top: 6px;">&copy; 2024–2026 Royal Club Pro. All Rights Reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Interactive Scripts: Progress Bar, Scroll Reveal & Active TOC -->
+  <script>
+    // Reading Progress Bar
+    window.addEventListener('scroll', () => {
+      const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+      const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      const scrolled = (scrollTop / scrollHeight) * 100;
+      document.getElementById('progressBar').style.width = scrolled + '%';
+    });
+
+    // Intersection Observer for Smooth Card Reveal & Active TOC Highlight
+    const cards = document.querySelectorAll('.glass-card');
+    const navLinks = document.querySelectorAll('.toc-list a');
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          const id = entry.target.getAttribute('id');
+          navLinks.forEach(link => {
+            link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+          });
+        }
+      });
+    }, {
+      threshold: 0.15,
+      rootMargin: '-40px 0px -40px 0px'
+    });
+
+    cards.forEach(card => observer.observe(card));
+  </script>
+</body>
+</html>

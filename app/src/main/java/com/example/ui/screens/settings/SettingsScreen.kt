@@ -1,11 +1,10 @@
 package com.example.ui.screens.settings
 
-import com.example.ui.components.cinematicBackground
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.provider.Settings
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -14,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,32 +61,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.ProModalDialog
-import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalOutlinedButton
-import com.example.ui.components.RoyalPageBadge
-import com.example.ui.components.RoyalVipStickyBar
-import com.example.ui.components.SectionHeader
-import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.MainBackground
-import com.example.ui.theme.MainText
-import com.example.ui.theme.PrimaryPurple
-import com.example.ui.theme.PurpleContainer
-import com.example.ui.theme.RoseContainer
+import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachGold
+import com.example.ui.theme.PeachHairline
+import com.example.ui.theme.PeachInk
+import com.example.ui.theme.PeachMutedInk
+import com.example.ui.theme.PeachSoftFill
 import com.example.ui.theme.RoseError
-import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SoftBackground
-import com.example.ui.theme.WarmDivider
-import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
+
+private val SettingsSwitchOn = Color(0xFFF2A94E)
+private val SettingsSwitchOff = Color(0xFFF3E2CE)
 
 @Composable
 fun SettingsScreen(
@@ -130,18 +126,14 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_settings")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.SETTINGS,
-            title = "SETTINGS",
-            subtitle = "LANGUAGE & APP PREFERENCES",
-            walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
+        PeachScreenHeader(
+            title = "Setting",
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            walletDisplay = uiState.walletDisplay,
+            onWalletClick = onOpenAddFunds
         )
 
         Column(
@@ -153,129 +145,185 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .widthIn(max = 680.dp)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // App Preferences Card (Section 6)
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(title = "App Preferences")
-                    Spacer(Modifier.height(10.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.Translate,
-                        title = "Language",
-                        subtitle = "App interface display language",
-                        trailingBadge = uiState.preferences.appLanguage,
-                        onClick = { showLanguageDialog = true },
-                        testTag = "settings_language_row"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.Notifications,
-                        title = "Notifications",
-                        subtitle = "Updates, alerts & announcements (${uiState.unreadNotificationCount} unread)",
-                        onClick = onOpenNotifications,
-                        testTag = "settings_notifications_row"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.Lock,
-                        title = "App Lock",
-                        subtitle = "MPIN & fingerprint security",
-                        onClick = onOpenMpinSetup,
-                        testTag = "settings_app_lock_row"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.Person,
-                        title = "User Profile",
-                        subtitle = "Manage name, mobile & member card",
-                        onClick = onOpenProfile,
-                        testTag = "settings_user_profile_row"
-                    )
-                }
+                PeachSectionTitle("Notification Settings")
 
-                // Security Preferences
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(title = "Security & Lock")
-                    Spacer(Modifier.height(10.dp))
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.Fingerprint,
-                        title = "Fingerprint Unlock",
-                        subtitle = "Use Android BiometricPrompt for quick access",
-                        checked = uiState.preferences.biometricEnabled,
-                        onCheckedChange = onToggleBiometric,
-                        testTag = "settings_biometric_switch"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.Pin,
-                        title = "Change 4-Digit MPIN",
-                        subtitle = "Update your quick-unlock security PIN",
-                        onClick = onOpenMpinSetup,
-                        testTag = "settings_change_mpin_row"
-                    )
-                }
-
-                // Notification & FCM Settings
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(
-                        title = "Notifications & FCM",
-                        actionLabel = "Inbox",
-                        onActionClick = onOpenNotifications
-                    )
-                    Spacer(Modifier.height(10.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (notifPermissionGranted) EmeraldContainer else RoseContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            (if (notifPermissionGranted) EmeraldSuccess else RoseError).copy(alpha = 0.35f)
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        PeachToggleRow(
+                            title = "General Notification",
+                            checked = uiState.preferences.announcementsPushEnabled,
+                            onCheckedChange = onToggleAnnouncementsPush,
+                            testTag = "settings_announcements_switch"
                         )
-                    ) {
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachToggleRow(
+                            title = "Account & Security Alerts",
+                            checked = uiState.preferences.securityAlertsPushEnabled,
+                            onCheckedChange = onToggleSecurityAlertsPush,
+                            testTag = "settings_security_alerts_switch"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachToggleRow(
+                            title = "Fingerprint Unlock",
+                            checked = uiState.preferences.biometricEnabled,
+                            onCheckedChange = onToggleBiometric,
+                            testTag = "settings_biometric_switch"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachToggleRow(
+                            title = "App Lock",
+                            checked = uiState.preferences.biometricEnabled,
+                            onCheckedChange = onOpenMpinSetup.let { { _: Boolean -> it() } },
+                            testTag = "settings_app_lock_switch"
+                        )
+                    }
+                }
+
+                PeachSectionTitle("App Preferences")
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        PeachLinkRow(
+                            icon = Icons.Outlined.Translate,
+                            title = "Language",
+                            subtitle = "App interface display language",
+                            trailingBadge = uiState.preferences.appLanguage,
+                            onClick = { showLanguageDialog = true },
+                            testTag = "settings_language_row"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachLinkRow(
+                            icon = Icons.Outlined.Notifications,
+                            title = "Notifications",
+                            subtitle = "Updates, alerts & announcements (${uiState.unreadNotificationCount} unread)",
+                            onClick = onOpenNotifications,
+                            testTag = "settings_notifications_row"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachLinkRow(
+                            icon = Icons.Outlined.Person,
+                            title = "User Profile",
+                            subtitle = "Manage name, mobile & member card",
+                            onClick = onOpenProfile,
+                            testTag = "settings_user_profile_row"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachLinkRow(
+                            icon = Icons.Outlined.Pin,
+                            title = "Change 4-Digit MPIN",
+                            subtitle = "Update your quick-unlock security PIN",
+                            onClick = onOpenMpinSetup,
+                            testTag = "settings_change_mpin_row"
+                        )
+                    }
+                }
+
+                PeachSectionTitle("Display & Diagnostics")
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        PeachToggleRow(
+                            title = "Compact Dashboard Spacing",
+                            checked = uiState.preferences.compactDashboardMode,
+                            onCheckedChange = onToggleCompactDashboard,
+                            testTag = "settings_compact_switch"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachToggleRow(
+                            title = "Simulate Offline Error Screen",
+                            checked = uiState.simulatedOfflineMode,
+                            onCheckedChange = onToggleSimulatedOffline,
+                            testTag = "settings_simulate_offline_switch"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                            Icon(
+                                imageVector = Icons.Outlined.CloudSync,
+                                contentDescription = null,
+                                tint = PeachGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (uiState.isOnline) "Network: Online" else "Network: Offline",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = if (uiState.isOnline) EmeraldSuccess else RoseError
+                            )
+                        }
+                    }
+                }
+
+                PeachSectionTitle("Push Permission")
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.NotificationsActive,
+                                contentDescription = null,
+                                tint = if (notifPermissionGranted) EmeraldSuccess else RoseError,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (notifPermissionGranted) "System Push Permission Granted" else "Push Permission Required",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = PeachInk,
                                 modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.NotificationsActive,
-                                    contentDescription = null,
-                                    tint = if (notifPermissionGranted) EmeraldSuccess else RoseError,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = if (notifPermissionGranted) "System Push Permission Granted" else "Push Permission Required",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MainText
-                                )
-                            }
+                            )
                             if (!notifPermissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 TextButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                                    Text("Allow", color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                                    Text("Allow", color = PeachGold, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
                         TextButton(
                             onClick = {
                                 val openSettings = Intent(
                                     Settings.ACTION_APP_NOTIFICATION_SETTINGS
                                 ).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                                 runCatching { context.startActivity(openSettings) }
-                            }
+                            },
+                            modifier = Modifier.padding(0.dp)
                         ) {
                             Text(
                                 "Open phone notification settings",
-                                color = PrimaryPurple,
-                                fontWeight = FontWeight.SemiBold
+                                color = PeachInk,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                         TextButton(
@@ -295,136 +343,67 @@ fun SettingsScreen(
                                         )
                                     }
                                 }
-                            }
+                            },
+                            modifier = Modifier.padding(0.dp)
                         ) {
                             Text(
                                 "Allow notifications when app is closed",
-                                color = PrimaryPurple,
-                                fontWeight = FontWeight.SemiBold
+                                color = PeachInk,
+                                fontWeight = FontWeight.Medium
                             )
                         }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.Campaign,
-                        title = "General Announcements",
-                        subtitle = "Club events, seasonal invitations & updates",
-                        checked = uiState.preferences.announcementsPushEnabled,
-                        onCheckedChange = onToggleAnnouncementsPush,
-                        testTag = "settings_announcements_switch"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.Security,
-                        title = "Account & Security Alerts",
-                        subtitle = "Sign-in notices, MPIN & device changes",
-                        checked = uiState.preferences.securityAlertsPushEnabled,
-                        onCheckedChange = onToggleSecurityAlertsPush,
-                        testTag = "settings_security_alerts_switch"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = SoftBackground,
-                        border = BorderStroke(1.dp, WarmOutline)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = "Firebase Cloud Messaging Status",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MainText
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = uiState.preferences.fcmTokenPreview,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = SecondaryText,
-                                maxLines = 2
-                            )
-                        }
-                    }
-                }
-
-                // Display & Diagnostics
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(title = "Display & Diagnostics")
-                    Spacer(Modifier.height(10.dp))
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.ViewCompact,
-                        title = "Compact Dashboard Spacing",
-                        subtitle = "Denser card spacing on Market Board",
-                        checked = uiState.preferences.compactDashboardMode,
-                        onCheckedChange = onToggleCompactDashboard,
-                        testTag = "settings_compact_switch"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.WifiOff,
-                        title = "Simulate Offline Error Screen",
-                        subtitle = "Test the full offline/network error recovery UI",
-                        checked = uiState.simulatedOfflineMode,
-                        onCheckedChange = onToggleSimulatedOffline,
-                        testTag = "settings_simulate_offline_switch"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(Icons.Outlined.CloudSync, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(20.dp))
                         Text(
-                            text = if (uiState.isOnline) "Network: Online" else "Network: Offline",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (uiState.isOnline) EmeraldSuccess else RoseError,
-                            fontWeight = FontWeight.SemiBold
+                            text = uiState.preferences.fcmTokenPreview,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = PeachMutedInk,
+                            maxLines = 2
                         )
                     }
                 }
 
-                // Support & Legal
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
-                    SectionHeader(title = "Support & Legal")
-                    Spacer(Modifier.height(10.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.SupportAgent,
-                        title = "Customer Support",
-                        subtitle = "Concierge desk, WhatsApp & Telegram",
-                        onClick = onOpenSupport,
-                        testTag = "settings_support_row"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsLinkRow(
-                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                        title = "Help & FAQ",
-                        subtitle = "Answers on login, MPIN & notifications",
-                        onClick = onOpenFaq,
-                        testTag = "settings_faq_row"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.PrivacyTip,
-                        title = "Privacy Policy",
-                        subtitle = "How member data and FCM tokens are handled",
-                        onClick = onOpenPrivacyPolicy,
-                        testTag = "settings_privacy_row"
-                    )
-                    HorizontalDivider(color = WarmDivider, modifier = Modifier.padding(vertical = 8.dp))
-                    SettingsLinkRow(
-                        icon = Icons.Outlined.Description,
-                        title = "Terms & Conditions",
-                        subtitle = "Membership terms & acceptable usage",
-                        onClick = onOpenTerms,
-                        testTag = "settings_terms_row"
-                    )
+                PeachSectionTitle("Support & Legal")
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        PeachLinkRow(
+                            icon = Icons.Outlined.SupportAgent,
+                            title = "Customer Support",
+                            subtitle = "Concierge desk, WhatsApp & Telegram",
+                            onClick = onOpenSupport,
+                            testTag = "settings_support_row"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachLinkRow(
+                            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                            title = "Help & FAQ",
+                            subtitle = "Answers on login, MPIN & notifications",
+                            onClick = onOpenFaq,
+                            testTag = "settings_faq_row"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachLinkRow(
+                            icon = Icons.Outlined.PrivacyTip,
+                            title = "Privacy Policy",
+                            subtitle = "How member data and FCM tokens are handled",
+                            onClick = onOpenPrivacyPolicy,
+                            testTag = "settings_privacy_row"
+                        )
+                        HorizontalDivider(color = PeachHairline, thickness = 1.dp)
+                        PeachLinkRow(
+                            icon = Icons.Outlined.Description,
+                            title = "Terms & Conditions",
+                            subtitle = "Membership terms & acceptable usage",
+                            onClick = onOpenTerms,
+                            testTag = "settings_terms_row"
+                        )
+                    }
                 }
 
                 RoyalOutlinedButton(
@@ -435,7 +414,7 @@ fun SettingsScreen(
                     onClick = onSignOut,
                     modifier = Modifier.testTag("settings_sign_out_button")
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -456,8 +435,8 @@ fun SettingsScreen(
                     val selected = uiState.preferences.appLanguage == lang
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (selected) PurpleContainer else SoftBackground,
-                        border = BorderStroke(1.dp, if (selected) PrimaryPurple else WarmOutline),
+                        color = if (selected) PeachSoftFill else Color.White,
+                        border = BorderStroke(1.dp, if (selected) PeachGold else PeachHairline),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
@@ -474,10 +453,10 @@ fun SettingsScreen(
                             Text(
                                 text = lang,
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (selected) PrimaryPurple else MainText
+                                color = PeachInk
                             )
                             if (selected) {
-                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = PrimaryPurple)
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = PeachGold)
                             }
                         }
                     }
@@ -488,38 +467,62 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsToggleRow(
-    icon: ImageVector,
+private fun PeachSectionTitle(text: String) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = Color.White.copy(alpha = 0.35f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Normal,
+                fontSize = 17.sp
+            ),
+            color = PeachInk,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 11.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun PeachToggleRow(
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(PurpleContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MainText)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = SecondaryText)
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 15.sp
+            ),
+            color = PeachInk,
+            modifier = Modifier.weight(1f)
+        )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = PrimaryPurple
+                checkedThumbColor = Color.White,
+                checkedTrackColor = SettingsSwitchOn,
+                checkedBorderColor = SettingsSwitchOn,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = SettingsSwitchOff,
+                uncheckedBorderColor = SettingsSwitchOff
             ),
             modifier = Modifier.testTag(testTag)
         )
@@ -527,7 +530,7 @@ private fun SettingsToggleRow(
 }
 
 @Composable
-private fun SettingsLinkRow(
+private fun PeachLinkRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -538,37 +541,50 @@ private fun SettingsLinkRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(PurpleContainer),
+                .size(36.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(PeachSoftFill),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = PeachGold, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MainText)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = InterFontFamily,
+                    fontSize = 15.sp
+                ),
+                color = PeachInk
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontSize = 12.sp
+                ),
+                color = PeachMutedInk
+            )
         }
         if (!trailingBadge.isNullOrBlank()) {
-            Surface(shape = RoundedCornerShape(8.dp), color = PurpleContainer) {
+            Surface(shape = RoundedCornerShape(8.dp), color = PeachSoftFill) {
                 Text(
                     text = trailingBadge,
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = PrimaryPurple,
+                    color = PeachInk,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
             Spacer(Modifier.width(6.dp))
         }
-        Text("›", style = MaterialTheme.typography.headlineSmall, color = SecondaryText)
+        Text("›", style = MaterialTheme.typography.headlineSmall, color = PeachMutedInk)
     }
 }

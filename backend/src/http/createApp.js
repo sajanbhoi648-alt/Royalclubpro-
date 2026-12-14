@@ -269,7 +269,7 @@ export function createApp({ store, config, otpDispatcher, fcmService }) {
     /^https:\/\/([a-z0-9-]+\.)*royalclubpro\.(store|com)$/.test(origin) ||
     /^https:\/\/([a-z0-9-]+\.)*royalclub\.cloud$/.test(origin);
   // Public read endpoints used by the marketing website. The site runs on
-  // royalclubpro.store while this API runs on api.royalclubpro.store.
+  // royalclubpro.com while this API runs on api.royalclubpro.com.
   const PUBLIC_SITE_PATHS = new Set(["/markets", "/site-config"]);
   app.use((req, res, next) => {
     const origin = req.get("origin") ?? "";

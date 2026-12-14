@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Market Cards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #F8CCA4;
+    padding: 12px 10px;
+    font-family: "Roboto", "Roboto Medium", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  .card {
+    display: flex;
+    align-items: center;
+    background: #FFFFFF;
+    border-radius: 12px;
+    padding: 12px 14px 14px 12px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+  }
+
+  /* ---------- 1. Left column ---------- */
+  .badge {
+    flex: 0 0 auto;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #C2188B 0%, #8E139C 55%, #4A148C 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .badge svg { display: block; }
+
+  /* ---------- 2. Center column ---------- */
+  .center {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    padding: 0 8px;
+  }
+
+  .title {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: 0.4px;
+    color: #2B2B2B;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .result {
+    margin: 6px 0 0;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: 1px;
+    color: #24379E;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bids {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    text-align: left;
+  }
+
+  .bid-label {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.1;
+    color: #3A3A3A;
+    white-space: nowrap;
+  }
+
+  .bid-time {
+    margin-top: 4px;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.1;
+    color: #2E2E2E;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* ---------- 3. Right column ---------- */
+  .right {
+    flex: 0 0 auto;
+    width: 106px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .status {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.15;
+    color: #E53935;
+  }
+
+  .play {
+    width: 66px;
+    height: 66px;
+    margin-top: 10px;
+    border: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #C2188B 0%, #8E139C 55%, #4A148C 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .play:active { transform: scale(0.96); }
+
+  .play-label {
+    margin-top: 6px;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.1;
+    color: #333333;
+  }
+
+  /* Small phones: keep every size, only shrink the frame. */
+  @media (max-width: 375px) {
+    .title { font-size: 20px; letter-spacing: 0.3px; }
+    .result { font-size: 18px; }
+    .bid-label { font-size: 14px; }
+    .bid-time { font-size: 15px; }
+    .badge { width: 62px; height: 62px; }
+    .badge svg { width: 34px; height: 34px; }
+    .play { width: 58px; height: 58px; }
+    .right { width: 96px; }
+    .status { font-size: 12px; }
+    .play-label { font-size: 13.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="list" id="list"></div>
+
+<template id="card-tpl">
+  <article class="card">
+    <div class="badge" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"
+           stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+        <!-- left and right vertical pill bars -->
+        <path d="M9 30V24" />
+        <path d="M31 22V28" />
+        <!-- upward zig-zag trend line -->
+        <path d="M9 20L16 14L22 18L31 10" />
+      </svg>
+    </div>
+
+    <div class="center">
+      <h2 class="title"></h2>
+      <p class="result">***_**_***</p>
+      <div class="bids">
+        <div class="bid">
+          <div class="bid-label">Open Bids :</div>
+          <div class="bid-time open"></div>
+        </div>
+        <div class="bid">
+          <div class="bid-label">Close Bids :</div>
+          <div class="bid-time close"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="status">Closed for Today</div>
+      <button class="play" type="button" aria-label="Play Game">
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5.5L18 12L8 18.5V5.5Z" fill="#FFFFFF" />
+        </svg>
+      </button>
+      <div class="play-label">Play Game</div>
+    </div>
+  </article>
+</template>
+
+<script>
+  const markets = [
+    { title: "ANMOL MORNING", open: "10:20 AM", close: "12:00 PM" },
+    { title: "MADHUR MORNIG", open: "11:20 AM", close: "12:20 PM" },
+    { title: "SRIDEVI", open: "11:25 AM", close: "12:25 PM" }
+  ];
+
+  const list = document.getElementById("list");
+  const tpl = document.getElementById("card-tpl");
+
+  markets.forEach((market) => {
+    const node = tpl.content.firstElementChild.cloneNode(true);
+    node.querySelector(".title").textContent = market.title;
+    node.querySelector(".open").textContent = market.open;
+    node.querySelector(".close").textContent = market.close;
+    list.appendChild(node);
+  });
+</script>
+</body>
+</html>

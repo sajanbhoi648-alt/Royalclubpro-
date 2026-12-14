@@ -19,7 +19,6 @@ import com.example.data.local.SessionVault
 import com.example.data.local.StoredSessionRecord
 import com.example.data.network.NetworkMonitor
 import com.example.data.remote.NetworkClientFactory
-import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.RoyalClubApiConfig
 import com.example.data.repository.BackendRoyalClubRepository
 import com.example.data.repository.RoyalClubPreviewCatalog
@@ -150,6 +149,9 @@ data class RoyalClubUiState(
     val pendingQuickUnlock: Boolean = false,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
+    // True only when the app syncs by itself (polling). Manual refresh leaves it false,
+    // so the floating sync panel stays hidden on pull-to-refresh and on the refresh button.
+    val isAutoSyncing: Boolean = false,
     val isOnline: Boolean = true,
     val simulatedOfflineMode: Boolean = false,
     val activeError: ApiError? = null,
@@ -188,6 +190,8 @@ data class RoyalClubUiState(
     val mpinFailedAttempts: Int = 0,
     val mpinMaxAttempts: Int = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
     val mpinLockedOut: Boolean = false,
+    // True when the server rejected the token (401). The sheet stays until LOGIN is pressed.
+    val sessionExpired: Boolean = false,
     val paymentGateways: List<PaymentGatewayOption> = emptyList(),
     val activePaymentOrder: PaymentOrder? = null,
     val isPaymentProcessing: Boolean = false,
@@ -291,7 +295,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 isSessionChecking = false,
                 isLoading = false,
-                isRefreshing = false
+                isRefreshing = false,
+                isAutoSyncing = false
             )
         }
     }
@@ -794,11 +799,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _authActionSuccessEvent.value = null
     }
 
+    /** Any 401 while signed in means the token died, so the session sheet must show. */
+    fun markSessionExpired() {
+        _state.update { current ->
+            if (current.sessionExpired || !current.isAuthenticated) current
+            else current.copy(sessionExpired = true)
+        }
+    }
+
+    /** LOGIN on the session sheet: drop the old token and go back to the login page. */
+    fun confirmSessionExpiredLogin() {
+        signOut()
+        _state.update {
+            it.copy(sessionExpired = false, systemPopup = null, activeError = null)
+        }
+    }
+
     private fun apiErrorToPopup(
         error: ApiError,
         titleOverride: String? = null,
         retryAction: (() -> Unit)? = null
     ): SystemPopup {
+        if (error is ApiError.Unauthorized) markSessionExpired()
         pendingRetryAction = retryAction
         return when (error) {
             is ApiError.NetworkOffline -> SystemPopup.NetworkError(
@@ -1242,10 +1264,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ) {
                 is ApiResult.Success -> {
                     val session = res.data
-                    val shouldVerifyViaDirectRenflair = !session.requiresOtp &&
-                        !session.member.isPhoneVerified &&
-                        RenflairSmsConfig.isConfigured
-                    if (session.accessToken.isNotBlank() && !session.requiresOtp && !shouldVerifyViaDirectRenflair) {
+                    // The server sends the OTP, so verification can also create the session.
+                    val shouldVerifyPhoneWithServer = !session.requiresOtp &&
+                        !session.member.isPhoneVerified
+                    if (session.accessToken.isNotBlank() && !session.requiresOtp && !shouldVerifyPhoneWithServer) {
                         sessionVault.saveMemberSession(
                             accessToken = session.accessToken,
                             refreshToken = session.refreshToken,
@@ -1286,7 +1308,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                             preferencesStore.updateLastMemberId(session.member.memberId)
                         }
-                        if (shouldVerifyViaDirectRenflair) {
+                        if (shouldVerifyPhoneWithServer) {
                             when (val otpRes = repository.requestDirectRenflairOtp(cleanPhone)) {
                                 is ApiResult.Success -> {
                                     startOtpCooldown(cleanPhone)
@@ -1993,15 +2015,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshDashboardData() {
+    fun refreshDashboardData(automatic: Boolean = false) {
         if (dashboardRefreshJob?.isActive == true) return
         dashboardRefreshJob = viewModelScope.launch(safeCoroutineHandler) {
             try {
-                _state.update { it.copy(isRefreshing = true, activeError = null) }
+                _state.update {
+                    it.copy(isRefreshing = true, isAutoSyncing = automatic, activeError = null)
+                }
                 val online = networkMonitor.refreshConnectivity() && !_state.value.simulatedOfflineMode
                 if (!online) {
                     _state.update {
-                        it.copy(isRefreshing = false, activeError = ApiError.NetworkOffline)
+                        it.copy(isRefreshing = false, isAutoSyncing = false, activeError = ApiError.NetworkOffline)
                     }
                     return@launch
                 }
@@ -2011,6 +2035,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update {
                         it.copy(
                             isRefreshing = false,
+                            isAutoSyncing = false,
                             lastSyncedLabel = if (it.firebaseUserId != null) {
                                 "Firestore Synced • $nowTime"
                             } else {
@@ -2133,6 +2158,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                     current.copy(
                         isRefreshing = false,
+                        isAutoSyncing = false,
                         memberProfile = nextProfile,
                         walletBalance = nextWalletBalance,
                         announcements = nextAnns,
@@ -2178,6 +2204,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update {
                     it.copy(
                         isRefreshing = false,
+                        isAutoSyncing = false,
                         activeError = ApiError.ServerError(500, t.message ?: "Unable to sync dashboard.")
                     )
                 }
@@ -2295,7 +2322,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             while (true) {
                 // Load once right away, so history is on screen after sign in.
                 if (_state.value.isAuthenticated && RoyalClubApiConfig.isConfigured) {
-                    refreshDashboardData()
+                    refreshDashboardData(automatic = true)
                 }
                 delay(15_000)
             }
@@ -2851,6 +2878,125 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 firestoreRepo.updateAppLanguage(activeFirebaseUid, language)
             }
             _state.update { it.copy(transientMessage = "Language updated to $language.") }
+        }
+    }
+
+    fun setMarketPush(enabled: Boolean) {
+        viewModelScope.launch { preferencesStore.setMarketPush(enabled) }
+    }
+
+    fun setStarlinePush(enabled: Boolean) {
+        viewModelScope.launch { preferencesStore.setStarlinePush(enabled) }
+    }
+
+    fun setJackpotPush(enabled: Boolean) {
+        viewModelScope.launch { preferencesStore.setJackpotPush(enabled) }
+    }
+
+    fun setDarkMode(enabled: Boolean) {
+        viewModelScope.launch { preferencesStore.setDarkMode(enabled) }
+    }
+
+    /**
+     * Change MPIN from the side menu: the old PIN must match the one stored
+     * for this account, then the new PIN is saved for the account.
+     */
+    fun changeMpin(oldMpin: String, newMpin: String, onSuccess: () -> Unit) {
+        val oldErr = AuthInputValidator.validateMpin(oldMpin)
+        if (oldErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError("Enter your old MPIN."),
+                    systemPopup = SystemPopup.ValidationError("Invalid Old MPIN", oldErr)
+                )
+            }
+            return
+        }
+        val newErr = AuthInputValidator.validateMpin(newMpin)
+        if (newErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(newErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid New MPIN", newErr)
+                )
+            }
+            return
+        }
+        if (oldMpin == newMpin) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError("New MPIN must be different from the old MPIN."),
+                    systemPopup = SystemPopup.ValidationError(
+                        "Same MPIN",
+                        "New MPIN must be different from the old MPIN."
+                    )
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+            val stored = sessionVault.readSession()
+            val resolvedUserId = safeFirebaseUser(getApplication())?.uid
+                ?: _state.value.memberProfile?.memberId
+                ?: stored.sessionUserId
+
+            if (resolvedUserId.isNullOrBlank()) {
+                val err = ApiError.Unauthorized("Sign in before changing your MPIN.")
+                _state.update {
+                    it.copy(isLoading = false, activeError = err, systemPopup = apiErrorToPopup(err))
+                }
+                return@launch
+            }
+
+            when (val outcome = sessionVault.verifyStoredMpin(resolvedUserId, oldMpin)) {
+                is MpinVerifyOutcome.Verified,
+                is MpinVerifyOutcome.NotConfigured -> {
+                    sessionVault.saveMpinForUser(resolvedUserId, newMpin)
+                    sessionVault.resetMpinFailures()
+                    preferencesStore.setMpinConfigured(true)
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            mpinFailedAttempts = 0,
+                            mpinLockedOut = false,
+                            systemPopup = SystemPopup.Success(
+                                badge = "MPIN UPDATED",
+                                title = "MPIN Changed",
+                                message = "Your new 4-digit MPIN is active for this account."
+                            )
+                        )
+                    }
+                    onSuccess()
+                }
+                is MpinVerifyOutcome.Invalid -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            mpinFailedAttempts = outcome.remainingAttempts,
+                            systemPopup = SystemPopup.ValidationError(
+                                title = "Old MPIN Is Wrong",
+                                message = "${outcome.remainingAttempts} attempt(s) left before the MPIN locks.",
+                                badge = "WRONG MPIN"
+                            )
+                        )
+                    }
+                }
+                is MpinVerifyOutcome.LockedOut -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            mpinLockedOut = true,
+                            systemPopup = SystemPopup.ValidationError(
+                                title = "MPIN Locked",
+                                message = "Too many wrong attempts. Sign in again with phone OTP.",
+                                badge = "LOCKED"
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 

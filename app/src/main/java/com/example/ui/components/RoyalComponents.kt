@@ -35,8 +35,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -163,6 +165,7 @@ import com.example.ui.theme.MainText
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.NavyGradientStart
+import com.example.ui.theme.PeachInk
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
@@ -1832,64 +1835,51 @@ fun RoyalBottomNavBar(
     unreadCount: Int,
     onNavigate: (AppRoute) -> Unit
 ) {
-    Box(
+    val navInk = Color(0xFF2B2B2B)
+    val navGray = Color(0xFF6B6B6B)
+    val homeGradient = Brush.horizontalGradient(
+        colors = listOf(Color(0xFF5A1B7A), Color(0xFF9C1C8E), Color(0xFFDF1F8C))
+    )
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Transparent)
+            .background(Color.White)
     ) {
-        Surface(
-            color = GlassSurface,
-            shadowElevation = 14.dp,
-            border = BorderStroke(1.dp, WarmOutline),
-            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 18.dp)
-                .align(Alignment.BottomCenter)
+                .height(58.dp)
+                .testTag("bottom_nav_bar")
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(62.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 vipBottomNavItems.forEach { item ->
                     val selected = currentRoute == item.route
                     if (item.isCenterHome) {
                         Spacer(modifier = Modifier.weight(1f))
                     } else {
-                        val tint by animateColorAsState(
-                            targetValue = if (selected) MainText else SecondaryText,
-                            animationSpec = tween(200),
-                            label = "nav_tint"
-                        )
                         val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.1f else 1f,
+                            targetValue = if (selected) 1.08f else 1f,
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                             label = "nav_icon_scale"
-                        )
-                        val pillWidth by animateDpAsState(
-                            targetValue = if (selected) 24.dp else 0.dp,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
-                            label = "nav_pill_width"
                         )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
+                                .fillMaxHeight()
                                 .clickable { onNavigate(item.route) }
-                                .padding(vertical = 6.dp, horizontal = 2.dp)
+                                .padding(top = 7.dp, bottom = 5.dp)
                                 .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
                         ) {
                             Icon(
                                 imageVector = if (selected) item.activeIcon else item.inactiveIcon,
                                 contentDescription = item.label,
-                                tint = tint,
+                                tint = if (selected) navInk else navGray,
                                 modifier = Modifier
                                     .size(22.dp)
                                     .graphicsLayer {
@@ -1897,72 +1887,62 @@ fun RoyalBottomNavBar(
                                         scaleY = iconScale
                                     }
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    letterSpacing = 0.1.sp
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                 ),
-                                color = tint,
+                                color = if (selected) navInk else navGray,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Box(
-                                modifier = Modifier
-                                    .height(3.dp)
-                                    .width(pillWidth)
-                                    .clip(CircleShape)
-                                    .background(RoyalAuroraGradient)
                             )
                         }
                     }
                 }
             }
+
+            // Raised center Home button: gradient circle with a white ring.
+            val homeSelected = currentRoute == AppRoute.DashboardRoute
+            val homeScale by animateFloatAsState(
+                targetValue = if (homeSelected) 1.04f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "home_fab_scale"
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-20).dp)
+                    .size(54.dp)
+                    .graphicsLayer {
+                        scaleX = homeScale
+                        scaleY = homeScale
+                    }
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = CircleShape,
+                        ambientColor = Color(0xFF9C1C8E),
+                        spotColor = Color(0xFF9C1C8E)
+                    )
+                    .clip(CircleShape)
+                    .background(homeGradient)
+                    .border(width = 3.dp, color = Color.White, shape = CircleShape)
+                    .clickable { onNavigate(AppRoute.DashboardRoute) }
+                    .testTag("bottom_nav_home"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Home,
+                    contentDescription = "Home",
+                    tint = Color.White,
+                    modifier = Modifier.size(27.dp)
+                )
+            }
         }
 
-        // Raised center floating circular Home button (56.dp) with Navy-to-Magenta Gradient
-        val homeSelected = currentRoute == AppRoute.DashboardRoute
-        val homeScale by animateFloatAsState(
-            targetValue = if (homeSelected) 1.05f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-            label = "home_fab_scale"
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .size(56.dp)
-                .graphicsLayer {
-                    scaleX = homeScale
-                    scaleY = homeScale
-                }
-                .shadow(
-                    elevation = if (homeSelected) 12.dp else 8.dp,
-                    shape = CircleShape,
-                    ambientColor = MagentaGradientEnd,
-                    spotColor = NavyGradientStart
-                )
-                .clip(CircleShape)
-                .background(RoyalButtonGradient)
-                .border(
-                    width = 2.dp,
-                    color = if (homeSelected) BrightGold else CardBackground,
-                    shape = CircleShape
-                )
-                .clickable { onNavigate(AppRoute.DashboardRoute) }
-                .testTag("bottom_nav_home"),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Home,
-                contentDescription = "Home",
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
-            )
-        }
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
@@ -2630,6 +2610,98 @@ fun RoyalSkeletonList(
     ) {
         repeat(count) {
             RoyalSkeletonCard()
+        }
+    }
+}
+
+/**
+ * Peach screen header used by the "Royal Club" style screens:
+ * flat back chevron + bold title on the left, wallet balance or a custom action on the right.
+ */
+@Composable
+fun PeachScreenHeader(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    onOpenMenu: (() -> Unit)? = null,
+    walletDisplay: String? = null,
+    onWalletClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(58.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val menuAction = onBack ?: onOpenMenu
+        if (menuAction != null) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = menuAction)
+                    .testTag("top_bar_back_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Menu,
+                    contentDescription = if (onBack != null) "Navigate Back" else "Open Menu",
+                    tint = PeachInk,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 21.sp,
+                letterSpacing = 0.2.sp
+            ),
+            color = PeachInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (menuAction != null) 2.dp else 14.dp)
+        )
+        if (!walletDisplay.isNullOrBlank()) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .then(
+                        if (onWalletClick != null) Modifier.clickable(onClick = onWalletClick) else Modifier
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .testTag("header_wallet_badge"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AccountBalanceWallet,
+                    contentDescription = "Wallet Balance",
+                    tint = PeachInk,
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = walletDisplay,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    ),
+                    color = PeachInk,
+                    maxLines = 1
+                )
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(4.dp))
+            trailing()
         }
     }
 }

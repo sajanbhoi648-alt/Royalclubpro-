@@ -17,7 +17,7 @@ const child = spawn(process.execPath, ["src/server.js"], {
     DB_NAME: db.dbName,
     DB_USER: db.username,
     DB_PASSWORD: "",
-    BOOTSTRAP_ADMIN_EMAIL: "admin@royalclubpro.store",
+    BOOTSTRAP_ADMIN_EMAIL: "admin@royalclubpro.com",
     BOOTSTRAP_ADMIN_PASSWORD: "AdminPass123!",
     OTP_PROVIDER: "none",
     PAYMENT_WATCHER_INTERVAL_SECONDS: "3600"
@@ -71,7 +71,7 @@ try {
   const signup = await call("POST", "/signup.php", {
     full_name: "Test Member",
     username: "testmember",
-    email: "member@royalclubpro.store",
+    email: "member@royalclubpro.com",
     phone,
     password: "MemberPass123!"
   });
@@ -90,7 +90,7 @@ try {
   check("session", session.status === 200, JSON.stringify(session.json).slice(0, 200));
 
   const adminLogin = await call("POST", "/admin/auth/login", {
-    adminEmail: "admin@royalclubpro.store",
+    adminEmail: "admin@royalclubpro.com",
     password: "AdminPass123!"
   });
   check("admin login", adminLogin.status === 200, JSON.stringify(adminLogin.json).slice(0, 200));

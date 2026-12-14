@@ -125,7 +125,7 @@ function mapAppConfigRow(row) {
     supportPhone: r.support_phone ?? "+91 9172264511",
     supportWhatsapp: r.support_whatsapp ?? "+91 9172264511",
     supportTelegram: r.support_telegram ?? "https://t.me/RoyalClubMatka",
-    supportEmail: r.support_email ?? "support@royalclubpro.store",
+    supportEmail: r.support_email ?? "support@royalclubpro.com",
     supportHours: r.support_hours ?? "Mon – Sun • 08:00 AM – 11:30 PM IST (24/7 Priority Desk)",
     minBid: Number(r.min_bid ?? 10),
     maxBid: Number(r.max_bid ?? 10000),

@@ -56,7 +56,7 @@ function createInMemoryStore() {
     supportPhone: "+91 9172264511",
     supportWhatsapp: "+91 9172264511",
     supportTelegram: "https://t.me/RoyalClubMatka",
-    supportEmail: "support@royalclubpro.store",
+    supportEmail: "support@royalclubpro.com",
     supportHours: "Mon – Sun • 08:00 AM – 11:30 PM IST (24/7 Priority Desk)",
     minBid: 10,
     maxBid: 10000,

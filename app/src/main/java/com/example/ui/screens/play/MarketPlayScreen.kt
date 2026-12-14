@@ -1,12 +1,10 @@
 package com.example.ui.screens.play
 
-import com.example.ui.components.cinematicBackground
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,27 +14,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Filter2
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LooksOne
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -63,27 +59,21 @@ import com.example.domain.model.GameModeInfo
 import com.example.domain.model.MarketLiveClock
 import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketScheduleItem
-import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPrimaryButton
-import com.example.ui.components.RoyalPageBadge
-import com.example.ui.components.RoyalVipStickyBar
-import com.example.ui.theme.CardBackground
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.MainBackground
-import com.example.ui.theme.MainText
-import com.example.ui.theme.PrimaryPurple
-import com.example.ui.theme.PurpleContainer
-import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SoftBackground
-import com.example.ui.theme.VioletGradientStart
-import com.example.ui.theme.WarmOutline
+import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachGold
+import com.example.ui.theme.PeachInk
+import com.example.ui.theme.PeachMutedInk
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.delay
 
+private val ModeCardBorder = Color(0xFFC62828)
+private val ModeCircleRing = Color(0xFFF1E7DC)
+
 /**
- * Clean VIP Market Game Modes Grid (SCREEN_MARKET_PLAY = 20):
- * Sticky Header (Back, Crown-"R" badge, Market Title + GAME MODES, Wallet Pill, Notification Bell)
- * followed directly by the 2-column grid of all 18 game modes.
+ * Peach market game-mode grid: back arrow, market name, wallet and a two column
+ * card grid. Each card holds a round icon badge and the mode name.
  */
 @Composable
 fun buildMarketPlayPage(
@@ -119,114 +109,143 @@ fun buildMarketPlayPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_market_play")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.PLAY,
-            title = selectedMarket?.marketName ?: "MARKET PLAY",
-            subtitle = "GAME MODES",
-            walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
-            onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
-        )
-
-        BoxWithConstraints(
+        Row(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .cinematicBackground()
+                .statusBarsPadding()
+                .height(60.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val columnCount = when {
-                maxWidth >= 840.dp -> 4
-                maxWidth >= 600.dp -> 3
-                else -> 2
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack)
+                    .testTag("top_bar_back_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Navigate Back",
+                    tint = Color(0xFF3A3A3A),
+                    modifier = Modifier.size(26.dp)
+                )
             }
 
-            if (uiState.isLoading && selectedMarket == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    RoyalCard(modifier = Modifier.padding(24.dp)) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator(color = PrimaryPurple)
-                            Text("Loading market directory...", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            } else if (selectedMarket == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    RoyalCard(
-                        modifier = Modifier
-                            .padding(24.dp)
-                            .widthIn(max = 420.dp)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = PrimaryPurple,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Text("No Market Selected", style = MaterialTheme.typography.titleMedium, color = MainText)
-                            RoyalPrimaryButton(text = "Back to Home", onClick = onBack)
-                        }
-                    }
-                }
-            } else {
-                val rows = remember(columnCount) {
-                    GameModeDirectory.GAME_MODES.chunked(columnCount)
-                }
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("market_play_scroll_list"),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    items(
-                        items = rows,
-                        key = { row -> row.joinToString("-") { it.index.toString() } },
-                        contentType = { "game_mode_row" }
-                    ) { rowItems ->
-                        Row(
-                            modifier = Modifier
-                                .widthIn(max = 840.dp)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowItems.forEach { mode ->
-                                VipGameModeCard(
-                                    mode = mode,
-                                    isPlayable = marketPlayable,
-                                    onClick = {
-                                        if (marketPlayable) {
-                                            onOpenModeDetail(selectedMarket.id, mode.index)
-                                        } else {
-                                            onMarketClosed(selectedMarket)
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(208.dp)
-                                )
-                            }
-                            repeat(columnCount - rowItems.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
+            Text(
+                text = selectedMarket?.marketName?.uppercase() ?: "MARKET PLAY",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 20.sp,
+                    letterSpacing = 0.4.sp
+                ),
+                color = Color(0xFF2F2F2F),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp, end = 6.dp)
+            )
 
-                    item(key = "bottom_spacer", contentType = "spacer") {
-                        Spacer(Modifier.height(14.dp))
-                    }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenAddFunds)
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .testTag("header_wallet_badge"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AccountBalanceWallet,
+                    contentDescription = "Wallet",
+                    tint = Color(0xFF2F2F2F),
+                    modifier = Modifier.size(24.dp)
+                )
+                Text(
+                    text = uiState.walletDisplay,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = Color(0xFF2F2F2F),
+                    maxLines = 1
+                )
+            }
+        }
+
+        if (uiState.isLoading && selectedMarket == null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(color = PeachGold)
+                    Text(
+                        text = "Loading market directory...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PeachMutedInk
+                    )
+                }
+            }
+        } else if (selectedMarket == null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    modifier = Modifier
+                        .padding(24.dp)
+                        .widthIn(max = 420.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = PeachGold,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Text(
+                        text = "No Market Selected",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PeachInk
+                    )
+                    RoyalPrimaryButton(text = "Back to Home", onClick = onBack)
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("market_play_scroll_list"),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    items = GameModeDirectory.GAME_MODES,
+                    key = { it.index },
+                    contentType = { "game_mode_card" }
+                ) { mode ->
+                    PeachModeCard(
+                        mode = mode,
+                        onClick = {
+                            if (marketPlayable) {
+                                onOpenModeDetail(selectedMarket.id, mode.index)
+                            } else {
+                                onMarketClosed(selectedMarket)
+                            }
+                        }
+                    )
+                }
+
+                item(key = "bottom_spacer", span = { GridItemSpan(2) }) {
+                    Spacer(Modifier.height(4.dp))
                 }
             }
         }
@@ -234,162 +253,49 @@ fun buildMarketPlayPage(
 }
 
 @Composable
-private fun VipGameModeCard(
+private fun PeachModeCard(
     mode: GameModeInfo,
-    isPlayable: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val style = mode.visualStyle
-    val gradient = remember(style.gradientStart, style.gradientEnd) {
-        Brush.horizontalGradient(listOf(style.gradientStart, style.gradientEnd))
-    }
-    val modeIcon = remember(mode.category) { modeCategoryIcon(mode.category) }
-
-    Card(
+    val shape = RoundedCornerShape(10.dp)
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color.White)
+            .border(1.5.dp, ModeCardBorder, shape)
             .clickable(onClick = onClick)
-            .testTag("game_mode_card_${mode.index}"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, WarmOutline)
+            .testTag("game_mode_card_${mode.index}")
+            .padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .size(104.dp)
+                .shadow(elevation = 4.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(1.dp, ModeCircleRing, CircleShape),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = style.gradientStart.copy(alpha = 0.11f)
-                ) {
-                    Text(
-                        text = style.badgeLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = style.gradientStart,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = SoftBackground,
-                    border = BorderStroke(1.dp, WarmOutline)
-                ) {
-                    Text(
-                        text = "${mode.multiplier}x",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 10.5.sp,
-                            lineHeight = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MainText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .shadow(2.dp, CircleShape, ambientColor = style.gradientStart, spotColor = style.gradientStart)
-                    .clip(CircleShape)
-                    .background(gradient),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = modeIcon,
-                    contentDescription = mode.name,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = mode.name,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.5.sp,
-                        lineHeight = 18.sp
-                    ),
-                    color = MainText,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = mode.rateLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = SecondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (isPlayable) gradient
-                        else Brush.horizontalGradient(listOf(PurpleContainer, PurpleContainer))
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = if (isPlayable) Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = if (isPlayable) Color.White else VioletGradientStart,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(2.dp))
-                Text(
-                    text = if (isPlayable) "PLAY" else "CLOSED",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.5.sp,
-                        letterSpacing = 0.6.sp
-                    ),
-                    color = if (isPlayable) Color.White else VioletGradientStart,
-                    maxLines = 1
-                )
-            }
+            Icon(
+                imageVector = modeCategoryIcon(mode.category),
+                contentDescription = mode.name,
+                tint = PeachGold,
+                modifier = Modifier.size(42.dp)
+            )
         }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = mode.name,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+            color = Color(0xFF3A3A3A),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

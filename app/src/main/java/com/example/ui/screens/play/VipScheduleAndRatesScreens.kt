@@ -50,6 +50,11 @@ import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.LiveResultPillBox
+import com.example.ui.components.PeachScreenHeader
+import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachInk
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
 import com.example.ui.theme.BrightGold
@@ -316,18 +321,14 @@ fun GameRatesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_game_rates")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.RATES,
+        PeachScreenHeader(
             title = "GAME RATES",
-            subtitle = "OFFICIAL PAYOUT MULTIPLIERS",
-            walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            walletDisplay = uiState.walletDisplay,
+            onWalletClick = onOpenAddFunds
         )
 
         LazyColumn(
@@ -341,47 +342,21 @@ fun GameRatesScreen(
                     modifier = Modifier
                         .widthIn(max = 820.dp)
                         .fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.55f))
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White.copy(alpha = 0.35f)
                 ) {
-                    Row(
+                    Text(
+                        text = "Game Win Ratio for All Bids",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 17.sp
+                        ),
+                        color = PeachInk,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(RoyalButtonGradient)
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.EmojiEvents,
-                                contentDescription = null,
-                                tint = BrightGold,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "OFFICIAL GAME RATES",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = MontserratFontFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = Color.White
-                            )
-                            Text(
-                                text = "All 18 Game Modes • Payout up to 1 Ka 10000",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = BrightGold
-                            )
-                        }
-                    }
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                    )
                 }
             }
 
@@ -390,73 +365,43 @@ fun GameRatesScreen(
                 key = { it.index },
                 contentType = { "game_rate_card" }
             ) { mode ->
-                Card(
+                Surface(
                     modifier = Modifier
                         .widthIn(max = 820.dp)
                         .fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                    border = BorderStroke(1.dp, WarmOutline),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(PurpleContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = modeCategoryIcon(mode.category),
-                                    contentDescription = null,
-                                    tint = PrimaryPurple,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = mode.name,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MainText
-                                )
-                                Text(
-                                    text = mode.subtitle,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                    color = SecondaryText
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.width(8.dp))
-
-                        Surface(
-                            shape = CircleShape,
-                            color = GoldContainer,
-                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.5f))
-                        ) {
-                            Text(
-                                text = mode.rateLabel,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = OnGoldContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
+                        Text(
+                            text = mode.name,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            ),
+                            color = PeachInk,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "1 RS KA ${mode.rateLabel.removePrefix("1 Ka ").trim()} Rs",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 14.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = PeachInk,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
                     }
                 }
             }

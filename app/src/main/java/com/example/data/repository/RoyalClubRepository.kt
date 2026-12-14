@@ -21,19 +21,16 @@ import com.example.data.remote.AdminWalletAdjustRequestDto
 import com.example.data.remote.ChartRowInputDto
 import com.example.data.remote.CreateDepositRequestDto
 import com.example.data.remote.CreatePaymentOrderRequestDto
+import com.example.data.remote.ComLoginRequest
 import com.example.data.remote.CreateWithdrawalRequestDto
 import com.example.data.remote.EmailLoginRequestDto
 import com.example.data.remote.FcmTokenSyncDto
-import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.remote.OtpAuthRequestDto
-import com.example.data.remote.OtpSessionManager
-import com.example.data.remote.OtpSessionVerifyResult
 import com.example.data.remote.PayoutDetailsDto
 import com.example.data.remote.PlaceBidLineDto
 import com.example.data.remote.PlaceBidsRequestDto
 import com.example.data.remote.RenflairResponseParser
-import com.example.data.remote.RenflairSmsClient
 import com.example.data.remote.RoyalClubApiService
 import com.example.data.remote.SessionActionRequestDto
 import com.example.data.remote.SendSupportChatMessageRequestDto
@@ -342,9 +339,7 @@ object HttpErrorMapper {
 
 class BackendRoyalClubRepository(
     private val networkMonitor: NetworkMonitor,
-    private val apiProvider: () -> RoyalClubApiService? = { NetworkClientFactory.createApiService() },
-    private val renflairSmsClient: RenflairSmsClient = RenflairSmsClient(),
-    private val otpSessionManager: OtpSessionManager = OtpSessionManager()
+    private val apiProvider: () -> RoyalClubApiService? = { NetworkClientFactory.createApiService() }
 ) : RoyalClubRepository {
 
     companion object {
@@ -484,29 +479,37 @@ private suspend fun executeRawBackendCall(
 
 override suspend fun loginWithEmail(identifier: String, password: String): ApiResult<AuthSession> {
     val cleanId = identifier.trim()
-    val request = EmailLoginRequestDto(
-        loginId = cleanId,
-        password = password,
-        phone = cleanId,
-        username = cleanId
-    )
+    // The live admin API signs a member in with phone number + password.
+    val phone = cleanId.filter { it.isDigit() || it == '+' }
+    if (phone.length < 6) {
+        return ApiResult.Error(
+            ApiError.ValidationError("Enter the phone number linked to your account.")
+        )
+    }
     return when (
         val res = executeRawBackendCall(isProtectedEndpoint = false) {
-            it.loginWithEmail(request)
+            it.comLogin(ComLoginRequest(phone = phone, password = password))
         }
     ) {
         is ApiResult.Success -> {
             val session = withContext(Dispatchers.Default) {
-                RenflairResponseParser.parseAuthSession(res.data, fallbackLoginId = cleanId)
+                RenflairResponseParser.parseAuthSession(res.data, fallbackLoginId = phone)
             }
             if (session != null && session.accessToken.isNotBlank()) {
                 NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
                 ApiResult.Success(session)
             } else {
-                val serverMsg = withContext(Dispatchers.Default) {
-                    RenflairResponseParser.extractMessage(res.data)
-                } ?: "Authentication failed. Check your Login ID and password."
-                ApiResult.Error(ApiError.Unauthorized(serverMsg))
+                // The API may keep the session in a cookie. Confirm it with GET /me.
+                when (val me = fetchSessionSnapshot()) {
+                    is ApiResult.Success -> ApiResult.Success(me.data.first)
+                    is ApiResult.Error -> {
+                        val serverMsg = withContext(Dispatchers.Default) {
+                            RenflairResponseParser.extractMessage(res.data)
+                        } ?: "Invalid phone number or password."
+                        ApiResult.Error(ApiError.Unauthorized(serverMsg))
+                    }
+                    is ApiResult.Loading -> ApiResult.Loading
+                }
             }
         }
         is ApiResult.Error -> res
@@ -576,32 +579,10 @@ override suspend fun signup(
     }
 }
 
-    private suspend fun sendViaRenflairDirect(phoneNumber: String): ApiResult<String> {
-        if (simulateOffline) {
-            return ApiResult.Error(ApiError.NetworkOffline)
-        }
-        // Keep the UI connectivity flag fresh, but never block the request on it: a stale or
-        // conservative reading must not turn a working connection into "You appear to be offline".
-        // A genuinely unreachable server is mapped to [ApiError.NetworkOffline] below.
-        networkMonitor.refreshConnectivity()
-        val cleanPhone = phoneNumber.trim()
-        val (otp, targetPhone) = otpSessionManager.issueOtpForPhone(cleanPhone)
-        return when (val sendRes = renflairSmsClient.sendOtpSms(phone = targetPhone, otp = otp)) {
-            is ApiResult.Success -> ApiResult.Success("OTP Sent to : $targetPhone")
-            is ApiResult.Error -> {
-                otpSessionManager.clearChallenge(targetPhone)
-                sendRes
-            }
-            is ApiResult.Loading -> ApiResult.Loading
-        }
-    }
-
     override suspend fun requestDirectRenflairOtp(phoneNumber: String): ApiResult<String> {
-        return if (RenflairSmsConfig.isConfigured) {
-            sendViaRenflairDirect(phoneNumber)
-        } else {
-            requestPhoneOtp("", phoneNumber)
-        }
+        // The OTP must be created by the server. Only the server can verify it and return a
+        // real session token; an OTP made on the phone leaves the user signed in without one.
+        return requestPhoneOtp("", phoneNumber)
     }
 
     override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String> {
@@ -630,22 +611,7 @@ override suspend fun signup(
                     ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Failed to request OTP."))
                 }
             }
-            is ApiResult.Error -> {
-                val err = res.error
-                val shouldTryDirectRenflair = err is ApiError.BackendNotConfigured ||
-                    (err is ApiError.ServerError && (err.code == 503 || err.code == 404))
-                if (shouldTryDirectRenflair && RenflairSmsConfig.isConfigured) {
-                    sendViaRenflairDirect(fullContact)
-                } else if (err is ApiError.ServerError && err.code == 503 && !RenflairSmsConfig.isConfigured) {
-                    ApiResult.Error(
-                        ApiError.BackendNotConfigured(
-                            "SMS OTP delivery is not configured. Add RENFLAIR_API_KEY in AI Studio Secrets or enable OTP_PROVIDER=renflair on the backend."
-                        )
-                    )
-                } else {
-                    res
-                }
-            }
+            is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
     }
@@ -654,52 +620,7 @@ override suspend fun signup(
         val cleanContact = contact.trim()
         val cleanOtp = otpCode.trim()
 
-        if (otpSessionManager.hasActiveChallenge(cleanContact)) {
-            return when (val outcome = otpSessionManager.verifyOtp(cleanContact, cleanOtp)) {
-                is OtpSessionVerifyResult.Matched -> {
-                    val existingMember = if (NetworkClientFactory.hasActiveToken()) {
-                        (fetchProfile() as? ApiResult.Success)?.data
-                    } else {
-                        null
-                    }
-                    val verifiedMember = (existingMember ?: MemberProfile(
-                        memberId = "RCP-${outcome.phone.filter(Char::isDigit).takeLast(4).ifBlank { "OTP" }}",
-                        fullName = "Verified Member",
-                        email = "",
-                        phone = outcome.phone,
-                        tier = com.example.domain.model.MembershipTier.ROYAL_GOLD,
-                        memberSince = "2026",
-                        statusLabel = "Active Membership",
-                        securityScore = 90,
-                        isEmailVerified = false,
-                        isPhoneVerified = true
-                    )).copy(
-                        phone = existingMember?.phone?.ifBlank { outcome.phone } ?: outcome.phone,
-                        isPhoneVerified = true
-                    )
-                    ApiResult.Success(
-                        AuthSession(
-                            accessToken = "",
-                            refreshToken = NetworkClientFactory.currentRefreshToken().orEmpty(),
-                            member = verifiedMember,
-                            requiresOtp = false
-                        )
-                    )
-                }
-                OtpSessionVerifyResult.IncorrectOtp ->
-                    ApiResult.Error(ApiError.Unauthorized("Incorrect OTP Entered"))
-                OtpSessionVerifyResult.ExpiredOrMissing ->
-                    ApiResult.Error(ApiError.Unauthorized("OTP session expired. Please request a new OTP."))
-                OtpSessionVerifyResult.TooManyAttempts ->
-                    ApiResult.Error(
-                        ApiError.ServerError(
-                            429,
-                            "Too many incorrect OTP attempts. Please request a new OTP."
-                        )
-                    )
-            }
-        }
-
+        // Always verify on the server. A local OTP check cannot create a server session.
         val request = OtpAuthRequestDto(
             action = "verify_otp",
             phone = cleanContact,
@@ -968,20 +889,24 @@ override suspend fun signup(
     }
 
     override suspend fun fetchAnnouncements(): ApiResult<List<AnnouncementItem>> {
-        return when (val res = executeBackendCall { it.getAnnouncements() }) {
+        // Admin panel: Sliders & Banners page writes GET /banners.
+        return when (val res = executeBackendCall { it.comBanners() }) {
             is ApiResult.Success -> ApiResult.Success(
                 withContext(Dispatchers.Default) {
-                    res.data.map { dto ->
-                        AnnouncementItem(
-                            id = dto.id,
-                            title = dto.title,
-                            summary = dto.summary,
-                            fullContent = dto.fullContent,
-                            badge = dto.badge,
-                            timestamp = dto.timestamp,
-                            isPinned = dto.isPinned
-                        )
-                    }
+                    res.data
+                        .filter { it.active && it.platform != "website" }
+                        .sortedBy { it.sortOrder }
+                        .map { dto ->
+                            AnnouncementItem(
+                                id = dto.mongoId.orEmpty(),
+                                title = dto.title.orEmpty(),
+                                summary = dto.linkUrl.orEmpty(),
+                                fullContent = dto.imageData.orEmpty(),
+                                badge = "BANNER",
+                                timestamp = "",
+                                isPinned = false
+                            )
+                        }
                 }
             )
             is ApiResult.Error -> res
@@ -1165,7 +1090,7 @@ override suspend fun signup(
     }
 
     override suspend fun fetchSessionSnapshot(): ApiResult<Pair<AuthSession, PayoutDetails?>> {
-        return when (val res = executeRawBackendCall(isProtectedEndpoint = true) { it.getSessionProfile() }) {
+        return when (val res = executeRawBackendCall(isProtectedEndpoint = true) { it.comMe() }) {
             is ApiResult.Success -> {
                 val parsed = withContext(Dispatchers.Default) {
                     val profilePair = RenflairResponseParser.parseSessionProfile(res.data)
@@ -1176,7 +1101,7 @@ override suspend fun signup(
                     val (profilePair, payout) = parsed
                     ApiResult.Success(
                         AuthSession(
-                            accessToken = NetworkClientFactory.resolveBearerTokenForPath("/session.php").orEmpty(),
+                            accessToken = NetworkClientFactory.resolveBearerTokenForPath("/me").orEmpty(),
                             refreshToken = NetworkClientFactory.currentRefreshToken().orEmpty(),
                             member = profilePair.first,
                             walletBalance = profilePair.second
@@ -1192,8 +1117,26 @@ override suspend fun signup(
     }
 
     override suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig> {
-        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.getAppConfig() }) {
-            is ApiResult.Success -> ApiResult.Success(res.data.toDomain())
+        // Admin panel: Settings page writes GET /settings.
+        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.comSettings() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                withContext(Dispatchers.Default) {
+                    val dto = res.data
+                    AppRemoteConfig(
+                        marqueeText = dto.noticeTickerText?.takeIf { it.isNotBlank() }
+                            ?: AppRemoteConfig().marqueeText,
+                        marqueeActive = dto.noticeTickerText?.isNotBlank() == true,
+                        maintenanceMode = dto.maintenanceMode,
+                        referralBonusAmount = dto.referralBonusPaise / 100.0,
+                        referralBannerText = dto.withdrawTerms?.takeIf { it.isNotBlank() }
+                            ?: AppRemoteConfig().referralBannerText,
+                        supportWhatsapp = dto.whatsappNumber?.takeIf { it.isNotBlank() }
+                            ?: AppRemoteConfig().supportWhatsapp,
+                        supportTelegram = dto.telegramLink?.takeIf { it.isNotBlank() }
+                            ?: AppRemoteConfig().supportTelegram
+                    )
+                }
+            )
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
@@ -1346,10 +1289,13 @@ override suspend fun signup(
     }
 
     override suspend fun fetchMarkets(): ApiResult<List<MarketScheduleItem>> {
-        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.getMarkets() }) {
+        // Admin panel: Markets page writes GET /markets (_id, name, openTime, closeTime, ...).
+        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.comMarkets() }) {
             is ApiResult.Success -> ApiResult.Success(
                 withContext(Dispatchers.Default) {
-                    MarketDataSanitizer.sanitizeList(res.data.mapIndexed { idx, dto -> dto.toDomain(idx) })
+                    MarketDataSanitizer.sanitizeList(
+                        res.data.mapIndexed { idx, dto -> dto.toComDomain(idx) }
+                    )
                 }
             )
             is ApiResult.Error -> res

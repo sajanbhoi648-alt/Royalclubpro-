@@ -23,7 +23,7 @@ data class AppRemoteConfig(
     val supportPhone: String = "+91 9172264511",
     val supportWhatsapp: String = "+91 9172264511",
     val supportTelegram: String = "https://t.me/RoyalClubMatka",
-    val supportEmail: String = "support@royalclubpro.store",
+    val supportEmail: String = "support@royalclubpro.com",
     val supportHours: String = "Mon – Sun • 08:00 AM – 11:30 PM IST (24/7 Priority Desk)",
     val minBid: Int = 10,
     val maxBid: Int = 10000,

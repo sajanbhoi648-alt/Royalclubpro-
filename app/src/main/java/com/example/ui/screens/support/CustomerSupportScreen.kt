@@ -86,7 +86,7 @@ import com.example.ui.components.RoyalCard
 import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.components.RoyalTextField
-import com.example.ui.components.RoyalVipStickyBar
+import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.cinematicBackground
 import com.example.ui.screens.dashboard.launchExternalUrl
@@ -98,6 +98,10 @@ import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MontserratFontFamily
+import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachGold
+import com.example.ui.theme.PeachHairline
+import com.example.ui.theme.PeachSoftFill
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoyalButtonGradient
@@ -252,19 +256,13 @@ fun CustomerSupportScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_support_center")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.SUPPORT,
-            title = "SUPPORT CENTER",
-            subtitle = "ROYAL CONCIERGE & FAQ",
-            walletDisplay = uiState.walletDisplay,
-            unreadCount = uiState.unreadNotificationCount,
-            onOpenMenu = if (onBack == null) onOpenDrawer else null,
+        PeachScreenHeader(
+            title = "Chat Support",
             onBack = onBack,
-            onWalletClick = onOpenAddFunds,
-            onNotificationClick = onOpenNotifications
+            onOpenMenu = null
         )
 
         Column(
@@ -281,7 +279,12 @@ fun CustomerSupportScreen(
             ) {
                 ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
 
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                     SupportChatStartSection(
                         uiState = uiState,
                         showNewChat = showNewChat || uiState.supportChatThreads.isEmpty(),
@@ -305,9 +308,15 @@ fun CustomerSupportScreen(
                             }
                         }
                     )
+                    }
                 }
 
-                RoyalCard(contentPadding = PaddingValues(16.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                     SectionHeader(
                         title = "How can we help?",
                         actionLabel = "All FAQs",
@@ -350,8 +359,9 @@ fun CustomerSupportScreen(
                             }
                         }
                         if (idx != uiState.faqs.take(4).lastIndex) {
-                            HorizontalDivider(color = WarmDivider)
+                            HorizontalDivider(color = PeachHairline)
                         }
+                    }
                     }
                 }
 
@@ -379,9 +389,9 @@ private fun SupportChatStartSection(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(RoyalButtonGradient),
+                .background(PeachGold),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -450,10 +460,10 @@ private fun SupportChatStartSection(
                 selected = selected,
                 onClick = { onSelectCategory(category) },
                 label = { Text(category.label, style = MaterialTheme.typography.labelSmall) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MagentaGradientEnd,
+                                                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = PeachGold,
                     selectedLabelColor = Color.White,
-                    containerColor = SoftBackground
+                    containerColor = PeachSoftFill
                 )
             )
         }
@@ -478,9 +488,9 @@ private fun SupportChatStartSection(
                 onClick = { onSelectReason(reason) },
                 label = { Text(reason, style = MaterialTheme.typography.labelSmall) },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = PrimaryPurple,
+                    selectedContainerColor = PeachGold,
                     selectedLabelColor = Color.White,
-                    containerColor = SoftBackground
+                    containerColor = PeachSoftFill
                 )
             )
         }

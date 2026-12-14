@@ -54,6 +54,90 @@ val RoyalMutedButtonGradient = Brush.horizontalGradient(
     colors = listOf(Color(0xFF8B8FA8), Color(0xFFB27AA0))
 )
 
+// ---------------------------------------------------------------------------
+// HOME THEME — the single source of colour for the whole app.
+// Every screen, header, button, icon, tab, loader, popup, switch and banner
+// reads these tokens. Do not add new colour codes in screen files.
+// ---------------------------------------------------------------------------
+val HomePeachTop = Color(0xFFFBD9AF)
+val HomePeachBottom = Color(0xFFF7C38D)
+val HomeInk = Color(0xFF262626)
+val HomeMutedInk = Color(0xFF5B5B5B)
+val HomeOutline = Color(0xFFF0E2D0)
+val HomeLiveGreen = Color(0xFF118A44)
+val HomeClosedRed = Color(0xFFC62828)
+val HomeResultInk = Color(0xFF3B137A)
+val HomeGold = Color(0xFFE2A82B)
+val HomeGoldLight = Color(0xFFF7E3B4)
+val HomeGoldDeep = Color(0xFFC98C1C)
+val HomeGoldScript = Color(0xFFBE8420)
+val HomeStripNavy = Color(0xFF191C2A)
+val HomeNavyLight = Color(0xFF2A3450)
+val HomeNavyDeep = Color(0xFF141A2A)
+
+// Brand ramp used by Home buttons, badges and the play button.
+val HomeBrandDeep = Color(0xFF53196F)
+val HomeBrandMid = Color(0xFF8E1C8C)
+val HomeBrandBright = Color(0xFFDF1F8C)
+val HomePlayStart = Color(0xFFC2188B)
+val HomePlayMid = Color(0xFF8E139C)
+val HomePlayEnd = Color(0xFF4A148C)
+val HomeIconStart = Color(0xFF5F1E8A)
+val HomeIconMid = Color(0xFFB81C86)
+val HomeIconEnd = Color(0xFFD91E8A)
+val HomeMutedStart = Color(0xFF9E96AE)
+val HomeMutedEnd = Color(0xFFBBB1C9)
+
+val HomePeachWash = Brush.verticalGradient(
+    colors = listOf(HomePeachTop, HomePeachBottom)
+)
+
+val HomeActionGradient = Brush.horizontalGradient(
+    colors = listOf(HomeBrandDeep, HomeBrandMid, HomeBrandBright)
+)
+
+val HomeIconGradient = Brush.linearGradient(
+    colors = listOf(HomeIconStart, HomeIconMid, HomeIconEnd)
+)
+
+val HomePlayGradient = Brush.linearGradient(
+    colorStops = arrayOf(
+        0f to HomePlayStart,
+        0.55f to HomePlayMid,
+        1f to HomePlayEnd
+    )
+)
+
+val HomeIconGradientMuted = Brush.linearGradient(
+    colors = listOf(HomeMutedStart, HomeMutedEnd)
+)
+
+// ---------------------------------------------------------------------------
+// "Royal Club" peach screens — sampled from the reference app.
+// ---------------------------------------------------------------------------
+val PeachCanvasTop = Color(0xFFFBD9AF)
+val PeachCanvasBottom = Color(0xFFF7C38D)
+val PeachDrawerTop = Color(0xFFFDE7CE)
+val PeachDrawerBottom = Color(0xFFFFFFFF)
+val PeachInk = Color(0xFF1F1F1F)
+val PeachMutedInk = Color(0xFF6E6E6E)
+val PeachHairline = Color(0xFFEEDCC6)
+val PeachGold = Color(0xFFE2A82B)
+val PeachSoftFill = Color(0xFFF1ECE4)
+val PeachCardWhite = Color(0xFFFFFFFF)
+
+val PeachCanvasBrush = Brush.verticalGradient(
+    colors = listOf(PeachCanvasTop, PeachCanvasBottom)
+)
+
+val PeachDrawerBrush = Brush.verticalGradient(
+    colors = listOf(PeachDrawerTop, PeachDrawerBottom)
+)
+
+val PeachPillBrush = Brush.horizontalGradient(
+    colors = listOf(Color(0xFF2C1A6E), Color(0xFF7E1273), Color(0xFFD91E86))
+)
+
 // Cool porcelain wash for auth / full-screen surfaces.
 val RoyalCanvasBrush = Brush.verticalGradient(
     colors = listOf(Color(0xFFFBFCFE), Color(0xFFF4F6FC), Color(0xFFEDF0FA))

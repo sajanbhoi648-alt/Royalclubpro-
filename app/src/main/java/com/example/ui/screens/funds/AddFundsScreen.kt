@@ -3,7 +3,6 @@ package com.example.ui.screens.funds
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,10 +20,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,26 +35,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.PaymentOrder
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.RoyalPrimaryButton
-import com.example.ui.components.RoyalTextField
-import com.example.ui.components.RoyalPageBadge
-import com.example.ui.components.RoyalVipStickyBar
-import com.example.ui.components.RoyalWalletSummaryCard
-import com.example.ui.theme.CardBackground
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.MainText
-import com.example.ui.theme.NavyGradientStart
-import com.example.ui.theme.RoyalGold
-import com.example.ui.theme.WarmOutline
+import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachGold
+import com.example.ui.theme.PeachHairline
+import com.example.ui.theme.PeachInk
+import com.example.ui.theme.PeachMutedInk
 import com.example.ui.viewmodel.RoyalClubUiState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -85,17 +82,13 @@ fun AddFundsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .background(PeachCanvasBrush)
             .testTag("screen_add_funds")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.FUNDS,
+        PeachScreenHeader(
             title = "Add Fund",
-            subtitle = "INSTANT WALLET TOP-UP",
-            walletDisplay = uiState.walletDisplay,
-            onOpenMenu = if (onBack == null) onOpenDrawer else null,
             onBack = onBack,
-            onWalletClick = null
+            onOpenMenu = null
         )
 
         Column(
@@ -107,18 +100,21 @@ fun AddFundsScreen(
             Column(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
                     .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (uiState.activeError != null) {
                     ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
                 }
 
-                RoyalWalletSummaryCard(
-                    userName = member?.fullName.orEmpty(),
+                Spacer(Modifier.height(20.dp))
+
+                PeachWalletCard(
+                    userName = member?.fullName.orEmpty().ifBlank { "Member" },
                     userPhone = member?.phone.orEmpty(),
-                    walletDisplay = uiState.walletDisplay
+                    walletDisplay = uiState.walletDisplay,
+                    onWalletClick = {}
                 )
 
                 if (activeOrder != null) {
@@ -148,24 +144,27 @@ fun AddFundsScreen(
 
                 Text(
                     text = "Add Fund",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 17.sp
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
                     ),
-                    color = MainText
+                    color = PeachInk,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
                 )
 
-                RoyalTextField(
+                PeachInputRow(
                     value = amountInput,
                     onValueChange = { amountInput = it.filter(Char::isDigit).take(7) },
-                    label = "",
-                    placeholder = "Enter Amount (Min ₹50)",
-                    leadingIcon = Icons.Outlined.AccountBalanceWallet,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.testTag("add_funds_amount_input")
+                    placeholder = "Enter Amount",
+                    icon = Icons.Outlined.Payments,
+                    keyboardType = KeyboardType.Number,
+                    testTag = "add_funds_amount_input"
                 )
 
-                // White pill quick-amount chips: 110, 200, 300, 500, 1000, 1500, 2000
+                // White pill quick-amount chips.
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -175,8 +174,7 @@ fun AddFundsScreen(
                         val selected = amountInput == preset
                         Surface(
                             shape = CircleShape,
-                            color = if (selected) NavyGradientStart else CardBackground,
-                            border = BorderStroke(1.dp, if (selected) NavyGradientStart else WarmOutline),
+                            color = Color.White,
                             shadowElevation = 2.dp,
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -187,18 +185,18 @@ fun AddFundsScreen(
                                 text = preset,
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 15.sp,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = if (selected) Color.White else MainText,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
+                                color = if (selected) PeachGold else PeachInk,
+                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
                             )
                         }
                     }
                 }
 
-                // Compact mode selector (UPI / Online)
+                // Compact mode selector (UPI / Online).
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -207,8 +205,7 @@ fun AddFundsScreen(
                         val active = selectedMode == mode
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (active) RoyalGold else CardBackground,
-                            border = BorderStroke(1.dp, if (active) RoyalGold else WarmOutline),
+                            color = if (active) PeachGold else Color.White,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { selectedMode = mode }
@@ -216,8 +213,11 @@ fun AddFundsScreen(
                         ) {
                             Text(
                                 text = mode,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (active) Color.White else MainText,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (active) Color.White else PeachInk,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
@@ -227,32 +227,34 @@ fun AddFundsScreen(
                 if (uiState.paymentGateways.isNotEmpty()) {
                     val gateway = uiState.paymentGateways.first()
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = CardBackground,
-                        border = BorderStroke(1.dp, WarmOutline),
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color.White,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
                                 text = "PAYING TO",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = RoyalGold
+                                color = PeachGold
                             )
                             Text(
                                 text = gateway.merchantName.ifBlank { gateway.label },
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MainText
+                                color = PeachInk
                             )
                             Text(
                                 text = gateway.upiId,
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
-                                color = MainText.copy(alpha = 0.7f)
+                                color = PeachMutedInk
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(30.dp))
 
                 RoyalPrimaryButton(
                     text = if (uiState.paymentGateways.isNotEmpty()) "PAY WITH UPI" else "ADD CASH",
@@ -267,20 +269,19 @@ fun AddFundsScreen(
                             }
                         }
                     },
-                    modifier = Modifier.testTag("add_funds_proceed_button")
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("add_funds_proceed_button")
                 )
 
-                // Manual fallback: UPI apps sometimes refuse a merchant UPI ID
-                // ("receiver is not accepting payments"). The member can still
-                // send a deposit request and the admin approves it.
+                // Manual fallback when the merchant UPI ID refuses payment.
                 if (uiState.paymentGateways.isNotEmpty()) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(1.dp, WarmOutline),
+                        shape = CircleShape,
+                        color = Color.White,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(CircleShape)
                             .clickable(enabled = !uiState.isPaymentProcessing) {
                                 val amt = amountInput.toDoubleOrNull() ?: 0.0
                                 onAddFunds(amt, selectedMode) { amountInput = "" }
@@ -289,13 +290,20 @@ fun AddFundsScreen(
                     ) {
                         Text(
                             text = "UPI FAILED? SEND MANUAL DEPOSIT REQUEST",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MainText,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 11.dp).fillMaxWidth()
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = PeachInk,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .padding(vertical = 12.dp)
+                                .fillMaxWidth()
                         )
                     }
                 }
+
+                Spacer(Modifier.height(40.dp))
             }
         }
     }
@@ -310,9 +318,9 @@ private fun UpiPaymentPanel(
     onCancel: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = CardBackground,
-        border = BorderStroke(1.dp, RoyalGold),
+        shape = RoundedCornerShape(6.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, PeachGold),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("upi_payment_panel")
@@ -324,27 +332,27 @@ private fun UpiPaymentPanel(
             Text(
                 text = "COMPLETE UPI PAYMENT",
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = RoyalGold
+                color = PeachGold
             )
             Text(
                 text = "₹${order.amount.toInt()}",
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = MainText
+                color = PeachInk
             )
             Text(
                 text = "Merchant: ${order.merchantName.ifBlank { order.gatewayLabel.ifBlank { order.provider } }}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MainText
+                color = PeachInk
             )
             Text(
                 text = "UPI ID: ${order.upiId}",
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
-                color = MainText
+                color = PeachInk
             )
             Text(
                 text = "Order: ${order.id}",
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
-                color = MainText.copy(alpha = 0.7f)
+                color = PeachMutedInk
             )
 
             RoyalPrimaryButton(
@@ -361,8 +369,8 @@ private fun UpiPaymentPanel(
             )
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, WarmOutline),
+                color = Color.White,
+                border = BorderStroke(1.dp, PeachHairline),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
@@ -371,15 +379,17 @@ private fun UpiPaymentPanel(
                 Text(
                     text = "Cancel payment",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MainText,
-                    modifier = Modifier.padding(vertical = 10.dp).fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    color = PeachInk,
+                    modifier = Modifier
+                        .padding(vertical = 10.dp)
+                        .fillMaxWidth(),
+                    textAlign = TextAlign.Center
                 )
             }
             Text(
                 text = "Pay the exact amount to the UPI ID above. The wallet is credited after the merchant account confirms the payment.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MainText.copy(alpha = 0.7f)
+                color = PeachMutedInk
             )
         }
     }

@@ -76,6 +76,7 @@ object NetworkClientFactory {
 
     private val baseOkHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .cookieJar(SharedCookieJar)
             .connectionPool(sharedConnectionPool)
             .dispatcher(sharedDispatcher)
             // The Render backend can take 20-50s to wake from idle, so allow a generous read
@@ -110,6 +111,7 @@ object NetworkClientFactory {
     fun clearAuthToken() {
         cachedToken = null
         cachedRefreshToken = null
+        SharedCookieJar.clear()
     }
 
     fun clearAdminToken() {
@@ -120,6 +122,7 @@ object NetworkClientFactory {
         cachedToken = null
         cachedRefreshToken = null
         cachedAdminToken = null
+        SharedCookieJar.clear()
     }
 
     fun currentRefreshToken(): String? = cachedRefreshToken
@@ -268,11 +271,11 @@ object NetworkClientFactory {
 
     private fun performBlockingTokenRefresh(baseUrl: String, refreshToken: String): Pair<String, String>? {
         return try {
-            val payload = """{"action":"refresh","refresh_token":"${refreshToken.replace("\"", "")}"}"""
+            val payload = """{"refreshToken":"${refreshToken.replace("\"", "")}"}"""
                 .toRequestBody("application/json; charset=utf-8".toMediaType())
 
             val request = Request.Builder()
-                .url("${baseUrl.trimEnd('/')}/session.php")
+                .url("${baseUrl.trimEnd('/')}/auth/refresh")
                 .post(payload)
                 .addHeader("Accept", "application/json")
                 .apply {

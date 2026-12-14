@@ -79,6 +79,18 @@ sealed interface AppRoute {
     data object SettingsRoute : AppRoute
 
     @Serializable
+    data object ChangeMpinRoute : AppRoute
+
+    @Serializable
+    data object HowToPlayRoute : AppRoute
+
+    @Serializable
+    data object UserIdeaRoute : AppRoute
+
+    @Serializable
+    data object GamesRatesRoute : AppRoute
+
+    @Serializable
     data object NotificationsRoute : AppRoute
 
     @Serializable

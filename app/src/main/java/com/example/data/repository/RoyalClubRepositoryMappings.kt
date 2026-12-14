@@ -11,6 +11,7 @@ import com.example.data.remote.AdminUserDto
 import com.example.data.remote.AdminWalletAdjustResponseDto
 import com.example.data.remote.AdminWithdrawalDto
 import com.example.data.remote.AppConfigDto
+import com.example.data.remote.ComMarketDto
 import com.example.data.remote.MarketScheduleDto
 import com.example.data.remote.MemberBidDto
 import com.example.data.remote.MemberDepositDto
@@ -66,6 +67,26 @@ internal fun MarketScheduleDto.toDomain(fallbackIndex: Int = 0): MarketScheduleI
                 ?: if (open) "RUNNING_NOW" else "CLOSED_FOR_TODAY",
             playEnabled = playEnabled ?: open,
             sortOrder = sortOrder ?: fallbackIndex
+        ),
+        fallbackIndex
+    )
+}
+
+internal fun ComMarketDto.toComDomain(fallbackIndex: Int = 0): MarketScheduleItem {
+    val open = active
+    return MarketDataSanitizer.sanitizeItem(
+        MarketScheduleItem(
+            id = (mongoId ?: id ?: slug).orEmpty(),
+            marketName = name.orEmpty(),
+            openTime = openTime.orEmpty(),
+            closeTime = closeTime.orEmpty(),
+            resultDisplay = "",
+            isOpen = open,
+            chartRows = emptyList(),
+            declaredAt = "",
+            statusMode = if (open) "RUNNING_NOW" else "PAUSED",
+            playEnabled = open,
+            sortOrder = fallbackIndex
         ),
         fallbackIndex
     )
