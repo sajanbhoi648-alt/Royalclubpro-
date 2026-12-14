@@ -1,3 +1,2 @@
-// Entry file for hosts that expect app.js (for example Hostinger Node.js apps).
-// The real server code starts from src/server.js.
+// Entry file for the Node.js host. Passenger looks for app.js in the app root.
 import "./src/server.js";
