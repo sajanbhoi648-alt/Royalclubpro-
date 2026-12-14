@@ -116,12 +116,16 @@ function messageFor(target, title, body, data) {
       },
     },
   };
+  // Top level notification: the phone draws the tray card itself when the app is
+  // closed. Without it FCM treats the message as data-only.
+  message.notification = { title, body };
   if (target.token) message.token = target.token;
   else message.topic = TOPIC;
   return message;
 }
 
 async function sendOne(token, message) {
+  const target = message.token ? `token:${String(message.token).slice(0, 12)}...` : `topic:${message.topic}`;
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -129,10 +133,16 @@ async function sendOne(token, message) {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const detail = json?.error?.details?.map((item) => item.errorCode).filter(Boolean).join(",") || "";
+    console.error(
+      `FCM send failed target=${target} http=${res.status} status=${json?.error?.status || ""} code=${detail} message=${json?.error?.message || res.statusText}`,
+    );
     const error = new Error(json?.error?.message || res.statusText || "FCM send failed.");
     error.code = json?.error?.status || "";
+    error.detail = detail;
     throw error;
   }
+  console.log(`FCM accepted target=${target} id=${json.name || "unknown"}`);
   return json;
 }
 
@@ -164,6 +174,7 @@ export async function sendPush({ title, body, data, userId } = {}) {
     }
   }
   lastError = errors[0] || "";
+  console.log(`FCM summary sent=${sent} failed=${failed} error=${lastError || "none"}`);
   return { ok: sent > 0, sent, failed, error: lastError };
 }
 
