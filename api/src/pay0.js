@@ -2,7 +2,9 @@
 // Keys come from the hosting environment, never from the app.
 
 // The docs show api.pay0.shop/api/v1, but the live endpoints answer on this base.
-const BASE = (process.env.PAY0_BASE_URL || "https://pay0.shop/api").replace(/\/+$/, "");
+const LIVE_BASE = "https://pay0.shop/api";
+const BASE = (process.env.PAY0_BASE_URL || LIVE_BASE).replace(/\/+$/, "");
+const bases = () => (BASE === LIVE_BASE ? [BASE] : [BASE, LIVE_BASE]);
 
 const apiKey = () => String(process.env.PAY0_API_KEY || "").trim();
 export const pay0Enabled = () => apiKey().length > 0;
@@ -13,12 +15,18 @@ async function postForm(path, fields) {
   for (const [key, value] of Object.entries(fields)) {
     if (value !== undefined && value !== null && value !== "") body.set(key, String(value));
   }
-  const res = await fetch(`${BASE}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: body.toString(),
-  });
-  const text = await res.text();
+  let res = null;
+  let text = "";
+  for (const base of bases()) {
+    res = await fetch(`${base}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    text = await res.text();
+    // A 404 means this base URL is wrong. Try the next one.
+    if (res.status !== 404) break;
+  }
   let data;
   try {
     data = JSON.parse(text);
