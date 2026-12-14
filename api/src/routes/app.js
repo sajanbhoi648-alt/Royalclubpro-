@@ -130,8 +130,16 @@ appRouter.get("/markets", (req, res) => {
     rows.map((row) => {
       const market = marketJson(row, date);
       const state = marketState(row, clock);
+      // A declared result also closes that session, whatever the clock says.
+      if (market.openPanna) state.open = false;
+      if (market.closePanna || market.resultCancelled) {
+        state.close = false;
+        state.playEnabled = false;
+        state.statusMode = "CLOSED_FOR_TODAY";
+        state.note = "Result declared. The market is closed for today.";
+      }
       // The clock decides the state, not only the admin switch.
-      market.statusMode = market.resultCancelled ? "CLOSED_FOR_TODAY" : state.statusMode;
+      market.statusMode = state.statusMode;
       market.playEnabled = state.playEnabled;
       market.openBidsOpen = state.open;
       market.closeBidsOpen = state.close;
@@ -163,6 +171,17 @@ appRouter.post("/bids", requireUser, (req, res) => {
   const clock = istClock();
   const date = String(body.date ?? "").trim() || clock.date;
   const state = marketState(market, clock);
+  const todayResult = db
+    .prepare("SELECT * FROM results WHERE market_id = ? AND date = ?")
+    .get(market.id, clock.date);
+  if (todayResult) {
+    if (todayResult.open_panna) state.open = false;
+    if (todayResult.close_panna || todayResult.cancelled) {
+      state.close = false;
+      state.playEnabled = false;
+      state.note = "Result declared. The market is closed for today.";
+    }
+  }
   if (!state.playEnabled) {
     throw bad(state.note || "Bidding is closed for this market right now.");
   }
