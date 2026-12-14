@@ -19,6 +19,7 @@ import {
   pay0Enabled,
   pay0KeyLength,
   pay0Secret,
+  probePay0Key,
 } from "../pay0.js";
 
 export const appRouter = Router();
@@ -464,11 +465,13 @@ appRouter.get("/payments/gateway-health", async (_req, res) => {
   }
   if (report.configured) {
     try {
-      await checkPay0Order("health-check");
-      report.accepted = true;
+      const probe = await probePay0Key();
+      report.accepted = probe.status;
+      report.message = probe.message;
+      report.paymentHost = probe.paymentHost;
     } catch (error) {
+      report.accepted = false;
       report.message = String(error?.message || "unknown");
-      report.accepted = !/invalid user token|invalid api key/i.test(report.message);
     }
   }
   res.json(report);

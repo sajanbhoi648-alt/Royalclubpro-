@@ -60,6 +60,35 @@ export async function createPay0Order({ orderId, amountRupees, mobile, name }) {
   return { paymentUrl, providerOrderId: String(result.orderid ?? orderId) };
 }
 
+/**
+ * Sends a real 1 rupee order to see if the saved key works.
+ * Returns the gateway answer so the admin can see the true reason.
+ */
+export async function probePay0Key() {
+  const data = await postForm("/create-order", {
+    customer_mobile: "9999999999",
+    customer_name: "Key Test",
+    user_token: apiKey(),
+    amount: 1,
+    order_id: `keytest${Date.now()}`,
+    redirect_url: "https://api.royalclubpro.com/api/payments/return",
+    remark1: "key test",
+  });
+  const result = data?.result ?? {};
+  return {
+    status: data?.status === true,
+    message: String(data?.message || ""),
+    paymentHost: (() => {
+      try {
+        return new URL(String(result.payment_url ?? "")).host;
+      } catch {
+        return "";
+      }
+    })(),
+    keyLength: apiKey().length,
+  };
+}
+
 /** Reads the live state of a PayIN order: SUCCESS or PENDING. */
 export async function checkPay0Order(orderId) {
   const data = await postForm("/check-order-status", {
