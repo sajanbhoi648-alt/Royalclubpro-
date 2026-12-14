@@ -37,7 +37,7 @@ export function minutesOf(value) {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
-function cutoffOf(market, side) {
+export function cutoffOf(market, side) {
   const explicit = side === "open" ? market.open_bid_last_time : market.close_bid_last_time;
   const fallback = side === "open" ? market.open_time : market.close_time;
   const minutes = minutesOf(explicit) ?? minutesOf(fallback);

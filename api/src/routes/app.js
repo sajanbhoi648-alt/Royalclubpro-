@@ -10,7 +10,7 @@ import {
 } from "../auth.js";
 import { HttpError, asInt, bad, today } from "../http.js";
 import { saveDeviceToken } from "../fcm.js";
-import { istClock, marketState } from "../marketTime.js";
+import { cutoffOf, istClock, marketState } from "../marketTime.js";
 import { bidJson, marketJson, transactionJson } from "../serialize.js";
 
 export const appRouter = Router();
@@ -131,7 +131,14 @@ appRouter.get("/markets", (req, res) => {
       const market = marketJson(row, date);
       const state = marketState(row, clock);
       // A declared result also closes that session, whatever the clock says.
-      if (market.openPanna) state.open = false;
+      if (market.openPanna) {
+        // Open result is out: open bids stop and close bids start.
+        state.open = false;
+        const closeCutoff = cutoffOf(row, "close");
+        state.close = closeCutoff !== null && clock.minutes < closeCutoff;
+        state.playEnabled = state.close;
+        state.note = state.close ? "" : "Bidding is closed for today.";
+      }
       if (market.closePanna || market.resultCancelled) {
         state.close = false;
         state.playEnabled = false;
@@ -175,7 +182,13 @@ appRouter.post("/bids", requireUser, (req, res) => {
     .prepare("SELECT * FROM results WHERE market_id = ? AND date = ?")
     .get(market.id, clock.date);
   if (todayResult) {
-    if (todayResult.open_panna) state.open = false;
+    if (todayResult.open_panna) {
+      state.open = false;
+      const closeCutoff = cutoffOf(market, "close");
+      state.close = closeCutoff !== null && clock.minutes < closeCutoff;
+      state.playEnabled = state.close;
+      if (!state.close) state.note = "Bidding is closed for today.";
+    }
     if (todayResult.close_panna || todayResult.cancelled) {
       state.close = false;
       state.playEnabled = false;
