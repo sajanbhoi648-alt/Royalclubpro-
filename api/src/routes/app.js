@@ -148,8 +148,17 @@ appRouter.post("/auth/signup", (req, res) => {
 });
 
 appRouter.get("/me", requireUser, (req, res) => {
-  // userPublic adds the rupee "balance" field the app reads.
-  res.json({ ...userPublic(req.user), stats: userStats(req.user._id) });
+  // Read the row again so the wallet is always the saved amount, never a copy.
+  const row = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+  const balancePaise = Number(row?.balance_paise ?? 0);
+  res.json({
+    ...userPublic(row ?? req.user),
+    balancePaise,
+    // The Android app reads "balance"; walletBalance is the same amount.
+    balance: balancePaise / 100,
+    walletBalance: balancePaise / 100,
+    stats: userStats(req.user._id),
+  });
 });
 
 // Profile edit from the app. The old PHP path (session.php) is gone.
