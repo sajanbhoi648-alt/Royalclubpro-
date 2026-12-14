@@ -449,7 +449,19 @@ appRouter.get("/payments/gateways", (_req, res) => {
 
 // Shows whether the gateway accepts the saved key. No key is ever returned.
 appRouter.get("/payments/gateway-health", async (_req, res) => {
-  const report = { configured: pay0Enabled(), keyLength: pay0KeyLength(), accepted: null, message: "" };
+  const report = {
+    configured: pay0Enabled(),
+    keyLength: pay0KeyLength(),
+    outboundIp: "",
+    accepted: null,
+    message: "",
+  };
+  try {
+    const ipRes = await fetch("https://api.ipify.org");
+    report.outboundIp = (await ipRes.text()).trim();
+  } catch {
+    report.outboundIp = "unknown";
+  }
   if (report.configured) {
     try {
       await checkPay0Order("health-check");
