@@ -89,7 +89,8 @@ appRouter.post("/auth/signup", (req, res) => {
 });
 
 appRouter.get("/me", requireUser, (req, res) => {
-  res.json({ ...req.user, stats: userStats(req.user._id) });
+  // userPublic adds the rupee "balance" field the app reads.
+  res.json({ ...userPublic(req.user), stats: userStats(req.user._id) });
 });
 
 // Profile edit from the app. The old PHP path (session.php) is gone.
@@ -109,7 +110,7 @@ const updateMe = (req, res) => {
     db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone, req.user._id);
   }
   const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
-  res.json({ ...updated, stats: userStats(updated.id) });
+  res.json({ ...userPublic(updated), stats: userStats(updated.id) });
 };
 
 appRouter.patch("/me", requireUser, updateMe);

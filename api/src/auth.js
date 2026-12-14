@@ -49,6 +49,9 @@ export function userPublic(row) {
     referralCode: row.referral_code,
     disabled: Boolean(row.disabled),
     balancePaise: row.balance_paise,
+    // Rupee amount for the Android app, which reads "balance".
+    balance: (row.balance_paise ?? 0) / 100,
+    walletBalance: (row.balance_paise ?? 0) / 100,
     totalGameAmountPaise: row.total_game_paise,
     totalWonPaise: row.total_won_paise,
     totalWithdrawPaise: row.total_withdraw_paise,
