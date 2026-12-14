@@ -415,6 +415,50 @@ appRouter.get("/announcements", (_req, res) => {
   res.json([]);
 });
 
+/* ---------------------------------------------------------------- support */
+
+const ticketJson = (row) => ({
+  id: row.id,
+  subject: row.subject,
+  category: row.category,
+  priority: row.priority,
+  message: row.message,
+  status: row.status,
+  adminReply: row.admin_reply || "",
+  createdAt: row.created_at,
+});
+
+appRouter.get("/support/tickets", requireUser, (req, res) => {
+  const rows = db
+    .prepare("SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC LIMIT 50")
+    .all(req.user._id);
+  res.json(rows.map(ticketJson));
+});
+
+appRouter.post("/support/tickets", requireUser, (req, res) => {
+  const subject = String(req.body?.subject ?? "").trim();
+  const message = String(req.body?.message ?? "").trim();
+  if (!subject || !message) throw bad("Enter a subject and a message.");
+  const id = newId();
+  db.prepare(
+    `INSERT INTO support_tickets (id, user_id, subject, category, priority, message, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?)`,
+  ).run(
+    id,
+    req.user._id,
+    subject,
+    String(req.body?.category ?? "TECHNICAL"),
+    String(req.body?.priority ?? "NORMAL"),
+    message,
+    now(),
+  );
+  res.status(201).json(ticketJson(db.prepare("SELECT * FROM support_tickets WHERE id = ?").get(id)));
+});
+
+appRouter.get("/support/chat/threads", requireUser, (_req, res) => {
+  res.json([]);
+});
+
 appRouter.post("/notifications/fcm-token", requireUser, (req, res) => {
   const token = String(req.body?.token ?? "").trim();
   if (!token) throw bad("FCM registration token is required.");
