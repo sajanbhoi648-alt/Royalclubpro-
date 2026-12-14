@@ -184,6 +184,26 @@ export interface Dashboard {
   totalWithdrawalPaise: number;
 }
 
+export interface DepositRequestItem {
+  _id: string;
+  userId: string;
+  userName: string;
+  phone: string;
+  amountPaise: number;
+  provider: string;
+  providerOrderId?: string;
+  status: "processing" | "paid" | "failed";
+  createdAt: string;
+  paidAt?: string | null;
+}
+
+export interface DepositListResponse {
+  rows: DepositRequestItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface SidebarBadges {
   users: number;
   deposits: number;
