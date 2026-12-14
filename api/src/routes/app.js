@@ -469,6 +469,12 @@ appRouter.get("/payments/gateway-health", async (_req, res) => {
       report.accepted = probe.status;
       report.message = probe.message;
       report.paymentHost = probe.paymentHost;
+      // Also try the secret as the token: a swapped key pair is a common mistake.
+      if (!probe.status) {
+        const secretProbe = await probePay0Key(pay0Secret());
+        report.secretAsToken = secretProbe.status;
+        report.secretMessage = secretProbe.message;
+      }
     } catch (error) {
       report.accepted = false;
       report.message = String(error?.message || "unknown");

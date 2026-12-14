@@ -64,11 +64,11 @@ export async function createPay0Order({ orderId, amountRupees, mobile, name }) {
  * Sends a real 1 rupee order to see if the saved key works.
  * Returns the gateway answer so the admin can see the true reason.
  */
-export async function probePay0Key() {
+export async function probePay0Key(token = apiKey()) {
   const data = await postForm("/create-order", {
     customer_mobile: "9999999999",
     customer_name: "Key Test",
-    user_token: apiKey(),
+    user_token: token,
     amount: 1,
     order_id: `keytest${Date.now()}`,
     redirect_url: "https://api.royalclubpro.com/api/payments/return",
@@ -78,6 +78,7 @@ export async function probePay0Key() {
   return {
     status: data?.status === true,
     message: String(data?.message || ""),
+    keyLength: token.length,
     paymentHost: (() => {
       try {
         return new URL(String(result.payment_url ?? "")).host;
@@ -85,7 +86,6 @@ export async function probePay0Key() {
         return "";
       }
     })(),
-    keyLength: apiKey().length,
   };
 }
 
