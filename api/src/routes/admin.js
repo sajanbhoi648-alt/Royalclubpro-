@@ -359,6 +359,21 @@ adminRouter.post("/admin/results/declare", requireAdmin, requirePermission("resu
   const line = lineOf(result);
   db.prepare("UPDATE results SET line = ? WHERE id = ?").run(line, result.id);
   settle(marketId, date);
+  const market = db.prepare("SELECT name FROM markets WHERE id = ?").get(marketId);
+  if (pushConfigured()) {
+    sendPush({
+      title: `${market?.name || "Market"} ${side === "open" ? "Open" : "Close"} Result`,
+      body: line,
+      data: {
+        type: "result",
+        market: market?.name || "",
+        session: side,
+        result: line,
+        date,
+        navigate_to: "results",
+      },
+    }).catch(() => {});
+  }
   res.json({ line, noop: false });
 });
 

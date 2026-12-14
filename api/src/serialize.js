@@ -1,7 +1,13 @@
 import { db } from "./db.js";
 
-export function marketJson(row) {
+const dayString = () => new Date().toISOString().slice(0, 10);
+
+export function marketJson(row, date = dayString()) {
   if (!row) return null;
+  const result =
+    db
+      .prepare("SELECT * FROM results WHERE market_id = ? AND date = ?")
+      .get(row.id, date) || {};
   return {
     _id: row.id,
     id: row.id,
@@ -19,6 +25,21 @@ export function marketJson(row) {
     pannaChartUrl: row.panna_chart_url || "",
     rateCard: JSON.parse(row.rate_card),
     limits: { minPaise: row.min_paise, maxPaise: row.max_paise },
+    // Today's declared result, so the app can show the line on the market card.
+    resultDate: result.date || date,
+    resultDisplay: result.cancelled ? "Cancelled" : result.line || "",
+    openPanna: result.open_panna || "",
+    closePanna: result.close_panna || "",
+    resultCancelled: Boolean(result.cancelled),
+    declaredAt: result.close_declared_at || result.open_declared_at || "",
+    statusMode: result.cancelled
+      ? "CLOSED_FOR_TODAY"
+      : result.close_panna
+        ? "RESULT_DECLARED"
+        : row.active
+          ? "RUNNING_NOW"
+          : "PAUSED",
+    playEnabled: Boolean(row.active),
   };
 }
 

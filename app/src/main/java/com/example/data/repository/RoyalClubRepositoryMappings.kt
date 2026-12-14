@@ -80,12 +80,13 @@ internal fun ComMarketDto.toComDomain(fallbackIndex: Int = 0): MarketScheduleIte
             marketName = name.orEmpty(),
             openTime = openTime.orEmpty(),
             closeTime = closeTime.orEmpty(),
-            resultDisplay = "",
+            resultDisplay = resultDisplay.orEmpty(),
             isOpen = open,
             chartRows = emptyList(),
-            declaredAt = "",
-            statusMode = if (open) "RUNNING_NOW" else "PAUSED",
-            playEnabled = open,
+            declaredAt = declaredAt.orEmpty(),
+            statusMode = statusMode?.takeIf { it.isNotBlank() }
+                ?: if (open) "RUNNING_NOW" else "PAUSED",
+            playEnabled = playEnabled ?: open,
             sortOrder = fallbackIndex
         ),
         fallbackIndex

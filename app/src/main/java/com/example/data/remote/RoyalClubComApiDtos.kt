@@ -47,7 +47,13 @@ data class ComMarketDto(
     @Json(name = "jodiChartUrl") val jodiChartUrl: String? = null,
     @Json(name = "pannaChartUrl") val pannaChartUrl: String? = null,
     @Json(name = "limits") val limits: ComLimitsDto? = null,
-    @Json(name = "rateCard") val rateCard: Map<String, ComRateDto>? = null
+    @Json(name = "rateCard") val rateCard: Map<String, ComRateDto>? = null,
+    @Json(name = "resultDisplay") val resultDisplay: String? = null,
+    @Json(name = "openPanna") val openPanna: String? = null,
+    @Json(name = "closePanna") val closePanna: String? = null,
+    @Json(name = "declaredAt") val declaredAt: String? = null,
+    @Json(name = "statusMode") val statusMode: String? = null,
+    @Json(name = "playEnabled") val playEnabled: Boolean? = null
 )
 
 @JsonClass(generateAdapter = true)

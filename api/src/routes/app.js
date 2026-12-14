@@ -108,9 +108,10 @@ function userStats(userId) {
   };
 }
 
-appRouter.get("/markets", (_req, res) => {
+appRouter.get("/markets", (req, res) => {
+  const date = String(req.query.date ?? today());
   const rows = db.prepare("SELECT * FROM markets WHERE active = 1 ORDER BY sort_order, name").all();
-  res.json(rows.map(marketJson));
+  res.json(rows.map((row) => marketJson(row, date)));
 });
 
 appRouter.get("/bids", requireUser, (req, res) => {
