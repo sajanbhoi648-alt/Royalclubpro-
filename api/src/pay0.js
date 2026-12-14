@@ -1,10 +1,12 @@
 // Pay0 (pay0.shop) payment gateway client for wallet top-ups.
 // Keys come from the hosting environment, never from the app.
 
-// The docs show api.pay0.shop/api/v1, but the live endpoints answer on this base.
-const LIVE_BASE = "https://pay0.shop/api";
-const BASE = (process.env.PAY0_BASE_URL || LIVE_BASE).replace(/\/+$/, "");
-const bases = () => (BASE === LIVE_BASE ? [BASE] : [BASE, LIVE_BASE]);
+// The Pro panel (pro.pay0.shop) answers on api.pay0.shop/apiv1.
+// The Basic panel answers on pay0.shop/api. Pro keys only work on the first one.
+const PRO_BASE = "https://api.pay0.shop/apiv1";
+const BASIC_BASE = "https://pay0.shop/api";
+const BASE = (process.env.PAY0_BASE_URL || PRO_BASE).replace(/\/+$/, "");
+const bases = () => (BASE === PRO_BASE ? [PRO_BASE, BASIC_BASE] : [BASE, PRO_BASE, BASIC_BASE]);
 
 // Keys pasted from a phone often carry spaces, line breaks, quotes or hidden characters.
 const clean = (value) => String(value || "").replace(/[\s"']/g, "");
