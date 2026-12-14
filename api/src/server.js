@@ -37,7 +37,27 @@ app.use((error, _req, res, _next) => {
 
 seed();
 
-const port = Number(process.env.PORT || 4000);
-app.listen(port, "0.0.0.0", () => {
-  console.log(`ROYAL CLUB API listening on http://0.0.0.0:${port}/api`);
-});
+// Some hosts pass a TCP port, others pass a socket path. Accept both.
+const rawPort = String(process.env.PORT || "4000");
+
+function startSocket() {
+  const server = app.listen(rawPort, () => {
+    console.log(`ROYAL CLUB API listening on socket ${rawPort}/api`);
+  });
+  server.on("error", (error) => {
+    console.error("LISTEN ERROR on socket:", error.message);
+    process.exit(1);
+  });
+}
+
+if (/^\d+$/.test(rawPort)) {
+  const server = app.listen(Number(rawPort), "0.0.0.0", () => {
+    console.log(`ROYAL CLUB API listening on http://0.0.0.0:${rawPort}/api`);
+  });
+  server.on("error", (error) => {
+    console.error("LISTEN ERROR on port:", error.message);
+    startSocket();
+  });
+} else {
+  startSocket();
+}

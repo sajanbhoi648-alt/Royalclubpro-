@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "description": "ROYAL CLUB PRO API: admin panel and Android app.",
-  "main": "src/server.js",
+  "main": "app.js",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node app.js",
     "build": "node -e \"const fs=require('fs');fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html','<!doctype html><title>Royal Club Pro API</title><p>API is live. Health: /api/health</p>');console.log('build ok')\"",
     "dev": "node --watch src/server.js",
     "seed": "node src/seed.js"
