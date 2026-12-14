@@ -38,3 +38,8 @@ debug.keystore
 
 /royalclub-admin-update.zip
 /*.zip
+
+# Signing keystores
+*.jks
+/deploy/*.jks
+/deploy/*.txt
