@@ -29,6 +29,7 @@ import {
   withdrawalRequestJson,
 } from "../serialize.js";
 import { credit, debit } from "./app.js";
+import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
 
 export const adminRouter = Router();
 
@@ -1333,7 +1334,17 @@ adminRouter.post("/admin/app-releases/upload", requireAdmin, requirePermission("
       req.query.forceUpdate === "true" ? 1 : 0,
       now(),
     );
-    res.status(201).json(appReleaseJson(db.prepare("SELECT * FROM app_releases WHERE id = ?").get(id)));
+    res.status(201).json({
+      ...appReleaseJson(db.prepare("SELECT * FROM app_releases WHERE id = ?").get(id)),
+      firebaseLive: pushConfigured(),
+    });
+    if (pushConfigured()) {
+      sendPush({
+        title: `New app update v${versionName}`,
+        body: String(req.query.releaseNotes ?? "") || "Tap to install the new version.",
+        data: { navigate_to: "app_update", version: versionName },
+      }).catch(() => {});
+    }
   });
 });
 
@@ -1358,18 +1369,30 @@ adminRouter.delete("/admin/app-releases/:id", requireAdmin, requirePermission("a
 /* -------------------------------------------------------- notifications */
 
 adminRouter.get("/admin/notifications/status", requireAdmin, (_req, res) => {
-  res.json({ firebaseConfigured: false });
+  res.json(pushStatus());
 });
 
-adminRouter.post("/admin/notifications", requireAdmin, requirePermission("notifications"), (req, res) => {
+adminRouter.post("/admin/notifications", requireAdmin, requirePermission("notifications"), (req, res, next) => {
   const title = String(req.body?.title ?? "").trim();
   const description = String(req.body?.description ?? "").trim();
-  if (!title || !description) throw bad("Enter a title and a message.");
+  if (!title || !description) return next(bad("Enter a title and a message."));
   db.prepare("INSERT INTO notifications (id, user_id, title, body, read, created_at) VALUES (?, NULL, ?, ?, 0, ?)").run(
     newId(),
     title,
     description,
     now(),
   );
-  res.status(201).json({ firebaseLive: false });
+  if (!pushConfigured()) {
+    return res.status(201).json({ firebaseLive: false, sent: 0, failed: 0, error: "FIREBASE_SERVICE_ACCOUNT_KEY is not set." });
+  }
+  return sendPush({ title, body: description, data: { navigate_to: "notifications" } })
+    .then((push) =>
+      res.status(201).json({
+        firebaseLive: push.ok,
+        sent: push.sent || 0,
+        failed: push.failed || 0,
+        error: push.error || "",
+      }),
+    )
+    .catch(next);
 });

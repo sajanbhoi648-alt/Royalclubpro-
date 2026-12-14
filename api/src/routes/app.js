@@ -9,6 +9,7 @@ import {
   userPublic,
 } from "../auth.js";
 import { HttpError, asInt, bad, today } from "../http.js";
+import { saveDeviceToken } from "../fcm.js";
 import { bidJson, marketJson, transactionJson } from "../serialize.js";
 
 export const appRouter = Router();
@@ -388,6 +389,19 @@ appRouter.get("/notifications", requireUser, (req, res) => {
       createdAt: row.created_at,
     })),
   );
+});
+
+appRouter.post("/notifications/fcm-token", requireUser, (req, res) => {
+  const token = String(req.body?.token ?? "").trim();
+  if (!token) throw bad("FCM registration token is required.");
+  saveDeviceToken({
+    userId: req.user._id,
+    token,
+    platform: req.body?.platform,
+    topics: req.body?.topics,
+    appVersion: req.body?.appVersion,
+  });
+  res.json({ message: "FCM device token synced." });
 });
 
 appRouter.post("/notifications/:id/read", requireUser, (req, res) => {
