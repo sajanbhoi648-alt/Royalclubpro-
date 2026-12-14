@@ -10,6 +10,7 @@ import {
 } from "../auth.js";
 import { HttpError, asInt, bad, today } from "../http.js";
 import { saveDeviceToken } from "../fcm.js";
+import { istClock, marketState } from "../marketTime.js";
 import { bidJson, marketJson, transactionJson } from "../serialize.js";
 
 export const appRouter = Router();
@@ -122,11 +123,19 @@ const to12Hour = (value) => {
 };
 
 appRouter.get("/markets", (req, res) => {
-  const date = String(req.query.date ?? today());
+  const clock = istClock();
+  const date = String(req.query.date ?? clock.date);
   const rows = db.prepare("SELECT * FROM markets WHERE active = 1 ORDER BY sort_order, name").all();
   res.json(
     rows.map((row) => {
       const market = marketJson(row, date);
+      const state = marketState(row, clock);
+      // The clock decides the state, not only the admin switch.
+      market.statusMode = market.resultCancelled ? "CLOSED_FOR_TODAY" : state.statusMode;
+      market.playEnabled = state.playEnabled;
+      market.openBidsOpen = state.open;
+      market.closeBidsOpen = state.close;
+      market.statusNote = state.note || "";
       market.openTime = to12Hour(market.openTime);
       market.closeTime = to12Hour(market.closeTime);
       market.openBidLastTime = to12Hour(market.openBidLastTime);
@@ -151,7 +160,19 @@ appRouter.post("/bids", requireUser, (req, res) => {
   // The app sends sessionLabel ("OPEN" / "CLOSE"); the panel and tests send session.
   const rawSession = String(body.session ?? body.sessionLabel ?? "").toLowerCase();
   const session = rawSession.includes("close") ? "close" : "open";
-  const date = String(body.date ?? "").trim() || today();
+  const clock = istClock();
+  const date = String(body.date ?? "").trim() || clock.date;
+  const state = marketState(market, clock);
+  if (!state.playEnabled) {
+    throw bad(state.note || "Bidding is closed for this market right now.");
+  }
+  if (session === "open" && !state.open) {
+    throw bad("Open bids are closed. Close bids are running now.");
+  }
+  if (session === "close" && !state.close) {
+    throw bad("Close bids are not open yet.");
+  }
+  if (date !== clock.date) throw bad("Bids can be placed only for today.");
   const list = Array.isArray(body.bids) ? body.bids : [body];
   if (list.length === 0) throw bad("Add at least one bid.");
   const rateCard = JSON.parse(market.rate_card);
