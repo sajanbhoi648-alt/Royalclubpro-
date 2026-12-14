@@ -92,6 +92,29 @@ appRouter.get("/me", requireUser, (req, res) => {
   res.json({ ...req.user, stats: userStats(req.user._id) });
 });
 
+// Profile edit from the app. The old PHP path (session.php) is gone.
+const updateMe = (req, res) => {
+  const name = String(req.body?.name ?? req.body?.fullName ?? "").trim();
+  const email = String(req.body?.email ?? "").trim();
+  const phone = String(req.body?.phone ?? "")
+    .replace(/\D/g, "")
+    .slice(-10);
+  if (name) db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, req.user._id);
+  if (email) db.prepare("UPDATE users SET email = ? WHERE id = ?").run(email, req.user._id);
+  if (phone.length === 10) {
+    const clash = db
+      .prepare("SELECT id FROM users WHERE phone = ? AND id != ?")
+      .get(phone, req.user._id);
+    if (clash) throw bad("This phone number is already used by another account.");
+    db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone, req.user._id);
+  }
+  const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+  res.json({ ...updated, stats: userStats(updated.id) });
+};
+
+appRouter.patch("/me", requireUser, updateMe);
+appRouter.put("/me", requireUser, updateMe);
+
 function userStats(userId) {
   const bids = db
     .prepare(
