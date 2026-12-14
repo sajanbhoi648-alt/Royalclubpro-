@@ -7,7 +7,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "build": "node -e \"console.log('No build step for the API.')\"",
+    "build": "node -e \"const fs=require('fs');fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html','<!doctype html><title>Royal Club Pro API</title><p>API is live. Health: /api/health</p>');console.log('build ok')\"",
     "dev": "node --watch src/server.js",
     "seed": "node src/seed.js"
   },
