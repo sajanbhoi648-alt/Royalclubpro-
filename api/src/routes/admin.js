@@ -1372,6 +1372,37 @@ adminRouter.get("/admin/notifications/status", requireAdmin, (_req, res) => {
   res.json(pushStatus());
 });
 
+// Temporary helper: finds old SQLite files after a DATA_DIR change.
+adminRouter.get("/admin/debug/db-files", requireAdmin, (req, res) => {
+  const roots = String(req.query.root || "/home").split(",");
+  const found = [];
+  const walk = (dir, depth) => {
+    if (depth > 6 || found.length > 40) return;
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (["node_modules", ".git", "tmp", "proc"].includes(entry.name)) continue;
+        walk(full, depth + 1);
+      } else if (entry.name.startsWith("royalclub.db")) {
+        try {
+          const stat = fs.statSync(full);
+          found.push({ file: full, size: stat.size, mtime: stat.mtime.toISOString() });
+        } catch {
+          /* skip */
+        }
+      }
+    }
+  };
+  for (const root of roots) walk(root, 0);
+  res.json({ cwd: process.cwd(), dataDir: process.env.DATA_DIR || "", found });
+});
+
 adminRouter.post("/admin/notifications", requireAdmin, requirePermission("notifications"), (req, res, next) => {
   const title = String(req.body?.title ?? "").trim();
   const description = String(req.body?.description ?? "").trim();
