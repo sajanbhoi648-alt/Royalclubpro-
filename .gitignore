@@ -21,3 +21,20 @@ debug.keystore
 # Release signing material (never commit)
 /my-upload-key.jks
 /release-keystore.properties
+
+# Admin console build output
+/admin/node_modules
+
+/api/node_modules
+/api/data
+/api/*.db
+/api/*.log
+
+# Built deploy zips and APKs are uploads, not source
+/deploy/*.zip
+/deploy/*.apk
+/RoyalClubPro-latest.apk
+/app/build
+
+/royalclub-admin-update.zip
+/*.zip

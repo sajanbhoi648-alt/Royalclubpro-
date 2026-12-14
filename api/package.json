@@ -1,0 +1,21 @@
+{
+  "name": "royal-club-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ROYAL CLUB PRO API: admin panel and Android app.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/seed.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.2"
+  }
+}

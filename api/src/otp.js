@@ -1,0 +1,199 @@
+// Phone OTP login for the Android app (old PHP path: otp_auth.php).
+// The app sends {action: "request_otp" | "verify_otp" | "forgot_password" | "reset_password"}.
+// OTP delivery uses the same Renflair SMS gateway as the old send-otp.php.
+
+import { Router } from "express";
+import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
+import { db, getSettings, newId, now } from "./db.js";
+import { createUserSession, userPublic } from "./auth.js";
+import { HttpError, bad } from "./http.js";
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 30 * 1000;
+const MAX_ATTEMPTS = 5;
+const SMS_ENDPOINT = process.env.RENFLAIR_SMS_URL || "https://sms.renflair.in/V1.php";
+
+/** phone -> { hash, phone, expiresAt, attempts, sentAt, flowType } */
+const challenges = new Map();
+
+export const toRupees = (paise) => Math.round(Number(paise)) / 100;
+
+export function normalizePhone(raw) {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(-10);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(-10);
+  return digits;
+}
+
+const otpKey = (otp) => crypto.createHash("sha256").update(String(otp)).digest("hex");
+
+function smsApiKey() {
+  return String(process.env.RENFLAIR_API_KEY ?? "")
+    .trim()
+    .replace(/^"|"$/g, "");
+}
+
+async function sendOtpSms(phone, otp) {
+  if (process.env.OTP_DEBUG === "1") {
+    console.log(`[otp] debug mode: OTP for ${phone} is ${otp}`);
+    return;
+  }
+  const key = smsApiKey();
+  if (!key) {
+    throw new HttpError(
+      503,
+      "SMS OTP delivery is not configured on the server. Add RENFLAIR_API_KEY in the API environment variables.",
+    );
+  }
+  const url = new URL(SMS_ENDPOINT);
+  url.searchParams.set("API", key);
+  url.searchParams.set("PHONE", phone);
+  url.searchParams.set("OTP", otp);
+  let response;
+  try {
+    response = await fetch(url, { headers: { Accept: "application/json, text/plain, */*" } });
+  } catch {
+    throw new HttpError(502, "Unable to reach the SMS gateway. Please try again.");
+  }
+  const raw = await response.text().catch(() => "");
+  if (!response.ok) {
+    throw new HttpError(502, `SMS gateway returned HTTP ${response.status}.`);
+  }
+  const text = raw.trim().toLowerCase();
+  const failed =
+    text.includes("invalid api") ||
+    text.includes("unauthorized") ||
+    text.includes("insufficient") ||
+    text.includes("failed") ||
+    text.startsWith("error");
+  if (failed) throw new HttpError(502, raw.trim().slice(0, 180) || "SMS gateway rejected the request.");
+}
+
+function newOtp() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function issueChallenge(phone, flowType) {
+  const otp = newOtp();
+  challenges.set(phone, {
+    hash: otpKey(otp),
+    phone,
+    expiresAt: Date.now() + OTP_TTL_MS,
+    attempts: 0,
+    sentAt: Date.now(),
+    flowType,
+  });
+  return otp;
+}
+
+const findByPhone = (phone) => db.prepare("SELECT * FROM users WHERE phone = ?").get(phone);
+
+function createUserForPhone(phone) {
+  const settings = getSettings();
+  const id = newId();
+  const referralCode = `RC${phone.slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
+  db.prepare(
+    `INSERT INTO users (id, phone, email, name, password_hash, referral_code, balance_paise, created_at)
+     VALUES (?, ?, NULL, ?, ?, ?, 0, ?)`,
+  ).run(
+    id,
+    phone,
+    "Royal Member",
+    // OTP users have no password until they set one.
+    bcrypt.hashSync(crypto.randomBytes(24).toString("hex"), 10),
+    referralCode,
+    now(),
+  );
+  if (settings.referralBonusPaise > 0) {
+    // No referrer on an OTP signup, nothing to credit.
+  }
+  return db.prepare("SELECT * FROM users WHERE id = ?").get(id);
+}
+
+function authPayload(user, tokens) {
+  const payload = userPublic(user);
+  return {
+    success: true,
+    message: "Account Verified with OTP",
+    requiresOtp: false,
+    token: tokens.accessToken,
+    refresh_token: tokens.refreshToken,
+    user: { ...payload, wallet_balance: toRupees(payload.balancePaise), balance: toRupees(payload.balancePaise) },
+    ...payload,
+    wallet_balance: toRupees(payload.balancePaise),
+    balance: toRupees(payload.balancePaise),
+  };
+}
+
+export const otpRouter = Router();
+
+const PATHS = new Set(["/otp_auth.php", "/send-otp.php", "/otp.php"]);
+
+otpRouter.post([...PATHS], async (req, res, next) => {
+  try {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const action = String(body.action ?? "verify_otp").toLowerCase();
+    const phone = normalizePhone(body.phone || body.contact);
+    const flowType = String(body.flow_type ?? "PHONE_LOGIN");
+
+    if (!phone || phone.length < 10) throw bad("Enter a valid mobile number.");
+
+    if (action === "request_otp" || action === "send_otp" || action === "forgot_password") {
+      const existing = challenges.get(phone);
+      if (existing && Date.now() - existing.sentAt < RESEND_COOLDOWN_MS) {
+        throw new HttpError(429, "Please wait a few seconds before asking for another OTP.");
+      }
+      const otp = issueChallenge(phone, action === "forgot_password" ? "RESET_PASSWORD" : flowType);
+      await sendOtpSms(phone, otp);
+      res.json({
+        success: true,
+        requires_otp: true,
+        message: `OTP Sent to : ${phone}`,
+      });
+      return;
+    }
+
+    if (action === "verify_otp" || action === "reset_password") {
+      const entry = challenges.get(phone);
+      if (!entry) throw new HttpError(401, "OTP session expired. Please request a new OTP.");
+      if (Date.now() > entry.expiresAt) {
+        challenges.delete(phone);
+        throw new HttpError(401, "OTP session expired. Please request a new OTP.");
+      }
+      if (entry.attempts >= MAX_ATTEMPTS) {
+        challenges.delete(phone);
+        throw new HttpError(429, "Too many incorrect OTP attempts. Please request a new OTP.");
+      }
+      if (otpKey(body.otp) !== entry.hash) {
+        entry.attempts += 1;
+        throw new HttpError(401, "Incorrect OTP Entered");
+      }
+      challenges.delete(phone);
+
+      const user = findByPhone(phone) || createUserForPhone(phone);
+      if (user.disabled) {
+        throw new HttpError(403, user.block_reason || "Your account is blocked.");
+      }
+
+      if (action === "reset_password") {
+        const newPassword = String(body.new_password ?? body.newPassword ?? "");
+        if (newPassword.length < 6) throw bad("Password must be at least 6 characters.");
+        db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+          bcrypt.hashSync(newPassword, 10),
+          user.id,
+        );
+        res.json({ success: true, message: "Password reset complete. Sign in with your new password." });
+        return;
+      }
+
+      const tokens = createUserSession(res, user.id);
+      res.json(authPayload(user, tokens));
+      return;
+    }
+
+    throw bad(`Unknown OTP action: ${action}`);
+  } catch (error) {
+    next(error);
+  }
+});

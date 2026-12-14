@@ -1,0 +1,105 @@
+import { Router } from "express";
+import fs from "node:fs";
+import path from "node:path";
+import { db, getSettings } from "../db.js";
+import { appReleaseJson, bannerJson, faqJson, marketJson } from "../serialize.js";
+
+export const publicRouter = Router();
+
+publicRouter.get("/settings", (_req, res) => {
+  res.json({ _id: "settings", ...getSettings() });
+});
+
+publicRouter.get("/markets", (_req, res) => {
+  const rows = db
+    .prepare("SELECT * FROM markets WHERE active = 1 ORDER BY sort_order, name")
+    .all();
+  res.json(rows.map(marketJson));
+});
+
+publicRouter.get("/banners", (req, res) => {
+  const platform = req.query.platform === "app" ? "app" : "website";
+  const rows = db
+    .prepare(
+      "SELECT * FROM banners WHERE active = 1 AND platform IN (?, 'both') ORDER BY sort_order, created_at",
+    )
+    .all(platform);
+  res.json(rows.map(bannerJson));
+});
+
+publicRouter.get("/faqs", (_req, res) => {
+  const rows = db.prepare("SELECT * FROM faqs WHERE active = 1 ORDER BY sort_order, created_at").all();
+  res.json(rows.map(faqJson));
+});
+
+publicRouter.get("/app-config", (_req, res) => {
+  const settings = getSettings();
+  const release = db
+    .prepare("SELECT * FROM app_releases WHERE active = 1 ORDER BY version_code DESC LIMIT 1")
+    .get();
+  res.json({
+    maintenanceMode: settings.maintenanceMode,
+    noticeTickerText: settings.noticeTickerText,
+    noticeBoardHtml: settings.noticeBoardHtml,
+    whatsappNumber: settings.whatsappNumber,
+    telegramLink: settings.telegramLink,
+    minDepositPaise: settings.minDepositPaise,
+    minWithdrawalPaise: settings.minWithdrawalPaise,
+    maxWithdrawalPaise: settings.maxWithdrawalPaise,
+    withdrawEnabled: settings.withdrawEnabled,
+    upiWithdrawEnabled: settings.upiWithdrawEnabled,
+    latestRelease: release
+      ? {
+          versionCode: release.version_code,
+          versionName: release.version_name,
+          releaseNotes: release.release_notes || "",
+          downloadUrl: `/api/app-releases/${release.id}/download`,
+          forceUpdate: Boolean(release.force_update),
+          fileSizeBytes: release.file_size_bytes,
+        }
+      : null,
+  });
+});
+
+publicRouter.get("/app-releases/latest", (_req, res) => {
+  const row = db
+    .prepare("SELECT * FROM app_releases WHERE active = 1 ORDER BY version_code DESC LIMIT 1")
+    .get();
+  if (!row) return res.status(404).json({ error: "No app release found." });
+  return res.json({ ...appReleaseJson(row), downloadUrl: `/api/app-releases/${row.id}/download` });
+});
+
+// Website download button polls this route. It never fails, so the site can keep
+// its own static APK link when the admin has not uploaded a release yet.
+publicRouter.get("/app-update/latest", (req, res) => {
+  const row = db
+    .prepare("SELECT * FROM app_releases WHERE active = 1 ORDER BY version_code DESC LIMIT 1")
+    .get();
+  if (!row) return res.json({ available: false, downloadUrl: "" });
+  const filePath = path.join(process.env.DATA_DIR || path.join(process.cwd(), "data"), "apk", row.file_name);
+  if (!fs.existsSync(filePath)) return res.json({ available: false, downloadUrl: "" });
+  const origin = `${req.protocol}://${req.get("host")}`;
+  return res.json({
+    available: true,
+    downloadUrl: `${origin}/api/app-releases/${row.id}/download`,
+    versionCode: row.version_code,
+    versionName: row.version_name,
+    releaseNotes: row.release_notes || "",
+    forceUpdate: Boolean(row.force_update),
+    fileSizeBytes: row.file_size_bytes,
+    sha256: row.sha256 || "",
+    createdAt: row.created_at,
+  });
+});
+
+publicRouter.get("/app-releases/:id/download", (req, res, next) => {
+  const row = db.prepare("SELECT * FROM app_releases WHERE id = ?").get(req.params.id);
+  if (!row) return next();
+  const filePath = path.join(process.env.DATA_DIR || path.join(process.cwd(), "data"), "apk", row.file_name);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: "APK file is missing on the server." });
+  }
+  res.setHeader("Content-Type", "application/vnd.android.package-archive");
+  res.setHeader("Content-Disposition", `attachment; filename="${row.file_name}"`);
+  return fs.createReadStream(filePath).pipe(res);
+});
