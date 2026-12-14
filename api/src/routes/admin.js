@@ -834,6 +834,20 @@ adminRouter.patch("/admin/deposits/:id/review", requireAdmin, requirePermission(
   if (row.status !== "processing") throw bad("This deposit is already reviewed.");
   if (status === "paid") {
     credit(row.user_id, row.amount_paise, "deposit", "Deposit approved", row.id);
+    // Settings page: first deposit bonus percent applies to the first paid deposit only.
+    const settings = getSettings();
+    const previousPaid = db
+      .prepare("SELECT COUNT(*) AS n FROM deposits WHERE user_id = ? AND status = 'paid' AND id != ?")
+      .get(row.user_id, row.id).n;
+    const percent = Number(settings.firstDepositBonusPercent) || 0;
+    const bonus = Math.round((row.amount_paise * percent) / 100);
+    if (previousPaid === 0 && percent > 0 && bonus > 0) {
+      credit(row.user_id, bonus, "bonus", `First deposit bonus (${percent}%)`, row.id);
+      db.prepare("UPDATE users SET total_bonus_paise = total_bonus_paise + ? WHERE id = ?").run(
+        bonus,
+        row.user_id,
+      );
+    }
   }
   db.prepare("UPDATE deposits SET status = ?, paid_at = ? WHERE id = ?").run(
     status,

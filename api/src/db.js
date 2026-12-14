@@ -278,6 +278,14 @@ export const defaultSettings = {
   maintenanceMode: false,
 };
 
+// Live databases keep their data, so new columns are added in place.
+const addColumn = (table, column, type) => {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+};
+addColumn("deposits", "payment_url", "TEXT");
+addColumn("deposits", "utr", "TEXT");
+
 export function getSettings() {
   const row = db.prepare("SELECT json FROM settings WHERE id = 1").get();
   return row ? JSON.parse(row.json) : { ...defaultSettings };

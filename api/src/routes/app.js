@@ -1,4 +1,5 @@
 import { Router } from "express";
+import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { db, getSettings, newId, now } from "../db.js";
 import {
@@ -12,6 +13,12 @@ import { HttpError, asInt, bad, today } from "../http.js";
 import { saveDeviceToken } from "../fcm.js";
 import { cutoffOf, istClock, marketState } from "../marketTime.js";
 import { bidJson, marketJson, transactionJson } from "../serialize.js";
+import {
+  checkPay0Order,
+  createPay0Order,
+  pay0Enabled,
+  pay0Secret,
+} from "../pay0.js";
 
 export const appRouter = Router();
 
@@ -383,6 +390,152 @@ appRouter.post("/deposits", requireUser, (req, res) => {
     timestamp: now(),
     message: "Deposit request created. It will be credited after payment confirmation.",
   });
+});
+
+/* ----------------------------------------------- pay0 online wallet top-up */
+
+const pay0OrderJson = (row) => ({
+  id: row.id,
+  amount: row.amount_paise / 100,
+  status: row.status === "paid" ? "PAID" : row.status === "failed" ? "FAILED" : "PENDING",
+  provider: "pay0",
+  providerOrderId: row.provider_order_id || row.id,
+  upiIntent: row.payment_url || "",
+  checkoutUrl: row.payment_url || "",
+  gatewayLabel: "Pay0 UPI",
+  merchantName: "Royal Club Pro",
+  upiId: "",
+  depositId: row.id,
+  note: "Wallet top-up",
+  createdAt: row.created_at,
+  paidAt: row.paid_at || "",
+});
+
+/** Marks a Pay0 deposit paid once and credits the wallet. */
+function creditPay0Deposit(depositId, utr) {
+  const row = db.prepare("SELECT * FROM deposits WHERE id = ?").get(String(depositId || ""));
+  if (!row || row.status !== "processing") return null;
+  let balance = null;
+  db.transaction(() => {
+    db.prepare("UPDATE deposits SET status = 'paid', paid_at = ?, utr = ? WHERE id = ?").run(
+      now(),
+      utr || null,
+      row.id,
+    );
+    balance = credit(
+      row.user_id,
+      row.amount_paise,
+      "deposit",
+      utr ? `Pay0 deposit • UTR ${utr}` : "Pay0 deposit",
+      row.id,
+    );
+  })();
+  return balance;
+}
+
+appRouter.get("/payments/gateways", (_req, res) => {
+  if (!pay0Enabled()) return res.json([]);
+  res.json([
+    {
+      id: "pay0",
+      label: "Pay0 UPI",
+      provider: "pay0",
+      merchantName: "Royal Club Pro",
+      upiId: "",
+    },
+  ]);
+});
+
+appRouter.post("/payments/orders", requireUser, async (req, res, next) => {
+  try {
+    if (!pay0Enabled()) {
+      throw bad("Online payment is not set up yet. Send a deposit request instead.");
+    }
+    const settings = getSettings();
+    const amountPaise = asInt(
+      req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
+    );
+    if (amountPaise < settings.minDepositPaise) {
+      throw bad(`Minimum deposit is ₹${(settings.minDepositPaise / 100).toFixed(0)}.`);
+    }
+    const id = newId();
+    db.prepare(
+      "INSERT INTO deposits (id, user_id, amount_paise, provider, provider_order_id, status, created_at) VALUES (?, ?, ?, 'pay0', ?, 'processing', ?)",
+    ).run(id, req.user._id, amountPaise, id, now());
+    let order;
+    try {
+      order = await createPay0Order({
+        orderId: id,
+        amountRupees: amountPaise / 100,
+        mobile: req.user.phone,
+        name: req.user.name || "Royal Club Player",
+      });
+    } catch (error) {
+      db.prepare("UPDATE deposits SET status = 'failed' WHERE id = ?").run(id);
+      throw bad(error?.message || "The payment gateway is not responding. Try again.");
+    }
+    db.prepare("UPDATE deposits SET payment_url = ?, provider_order_id = ? WHERE id = ?").run(
+      order.paymentUrl,
+      order.providerOrderId,
+      id,
+    );
+    res.status(201).json({ order: pay0OrderJson(db.prepare("SELECT * FROM deposits WHERE id = ?").get(id)) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+appRouter.post("/payments/orders/:id/sync", requireUser, async (req, res, next) => {
+  try {
+    const row = db
+      .prepare("SELECT * FROM deposits WHERE id = ? AND user_id = ?")
+      .get(String(req.params.id), req.user._id);
+    if (!row) throw new HttpError(404, "Payment order not found.");
+    if (row.status !== "paid") {
+      const state = await checkPay0Order(row.provider_order_id || row.id);
+      if (state.state === "SUCCESS") creditPay0Deposit(row.id, state.utr);
+    }
+    const fresh = db.prepare("SELECT * FROM deposits WHERE id = ?").get(row.id);
+    const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+    const credited = fresh.status === "paid";
+    res.json({
+      order: pay0OrderJson(fresh),
+      walletBalance: user.balance_paise / 100,
+      credited,
+      message: credited ? "Payment received and added to your wallet." : "Payment is still pending.",
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Pay0 calls this URL after a payment. The hash proves it is genuine.
+appRouter.post("/payments/webhook", (req, res) => {
+  const secret = pay0Secret();
+  if (!secret) return res.status(503).json({ error: "Webhook secret is not set." });
+  const body = req.body || {};
+  const orderId = String(body.order_id ?? "");
+  const received = String(body.hash ?? "");
+  const expected = crypto.createHmac("sha256", secret).update(orderId).digest("hex");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(received, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(403).json({ error: "Invalid signature." });
+  }
+  if (String(body.status ?? "").toUpperCase() === "SUCCESS") {
+    creditPay0Deposit(orderId, String(body.utr ?? ""));
+  }
+  res.json({ ok: true });
+});
+
+appRouter.get("/payments/return", (_req, res) => {
+  res
+    .type("html")
+    .send(
+      "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>" +
+        "<title>Payment</title><body style='font-family:sans-serif;text-align:center;padding:40px'>" +
+        "<h2>Payment submitted</h2><p>Return to the Royal Club Pro app and tap Check Status.</p></body>",
+    );
 });
 
 appRouter.get("/withdrawals", requireUser, (req, res) => {

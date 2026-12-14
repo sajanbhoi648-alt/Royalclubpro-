@@ -12,6 +12,8 @@ app.disable("x-powered-by");
 app.set("trust proxy", true);
 app.use(cors);
 app.use(express.json({ limit: process.env.JSON_LIMIT || "12mb" }));
+// Payment gateway webhooks arrive as a normal HTML form post.
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "royal-club-api", time: new Date().toISOString() });

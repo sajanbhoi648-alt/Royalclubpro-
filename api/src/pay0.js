@@ -1,0 +1,64 @@
+// Pay0 (pay0.shop) payment gateway client for wallet top-ups.
+// Keys come from the hosting environment, never from the app.
+
+const BASE = (process.env.PAY0_BASE_URL || "https://api.pay0.shop/api/v1").replace(/\/+$/, "");
+
+const apiKey = () => String(process.env.PAY0_API_KEY || "").trim();
+export const pay0Enabled = () => apiKey().length > 0;
+export const pay0Secret = () => String(process.env.PAY0_SECRET_KEY || "").trim();
+
+async function postForm(path, fields) {
+  const body = new URLSearchParams();
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && value !== null && value !== "") body.set(key, String(value));
+  }
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Payment gateway replied with an invalid answer (${res.status}).`);
+  }
+  return data ?? {};
+}
+
+/** Creates a PayIN order. Returns the hosted payment page URL. */
+export async function createPay0Order({ orderId, amountRupees, mobile, name }) {
+  const data = await postForm("/create-order", {
+    customer_mobile: mobile,
+    customer_name: name,
+    user_token: apiKey(),
+    amount: amountRupees,
+    order_id: orderId,
+    redirect_url: `${String(process.env.PUBLIC_API_URL || "https://api.royalclubpro.com/api").replace(/\/+$/, "")}/payments/return`,
+    remark1: "Royal Club Pro wallet top-up",
+  });
+  const result = data?.result ?? {};
+  const paymentUrl = String(result.payment_url ?? data?.payment_url ?? "").trim();
+  if (data?.status !== true || !paymentUrl) {
+    throw new Error(String(data?.message || "The payment gateway refused to create the order."));
+  }
+  return { paymentUrl, providerOrderId: String(result.orderid ?? orderId) };
+}
+
+/** Reads the live state of a PayIN order: SUCCESS or PENDING. */
+export async function checkPay0Order(orderId) {
+  const data = await postForm("/check-order-status", {
+    user_token: apiKey(),
+    order_id: orderId,
+  });
+  if (data?.status !== true) {
+    throw new Error(String(data?.message || "The payment gateway could not read this order."));
+  }
+  const result = data?.result ?? {};
+  return {
+    state: String(result.txnStatus ?? "").toUpperCase(),
+    utr: String(result.utr ?? ""),
+    amount: String(result.amount ?? ""),
+  };
+}
