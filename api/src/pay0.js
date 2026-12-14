@@ -6,9 +6,11 @@ const LIVE_BASE = "https://pay0.shop/api";
 const BASE = (process.env.PAY0_BASE_URL || LIVE_BASE).replace(/\/+$/, "");
 const bases = () => (BASE === LIVE_BASE ? [BASE] : [BASE, LIVE_BASE]);
 
-const apiKey = () => String(process.env.PAY0_API_KEY || "").trim();
+// Keys pasted from a phone often carry spaces, line breaks or quotes.
+const clean = (value) => String(value || "").replace(/[\s"']/g, "");
+const apiKey = () => clean(process.env.PAY0_API_KEY);
 export const pay0Enabled = () => apiKey().length > 0;
-export const pay0Secret = () => String(process.env.PAY0_SECRET_KEY || "").trim();
+export const pay0Secret = () => clean(process.env.PAY0_SECRET_KEY);
 
 async function postForm(path, fields) {
   const body = new URLSearchParams();
