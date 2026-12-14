@@ -377,19 +377,42 @@ appRouter.put("/session/payout-details", requireUser, (req, res) => {
   res.json(details);
 });
 
+const clockLabel = (iso) => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+};
+
+const dateLabel = (iso) => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+};
+
 appRouter.get("/notifications", requireUser, (req, res) => {
   const rows = db
     .prepare("SELECT * FROM notifications WHERE user_id IS NULL OR user_id = ? ORDER BY created_at DESC LIMIT 100")
     .all(req.user._id);
   res.json(
     rows.map((row) => ({
-      _id: row.id,
+      // Shapes used by the Android app (NotificationDto).
+      id: row.id,
       title: row.title,
+      description: row.body,
+      category: "ANNOUNCEMENT",
+      dateLabel: dateLabel(row.created_at),
+      timeLabel: clockLabel(row.created_at),
+      isRead: Boolean(row.read),
+      _id: row.id,
       body: row.body,
       read: Boolean(row.read),
       createdAt: row.created_at,
     })),
   );
+});
+
+appRouter.get("/announcements", (_req, res) => {
+  res.json([]);
 });
 
 appRouter.post("/notifications/fcm-token", requireUser, (req, res) => {
