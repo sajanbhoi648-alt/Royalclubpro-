@@ -307,9 +307,14 @@ function notifyWin(bid, winPaise) {
     .filter(Boolean)
     .join(" • ");
   const body = `${details}. ${amount} added to your wallet.`;
+  // One fixed id per bid: a re-declared result updates this row in place,
+  // so the member never gets two "You Won" rows for the same win.
   db.prepare(
-    "INSERT INTO notifications (id, user_id, title, body, read, created_at) VALUES (?, ?, ?, ?, 0, ?)",
-  ).run(newId(), bid.user_id, title, body, now());
+    `INSERT INTO notifications (id, user_id, title, body, read, created_at)
+     VALUES (?, ?, ?, ?, 0, ?)
+     ON CONFLICT(id) DO UPDATE SET user_id = excluded.user_id, title = excluded.title,
+       body = excluded.body, read = 0, created_at = excluded.created_at`,
+  ).run(`win-${bid.id}`, bid.user_id, title, body, now());
   if (pushConfigured()) {
     sendPush({
       userId: bid.user_id,
@@ -349,6 +354,7 @@ function revertMarketDay(marketId, date) {
     const amount = bid.winning_paise ?? 0;
     if (amount > 0) {
       debit(bid.user_id, amount, "reversal", `${bid.market_name} winning reverted`, bid.id);
+      db.prepare("DELETE FROM notifications WHERE id = ?").run(`win-${bid.id}`);
       db.prepare("UPDATE users SET total_won_paise = MAX(total_won_paise - ?, 0) WHERE id = ?").run(
         amount,
         bid.user_id,
