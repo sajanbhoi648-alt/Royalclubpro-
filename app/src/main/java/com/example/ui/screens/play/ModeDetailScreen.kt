@@ -188,21 +188,45 @@ fun buildDedicatedModeDetailScreen(
             else -> selectedSession
         }
     }
-    val sessionAllowed = when (selectedSession) {
-        "CLOSE" -> closeSessionAllowed
-        "FULL" -> openSessionAllowed
-        else -> openSessionAllowed
-    }
-    val biddingAllowed = selectedMarket?.isOpen == true && sessionAllowed
-
     val draftBids = remember(safeIndex) { mutableStateListOf<DraftBidItem>() }
-    var localNotice by remember(safeIndex) { mutableStateOf<String?>(null) }
     var showSlipConfirm by rememberSaveable(safeIndex) { mutableStateOf(false) }
+
+    // Every bid carries its own session, so one slip can hold open and close
+    // bids. Full-cycle games use the close side while it is open, because
+    // the server takes close bids in both halves of a running market.
+    val defaultSession = remember(safeIndex, selectedSession, openSessionAllowed, closeSessionAllowed) {
+        if (BidCalculators.isFullCycleOnly(mode)) {
+            if (closeSessionAllowed) "CLOSE" else "OPEN"
+        } else if (selectedSession == "CLOSE") {
+            "CLOSE"
+        } else {
+            "OPEN"
+        }
+    }
+    fun resolveSession(sessionOverride: String?): String {
+        if (!sessionOverride.isNullOrBlank()) return sessionOverride
+        return defaultSession
+    }
+    fun isSessionOpen(target: String): Boolean =
+        if (target == "CLOSE") closeSessionAllowed else openSessionAllowed
+    fun blockIfClosed(target: String): Boolean {
+        if (isSessionOpen(target)) return false
+        onShowMessage(
+            if (target == "CLOSE") "Close bids are not open for this market right now."
+            else "Open bids are closed for this market. Pick Close for new bids."
+        )
+        return true
+    }
+    val closedDraftSession = draftBids.firstOrNull { bid ->
+        if (bid.session == "CLOSE") !closeSessionAllowed else !openSessionAllowed
+    }
 
     val dateTimeLabel = remember {
         SimpleDateFormat("EEE, dd MMM yyyy | hh:mm a", Locale.US).format(Date())
     }
 
+    val minBidRupees = ((selectedMarket?.minBidPaise ?: 1000L) / 100L).coerceAtLeast(1L)
+    val maxBidRupees = ((selectedMarket?.maxBidPaise ?: 100000L) / 100L).coerceAtLeast(minBidRupees)
     val totalBids = draftBids.size
     val totalAmount = draftBids.sumOf { it.amount }
     // Only one number wins a session, so the win is the best single payout.
@@ -300,8 +324,8 @@ fun buildDedicatedModeDetailScreen(
                                 SessionChip(
                                     label = "FULL",
                                     selected = true,
-                                    enabled = openSessionAllowed,
-                                    onClick = { if (openSessionAllowed) selectedSession = "FULL" }
+                                    enabled = openSessionAllowed || closeSessionAllowed,
+                                    onClick = {}
                                 )
                             } else {
                                 SessionChip(
@@ -342,79 +366,88 @@ fun buildDedicatedModeDetailScreen(
                     HorizontalDivider(color = WarmDivider)
                     Spacer(Modifier.height(12.dp))
 
+                    Text(
+                        text = "Bid limit: ₹$minBidRupees – ₹$maxBidRupees per number",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        color = SecondaryText
+                    )
+                    Spacer(Modifier.height(8.dp))
+
                     // Mode-Specific Inputs Panel
                     ModeBidInputPanel(
                         mode = mode,
                         draftBids = draftBids,
-                        onAddOrIncrementBid = { num, amt, typeLabel, mult ->
-                            localNotice = null
-                            val idx = draftBids.indexOfFirst { it.number == num && it.typeLabel == typeLabel }
-                            if (idx >= 0) {
-                                val prev = draftBids[idx]
-                                draftBids[idx] = prev.copy(amount = prev.amount + amt)
-                            } else {
-                                draftBids += DraftBidItem(
-                                    id = "$typeLabel-$num",
-                                    number = num,
-                                    amount = amt,
-                                    typeLabel = typeLabel,
-                                    multiplier = mult
-                                )
-                            }
-                        },
-                        onAddBatchBids = { numbers, amt, typeLabel, mult ->
-                            localNotice = null
-                            numbers.forEach { num ->
-                                val idx = draftBids.indexOfFirst { it.number == num && it.typeLabel == typeLabel }
+                        activeSession = defaultSession,
+                        onAddOrIncrementBid = { num, amt, typeLabel, mult, gameKey, sessionOverride ->
+                            val targetSession = resolveSession(sessionOverride)
+                            if (!blockIfClosed(targetSession)) {
+                                // Same number, game and side merge into one bid.
+                                val idx = draftBids.indexOfFirst {
+                                    it.number == num && it.gameKey == gameKey && it.session == targetSession
+                                }
                                 if (idx >= 0) {
                                     val prev = draftBids[idx]
                                     draftBids[idx] = prev.copy(amount = prev.amount + amt)
                                 } else {
                                     draftBids += DraftBidItem(
-                                        id = "$typeLabel-$num",
+                                        id = "$typeLabel-$num-$targetSession",
                                         number = num,
                                         amount = amt,
                                         typeLabel = typeLabel,
-                                        multiplier = mult
+                                        multiplier = mult,
+                                        gameKey = gameKey,
+                                        session = targetSession
                                     )
                                 }
                             }
                         },
-                        onSetSingleDigitMap = { map ->
-                            localNotice = null
-                            draftBids.clear()
-                            map.entries.sortedBy { it.key }.forEach { (digit, amt) ->
-                                draftBids += DraftBidItem(
-                                    id = "SINGLE-$digit",
-                                    number = digit.toString(),
-                                    amount = amt,
-                                    typeLabel = "SINGLE",
-                                    multiplier = mode.multiplier
-                                )
+                        onAddBatchBids = { numbers, amt, typeLabel, mult, gameKey, sessionOverride ->
+                            val targetSession = resolveSession(sessionOverride)
+                            if (!blockIfClosed(targetSession)) {
+                                numbers.forEach { num ->
+                                    val idx = draftBids.indexOfFirst {
+                                        it.number == num && it.gameKey == gameKey && it.session == targetSession
+                                    }
+                                    if (idx >= 0) {
+                                        val prev = draftBids[idx]
+                                        draftBids[idx] = prev.copy(amount = prev.amount + amt)
+                                    } else {
+                                        draftBids += DraftBidItem(
+                                            id = "$typeLabel-$num-$targetSession",
+                                            number = num,
+                                            amount = amt,
+                                            typeLabel = typeLabel,
+                                            multiplier = mult,
+                                            gameKey = gameKey,
+                                            session = targetSession
+                                        )
+                                    }
+                                }
                             }
                         },
-                        onShowValidationError = { msg ->
-                            localNotice = msg
-                            onShowMessage(msg)
-                        }
+                        onSetSingleDigitMap = { map ->
+                            val targetSession = defaultSession
+                            if (!blockIfClosed(targetSession)) {
+                                // Keep bids of the other session, rebuild this side only.
+                                val kept = draftBids.filter { it.session != targetSession }
+                                val rebuilt = map.entries.sortedBy { it.key }.map { (digit, amt) ->
+                                    DraftBidItem(
+                                        id = "SINGLE-$digit-$targetSession",
+                                        number = digit.toString(),
+                                        amount = amt,
+                                        typeLabel = "SINGLE",
+                                        multiplier = mode.multiplier,
+                                        gameKey = "single",
+                                        session = targetSession
+                                    )
+                                }
+                                draftBids.clear()
+                                draftBids += kept
+                                draftBids += rebuilt
+                            }
+                        },
+                        onShowValidationError = { msg -> onShowMessage(msg) }
                     )
-
-                    if (!localNotice.isNullOrBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = RoseContainer
-                        ) {
-                            Text(
-                                text = localNotice.orEmpty(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = RoseError,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(10.dp)
-                            )
-                        }
-                    }
                 }
 
                 // 3. Live Bid List Table Card
@@ -462,8 +495,30 @@ fun buildDedicatedModeDetailScreen(
                             text = "Only one number wins a session. Max Win shows that one winning payout, not a total.",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                             color = SecondaryText,
-                            modifier = Modifier.padding(bottom = 6.dp)
+                            modifier = Modifier.padding(bottom = 4.dp)
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Max Win (one winning bid)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = SecondaryText
+                            )
+                            Text(
+                                text = "₹$maxWin",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = PrimaryPurple
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -510,15 +565,26 @@ fun buildDedicatedModeDetailScreen(
                                     color = GoldContainer,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(
-                                        text = bid.typeLabel,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                                        color = OnGoldContainer,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
-                                    )
+                                    ) {
+                                        Text(
+                                            text = bid.typeLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                                            color = OnGoldContainer,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = bid.session,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                                            color = OnGoldContainer.copy(alpha = 0.75f),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                                 IconButton(
                                     onClick = { draftBids.removeAt(idx) },
@@ -546,7 +612,6 @@ fun buildDedicatedModeDetailScreen(
                     marketName = selectedMarket.marketName,
                     dateLabel = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date()),
                     bids = draftBids.toList(),
-                    session = selectedSession,
                     walletBefore = uiState.walletBalance,
                     totalAmount = totalAmount,
                     onCancel = { showSlipConfirm = false },
@@ -601,7 +666,7 @@ fun buildDedicatedModeDetailScreen(
                                 color = SecondaryText
                             )
                             Text(
-                                text = totalAmount.toString(),
+                                text = "₹$totalAmount",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
@@ -614,8 +679,15 @@ fun buildDedicatedModeDetailScreen(
                         Button(
                             onClick = {
                                 when {
-                                    !biddingAllowed -> onMarketClosed(selectedMarket)
+                                    !selectedMarket.isOpen -> onMarketClosed(selectedMarket)
                                     draftBids.isEmpty() -> onShowMessage("Add at least one number selection before placing a bid.")
+                                    closedDraftSession != null -> onShowMessage(
+                                        if (closedDraftSession.session == "CLOSE") {
+                                            "Close bids for ${selectedMarket.marketName} are not open right now."
+                                        } else {
+                                            "Open bids for ${selectedMarket.marketName} are closed now. Remove the open-session bids to submit."
+                                        }
+                                    )
                                     else -> showSlipConfirm = true
                                 }
                             },
@@ -654,7 +726,6 @@ private fun BidSlipDialog(
     marketName: String,
     dateLabel: String,
     bids: List<DraftBidItem>,
-    session: String,
     walletBefore: Double,
     totalAmount: Int,
     onCancel: () -> Unit,
@@ -689,9 +760,9 @@ private fun BidSlipDialog(
 
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text("Digit", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text("Number", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                         Text("Points", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                        Text("Type", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text("Session / Type", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -725,11 +796,13 @@ private fun BidSlipDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = session.lowercase(),
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                                    text = "${bid.session.lowercase()} • ${bid.typeLabel}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                                     color = MainText,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.weight(1f)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                                 )
                             }
                         }

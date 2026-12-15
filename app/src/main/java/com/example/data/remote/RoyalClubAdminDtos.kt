@@ -38,7 +38,9 @@ data class PlaceBidLineDto(
     val gameType: String,
     val number: String,
     val amount: Double,
-    val multiplier: Int = 95
+    val multiplier: Int = 95,
+    // OPEN or CLOSE for this bid, so one slip can hold both sides.
+    val session: String? = null
 )
 
 @JsonClass(generateAdapter = true)

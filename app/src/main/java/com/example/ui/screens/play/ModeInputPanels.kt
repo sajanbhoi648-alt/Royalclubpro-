@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.DraftBidItem
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.GameModeInfo
+import com.example.domain.model.modeGameKey
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkPurple
@@ -76,8 +77,23 @@ import com.example.ui.theme.WarmOutline
 internal fun ModeBidInputPanel(
     mode: GameModeInfo,
     draftBids: List<DraftBidItem>,
-    onAddOrIncrementBid: (number: String, amount: Int, typeLabel: String, multiplier: Int) -> Unit,
-    onAddBatchBids: (numbers: List<String>, amount: Int, typeLabel: String, multiplier: Int) -> Unit,
+    activeSession: String = "OPEN",
+    onAddOrIncrementBid: (
+        number: String,
+        amount: Int,
+        typeLabel: String,
+        multiplier: Int,
+        gameKey: String,
+        sessionOverride: String?
+    ) -> Unit,
+    onAddBatchBids: (
+        numbers: List<String>,
+        amount: Int,
+        typeLabel: String,
+        multiplier: Int,
+        gameKey: String,
+        sessionOverride: String?
+    ) -> Unit,
     onSetSingleDigitMap: (Map<Int, Int>) -> Unit,
     onShowValidationError: (String) -> Unit
 ) {
@@ -89,7 +105,7 @@ internal fun ModeBidInputPanel(
         0 -> {
             // The draft list is the only source of truth. A cleared draft must
             // show empty boxes, so an old amount can never come back as a new bid.
-            var presetAmount by rememberSaveable { mutableIntStateOf(10) }
+            var presetAmount by rememberSaveable(mode.index) { mutableIntStateOf(10) }
 
             QuickStakePresetRow(
                 selectedAmount = presetAmount,
@@ -115,6 +131,7 @@ internal fun ModeBidInputPanel(
                     label = "Odd (1,3,5,7,9)",
                     onClick = {
                         val updated = draftBids
+                            .filter { it.session == activeSession }
                             .mapNotNull { bid ->
                                 val d = bid.number.toIntOrNull() ?: return@mapNotNull null
                                 if (d !in 0..9) null else d to bid.amount
@@ -137,7 +154,7 @@ internal fun ModeBidInputPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowDigits.forEach { digit ->
-                            val existingDraft = draftBids.firstOrNull { it.number == digit.toString() }
+                            val existingDraft = draftBids.firstOrNull { it.number == digit.toString() && it.session == activeSession }
                             val displayValue = existingDraft?.amount?.toString().orEmpty()
                             Row(
                                 modifier = Modifier
@@ -169,10 +186,12 @@ internal fun ModeBidInputPanel(
                                     value = displayValue,
                                     onValueChange = { next ->
                                         val clean = next.filter(Char::isDigit).take(5)
-                                        val map = draftBids.mapNotNull { bid ->
-                                            val d = bid.number.toIntOrNull() ?: return@mapNotNull null
-                                            if (d !in 0..9 || d == digit) null else d to bid.amount
-                                        }.toMap().toMutableMap()
+                                        val map = draftBids
+                                            .filter { it.session == activeSession }
+                                            .mapNotNull { bid ->
+                                                val d = bid.number.toIntOrNull() ?: return@mapNotNull null
+                                                if (d !in 0..9 || d == digit) null else d to bid.amount
+                                            }.toMap().toMutableMap()
                                         val v = clean.toIntOrNull()?.takeIf { it > 0 }
                                         if (v != null) map[digit] = v
                                         onSetSingleDigitMap(map)
@@ -220,7 +239,19 @@ internal fun ModeBidInputPanel(
                 ) {
                     row.forEach { dStr ->
                         val d = dStr.toInt()
-                        val existing = draftBids.firstOrNull { it.number == dStr }
+                        val bulkTag = when (mode.index) {
+                            1 -> "SINGLE"
+                            5 -> "SP-BULK($dStr)"
+                            else -> "DP-BULK($dStr)"
+                        }
+                        val existing: Int? = if (mode.index == 1) {
+                            draftBids.firstOrNull { it.number == dStr && it.session == activeSession }?.amount
+                        } else {
+                            draftBids
+                                .filter { it.typeLabel == bulkTag && it.session == activeSession }
+                                .sumOf { it.amount }
+                                .takeIf { it > 0 }
+                        }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (existing != null) PrimaryPurple else SoftBackground,
@@ -234,18 +265,24 @@ internal fun ModeBidInputPanel(
                                         onShowValidationError("Enter a valid stake amount first.")
                                     } else {
                                         when (mode.index) {
-                                            1 -> onAddOrIncrementBid(dStr, parsedAmount, "SINGLE", mode.multiplier)
+                                            1 -> onAddOrIncrementBid(
+                                                dStr, parsedAmount, "SINGLE", mode.multiplier, "single", null
+                                            )
                                             5 -> onAddBatchBids(
                                                 BidCalculators.singlePannasForAnk(d),
                                                 parsedAmount,
                                                 "SP-BULK($d)",
-                                                mode.multiplier
+                                                mode.multiplier,
+                                                "sp",
+                                                null
                                             )
                                             else -> onAddBatchBids(
                                                 BidCalculators.doublePannasForAnk(d),
                                                 parsedAmount,
                                                 "DP-BULK($d)",
-                                                mode.multiplier
+                                                mode.multiplier,
+                                                "dp",
+                                                null
                                             )
                                         }
                                     }
@@ -267,7 +304,7 @@ internal fun ModeBidInputPanel(
                                 )
                                 if (existing != null) {
                                     Text(
-                                        text = "₹${existing.amount}",
+                                        text = "₹$existing",
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                                         color = BrightGold
                                     )
@@ -353,7 +390,18 @@ internal fun ModeBidInputPanel(
                         )
                         parsedAmount <= 0 -> onShowValidationError("Enter a valid stake amount.")
                         else -> {
-                            onAddOrIncrementBid(numInput, parsedAmount, mode.typeTag, mode.multiplier)
+                            val gameKey = when (mode.index) {
+                                2 -> "jodi"
+                                4 -> "sp"
+                                else -> "dp"
+                            }
+                            val typeLabel = when (mode.index) {
+                                2 -> "JODI"
+                                4 -> "SINGLE PANNA"
+                                else -> "DOUBLE PANNA"
+                            }
+                            val cleanedNumber = if (mode.index == 2) numInput else BidCalculators.canonicalPanna(numInput)
+                            onAddOrIncrementBid(cleanedNumber, parsedAmount, typeLabel, mode.multiplier, gameKey, null)
                             numInput = ""
                         }
                     }
@@ -378,7 +426,7 @@ internal fun ModeBidInputPanel(
                     label = "Twins (00-99)",
                     onClick = {
                         if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                        else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier)
+                        else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier, "jodi", null)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -386,7 +434,7 @@ internal fun ModeBidInputPanel(
                     label = "Red Jodis (20)",
                     onClick = {
                         if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                        else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier)
+                        else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier, "jodi", null)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -412,7 +460,7 @@ internal fun ModeBidInputPanel(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(allJodis, key = { it }) { jodi ->
-                    val active = draftBids.firstOrNull { it.number == jodi }
+                    val active = draftBids.firstOrNull { it.number == jodi && it.session == activeSession }
                     val isRed = jodi in BidCalculators.redJodiSet
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -434,7 +482,7 @@ internal fun ModeBidInputPanel(
                             .clip(RoundedCornerShape(10.dp))
                             .clickable {
                                 if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                                else onAddOrIncrementBid(jodi, parsedAmount, "JODI", mode.multiplier)
+                                else onAddOrIncrementBid(jodi, parsedAmount, "JODI", mode.multiplier, "jodi", null)
                             }
                     ) {
                         Column(
@@ -475,7 +523,7 @@ internal fun ModeBidInputPanel(
                 label = "Fill All 10 Triple Pannas (000 - 999)",
                 onClick = {
                     if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                    else onAddBatchBids(BidCalculators.allTriplePannas(), parsedAmount, "TP", mode.multiplier)
+                    else onAddBatchBids(BidCalculators.allTriplePannas(), parsedAmount, "TP", mode.multiplier, "tp", null)
                 },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -485,7 +533,7 @@ internal fun ModeBidInputPanel(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 BidCalculators.allTriplePannas().forEach { tp ->
-                    val active = draftBids.firstOrNull { it.number == tp }
+                    val active = draftBids.firstOrNull { it.number == tp && it.session == activeSession }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = if (active != null) PrimaryPurple else SoftBackground,
@@ -494,7 +542,7 @@ internal fun ModeBidInputPanel(
                             .clip(RoundedCornerShape(10.dp))
                             .clickable {
                                 if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                                else onAddOrIncrementBid(tp, parsedAmount, "TP", mode.multiplier)
+                                else onAddOrIncrementBid(tp, parsedAmount, "TP", mode.multiplier, "tp", null)
                             }
                     ) {
                         Column(
@@ -521,11 +569,11 @@ internal fun ModeBidInputPanel(
 
         // 9: SP DP TP -> Ank input + SP/DP/TP toggles + Amount
         9 -> {
-            var ankText by rememberSaveable { mutableStateOf("5") }
-            var selectedKind by rememberSaveable { mutableStateOf("SP") }
+            var ankText by rememberSaveable(mode.index) { mutableStateOf("5") }
+            var selectedKind by rememberSaveable(mode.index) { mutableStateOf("SP") }
             val spMultiplier = mode.multiplierFor("sp", mode.multiplier)
             val dpMultiplier = mode.multiplierFor("dp", 2800)
-            val tpMultiplier = mode.multiplierFor("tp", 7000)
+            val tpMultiplier = mode.multiplierFor("tp", 6000)
             val currentMultiplier = when (selectedKind) {
                 "DP" -> dpMultiplier
                 "TP" -> tpMultiplier
@@ -587,7 +635,7 @@ internal fun ModeBidInputPanel(
                             "TP" -> listOf("$ank$ank$ank")
                             else -> BidCalculators.singlePannasForAnk(ank)
                         }
-                        onAddBatchBids(generated, parsedAmount, selectedKind, currentMultiplier)
+                        onAddBatchBids(generated, parsedAmount, selectedKind, currentMultiplier, selectedKind.lowercase(), null)
                     }
                 }
             )
@@ -671,7 +719,14 @@ internal fun ModeBidInputPanel(
                     if (generated.isEmpty()) {
                         onShowValidationError("Enter valid digits matching ${mode.name} format.")
                     } else {
-                        onAddBatchBids(generated, parsedAmount, mode.name.uppercase(), mode.multiplier)
+                        onAddBatchBids(
+                            generated,
+                            parsedAmount,
+                            mode.name.uppercase(),
+                            mode.multiplier,
+                            modeGameKey(mode.index),
+                            null
+                        )
                     }
                 }
             )
@@ -691,21 +746,21 @@ internal fun ModeBidInputPanel(
                     label = "All 20 Red Jodis",
                     onClick = {
                         if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                        else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier)
+                        else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier, "jodi", null)
                     }
                 )
                 QuickFillPill(
                     label = "Twins (10)",
                     onClick = {
                         if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                        else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier)
+                        else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier, "jodi", null)
                     }
                 )
                 QuickFillPill(
                     label = "Cut Pairs (10)",
                     onClick = {
                         if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                        else onAddBatchBids(GameModeDirectory.CUT_JODIS, parsedAmount, "CUT-JODI", mode.multiplier)
+                        else onAddBatchBids(GameModeDirectory.CUT_JODIS, parsedAmount, "CUT-JODI", mode.multiplier, "jodi", null)
                     }
                 )
             }
@@ -718,7 +773,7 @@ internal fun ModeBidInputPanel(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     row.forEach { rj ->
-                        val active = draftBids.firstOrNull { it.number == rj }
+                        val active = draftBids.firstOrNull { it.number == rj && it.session == activeSession }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (active != null) PrimaryPurple else RoseContainer.copy(alpha = 0.65f),
@@ -729,7 +784,7 @@ internal fun ModeBidInputPanel(
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
-                                    else onAddOrIncrementBid(rj, parsedAmount, "RED-JODI", mode.multiplier)
+                                    else onAddOrIncrementBid(rj, parsedAmount, "RED-JODI", mode.multiplier, "jodi", null)
                                 }
                         ) {
                             Column(
@@ -757,7 +812,7 @@ internal fun ModeBidInputPanel(
 
         // 16: Half Sangam | 17: Full Sangam -> Dual inputs + Mode Switcher
         else -> {
-            var isOpenPannaMode by rememberSaveable { mutableStateOf(true) }
+            var isOpenPannaMode by rememberSaveable(mode.index) { mutableStateOf(true) }
             var firstInput by rememberSaveable(mode.index) { mutableStateOf("") }
             var secondInput by rememberSaveable(mode.index) { mutableStateOf("") }
 
@@ -838,7 +893,31 @@ internal fun ModeBidInputPanel(
                     } else if (parsedAmount <= 0) {
                         onShowValidationError("Enter a valid stake amount.")
                     } else {
-                        onAddOrIncrementBid("$firstInput-$secondInput", parsedAmount, mode.typeTag, mode.multiplier)
+                        val number: String
+                        val gameKey: String
+                        val typeLabel: String
+                        val sessionSide: String?
+                        when {
+                            mode.index == 17 -> {
+                                number = "${BidCalculators.canonicalPanna(firstInput)}-${BidCalculators.canonicalPanna(secondInput)}"
+                                gameKey = "fullSangam"
+                                typeLabel = "FULL SANGAM"
+                                sessionSide = null
+                            }
+                            isOpenPannaMode -> {
+                                number = "${BidCalculators.canonicalPanna(firstInput)}-$secondInput"
+                                gameKey = "halfSangam"
+                                typeLabel = "HALF SANGAM"
+                                sessionSide = "OPEN"
+                            }
+                            else -> {
+                                number = "$firstInput-${BidCalculators.canonicalPanna(secondInput)}"
+                                gameKey = "halfSangam"
+                                typeLabel = "HALF SANGAM"
+                                sessionSide = "CLOSE"
+                            }
+                        }
+                        onAddOrIncrementBid(number, parsedAmount, typeLabel, mode.multiplier, gameKey, sessionSide)
                         firstInput = ""
                         secondInput = ""
                     }

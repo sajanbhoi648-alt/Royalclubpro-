@@ -198,9 +198,9 @@ object GameModeDirectory {
             description = "Special three-digit panna where all three digits are identical.",
             sessionScope = "Open & Close Session",
             visualStyle = ModeVisualStyle.CLASSIC,
-            multiplier = 7000,
+            multiplier = 6000,
             typeTag = "PANNA",
-            rateLabel = "1 Ka 7000",
+            rateLabel = "1 Ka 6000",
             hubTab = MarketHubTab.PANNA
         ),
         GameModeInfo(
@@ -209,7 +209,7 @@ object GameModeDirectory {
             category = GameModeCategory.MOTOR,
             subtitle = "Single, Double & Triple Set",
             formatExample = "Format: Ank 0–9 with SP / DP / TP toggle",
-            description = "Enter an Ank 0–9 and choose SP (1400x), DP (2800x), or TP (7000x) generation.",
+            description = "Enter an Ank 0–9 and choose SP (1400x), DP (2800x), or TP (6000x) generation.",
             sessionScope = "Open & Close Session",
             visualStyle = ModeVisualStyle.CLASSIC,
             multiplier = 1400,
@@ -310,9 +310,9 @@ object GameModeDirectory {
             description = "Pairs a three-digit panna with the opposite session's single digit.",
             sessionScope = "Full Market Cycle",
             visualStyle = ModeVisualStyle.SANGAM,
-            multiplier = 10000,
+            multiplier = 1400,
             typeTag = "SANGAM",
-            rateLabel = "1 Ka 10000",
+            rateLabel = "1 Ka 1400",
             hubTab = MarketHubTab.SANGAM
         ),
         GameModeInfo(
@@ -341,6 +341,40 @@ fun rateKeyForMode(index: Int): String = when (index) {
     16 -> "halfSangam"
     17 -> "fullSangam"
     else -> ""
+}
+
+/** Game key that the server takes for this mode (index 9 picks SP / DP / TP itself). */
+fun modeGameKey(index: Int): String = rateKeyForMode(index).ifBlank { "single" }
+
+/** Server game key from a bid's game text, for example "sp" or "Half Sangam". */
+fun serverGameKey(raw: String): String {
+    return when (
+        raw.trim().lowercase()
+            .replace(" ", "")
+            .replace("_", "")
+            .replace("-", "")
+    ) {
+        "single", "singleank", "ank", "singledigit" -> "single"
+        "jodi" -> "jodi"
+        "sp", "singlepanna" -> "sp"
+        "dp", "doublepanna" -> "dp"
+        "tp", "triplepanna" -> "tp"
+        "halfsangam" -> "halfSangam"
+        "fullsangam" -> "fullSangam"
+        else -> ""
+    }
+}
+
+/** Short label shown on a bid for a server game key. */
+fun gameDisplayLabel(gameKey: String): String = when (serverGameKey(gameKey)) {
+    "single" -> "SINGLE"
+    "jodi" -> "JODI"
+    "sp" -> "SINGLE PANNA"
+    "dp" -> "DOUBLE PANNA"
+    "tp" -> "TRIPLE PANNA"
+    "halfSangam" -> "HALF SANGAM"
+    "fullSangam" -> "FULL SANGAM"
+    else -> gameKey.ifBlank { "BID" }.uppercase()
 }
 
 fun GameModeInfo.withMarketRates(rates: Map<String, Int>): GameModeInfo {

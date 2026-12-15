@@ -1,7 +1,7 @@
 import { Router } from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { db, getSettings, newId, now } from "../db.js";
+import { db, defaultRateCard, getSettings, newId, now } from "../db.js";
 import {
   clearUserSessions,
   createUserSession,
@@ -20,6 +20,7 @@ import {
 } from "../withdrawOtp.js";
 import { closeBidsOpen, istClock, marketState, minutesOf } from "../marketTime.js";
 import { bidJson, marketJson, passbookJson, transactionJson } from "../serialize.js";
+import { canonicalPanna, splitSangam } from "../panna.js";
 import {
   checkPay0Order,
   createPay0Order,
@@ -317,12 +318,6 @@ appRouter.post("/bids", requireUser, (req, res) => {
   if (!state.playEnabled) {
     throw bad(state.note || "Bidding is closed for this market right now.");
   }
-  if (session === "open" && !state.open) {
-    throw bad("Open bids are closed. Close bids are running now.");
-  }
-  if (session === "close" && !state.close) {
-    throw bad("Close bids are not open yet.");
-  }
   if (date !== clock.date) throw bad("Bids can be placed only for today.");
   const list = Array.isArray(body.bids) ? body.bids : [body];
   if (list.length === 0) throw bad("Add at least one bid.");
@@ -331,22 +326,38 @@ appRouter.post("/bids", requireUser, (req, res) => {
   const slipId = newId();
   for (const item of list) {
     const game = normaliseGame(item?.game ?? item?.gameType ?? item?.type);
-    const number = String(item?.number ?? item?.numberValue ?? item?.value ?? "").trim();
+    if (!game) throw bad("Choose a valid game type.");
+    // One slip can hold open and close bids, so a bid can carry its own session.
+    const ownSession = item?.session ?? item?.sessionLabel ?? item?.bidSession;
+    const itemSession =
+      ownSession !== undefined && ownSession !== null && String(ownSession).trim() !== ""
+        ? String(ownSession).toLowerCase().includes("close")
+          ? "close"
+          : "open"
+        : session;
+    if (itemSession === "open" && !state.open) {
+      throw bad("Open bids are closed. Close bids are running now.");
+    }
+    if (itemSession === "close" && !state.close) {
+      throw bad("Close bids are not open yet.");
+    }
+    const rawNumber = String(item?.number ?? item?.numberValue ?? item?.value ?? "").trim();
+    if (!rawNumber) throw bad("Enter the number for each bid.");
+    const number = cleanBidNumber(game, rawNumber, itemSession);
+    if (!number) throw bad("Check the number format for this game.");
     // amountPaise is in paise; amount (app) is in rupees.
     const amountPaise =
       item?.amountPaise !== undefined && item?.amountPaise !== null
         ? asInt(item.amountPaise)
         : Math.round(Number(item?.amount ?? 0) * 100);
-    if (!game) throw bad("Choose a valid game type.");
-    if (!number) throw bad("Enter the number for each bid.");
     if (amountPaise < market.min_paise) {
       throw bad(`Minimum bid is ₹${(market.min_paise / 100).toFixed(0)}.`);
     }
     if (amountPaise > market.max_paise) {
       throw bad(`Maximum bid is ₹${(market.max_paise / 100).toFixed(0)}.`);
     }
-    const rate = rateCard[game] ?? { numerator: 1, denominator: 1 };
-    clean.push({ game, number, amountPaise, rate });
+    const rate = rateCard[game] ?? defaultRateCard[game] ?? { numerator: 1, denominator: 1 };
+    clean.push({ game, number, amountPaise, rate, session: itemSession });
   }
   const total = clean.reduce((sum, item) => sum + item.amountPaise, 0);
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
@@ -365,7 +376,7 @@ appRouter.post("/bids", requireUser, (req, res) => {
         market.id,
         market.name,
         date,
-        session,
+        item.session,
         item.game,
         item.number,
         item.amountPaise,
@@ -395,6 +406,43 @@ appRouter.post("/bids", requireUser, (req, res) => {
       .map(passbookJson),
   });
 });
+
+/**
+ * Checks and cleans one bid number for its game. Returns null when the number
+ * is not valid for that game. Pannas are stored in matka order (0 last).
+ */
+function cleanBidNumber(game, rawNumber, session) {
+  const text = String(rawNumber ?? "").trim();
+  if (game === "single") return /^\d$/.test(text) ? text : null;
+  if (game === "jodi") {
+    if (!/^\d{1,2}$/.test(text)) return null;
+    return text.padStart(2, "0");
+  }
+  if (game === "sp" || game === "dp" || game === "tp") {
+    if (!/^\d{3}$/.test(text)) return null;
+    const distinct = new Set(text).size;
+    if (game === "sp" && distinct !== 3) return null;
+    if (game === "dp" && distinct !== 2) return null;
+    if (game === "tp" && distinct !== 1) return null;
+    return canonicalPanna(text);
+  }
+  if (game === "halfSangam" || game === "fullSangam") {
+    const parts = splitSangam(text);
+    if (!parts) return null;
+    if (game === "fullSangam") {
+      if (!/^\d{3}$/.test(parts[0]) || !/^\d{3}$/.test(parts[1])) return null;
+      return `${canonicalPanna(parts[0])}-${canonicalPanna(parts[1])}`;
+    }
+    // Half Sangam open side = open panna + close ank; close side = open ank + close panna.
+    if (session === "open") {
+      if (!/^\d{3}$/.test(parts[0]) || !/^\d$/.test(parts[1])) return null;
+      return `${canonicalPanna(parts[0])}-${parts[1]}`;
+    }
+    if (!/^\d$/.test(parts[0]) || !/^\d{3}$/.test(parts[1])) return null;
+    return `${parts[0]}-${canonicalPanna(parts[1])}`;
+  }
+  return null;
+}
 
 function normaliseGame(value) {
   const key = String(value ?? "").toLowerCase().replace(/[\s_-]/g, "");

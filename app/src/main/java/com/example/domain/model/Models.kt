@@ -144,7 +144,10 @@ data class MarketScheduleItem(
     val closeBidsOpen: Boolean = isOpen,
     val sortOrder: Int = 0,
     // Admin panel market rates: payout for Rs 10 (for example 95 = 1 Ka 95).
-    val rateCard: Map<String, Int> = emptyMap()
+    val rateCard: Map<String, Int> = emptyMap(),
+    // Admin panel market bid limits in paise (₹10 = 1000, ₹1000 = 100000).
+    val minBidPaise: Long = 1000L,
+    val maxBidPaise: Long = 100000L
 ) {
     val canAcceptBids: Boolean
         get() = isOpen && playEnabled && statusMode != "PAUSED" && statusMode != "CLOSED_FOR_TODAY"
@@ -282,7 +285,9 @@ object MarketDataSanitizer {
             openBidsOpen = raw.openBidsOpen,
             closeBidsOpen = raw.closeBidsOpen,
             sortOrder = raw.sortOrder,
-            rateCard = raw.rateCard
+            rateCard = raw.rateCard,
+            minBidPaise = raw.minBidPaise,
+            maxBidPaise = raw.maxBidPaise
         )
     }
 
@@ -338,7 +343,11 @@ data class DraftBidItem(
     val number: String,
     val amount: Int,
     val typeLabel: String,
-    val multiplier: Int
+    val multiplier: Int,
+    // Server game key: single, jodi, sp, dp, tp, halfSangam or fullSangam.
+    val gameKey: String = "",
+    // Bidding side of this bid: OPEN or CLOSE.
+    val session: String = "OPEN"
 )
 
 data class DepositRecord(

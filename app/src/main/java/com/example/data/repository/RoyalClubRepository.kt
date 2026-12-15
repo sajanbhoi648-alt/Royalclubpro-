@@ -1244,10 +1244,11 @@ override suspend fun signup(
             sessionLabel = sessionLabel,
             bids = bids.map {
                 PlaceBidLineDto(
-                    gameType = it.typeLabel,
+                    gameType = it.gameKey.ifBlank { it.typeLabel },
                     number = it.number,
                     amount = it.amount.toDouble(),
-                    multiplier = it.multiplier
+                    multiplier = it.multiplier,
+                    session = it.session
                 )
             }
         )

@@ -17,6 +17,7 @@ import {
   userPublic,
 } from "../auth.js";
 import { HttpError, asInt, bad, today } from "../http.js";
+import { canonicalPanna, splitSangam } from "../panna.js";
 import {
   appReleaseJson,
   bannerJson,
@@ -212,7 +213,7 @@ function lineOf(result) {
 }
 
 function validatePanna(side, panna) {
-  const value = String(panna ?? "").replace(/\D/g, "");
+  const value = canonicalPanna(panna);
   if (value.length !== 3) {
     if (side === "open" || side === "close") throw bad("Enter a 3 digit panna.");
   }
@@ -240,30 +241,38 @@ function winnerFor(bid, result) {
       if (jodi && number.padStart(2, "0") === jodi) return payout(bid.amount_paise);
       return null;
     case "sp":
-      if (bid.session === "open" && result.open_panna && number === result.open_panna) return payout(bid.amount_paise);
-      if (bid.session === "close" && result.close_panna && number === result.close_panna) return payout(bid.amount_paise);
-      return bid.session === "open" ? (result.open_panna ? 0 : null) : result.close_panna ? 0 : null;
     case "dp":
-    case "tp":
+    case "tp": {
+      const panna = canonicalPanna(number);
       if (bid.session === "open") {
         if (!result.open_panna) return null;
-        return number === result.open_panna ? payout(bid.amount_paise) : 0;
+        return panna === canonicalPanna(result.open_panna) ? payout(bid.amount_paise) : 0;
       }
       if (!result.close_panna) return null;
-      return number === result.close_panna ? payout(bid.amount_paise) : 0;
+      return panna === canonicalPanna(result.close_panna) ? payout(bid.amount_paise) : 0;
+    }
     case "halfSangam": {
-      const [left, right] = number.split("-");
+      const parts = splitSangam(number) || number.split("-");
+      const [left, right] = parts;
       if (bid.session === "open") {
         if (!result.open_panna || closeSingle === null) return null;
-        return left === result.open_panna && right === String(closeSingle) ? payout(bid.amount_paise) : 0;
+        return canonicalPanna(left) === canonicalPanna(result.open_panna) && right === String(closeSingle)
+          ? payout(bid.amount_paise)
+          : 0;
       }
       if (openSingle === null || !result.close_panna) return null;
-      return left === String(openSingle) && right === result.close_panna ? payout(bid.amount_paise) : 0;
+      return left === String(openSingle) && canonicalPanna(right) === canonicalPanna(result.close_panna)
+        ? payout(bid.amount_paise)
+        : 0;
     }
     case "fullSangam": {
-      const [left, right] = number.split("-");
+      const parts = splitSangam(number) || number.split("-");
+      const [left, right] = parts;
       if (!result.open_panna || !result.close_panna) return null;
-      return left === result.open_panna && right === result.close_panna ? payout(bid.amount_paise) : 0;
+      return canonicalPanna(left) === canonicalPanna(result.open_panna) &&
+        canonicalPanna(right) === canonicalPanna(result.close_panna)
+        ? payout(bid.amount_paise)
+        : 0;
     }
     default:
       return null;

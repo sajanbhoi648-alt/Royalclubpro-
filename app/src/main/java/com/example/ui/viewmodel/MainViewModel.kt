@@ -62,6 +62,8 @@ import com.example.domain.model.TicketStatus
 import com.example.domain.model.UserRole
 import com.example.domain.model.WinCelebration
 import com.example.domain.model.WithdrawalRecord
+import com.example.domain.model.gameDisplayLabel
+import com.example.domain.model.serverGameKey
 import com.example.BuildConfig
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -785,11 +787,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val title: String
         val message: String
         val badge: String
+        val wantsClose = sessionLabel.uppercase().contains("CLOSE")
         when {
             status.phase == MarketLivePhase.CLOSED -> {
                 title = "Market Closed"
                 message = "${market.marketName} closed at ${market.closeTime} for today.\nOpens again at ${market.openTime}."
                 badge = "CLOSED FOR TODAY"
+            }
+
+            wantsClose && !market.closeBidsOpen -> {
+                title = "Close Bid Closed"
+                message = "Close bids for ${market.marketName} are closed right now."
+                badge = "CLOSE BID CLOSED"
+            }
+
+            !wantsClose && !market.openBidsOpen -> {
+                title = "Open Bid Closed"
+                message = "Open bids for ${market.marketName} closed at ${market.openTime}.\nClose bids run now until ${market.closeTime}."
+                badge = "OPEN BID CLOSED"
             }
 
             status.session == MarketBidSession.CLOSE -> {
@@ -3429,7 +3444,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun bettingWindowOpen(market: MarketScheduleItem, sessionLabel: String): Boolean {
         if (!market.isOpen) return false
         val status = liveStatusOf(market) ?: return true
-        return status.accepts(sessionLabel)
+        if (!status.accepts(sessionLabel)) return false
+        return when (sessionLabel.trim().uppercase()) {
+            "OPEN" -> market.openBidsOpen
+            "CLOSE" -> market.closeBidsOpen
+            "FULL" -> market.openBidsOpen || market.closeBidsOpen
+            else -> false
+        }
+    }
+
+    /** First bid whose own session cannot take a bid right now, if any. */
+    private fun closedBidFor(market: MarketScheduleItem, bids: List<DraftBidItem>): DraftBidItem? {
+        return bids.firstOrNull { !bettingWindowOpen(market, it.session) }
     }
 
     /** One bid request is in flight at a time, so a tap cannot post twice. */
@@ -3440,15 +3466,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Shared rule set for a new bid and a repeated bid. */
-    private fun bidCheck(bids: List<DraftBidItem>): BidCheck? {
+    private fun bidCheck(bids: List<DraftBidItem>, market: MarketScheduleItem? = null): BidCheck? {
         if (bids.isEmpty()) {
             return BidCheck.Invalid("Add at least one number selection before placing a bid.")
         }
-        if (bids.minOf { it.amount } < 10) {
-            return BidCheck.Invalid("Minimum bid amount is ₹10.")
+        // The market limits come from the admin panel, like the server ones.
+        val minBid = ((market?.minBidPaise ?: 1000L) / 100).toInt().coerceAtLeast(1)
+        val maxBid = ((market?.maxBidPaise ?: 100000L) / 100).toInt().coerceAtLeast(minBid)
+        if (bids.minOf { it.amount } < minBid) {
+            return BidCheck.Invalid("Minimum bid amount is ₹$minBid.")
         }
-        if (bids.maxOf { it.amount } > 10_000) {
-            return BidCheck.Invalid("Maximum bid amount per selection is ₹10,000.")
+        if (bids.maxOf { it.amount } > maxBid) {
+            return BidCheck.Invalid("Maximum bid amount per selection is ₹$maxBid.")
         }
         // The wallet check stays on the server, so an old balance in the app
         // can never stop a bid that the server would accept.
@@ -3502,12 +3531,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        if (!bettingWindowOpen(market, session)) {
-            showBidWindowClosedPopup(market, session)
+        val closedBid = closedBidFor(market, bids)
+        if (closedBid != null) {
+            showBidWindowClosedPopup(market, closedBid.session)
             return
         }
         val totalCost = bids.sumOf { it.amount }.toDouble()
-        bidCheck(bids)?.let { issue ->
+        bidCheck(bids, market)?.let { issue ->
             showBidCheck(issue)
             return
         }
@@ -3572,8 +3602,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        if (!bettingWindowOpen(market, session)) {
-            showBidWindowClosedPopup(market, session)
+        val closedBid = closedBidFor(market, bids)
+        if (closedBid != null) {
+            showBidWindowClosedPopup(market, closedBid.session)
             return
         }
         if (bidsInFlight) {
@@ -3581,7 +3612,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val totalCost = bids.sumOf { it.amount }.toDouble()
-        bidCheck(bids)?.let { issue ->
+        bidCheck(bids, market)?.let { issue ->
             showBidCheck(issue)
             return
         }
@@ -3667,14 +3698,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             showBidInProgress()
             return
         }
+        val repeatGameKey = serverGameKey(latest.gameType)
+        if (repeatGameKey.isBlank()) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "Repeat Not Possible",
+                        message = "This bid cannot be repeated. Place a new bid from the game screen."
+                    )
+                )
+            }
+            return
+        }
+        val repeatSession = if (latest.sessionLabel.uppercase().contains("CLOSE")) "CLOSE" else "OPEN"
         val draft = DraftBidItem(
             id = "REPEAT-${System.currentTimeMillis()}",
             number = latest.numberValue,
             amount = latest.amount.toInt(),
-            typeLabel = latest.gameType,
-            multiplier = latest.multiplier
+            typeLabel = gameDisplayLabel(repeatGameKey),
+            multiplier = latest.multiplier,
+            gameKey = repeatGameKey,
+            session = repeatSession
         )
-        bidCheck(listOf(draft))?.let { issue ->
+        val repeatMarket = _state.value.markets.firstOrNull {
+            it.marketName.equals(latest.marketName, ignoreCase = true)
+        }
+        bidCheck(listOf(draft), repeatMarket)?.let { issue ->
             showBidCheck(issue)
             return
         }
@@ -3686,8 +3735,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val market = _state.value.markets.firstOrNull {
             it.marketName.equals(latest.marketName, ignoreCase = true)
         }
-        if (market != null && !bettingWindowOpen(market, latest.sessionLabel)) {
-            showBidWindowClosedPopup(market, latest.sessionLabel)
+        if (market != null && !bettingWindowOpen(market, draft.session)) {
+            showBidWindowClosedPopup(market, draft.session)
             return
         }
         bidsInFlight = true
@@ -3697,7 +3746,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val result = repository.placeMemberBids(
                         marketId = market?.id ?: "",
                         marketName = latest.marketName,
-                        sessionLabel = latest.sessionLabel.uppercase(),
+                        sessionLabel = draft.session,
                         bids = listOf(draft)
                     )
                 ) {

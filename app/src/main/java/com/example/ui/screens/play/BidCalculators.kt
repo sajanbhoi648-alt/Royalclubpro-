@@ -15,6 +15,15 @@ object BidCalculators {
         return sorted.joinToString("")
     }
 
+    /** Any 3-digit panna in matka order (0 last): "801" -> "180". */
+    fun canonicalPanna(raw: String): String {
+        val digits = raw.filter(Char::isDigit)
+        if (digits.length != 3) return digits
+        return digits.map { it.digitToInt() }
+            .sortedBy { if (it == 0) 10 else it }
+            .joinToString("")
+    }
+
     fun isSinglePanna(raw: String): Boolean {
         if (raw.length != 3 || raw.any { !it.isDigit() }) return false
         return raw.toSet().size == 3

@@ -103,7 +103,9 @@ internal fun ComMarketDto.toComDomain(fallbackIndex: Int = 0): MarketScheduleIte
             openBidsOpen = openBidsOpen ?: open,
             closeBidsOpen = closeBidsOpen ?: open,
             sortOrder = fallbackIndex,
-            rateCard = rates
+            rateCard = rates,
+            minBidPaise = limits?.minPaise?.takeIf { it > 0 } ?: 1000L,
+            maxBidPaise = limits?.maxPaise?.takeIf { it > 0 } ?: 100000L
         ),
         fallbackIndex
     )
