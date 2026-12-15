@@ -143,6 +143,7 @@ data class FirestorePassbookDoc(
     val amount: Double = 0.0,
     val balanceBefore: Double = 0.0,
     val balanceAfter: Double = 0.0,
+    val details: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -159,7 +160,8 @@ data class FirestorePassbookDoc(
         isDebit = debit,
         amount = amount,
         balanceBefore = balanceBefore,
-        balanceAfter = balanceAfter
+        balanceAfter = balanceAfter,
+        details = details
     )
 }
 
@@ -608,6 +610,30 @@ class FirebaseFirestoreRepository(
         }
     }
 
+    /** Firestore rules take only CREDIT/DEBIT and non-empty text, so make every ledger row valid. */
+    private fun passbookMirrorFields(uid: String, ledger: PassbookReferenceItem): Map<String, Any> {
+        val title = ledger.title.trim().ifBlank { if (ledger.isDebit) "Debit entry" else "Credit entry" }.take(120)
+        return mapOf(
+            "userId" to uid,
+            "title" to title,
+            "referenceCode" to ledger.referenceCode.trim().ifBlank { ledger.id }.take(64),
+            "dateTimeLabel" to ledger.dateTimeLabel.trim().ifBlank { "-" }.take(64),
+            "categoryLabel" to if (ledger.isDebit) "DEBIT" else "CREDIT",
+            "transactionType" to ledger.transactionType.trim()
+                .ifBlank { if (ledger.isDebit) "DEBIT" else "CREDIT" }.take(48),
+            "gameType" to ledger.gameType.trim().ifBlank { title }.take(80),
+            "session" to ledger.session.trim().ifBlank { "OPEN" }.take(32),
+            "numberValue" to ledger.numberValue.trim().ifBlank { "-" }.take(40),
+            "debit" to ledger.isDebit,
+            "amount" to ledger.amount.coerceIn(1.0, 10000000.0),
+            "balanceBefore" to ledger.balanceBefore.coerceAtLeast(0.0),
+            "balanceAfter" to ledger.balanceAfter.coerceAtLeast(0.0),
+            "details" to ledger.details.take(200),
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+    }
+
     suspend fun recordBidsAndPassbook(
         uid: String,
         newBalance: Double,
@@ -630,17 +656,23 @@ class FirebaseFirestoreRepository(
             )
             bids.forEach { bid ->
                 val bidRef = userRef.collection("bids").document(sanitizeId(bid.id))
+                val statusLabel = when (bid.statusLabel.trim().uppercase()) {
+                    "WON" -> "WON"
+                    "LOST" -> "LOST"
+                    "SETTLED" -> "SETTLED"
+                    else -> "PLACED"
+                }
                 batch.set(
                     bidRef,
                     mapOf(
                         "userId" to uid,
-                        "marketName" to bid.marketName.take(80),
-                        "sessionLabel" to bid.sessionLabel.take(32),
-                        "referenceValue" to bid.referenceValue.take(40),
-                        "dateLabel" to bid.dateLabel.take(64),
-                        "statusLabel" to bid.statusLabel,
-                        "gameType" to bid.gameType.take(80),
-                        "numberValue" to bid.numberValue.take(40),
+                        "marketName" to bid.marketName.trim().ifBlank { "Market" }.take(80),
+                        "sessionLabel" to bid.sessionLabel.trim().ifBlank { "OPEN" }.take(32),
+                        "referenceValue" to bid.referenceValue.trim().ifBlank { "-" }.take(40),
+                        "dateLabel" to bid.dateLabel.trim().ifBlank { "-" }.take(64),
+                        "statusLabel" to statusLabel,
+                        "gameType" to bid.gameType.trim().ifBlank { "Bid" }.take(80),
+                        "numberValue" to bid.numberValue.trim().ifBlank { "-" }.take(40),
                         "amount" to bid.amount.coerceIn(1.0, 1000000.0),
                         "multiplier" to bid.multiplier.toLong().coerceIn(1L, 100000L),
                         "createdAt" to FieldValue.serverTimestamp(),
@@ -650,26 +682,7 @@ class FirebaseFirestoreRepository(
             }
             ledgerEntries.forEach { txn ->
                 val txnRef = userRef.collection("passbook").document(sanitizeId(txn.id))
-                batch.set(
-                    txnRef,
-                    mapOf(
-                        "userId" to uid,
-                        "title" to txn.title.take(120),
-                        "referenceCode" to txn.referenceCode.take(64),
-                        "dateTimeLabel" to txn.dateTimeLabel.take(64),
-                        "categoryLabel" to txn.categoryLabel,
-                        "transactionType" to txn.transactionType.take(48),
-                        "gameType" to txn.gameType.take(80),
-                        "session" to txn.session.take(32),
-                        "numberValue" to txn.numberValue.take(40),
-                        "debit" to txn.isDebit,
-                        "amount" to txn.amount.coerceIn(1.0, 10000000.0),
-                        "balanceBefore" to txn.balanceBefore.coerceAtLeast(0.0),
-                        "balanceAfter" to txn.balanceAfter.coerceAtLeast(0.0),
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
+                batch.set(txnRef, passbookMirrorFields(uid, txn))
             }
             batch.commit().await()
             Result.success(Unit)
@@ -715,23 +728,7 @@ class FirebaseFirestoreRepository(
             )
             batch.set(
                 userRef.collection("passbook").document(sanitizeId(ledger.id)),
-                mapOf(
-                    "userId" to uid,
-                    "title" to ledger.title.take(120),
-                    "referenceCode" to ledger.referenceCode.take(64),
-                    "dateTimeLabel" to ledger.dateTimeLabel.take(64),
-                    "categoryLabel" to ledger.categoryLabel,
-                    "transactionType" to ledger.transactionType.take(48),
-                    "gameType" to ledger.gameType.take(80),
-                    "session" to ledger.session.take(32),
-                    "numberValue" to ledger.numberValue.take(40),
-                    "debit" to ledger.isDebit,
-                    "amount" to ledger.amount.coerceIn(1.0, 10000000.0),
-                    "balanceBefore" to ledger.balanceBefore.coerceAtLeast(0.0),
-                    "balanceAfter" to ledger.balanceAfter.coerceAtLeast(0.0),
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
+                passbookMirrorFields(uid, ledger)
             )
             batch.commit().await()
             Result.success(Unit)
@@ -777,23 +774,7 @@ class FirebaseFirestoreRepository(
             )
             batch.set(
                 userRef.collection("passbook").document(sanitizeId(ledger.id)),
-                mapOf(
-                    "userId" to uid,
-                    "title" to ledger.title.take(120),
-                    "referenceCode" to ledger.referenceCode.take(64),
-                    "dateTimeLabel" to ledger.dateTimeLabel.take(64),
-                    "categoryLabel" to ledger.categoryLabel,
-                    "transactionType" to ledger.transactionType.take(48),
-                    "gameType" to ledger.gameType.take(80),
-                    "session" to ledger.session.take(32),
-                    "numberValue" to ledger.numberValue.take(40),
-                    "debit" to ledger.isDebit,
-                    "amount" to ledger.amount.coerceIn(1.0, 10000000.0),
-                    "balanceBefore" to ledger.balanceBefore.coerceAtLeast(0.0),
-                    "balanceAfter" to ledger.balanceAfter.coerceAtLeast(0.0),
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
+                passbookMirrorFields(uid, ledger)
             )
             batch.commit().await()
             Result.success(Unit)

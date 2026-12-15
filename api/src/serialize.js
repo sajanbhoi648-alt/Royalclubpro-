@@ -2,6 +2,29 @@ import { db } from "./db.js";
 
 const dayString = () => new Date().toISOString().slice(0, 10);
 
+const CHART_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/** Published results of one market, newest last, as ["Dec 15", "123-45-678"] rows. */
+export function chartRowsFor(marketId) {
+  const rows = db
+    .prepare(
+      `SELECT date, line FROM results
+       WHERE market_id = ? AND cancelled = 0
+         AND (open_panna IS NOT NULL OR close_panna IS NOT NULL)
+         AND line <> '***-**-***'
+       ORDER BY date DESC LIMIT 126`,
+    )
+    .all(marketId);
+  return rows.reverse().map((row) => {
+    const [, month, day] = String(row.date).split("-");
+    const label = `${CHART_MONTHS[Number(month) - 1] || ""} ${day}`.trim();
+    return [label, row.line];
+  });
+}
+
 export function marketJson(row, date = dayString()) {
   if (!row) return null;
   const result =
@@ -32,6 +55,8 @@ export function marketJson(row, date = dayString()) {
     closePanna: result.close_panna || "",
     resultCancelled: Boolean(result.cancelled),
     declaredAt: result.close_declared_at || result.open_declared_at || "",
+    // Every declared result of this market, so the app chart shows it.
+    chartRows: chartRowsFor(row.id),
     statusMode: result.cancelled
       ? "CLOSED_FOR_TODAY"
       : result.close_panna
@@ -143,6 +168,128 @@ export function transactionJson(row) {
     balanceBefore: row.previous_balance_paise / 100,
     balanceAfter: row.balance_after_paise / 100,
   };
+}
+
+const GAME_LABELS = {
+  single: "Single Digit",
+  jodi: "Jodi",
+  sp: "Single Panna",
+  dp: "Double Panna",
+  tp: "Triple Panna",
+  halfsangam: "Half Sangam",
+  fullsangam: "Full Sangam",
+};
+
+function gameLabel(game) {
+  const key = String(game || "").trim();
+  return GAME_LABELS[key.toLowerCase()] || key;
+}
+
+function inr(paise) {
+  const value = (Number(paise) || 0) / 100;
+  return `₹${value.toFixed(2)}`;
+}
+
+function safeJson(value) {
+  if (!value) return {};
+  if (typeof value === "object") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return {};
+  }
+}
+
+function bidFields(bids) {
+  const games = [...new Set(bids.map((bid) => gameLabel(bid.game)).filter(Boolean))].join(", ");
+  const sessions = [...new Set(bids.map((bid) => String(bid.session || "").toUpperCase()).filter(Boolean))].join(", ");
+  const numbers = bids.map((bid) => String(bid.number || "").trim()).filter(Boolean).join(", ");
+  return { games, sessions, numbers };
+}
+
+function bidDetails(bids, kind, amountPaise) {
+  if (!bids.length) return "";
+  const head = `${bids[0].market_name} • ${String(bids[0].session || "").toUpperCase()} • ${bids[0].date}`;
+  const lines = bids.map((bid) => `${gameLabel(bid.game)} ${bid.number} • ${inr(bid.amount_paise)}`);
+  if (kind === "bet" && bids.length > 1) {
+    lines.push(`Total bids: ${bids.length} • Total ${inr(amountPaise)}`);
+  }
+  return [head, ...lines].join("\n");
+}
+
+function withdrawalDetails(row) {
+  const item = db.prepare("SELECT * FROM withdrawals WHERE id = ?").get(row.reference_id);
+  if (!item) return { details: row.particulars || "" };
+  const pay = safeJson(item.payment_details);
+  const method = item.method === "bank" ? "Bank transfer" : "UPI";
+  const destination =
+    item.method === "bank"
+      ? [pay.bankName || pay.bank_name, pay.accountNumber || pay.account_number, pay.ifscCode || pay.ifsc_code]
+          .map((part) => String(part || "").trim())
+          .filter(Boolean)
+          .join(" • ")
+      : [pay.upiName || pay.holderName, pay.upiId || pay.upi_id || pay.upiIdOrPhone]
+          .map((part) => String(part || "").trim())
+          .filter(Boolean)
+          .join(" • ");
+  const status =
+    item.status === "approved" ? "Approved" : item.status === "rejected" ? "Rejected" : "Pending review";
+  const lines = [`Withdrawal ${status}`, method];
+  if (destination) lines.push(destination);
+  if (item.admin_note) lines.push(`Note: ${item.admin_note}`);
+  return { details: lines.join("\n") };
+}
+
+function depositDetails(row) {
+  const item = db.prepare("SELECT * FROM deposits WHERE id = ?").get(row.reference_id);
+  if (!item) return { details: row.particulars || "" };
+  const provider = String(item.provider || "UPI");
+  const label = /pay0|auto|upi/i.test(provider) ? "UPI" : provider;
+  const lines = [`Deposit ${item.status === "success" || item.status === "paid" ? "credited" : item.status || "credited"}`, label];
+  if (item.provider_order_id) lines.push(`Order ID: ${item.provider_order_id}`);
+  return { details: lines.join("\n") };
+}
+
+/** Passbook entry with full bid, win, withdrawal and deposit details. */
+export function passbookJson(row) {
+  const base = transactionJson(row);
+  const kind = String(row.kind || "").toLowerCase();
+  if (kind === "bet" && row.reference_id) {
+    const bids = db
+      .prepare("SELECT * FROM bids WHERE slip_id = ? ORDER BY created_at")
+      .all(row.reference_id);
+    if (bids.length) {
+      const fields = bidFields(bids);
+      return {
+        ...base,
+        gameType: fields.games,
+        session: fields.sessions,
+        numberValue: fields.numbers,
+        details: bidDetails(bids, kind, row.amount_paise),
+      };
+    }
+  }
+  if (["win", "reversal", "refund"].includes(kind) && row.reference_id) {
+    const bid = db.prepare("SELECT * FROM bids WHERE id = ?").get(row.reference_id);
+    if (bid) {
+      const fields = bidFields([bid]);
+      const head = `${bid.market_name} • ${String(bid.session || "").toUpperCase()} • ${gameLabel(bid.game)} ${bid.number}`;
+      return {
+        ...base,
+        gameType: fields.games,
+        session: fields.sessions,
+        numberValue: fields.numbers,
+        details: [head, `${inr(row.amount_paise)} ${base.title}`].join("\n"),
+      };
+    }
+  }
+  if (kind === "withdrawal" && row.reference_id) {
+    return { ...base, ...withdrawalDetails(row) };
+  }
+  if (kind === "deposit" && row.reference_id) {
+    return { ...base, ...depositDetails(row) };
+  }
+  return base;
 }
 
 function typeLabel(kind) {

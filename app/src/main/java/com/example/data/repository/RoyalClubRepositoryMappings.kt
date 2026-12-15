@@ -47,6 +47,7 @@ import com.example.domain.model.SupportCategory
 import com.example.domain.model.TicketPriority
 import com.example.domain.model.TicketStatus
 import com.example.domain.model.WithdrawalRecord
+import kotlin.math.roundToInt
 
 internal fun MarketScheduleDto.toDomain(fallbackIndex: Int = 0): MarketScheduleItem {
     val open = isOpen ?: true
@@ -73,7 +74,15 @@ internal fun MarketScheduleDto.toDomain(fallbackIndex: Int = 0): MarketScheduleI
 }
 
 internal fun ComMarketDto.toComDomain(fallbackIndex: Int = 0): MarketScheduleItem {
-    val open = active
+    // The server closes a market for the day after its result or outside its
+    // timing, so follow both the admin switch and the server play flag.
+    val open = active && (playEnabled ?: true)
+    // Admin panel stores numerator/denominator. The app shows "1 Ka 95"
+    // style rates, where 95 is the payout on Rs 10.
+    val rates = rateCard.orEmpty().mapNotNull { (key, rate) ->
+        if (rate == null || rate.denominator <= 0.0 || rate.numerator <= 0.0) null
+        else key to ((rate.numerator * 10.0) / rate.denominator).roundToInt()
+    }.toMap()
     return MarketDataSanitizer.sanitizeItem(
         MarketScheduleItem(
             id = (mongoId ?: id ?: slug).orEmpty(),
@@ -82,12 +91,19 @@ internal fun ComMarketDto.toComDomain(fallbackIndex: Int = 0): MarketScheduleIte
             closeTime = closeTime.orEmpty(),
             resultDisplay = resultDisplay.orEmpty(),
             isOpen = open,
-            chartRows = emptyList(),
+            // Chart rows come from the results declared in the admin panel.
+            chartRows = chartRows.orEmpty().mapNotNull { pair ->
+                if (pair == null || pair.size < 2) null
+                else (pair[0].orEmpty() to pair[1].orEmpty())
+            },
             declaredAt = declaredAt.orEmpty(),
             statusMode = statusMode?.takeIf { it.isNotBlank() }
                 ?: if (open) "RUNNING_NOW" else "PAUSED",
             playEnabled = playEnabled ?: open,
-            sortOrder = fallbackIndex
+            openBidsOpen = openBidsOpen ?: open,
+            closeBidsOpen = closeBidsOpen ?: open,
+            sortOrder = fallbackIndex,
+            rateCard = rates
         ),
         fallbackIndex
     )
@@ -169,7 +185,9 @@ internal fun MemberBidDto.toDomain() = BidReferenceItem(
     gameType = gameType,
     numberValue = numberValue,
     amount = amount,
-    multiplier = multiplier
+    multiplier = multiplier,
+    payoutAmount = payoutAmount,
+    createdAt = createdAt
 )
 
 internal fun MemberPassbookDto.toDomain() = PassbookReferenceItem(
@@ -185,7 +203,8 @@ internal fun MemberPassbookDto.toDomain() = PassbookReferenceItem(
     isDebit = isDebit,
     amount = amount,
     balanceBefore = balanceBefore,
-    balanceAfter = balanceAfter
+    balanceAfter = balanceAfter,
+    details = details
 )
 
 internal fun MemberDepositDto.toDomain() = DepositRecord(

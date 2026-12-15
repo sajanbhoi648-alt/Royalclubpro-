@@ -24,16 +24,26 @@ data class MarketLiveStatus(
     val minutesToChange: Int? = null,
     val session: MarketBidSession = MarketBidSession.NONE
 ) {
-    /** True only when this session can take a bid right now. */
+    /** Open bids run only in the open half, which ends at the open time. */
+    val openBidsAllowed: Boolean
+        get() = phase == MarketLivePhase.RUNNING && session == MarketBidSession.OPEN
+
+    /**
+     * Close bids stay open in both halves of a running market, so a close bid
+     * can be placed at open time too. The server still has the last word.
+     */
+    val closeBidsAllowed: Boolean
+        get() = phase == MarketLivePhase.RUNNING
+
+    /** True when this session can take a bid right now. */
     fun accepts(sessionLabel: String): Boolean {
         if (phase != MarketLivePhase.RUNNING) return false
-        val wanted = when (sessionLabel.trim().uppercase(Locale.US)) {
-            "CLOSE" -> MarketBidSession.CLOSE
+        return when (sessionLabel.trim().uppercase(Locale.US)) {
+            "CLOSE" -> closeBidsAllowed
             // A full bid needs its open part, so it closes with the open time.
-            "OPEN", "FULL" -> MarketBidSession.OPEN
-            else -> MarketBidSession.NONE
+            "OPEN", "FULL" -> openBidsAllowed
+            else -> false
         }
-        return wanted != MarketBidSession.NONE && wanted == session
     }
 }
 
@@ -67,7 +77,16 @@ object MarketLiveClock {
             0 -> 12
             else -> h
         }
-        return String.format(Locale.US, "%d:%02d %s", hour12, minute, suffix)
+        return String.format(Locale.US, "%02d:%02d %s", hour12, minute, suffix)
+    }
+
+    /**
+     * Any admin/API time ("5:59 PM", "05:59 PM", "17:59", "5.59") to the
+     * app clock label "05:59 PM". Unknown text comes back unchanged.
+     */
+    fun displayTime(raw: String, fallback: String = raw): String {
+        val minutes = minutesOfDay(raw) ?: return fallback
+        return clockLabel(minutes)
     }
 
     /** 125 -> "2h 5m", 60 -> "1h", 7 -> "7 min". */

@@ -48,6 +48,7 @@ import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.LiveMarketResultSummary
 import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
+import com.example.domain.model.modesForMarket
 import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.LiveResultPillBox
 import com.example.ui.components.PeachScreenHeader
@@ -318,6 +319,15 @@ fun GameRatesScreen(
     onOpenNotifications: () -> Unit,
     onBack: () -> Unit
 ) {
+    val activeRates = remember(uiState.markets, uiState.selectedPlayMarketId) {
+        val selected = uiState.markets.firstOrNull {
+            it.id == uiState.selectedPlayMarketId && it.rateCard.isNotEmpty()
+        }
+        selected?.rateCard
+            ?: uiState.markets.firstOrNull { it.rateCard.isNotEmpty() }?.rateCard
+            ?: emptyMap()
+    }
+    val modes = remember(activeRates) { modesForMarket(activeRates) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -348,7 +358,7 @@ fun GameRatesScreen(
                     Text(
                         text = "Game Win Ratio for All Bids",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 17.sp
                         ),
                         color = PeachInk,
@@ -361,7 +371,7 @@ fun GameRatesScreen(
             }
 
             items(
-                items = GameModeDirectory.GAME_MODES,
+                items = modes,
                 key = { it.index },
                 contentType = { "game_rate_card" }
             ) { mode ->
@@ -394,7 +404,7 @@ fun GameRatesScreen(
                             text = "1 RS KA ${mode.rateLabel.removePrefix("1 Ka ").trim()} Rs",
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Normal,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 fontFeatureSettings = "tnum"
                             ),

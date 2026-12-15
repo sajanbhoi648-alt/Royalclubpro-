@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,7 +87,8 @@ internal fun ModeBidInputPanel(
     when (mode.index) {
         // 0: Single Digit -> Quick Stake Preset + Fill All (0-9) + Odd + 2-column 0-9 inputs
         0 -> {
-            val digitValues = remember(mode.index) { mutableStateMapOf<Int, String>() }
+            // The draft list is the only source of truth. A cleared draft must
+            // show empty boxes, so an old amount can never come back as a new bid.
             var presetAmount by rememberSaveable { mutableIntStateOf(10) }
 
             QuickStakePresetRow(
@@ -107,7 +107,6 @@ internal fun ModeBidInputPanel(
                 QuickFillPill(
                     label = "Fill All (0-9)",
                     onClick = {
-                        (0..9).forEach { d -> digitValues[d] = presetAmount.toString() }
                         onSetSingleDigitMap((0..9).associateWith { presetAmount })
                     },
                     modifier = Modifier.weight(1f)
@@ -115,11 +114,14 @@ internal fun ModeBidInputPanel(
                 QuickFillPill(
                     label = "Odd (1,3,5,7,9)",
                     onClick = {
-                        listOf(1, 3, 5, 7, 9).forEach { d -> digitValues[d] = presetAmount.toString() }
-                        val updated = (0..9).mapNotNull { d ->
-                            val amt = digitValues[d]?.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
-                            d to amt
-                        }.toMap()
+                        val updated = draftBids
+                            .mapNotNull { bid ->
+                                val d = bid.number.toIntOrNull() ?: return@mapNotNull null
+                                if (d !in 0..9) null else d to bid.amount
+                            }
+                            .toMap()
+                            .toMutableMap()
+                        listOf(1, 3, 5, 7, 9).forEach { d -> updated[d] = presetAmount }
                         onSetSingleDigitMap(updated)
                     },
                     modifier = Modifier.weight(1f)
@@ -136,7 +138,7 @@ internal fun ModeBidInputPanel(
                     ) {
                         rowDigits.forEach { digit ->
                             val existingDraft = draftBids.firstOrNull { it.number == digit.toString() }
-                            val displayValue = digitValues[digit] ?: existingDraft?.amount?.toString().orEmpty()
+                            val displayValue = existingDraft?.amount?.toString().orEmpty()
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
@@ -167,12 +169,12 @@ internal fun ModeBidInputPanel(
                                     value = displayValue,
                                     onValueChange = { next ->
                                         val clean = next.filter(Char::isDigit).take(5)
-                                        digitValues[digit] = clean
-                                        val map = (0..9).mapNotNull { d ->
-                                            val raw = if (d == digit) clean else digitValues[d].orEmpty()
-                                            val v = raw.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
-                                            d to v
-                                        }.toMap()
+                                        val map = draftBids.mapNotNull { bid ->
+                                            val d = bid.number.toIntOrNull() ?: return@mapNotNull null
+                                            if (d !in 0..9 || d == digit) null else d to bid.amount
+                                        }.toMap().toMutableMap()
+                                        val v = clean.toIntOrNull()?.takeIf { it > 0 }
+                                        if (v != null) map[digit] = v
                                         onSetSingleDigitMap(map)
                                     },
                                     placeholder = { Text("₹", fontSize = 12.sp, color = SecondaryText) },
@@ -521,10 +523,13 @@ internal fun ModeBidInputPanel(
         9 -> {
             var ankText by rememberSaveable { mutableStateOf("5") }
             var selectedKind by rememberSaveable { mutableStateOf("SP") }
+            val spMultiplier = mode.multiplierFor("sp", mode.multiplier)
+            val dpMultiplier = mode.multiplierFor("dp", 2800)
+            val tpMultiplier = mode.multiplierFor("tp", 7000)
             val currentMultiplier = when (selectedKind) {
-                "DP" -> 2800
-                "TP" -> 7000
-                else -> 1400
+                "DP" -> dpMultiplier
+                "TP" -> tpMultiplier
+                else -> spMultiplier
             }
             OutlinedTextField(
                 value = ankText,
@@ -541,7 +546,11 @@ internal fun ModeBidInputPanel(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("SP" to "SP (1400x)", "DP" to "DP (2800x)", "TP" to "TP (7000x)").forEach { (key, label) ->
+                listOf(
+                    "SP" to "SP (${spMultiplier}x)",
+                    "DP" to "DP (${dpMultiplier}x)",
+                    "TP" to "TP (${tpMultiplier}x)"
+                ).forEach { (key, label) ->
                     val selected = selectedKind == key
                     Surface(
                         shape = RoundedCornerShape(10.dp),

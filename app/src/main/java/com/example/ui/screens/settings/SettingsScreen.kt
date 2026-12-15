@@ -268,7 +268,7 @@ fun SettingsScreen(
                                 text = if (uiState.isOnline) "Network: Online" else "Network: Offline",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Bold
                                 ),
                                 color = if (uiState.isOnline) EmeraldSuccess else RoseError
                             )
@@ -323,7 +323,7 @@ fun SettingsScreen(
                             Text(
                                 "Open phone notification settings",
                                 color = PeachInk,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Bold
                             )
                         }
                         TextButton(
@@ -349,7 +349,7 @@ fun SettingsScreen(
                             Text(
                                 "Allow notifications when app is closed",
                                 color = PeachInk,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
@@ -478,7 +478,7 @@ private fun PeachSectionTitle(text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Normal,
+                fontWeight = FontWeight.Bold,
                 fontSize = 17.sp
             ),
             color = PeachInk,
@@ -507,7 +507,7 @@ private fun PeachToggleRow(
             text = title,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Normal,
+                fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             ),
             color = PeachInk,

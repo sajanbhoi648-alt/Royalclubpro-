@@ -72,11 +72,11 @@ private val darkBackdropBrush = Brush.verticalGradient(
     1.0f to Color(0xFF0B0620)
 )
 
+// Matches the home screen peach canvas.
 private val lightBackdropBrush = Brush.verticalGradient(
-    0.0f to Color(0xFFFCFDFF),
-    0.42f to Color(0xFFF4F6FC),
-    0.78f to Color(0xFFEDF0FA),
-    1.0f to Color(0xFFF7F9FE)
+    0.0f to Color(0xFFFBD9AF),
+    0.5f to Color(0xFFF9CFA0),
+    1.0f to Color(0xFFF7C38D)
 )
 
 @Composable
@@ -140,7 +140,7 @@ fun CinematicBackdrop(
                     )
                 } else {
                     listOf(
-                        RoyalGold.copy(alpha = 0.10f * breathe),
+                        BrightGold.copy(alpha = 0.22f * breathe),
                         Color.Transparent
                     )
                 },
@@ -156,8 +156,8 @@ fun CinematicBackdrop(
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    (if (isDark) Color(0xFFD9167A) else Color(0xFFF6C84C)).copy(
-                        alpha = if (isDark) 0.22f else 0.12f
+                    (if (isDark) Color(0xFFD9167A) else Color(0xFFFBE3C2)).copy(
+                        alpha = if (isDark) 0.22f else 0.35f
                     ),
                     Color.Transparent
                 ),
@@ -178,7 +178,7 @@ fun CinematicBackdrop(
                 (0.09f * (1f - progress)).coerceAtLeast(0.007f)
             }
             drawCircle(
-                color = (if (isDark) Color(0xFFFFE6B4) else Color(0xFF6D5BE8)).copy(alpha = alpha),
+                color = (if (isDark) Color(0xFFFFE6B4) else Color(0xFFFFF1DC)).copy(alpha = alpha),
                 radius = particle.radius * density,
                 center = Offset(size.width * particle.xFraction + drift, y)
             )
@@ -189,7 +189,7 @@ fun CinematicBackdrop(
                 colors = if (isDark) {
                     listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
                 } else {
-                    listOf(Color.Transparent, Color(0xFF3B2F8F).copy(alpha = 0.05f))
+                    listOf(Color.Transparent, Color(0xFFC98C1C).copy(alpha = 0.08f))
                 },
                 center = focus,
                 radius = size.maxDimension * 0.95f
@@ -239,8 +239,8 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    (if (isDark) BrightGold else RoyalGold).copy(
-                        alpha = (if (isDark) 0.20f else 0.11f) * breathe
+                    (if (isDark) BrightGold else BrightGold).copy(
+                        alpha = (if (isDark) 0.20f else 0.28f) * breathe
                     ),
                     Color.Transparent
                 ),
@@ -258,8 +258,8 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    (if (isDark) Color(0xFFD9167A) else Color(0xFFF6C84C)).copy(
-                        alpha = if (isDark) 0.16f else 0.09f
+                    (if (isDark) Color(0xFFD9167A) else Color(0xFFFBE3C2)).copy(
+                        alpha = if (isDark) 0.16f else 0.40f
                     ),
                     Color.Transparent
                 ),
@@ -275,8 +275,8 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
             val y = size.height * (1.04f - progress * 1.12f)
             val drift = sin(progress * 5.5f * PI.toFloat()) * 9f * density
             drawCircle(
-                color = (if (isDark) Color(0xFFFFE6B4) else Color(0xFF6D5BE8)).copy(
-                    alpha = (if (isDark) 0.16f else 0.08f) * (1f - progress)
+                color = (if (isDark) Color(0xFFFFE6B4) else Color(0xFFFFF1DC)).copy(
+                    alpha = (if (isDark) 0.16f else 0.14f) * (1f - progress)
                 ),
                 radius = particle.radius * density,
                 center = Offset(size.width * particle.xFraction + drift, y)

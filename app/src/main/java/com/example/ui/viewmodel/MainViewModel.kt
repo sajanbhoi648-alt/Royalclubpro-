@@ -28,6 +28,7 @@ import com.example.domain.model.AdminPaymentGateway
 import com.example.domain.model.AdminProfile
 import com.example.domain.model.AdminUserRecord
 import com.example.domain.model.AnnouncementItem
+import com.example.domain.model.AppUpdateInfo
 import com.example.domain.model.ApiError
 import com.example.domain.model.ApiResult
 import com.example.domain.model.AuthInputValidator
@@ -61,6 +62,7 @@ import com.example.domain.model.TicketStatus
 import com.example.domain.model.UserRole
 import com.example.domain.model.WinCelebration
 import com.example.domain.model.WithdrawalRecord
+import com.example.BuildConfig
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -84,6 +86,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 enum class NotificationFilter(val label: String) {
     ALL("All"),
@@ -94,7 +97,8 @@ enum class NotificationFilter(val label: String) {
 
 enum class ConfirmActionKind {
     PLACE_BID,
-    LOGOUT
+    LOGOUT,
+    OPEN_APP_UPDATE
 }
 
 sealed interface SystemPopup {
@@ -162,6 +166,7 @@ data class RoyalClubUiState(
     val walletBalance: Double = 0.0,
     val bidsReference: List<BidReferenceItem> = emptyList(),
     val passbookReference: List<PassbookReferenceItem> = emptyList(),
+    val isPassbookRefreshing: Boolean = false,
     val deposits: List<DepositRecord> = emptyList(),
     val withdrawals: List<WithdrawalRecord> = emptyList(),
     val payoutDetails: PayoutDetails = PayoutDetails(),
@@ -173,6 +178,27 @@ data class RoyalClubUiState(
     val isSupportChatLoading: Boolean = false,
     val isSendingSupportChat: Boolean = false,
     val faqs: List<FaqItem> = RoyalClubPreviewCatalog.staticFaqs,
+    // Notice strip on Home. The admin panel Settings page controls this text.
+    val noticeText: String = "Welcome to our family ★ Stay tuned for new updates ★",
+    // Admin panel Settings page: limits, timings, terms, notice board and feature controls.
+    val minDepositAmount: Double = 50.0,
+    val minWithdrawalAmount: Double = 500.0,
+    val maxWithdrawalAmount: Double = 50000.0,
+    val withdrawalStart: String = "09:00",
+    val withdrawalEnd: String = "23:59",
+    val firstDepositBonusPercent: Double = 0.0,
+    val withdrawTerms: String = "",
+    val noticeBoardHtml: String = "",
+    val withdrawEnabled: Boolean = true,
+    val upiWithdrawEnabled: Boolean = true,
+    val whatsappEnabled: Boolean = true,
+    val telegramEnabled: Boolean = true,
+    val maintenanceMode: Boolean = false,
+    val maintenanceMessage: String = "Scheduled maintenance in progress. Please try again shortly.",
+    val updateDownloadUrl: String = "",
+    // Support links from the admin panel Settings page.
+    val supportWhatsappUrl: String = "https://wa.me/919172264511?text=Hello%20Royal%20Club%20Pro",
+    val supportTelegramUrl: String = "https://t.me/RoyalClubMatka",
     val adminUsers: List<AdminUserRecord> = emptyList(),
     val adminAuditLogs: List<AdminAuditEntry> = emptyList(),
     val preferences: AccountPreferences = AccountPreferences(),
@@ -235,7 +261,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val firestoreRepo = FirebaseFirestoreRepository(application)
     private var firestoreSyncJob: Job? = null
     private var dashboardRefreshJob: Job? = null
+    // The App Update popup comes from the admin panel once per app run.
+    private var updatePromptShown = false
+    private var pendingUpdateInfo: AppUpdateInfo? = null
     private var dashboardAutoRefreshJob: Job? = null
+    private var passbookRefreshJob: Job? = null
+    // Auto refresh stays silent after the first load. The ring shows only when
+    // the server sends new data (for example an admin change) or on first load.
+    private var autoSyncDoneOnce = false
+    private var autoSyncRingJob: Job? = null
 
     /* Live alerts: admin notices, announcements and new results. */
     private val pendingLiveAlerts = ArrayDeque<LiveAlert>()
@@ -355,6 +389,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.collect { snapshot ->
                 if (snapshot.isAuthenticated && !wasAuthenticated) {
                     syncDevicePushToken()
+                    WinCelebrationStore.setActiveUser(getApplication(), winUserId())
                     showPendingWinCelebrations()
                 }
                 wasAuthenticated = snapshot.isAuthenticated
@@ -364,9 +399,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(safeCoroutineHandler) {
             FcmSyncBridge.winCelebrations.collect { celebration ->
                 try {
-                    _state.update { current ->
-                        current.copy(winCelebration = current.winCelebration ?: celebration)
-                    }
+                    WinCelebrationStore.enqueue(getApplication(), celebration, userId = winUserId())
+                    showPendingWinCelebrations()
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
@@ -467,7 +501,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         markets = if (safeCachedMarkets.isNotEmpty()) safeCachedMarkets else current.markets,
                         announcements = if (dashboardCache.announcements.isNotEmpty()) dashboardCache.announcements else current.announcements,
                         notifications = if (dashboardCache.notifications.isNotEmpty()) dashboardCache.notifications else current.notifications,
-                        walletBalance = dashboardCache.walletBalance ?: current.walletBalance
+                        // The cached balance can be out of date or made up by an
+                        // old build, so only the API may set the wallet.
+                        walletBalance = current.walletBalance
                     )
                 }
             }
@@ -506,7 +542,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     hasPersistedUnlockSession = true,
                                     pendingQuickUnlock = hasLock,
                                     memberProfile = profileRes.data,
-                                    walletBalance = profileRes.data.referenceBadgeValue.toDoubleOrNull() ?: it.walletBalance,
+                                    walletBalance = parseBalanceValue(profileRes.data.referenceBadgeValue) ?: it.walletBalance,
                                     mpinFailedAttempts = stored.mpinFailedAttempts,
                                     mpinLockedOut = stored.mpinLockedOut,
                                     lastSyncedLabel = "Session Restored"
@@ -673,6 +709,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // The popup already showed this error, so clear the inline banner state with it
         // instead of leaving a duplicate error card on the screen behind it.
         _state.update { it.copy(systemPopup = null, activeError = null) }
+        // An update prompt may have waited behind the popup that just closed.
+        val pending = takeUpdatePopup()
+        if (pending != null) _state.update { it.copy(systemPopup = pending) }
+    }
+
+    /** Builds the App Update prompt once per app run, or null when nothing is pending. */
+    private fun takeUpdatePopup(): SystemPopup? {
+        if (updatePromptShown) return null
+        val info = pendingUpdateInfo ?: return null
+        updatePromptShown = true
+        pendingUpdateInfo = null
+        return SystemPopup.ConfirmAction(
+            badge = "APP UPDATE",
+            title = "Update to v${info.versionName.ifBlank { "latest" }}",
+            message = info.releaseNotes.ifBlank {
+                "A new version of ROYAL CLUB PRO is ready to install."
+            },
+            confirmText = if (info.forceUpdate) "Update now" else "Update",
+            cancelText = "Later",
+            kind = ConfirmActionKind.OPEN_APP_UPDATE
+        )
     }
 
     fun retryFailedSystemPopup() {
@@ -946,10 +1003,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             if (doc != null) {
                                 val profile = doc.toMemberProfile()
                                 _state.update { current ->
+                                    // Money comes from the API wallet only. Firestore is a
+                                    // one-way mirror, so its old balance must never win.
                                     current.copy(
-                                        memberProfile = profile,
-                                        walletBalance = doc.walletBalance,
-                                        payoutDetails = doc.toPayoutDetails(),
+                                        memberProfile = profile.copy(
+                                            referenceBadgeValue = formatBalanceRaw(current.walletBalance)
+                                        ),
+                                        // Saved bank / UPI details come from the server. Firestore
+                                        // only fills them when nothing is saved on this phone yet.
+                                        payoutDetails = current.payoutDetails.takeIf { saved ->
+                                            saved.upiIdOrPhone.isNotBlank() ||
+                                                saved.accountHolderName.isNotBlank() ||
+                                                saved.bankAccountNumber.isNotBlank() ||
+                                                saved.ifscCode.isNotBlank() ||
+                                                saved.bankName.isNotBlank()
+                                        } ?: doc.toPayoutDetails(),
                                         lastSyncedLabel = "Cloud Firestore Live"
                                     )
                                 }
@@ -1119,6 +1187,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             pendingQuickUnlock = false,
                             isLoading = false,
                             memberProfile = session.member,
+                            payoutDetails = session.member.payoutDetails ?: it.payoutDetails,
                             walletBalance = session.walletBalance ?: it.walletBalance,
                             mpinFailedAttempts = 0,
                             mpinLockedOut = false,
@@ -1148,7 +1217,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun signInAsAdmin(adminEmail: String, password: String, onAuthenticated: () -> Unit) {
         val validationError = AuthInputValidator.validateLogin(adminEmail, password)
         if (validationError != null) {
-            _state.update { it.copy(activeError = ApiError.ValidationError(validationError)) }
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(validationError),
+                    systemPopup = SystemPopup.ValidationError("Invalid Admin Login", validationError)
+                )
+            }
             return
         }
 
@@ -1169,7 +1243,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     onAuthenticated()
                 }
                 is ApiResult.Error -> {
-                    _state.update { it.copy(isLoading = false, activeError = res.error) }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Admin Login Failed") {
+                                signInAsAdmin(adminEmail, password, onAuthenticated)
+                            }
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -1744,15 +1826,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             onSuccess()
                         }
                         is ApiResult.Error -> {
+                            // The live API has no MPIN route yet, so the PIN stays
+                            // on this device instead of failing the setup.
+                            sessionVault.saveMpinForUser(resolvedUserId, mpin)
+                            preferencesStore.setMpinConfigured(true)
                             _state.update {
                                 it.copy(
                                     isLoading = false,
-                                    activeError = res.error,
-                                    systemPopup = apiErrorToPopup(res.error, "MPIN Update Failed") {
-                                        submitMpin(mpin, isSetupMode, onSuccess)
-                                    }
+                                    mpinFailedAttempts = 0,
+                                    mpinLockedOut = false,
+                                    systemPopup = SystemPopup.Success(
+                                        badge = "PASSWORD / PIN UPDATED",
+                                        title = "Security PIN Updated",
+                                        message = "4-digit MPIN saved on this phone."
+                                    )
                                 )
                             }
+                            onSuccess()
                         }
                         is ApiResult.Loading -> Unit
                     }
@@ -1843,17 +1933,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             onSuccess()
                         }
                         is ApiResult.Error -> {
-                            if (res.error is ApiError.Unauthorized || res.error is ApiError.ValidationError) {
-                                handleMpinVerificationFailure(res.error)
-                            } else {
-                                _state.update {
-                                    it.copy(
-                                        isLoading = false,
-                                        activeError = res.error,
-                                        systemPopup = apiErrorToPopup(res.error, "MPIN Verification Error") {
-                                            submitMpin(mpin, isSetupMode, onSuccess)
+                            // Check the PIN saved on this phone first. The API has
+                            // no MPIN route, so a server error must not lock the app.
+                            val localUser = resolvedUserId ?: stored.sessionUserId.orEmpty()
+                            when (val local = sessionVault.verifyStoredMpin(localUser, mpin)) {
+                                MpinVerifyOutcome.Verified -> {
+                                    val member = stored.member?.toDomain()
+                                    if (member != null) {
+                                        sessionVault.resetMpinFailures()
+                                        _state.update {
+                                            it.copy(
+                                                isAuthenticated = true,
+                                                hasPersistedUnlockSession = true,
+                                                pendingQuickUnlock = false,
+                                                isLoading = false,
+                                                memberProfile = member,
+                                                mpinFailedAttempts = 0,
+                                                mpinLockedOut = false
+                                            )
                                         }
-                                    )
+                                        refreshDashboardData()
+                                        startDashboardAutoRefresh()
+                                        onSuccess()
+                                    } else {
+                                        handleMpinVerificationFailure(res.error)
+                                    }
+                                }
+                                is MpinVerifyOutcome.Invalid -> handleMpinVerificationFailure(res.error)
+                                MpinVerifyOutcome.LockedOut -> handleMpinVerificationFailure(res.error)
+                                MpinVerifyOutcome.NotConfigured -> {
+                                    _state.update {
+                                        it.copy(
+                                            isLoading = false,
+                                            activeError = res.error,
+                                            systemPopup = apiErrorToPopup(res.error, "MPIN Verification Error") {
+                                                submitMpin(mpin, isSetupMode, onSuccess)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2015,12 +2132,93 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Loads the passbook again while the Passbook screen is open. Fails soft, with no popup. */
+    fun refreshPassbook() {
+        if (passbookRefreshJob?.isActive == true) return
+        passbookRefreshJob = viewModelScope.launch(safeCoroutineHandler) {
+            try {
+                val current = _state.value
+                if (!current.isAuthenticated || !RoyalClubApiConfig.isConfigured) return@launch
+                if (!NetworkClientFactory.hasActiveToken()) return@launch
+                _state.update { it.copy(isPassbookRefreshing = true) }
+                when (val res = repository.fetchUserPassbook()) {
+                    is ApiResult.Success -> {
+                        backendFinanceLoaded = true
+                        _state.update { state ->
+                            state.copy(
+                                passbookReference = mergeHistory(res.data, state.passbookReference) { row -> row.id },
+                                isPassbookRefreshing = false
+                            )
+                        }
+                    }
+                    is ApiResult.Error -> _state.update { it.copy(isPassbookRefreshing = false) }
+                    ApiResult.Loading -> _state.update { it.copy(isPassbookRefreshing = false) }
+                }
+            } catch (ce: CancellationException) {
+                _state.update { it.copy(isPassbookRefreshing = false) }
+                throw ce
+            } catch (_: Throwable) {
+                _state.update { it.copy(isPassbookRefreshing = false) }
+            }
+        }
+    }
+
+    private fun deviceOffsetMinutes(): Int =
+        java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000
+
+    /** Loads every bid of one selected date, so older history also shows up. Fails soft. */
+    fun loadBidHistoryForDate(date: String) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            try {
+                val current = _state.value
+                if (!current.isAuthenticated || !RoyalClubApiConfig.isConfigured) return@launch
+                if (!NetworkClientFactory.hasActiveToken()) return@launch
+                val res = repository.fetchUserBids(date, deviceOffsetMinutes())
+                if (res is ApiResult.Success) {
+                    _state.update { state ->
+                        state.copy(
+                            bidsReference = mergeHistory(res.data, state.bidsReference) { bid -> bid.id }
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Loads every passbook entry of one selected date. Fails soft. */
+    fun loadPassbookHistoryForDate(date: String) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            try {
+                val current = _state.value
+                if (!current.isAuthenticated || !RoyalClubApiConfig.isConfigured) return@launch
+                if (!NetworkClientFactory.hasActiveToken()) return@launch
+                val res = repository.fetchUserPassbook(date, deviceOffsetMinutes())
+                if (res is ApiResult.Success) {
+                    _state.update { state ->
+                        state.copy(
+                            passbookReference = mergeHistory(res.data, state.passbookReference) { row -> row.id }
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     fun refreshDashboardData(automatic: Boolean = false) {
         if (dashboardRefreshJob?.isActive == true) return
         dashboardRefreshJob = viewModelScope.launch(safeCoroutineHandler) {
             try {
+                // Quiet auto refresh: the ring shows only on the first auto load
+                // after sign in. Manual refresh and other actions never show it.
+                val showRingNow = automatic && !autoSyncDoneOnce
                 _state.update {
-                    it.copy(isRefreshing = true, isAutoSyncing = automatic, activeError = null)
+                    it.copy(isRefreshing = true, isAutoSyncing = showRingNow, activeError = null)
                 }
                 val online = networkMonitor.refreshConnectivity() && !_state.value.simulatedOfflineMode
                 if (!online) {
@@ -2075,11 +2273,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
 
+                val (faqRes, configRes, updateRes) = coroutineScope {
+                    val faqDeferred = async { repository.fetchFaqs() }
+                    val configDeferred = async { repository.fetchAppConfig() }
+                    val updateDeferred = async { repository.fetchAppUpdate() }
+                    Triple(faqDeferred.await(), configDeferred.await(), updateDeferred.await())
+                }
+
                 var updatedMarketsForCache: List<MarketScheduleItem> = emptyList()
                 var updatedAnnouncementsForCache: List<AnnouncementItem> = emptyList()
                 var updatedNotificationsForCache: List<NotificationItem> = emptyList()
                 var updatedBalanceForCache: Double? = null
                 var updatedUserIdForCache: String? = null
+                var autoDataChanged = false
+                var autoSyncOk = false
 
                 _state.update { current ->
                     var error: ApiError? = null
@@ -2091,9 +2298,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         else -> current.memberProfile
                     }
+                    // The server wallet is the only truth, even when it reads zero.
                     val nextWalletBalance = (profileRes as? ApiResult.Success)
-                        ?.data?.referenceBadgeValue?.toDoubleOrNull()
-                        ?.takeIf { it > 0.0 || current.walletBalance == 0.0 }
+                        ?.data?.referenceBadgeValue
+                        ?.let { parseBalanceValue(it) }
                         ?: current.walletBalance
                     val nextAnns = when (annRes) {
                         is ApiResult.Success -> annRes.data
@@ -2127,6 +2335,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         is ApiResult.Loading -> MarketDataSanitizer.sanitizeList(current.markets)
                     }
+                    // Admin panel Landing FAQs replace the built-in help list.
+                    val nextFaqs = (faqRes as? ApiResult.Success)?.data
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: current.faqs
+                    val remoteConfig = (configRes as? ApiResult.Success)?.data
+                    val nextNotice = remoteConfig
+                        ?.takeIf { it.marqueeActive && it.marqueeText.isNotBlank() }
+                        ?.marqueeText
+                        ?: current.noticeText
+                    // Admin panel App Update page feeds the update prompt.
+                    val whatsappDigits = remoteConfig?.supportWhatsapp
+                        ?.filter { it.isDigit() }
+                        ?.takeIf { it.length >= 10 }
+                    val nextWhatsappUrl = if (whatsappDigits != null) {
+                        "https://wa.me/$whatsappDigits?text=Hello%20Royal%20Club%20Pro"
+                    } else {
+                        current.supportWhatsappUrl
+                    }
+                    val nextTelegramUrl = remoteConfig?.supportTelegram
+                        ?.takeIf { it.isNotBlank() }
+                        ?: current.supportTelegramUrl
+                    val nextMinDeposit = remoteConfig?.minDepositPaise
+                        ?.takeIf { it > 0L }?.let { it / 100.0 } ?: current.minDepositAmount
+                    val nextMinWithdrawal = remoteConfig?.minWithdrawalPaise
+                        ?.takeIf { it > 0L }?.let { it / 100.0 } ?: current.minWithdrawalAmount
+                    val nextMaxWithdrawal = remoteConfig?.maxWithdrawalPaise
+                        ?.takeIf { it > 0L }?.let { it / 100.0 } ?: current.maxWithdrawalAmount
+                    val nextWithdrawalStart = remoteConfig?.withdrawalStart
+                        ?.takeIf { it.isNotBlank() } ?: current.withdrawalStart
+                    val nextWithdrawalEnd = remoteConfig?.withdrawalEnd
+                        ?.takeIf { it.isNotBlank() } ?: current.withdrawalEnd
+                    val updateInfo = (updateRes as? ApiResult.Success)?.data
+                    val newerBuild = updateInfo != null &&
+                        updateInfo.versionCode > BuildConfig.VERSION_CODE &&
+                        !updatePromptShown
+                    // Hold the prompt until no other popup is open. A welcome
+                    // or error popup must not swallow it.
+                    if (newerBuild) pendingUpdateInfo = updateInfo
+                    // A failed background sync stays silent: the ring loader handles
+                    // loading, and the next sync retries by itself. No popup.
+                    if (error is ApiError.Unauthorized) markSessionExpired()
+                    val openPopup = current.systemPopup
+                    val updatePopup = if (openPopup == null) takeUpdatePopup() else null
 
                     // Server history wins, and records only held on the phone are
                     // kept. A failed call never empties a list.
@@ -2156,10 +2407,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     updatedBalanceForCache = nextWalletBalance
                     updatedUserIdForCache = nextProfile?.memberId ?: current.firebaseUserId
 
+                    // Did an admin change reach the server since the last sync?
+                    autoDataChanged = nextMarkets != current.markets ||
+                        nextAnns != current.announcements ||
+                        nextNotifs != current.notifications ||
+                        nextProfile != current.memberProfile ||
+                        nextWalletBalance != current.walletBalance ||
+                        nextBids != current.bidsReference ||
+                        nextPassbook != current.passbookReference ||
+                        nextDeposits != current.deposits ||
+                        nextWithdrawals != current.withdrawals ||
+                        nextFaqs != current.faqs ||
+                        nextNotice != current.noticeText ||
+                        nextWhatsappUrl != current.supportWhatsappUrl ||
+                        nextTelegramUrl != current.supportTelegramUrl ||
+                        (remoteConfig?.maintenanceMode != null && remoteConfig.maintenanceMode != current.maintenanceMode) ||
+                        (remoteConfig?.noticeBoardHtml != null && remoteConfig.noticeBoardHtml != current.noticeBoardHtml) ||
+                        (remoteConfig?.withdrawTerms != null && remoteConfig.withdrawTerms != current.withdrawTerms) ||
+                        (updateInfo?.downloadUrl != null && updateInfo.downloadUrl != current.updateDownloadUrl)
+                    autoSyncOk = error == null
+
                     current.copy(
                         isRefreshing = false,
                         isAutoSyncing = false,
                         memberProfile = nextProfile,
+                        payoutDetails = nextProfile?.payoutDetails ?: current.payoutDetails,
                         walletBalance = nextWalletBalance,
                         announcements = nextAnns,
                         notifications = nextNotifs,
@@ -2168,12 +2440,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         passbookReference = nextPassbook,
                         deposits = nextDeposits,
                         withdrawals = nextWithdrawals,
+                        faqs = nextFaqs,
+                        noticeText = nextNotice,
+                        minDepositAmount = nextMinDeposit,
+                        minWithdrawalAmount = nextMinWithdrawal,
+                        maxWithdrawalAmount = nextMaxWithdrawal,
+                        withdrawalStart = nextWithdrawalStart,
+                        withdrawalEnd = nextWithdrawalEnd,
+                        firstDepositBonusPercent = remoteConfig?.firstDepositBonusPercent ?: current.firstDepositBonusPercent,
+                        withdrawTerms = remoteConfig?.withdrawTerms ?: current.withdrawTerms,
+                        noticeBoardHtml = remoteConfig?.noticeBoardHtml ?: current.noticeBoardHtml,
+                        withdrawEnabled = remoteConfig?.withdrawEnabled ?: current.withdrawEnabled,
+                        upiWithdrawEnabled = remoteConfig?.upiWithdrawEnabled ?: current.upiWithdrawEnabled,
+                        whatsappEnabled = remoteConfig?.whatsappEnabled ?: current.whatsappEnabled,
+                        telegramEnabled = remoteConfig?.telegramEnabled ?: current.telegramEnabled,
+                        maintenanceMode = remoteConfig?.maintenanceMode ?: current.maintenanceMode,
+                        maintenanceMessage = remoteConfig?.maintenanceMessage ?: current.maintenanceMessage,
+                        updateDownloadUrl = updateInfo?.downloadUrl ?: current.updateDownloadUrl,
+                        supportWhatsappUrl = nextWhatsappUrl,
+                        supportTelegramUrl = nextTelegramUrl,
                         activeError = error,
-                        systemPopup = error?.let {
-                            apiErrorToPopup(it, "Sync Failed") { refreshDashboardData() }
-                        } ?: current.systemPopup,
+                        systemPopup = openPopup ?: updatePopup,
                         lastSyncedLabel = if (error == null) "Live Synced" else current.lastSyncedLabel
                     )
+                }
+
+                if (automatic && autoSyncOk) {
+                    if (autoSyncDoneOnce && autoDataChanged) {
+                        // The admin changed something on the server. Show the ring
+                        // for a moment so the member sees fresh data is coming.
+                        autoSyncRingJob?.cancel()
+                        _state.update { it.copy(isRefreshing = true, isAutoSyncing = true) }
+                        autoSyncRingJob = viewModelScope.launch(safeCoroutineHandler) {
+                            delay(1200)
+                            _state.update { it.copy(isRefreshing = false, isAutoSyncing = false) }
+                        }
+                    }
+                    autoSyncDoneOnce = true
                 }
 
                 if (financeBundle?.bids is ApiResult.Success) {
@@ -2249,53 +2552,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Shows a win that arrived while the app was closed. */
+    /** The signed-in member that owns the win popups. */
+    private fun winUserId(): String? =
+        _state.value.firebaseUserId?.takeIf { it.isNotBlank() }
+            ?: _state.value.memberProfile?.memberId?.takeIf { it.isNotBlank() }
+
+    /** Shows the first win that is still waiting for the member to see it. */
     private fun showPendingWinCelebrations() {
-        val pending = WinCelebrationStore.takeAll(getApplication<Application>())
+        val userId = winUserId() ?: return
+        val pending = WinCelebrationStore.pending(getApplication(), userId)
         if (pending.isEmpty()) return
         _state.update { current ->
-            current.copy(winCelebration = current.winCelebration ?: pending.first())
+            if (current.winCelebration != null) current
+            else current.copy(winCelebration = pending.first())
         }
     }
 
     /** Called by the congratulations popup when the member closes it. */
     fun dismissWinCelebration() {
+        val currentId = _state.value.winCelebration?.id
+        if (currentId != null) {
+            WinCelebrationStore.dismiss(getApplication(), currentId, userId = winUserId())
+        }
         _state.update { current -> current.copy(winCelebration = null) }
         showPendingWinCelebrations()
     }
 
     /**
-     * Backup for a missing push: a bid that turns WON in the member's own
-     * history also raises the congratulations popup. Old wins are primed and
-     * stay silent.
+     * A bid that turns WON in the member's own history raises one
+     * congratulations popup for that win. The win waits in the store until the
+     * member closes the popup, so a win that came while the app was closed still
+     * shows on the next open. Wins already closed stay quiet.
      */
-    private var seenWonBidIds: MutableSet<String>? = null
-
     private fun detectWinCelebrations(bids: List<BidReferenceItem>) {
         val won = bids.filter {
             it.statusLabel.contains("WON", ignoreCase = true) ||
                 it.statusLabel.contains("WIN", ignoreCase = true)
         }
-        val known = seenWonBidIds
-        if (known == null) {
-            seenWonBidIds = won.mapTo(HashSet()) { it.id }
+        val userId = winUserId() ?: return
+        val seen = WinCelebrationStore.seenBidIds(getApplication(), userId)
+        if (seen == null) {
+            // First run for this member: old history wins stay quiet.
+            WinCelebrationStore.initSeenBidIds(getApplication(), won.map { it.id }, userId)
             return
         }
-        val fresh = won.filterNot { it.id in known }
+        val fresh = won
+            .filterNot { it.id in seen }
+            .sortedBy { it.createdAt.ifBlank { it.dateLabel } }
         if (fresh.isEmpty()) return
-        known.addAll(fresh.map { it.id })
+        WinCelebrationStore.addSeenBidIds(getApplication(), fresh.map { it.id }, userId)
         if (!_state.value.isAuthenticated) return
-        val celebration = WinCelebration(
-            id = "win-" + fresh.joinToString("_") { it.id },
-            marketName = fresh.first().marketName,
-            numbers = fresh.joinToString(", ") { it.numberValue },
-            winAmount = fresh.sumOf { it.amount * it.multiplier },
-            winCount = fresh.size,
-            gameType = fresh.first().gameType
-        )
-        _state.update { current ->
-            current.copy(winCelebration = current.winCelebration ?: celebration)
+        fresh.forEach { bid ->
+            WinCelebrationStore.enqueue(getApplication(), celebrationForBid(bid), userId)
         }
+        showPendingWinCelebrations()
+    }
+
+    /** One win: market, session, game type, number and the amount paid. */
+    private fun celebrationForBid(bid: BidReferenceItem): WinCelebration {
+        val payout = if (bid.payoutAmount > 0.0) {
+            bid.payoutAmount
+        } else {
+            bid.amount * bid.multiplier / 10.0
+        }
+        val session = bid.sessionLabel.trim().uppercase()
+        val typeLabel = when (bid.gameType.trim().lowercase().replace(" ", "").replace("_", "")) {
+            "single", "singleank", "ank" -> "SINGLE"
+            "jodi" -> "JODI"
+            "sp", "singlepanna" -> "SINGLE PANNA"
+            "dp", "doublepanna" -> "DOUBLE PANNA"
+            "tp", "triplepanna" -> "TRIPLE PANNA"
+            "halfsangam" -> "HALF SANGAM"
+            "fullsangam" -> "FULL SANGAM"
+            else -> bid.gameType.trim().uppercase()
+        }
+        val chips = listOf(session, typeLabel).filter { it.isNotBlank() }.joinToString(" • ")
+        return WinCelebration(
+            id = "bid-${bid.id}",
+            marketName = bid.marketName,
+            numbers = bid.numberValue,
+            winAmount = payout,
+            winCount = 1,
+            gameType = chips
+        )
     }
 
     /** True once the server sent the member's own bid history. */
@@ -2582,7 +2921,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(isSupportChatLoading = false, activeSupportChat = res.data)
                 }
                 is ApiResult.Error -> _state.update {
-                    it.copy(isSupportChatLoading = false, activeError = res.error)
+                    it.copy(
+                        isSupportChatLoading = false,
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Chat Open Failed")
+                    )
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -2619,7 +2962,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     onStarted()
                 }
                 is ApiResult.Error -> _state.update {
-                    it.copy(isSupportChatLoading = false, activeError = res.error)
+                    val missing = (res.error as? ApiError.ServerError)?.code == 404
+                    if (missing) {
+                        it.copy(
+                            isSupportChatLoading = false,
+                            systemPopup = SystemPopup.ValidationError(
+                                title = "Live Chat Unavailable",
+                                message = "Live chat is not open right now. Send a support ticket or use WhatsApp.",
+                                badge = "CHAT CLOSED"
+                            )
+                        )
+                    } else {
+                        it.copy(
+                            isSupportChatLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Chat Not Started")
+                        )
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -2649,7 +3008,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     onSent()
                 }
                 is ApiResult.Error -> _state.update {
-                    it.copy(isSendingSupportChat = false, activeError = res.error)
+                    it.copy(
+                        isSendingSupportChat = false,
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Message Not Sent") {
+                            sendSupportChatMessage(body, attachment, onSent)
+                        }
+                    )
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -2680,8 +3045,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminUpdateMarketSchedule(marketId: String, resultDisplay: String, isOpen: Boolean) {
         if (!_state.value.isAdminAuthenticated) {
+            val err = ApiError.Forbidden("Administrator login required.")
             _state.update {
-                it.copy(activeError = ApiError.Forbidden("Administrator login required."))
+                it.copy(activeError = err, systemPopup = apiErrorToPopup(err, "Market Update Failed"))
             }
             return
         }
@@ -2699,7 +3065,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     refreshAdminConsoleData()
                 }
-                is ApiResult.Error -> _state.update { it.copy(activeError = res.error) }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Market Update Failed") {
+                            adminUpdateMarketSchedule(marketId, resultDisplay, isOpen)
+                        }
+                    )
+                }
                 is ApiResult.Loading -> Unit
             }
         }
@@ -2707,8 +3080,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminToggleUserStatus(userId: String) {
         if (!_state.value.isAdminAuthenticated) {
+            val err = ApiError.Forbidden("Administrator login required.")
             _state.update {
-                it.copy(activeError = ApiError.Forbidden("Administrator login required."))
+                it.copy(activeError = err, systemPopup = apiErrorToPopup(err, "User Status Update Failed"))
             }
             return
         }
@@ -2726,7 +3100,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     refreshAdminConsoleData()
                 }
-                is ApiResult.Error -> _state.update { it.copy(activeError = res.error) }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "User Status Update Failed") {
+                            adminToggleUserStatus(userId)
+                        }
+                    )
+                }
                 is ApiResult.Loading -> Unit
             }
         }
@@ -2734,12 +3115,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminAddAnnouncement(title: String, summary: String, badge: String) {
         if (!_state.value.isAdminAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Forbidden("Administrator login required.")) }
+            val err = ApiError.Forbidden("Administrator login required.")
+            _state.update {
+                it.copy(activeError = err, systemPopup = apiErrorToPopup(err, "Announcement Failed"))
+            }
             return
         }
         if (title.isBlank() || summary.isBlank()) {
+            val msg = "Enter both an announcement title and summary."
             _state.update {
-                it.copy(activeError = ApiError.ValidationError("Enter both an announcement title and summary."))
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Announcement Failed", msg)
+                )
             }
             return
         }
@@ -2753,7 +3141,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }
-                is ApiResult.Error -> _state.update { it.copy(activeError = res.error) }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Announcement Failed") {
+                            adminAddAnnouncement(title, summary, badge)
+                        }
+                    )
+                }
                 is ApiResult.Loading -> Unit
             }
         }
@@ -2761,12 +3156,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminBroadcastNotification(title: String, body: String, category: NotificationCategory) {
         if (!_state.value.isAdminAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Forbidden("Administrator login required.")) }
+            val err = ApiError.Forbidden("Administrator login required.")
+            _state.update {
+                it.copy(activeError = err, systemPopup = apiErrorToPopup(err, "Notification Failed"))
+            }
             return
         }
         if (title.isBlank() || body.isBlank()) {
+            val msg = "Enter both a notification title and message body."
             _state.update {
-                it.copy(activeError = ApiError.ValidationError("Enter both a notification title and message body."))
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Notification Failed", msg)
+                )
             }
             return
         }
@@ -2776,7 +3178,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update { it.copy(transientMessage = res.data) }
                     refreshDashboardData()
                 }
-                is ApiResult.Error -> _state.update { it.copy(activeError = res.error) }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Notification Failed") {
+                            adminBroadcastNotification(title, body, category)
+                        }
+                    )
+                }
                 is ApiResult.Loading -> Unit
             }
         }
@@ -2784,7 +3193,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminAdvanceTicketStatus(ticketId: String) {
         if (!_state.value.isAdminAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Forbidden("Administrator login required.")) }
+            val err = ApiError.Forbidden("Administrator login required.")
+            _state.update {
+                it.copy(activeError = err, systemPopup = apiErrorToPopup(err, "Ticket Update Failed"))
+            }
             return
         }
         _state.update { current ->
@@ -2806,12 +3218,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminReplyToTicket(ticketId: String, reply: String) {
         if (!_state.value.isAdminAuthenticated) {
-            _state.update { it.copy(activeError = ApiError.Forbidden("Administrator login required.")) }
+            val err = ApiError.Forbidden("Administrator login required.")
+            _state.update {
+                it.copy(activeError = err, systemPopup = apiErrorToPopup(err, "Reply Not Sent"))
+            }
             return
         }
         val cleanReply = reply.trim()
         if (cleanReply.isBlank()) {
-            _state.update { it.copy(activeError = ApiError.ValidationError("Enter a response before sending.")) }
+            val msg = "Enter a response before sending."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Reply Not Sent", msg)
+                )
+            }
             return
         }
         _state.update { current ->
@@ -3016,7 +3437,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private sealed interface BidCheck {
         data class Invalid(val message: String) : BidCheck
-        data class Insufficient(val required: Double) : BidCheck
     }
 
     /** Shared rule set for a new bid and a repeated bid. */
@@ -3030,10 +3450,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (bids.maxOf { it.amount } > 10_000) {
             return BidCheck.Invalid("Maximum bid amount per selection is ₹10,000.")
         }
-        val total = bids.sumOf { it.amount }.toDouble()
-        if (total > _state.value.walletBalance) {
-            return BidCheck.Insufficient(total)
-        }
+        // The wallet check stays on the server, so an old balance in the app
+        // can never stop a bid that the server would accept.
         return null
     }
 
@@ -3045,21 +3463,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     systemPopup = SystemPopup.ValidationError("Invalid Bid", issue.message)
                 )
             }
-
-            is BidCheck.Insufficient -> _state.update {
-                it.copy(
-                    activeError = ApiError.ValidationError(
-                        "Insufficient wallet balance for ₹${issue.required.toInt()} total stake."
-                    ),
-                    systemPopup = SystemPopup.InsufficientBalance(
-                        title = "Insufficient Balance",
-                        message = "Your wallet balance (${it.walletDisplay}) is lower than total bid stake (₹${issue.required.toInt()}). Add funds to continue.",
-                        requiredAmount = issue.required,
-                        currentBalance = it.walletBalance
-                    )
-                )
-            }
         }
+    }
+
+    /** A second tap while a bid is on the way must say so, not stay silent. */
+    private fun showBidInProgress() {
+        _state.update {
+            it.copy(
+                systemPopup = SystemPopup.ValidationError(
+                    title = "Bid In Progress",
+                    message = "Your last bid is still being sent. Wait a moment, then try again.",
+                    badge = "PLEASE WAIT"
+                )
+            )
+        }
+    }
+
+    /** True when the server said the wallet does not cover the stake. */
+    private fun isBalanceError(text: String): Boolean {
+        val lower = text.lowercase()
+        return lower.contains("balance") &&
+            (lower.contains("low") || lower.contains("insufficient") || lower.contains("not enough"))
     }
 
     fun requestBidConfirmation(
@@ -3116,6 +3540,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun confirmPendingBids() {
+        if (bidsInFlight) {
+            pendingBidRequest = null
+            showBidInProgress()
+            return
+        }
         val pending = pendingBidRequest ?: return
         pendingBidRequest = null
         placeBids(
@@ -3147,7 +3576,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             showBidWindowClosedPopup(market, session)
             return
         }
-        if (bidsInFlight) return
+        if (bidsInFlight) {
+            showBidInProgress()
+            return
+        }
         val totalCost = bids.sumOf { it.amount }.toDouble()
         bidCheck(bids)?.let { issue ->
             showBidCheck(issue)
@@ -3194,7 +3626,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         onDone = onSuccess
                     )
 
-                    is ApiResult.Error -> reportBidFailure(result.error) {
+                    is ApiResult.Error -> reportBidFailure(
+                        error = result.error,
+                        requiredAmount = totalCost.toDouble()
+                    ) {
                         placeBids(market, mode, session, bids, onSuccess)
                     }
 
@@ -3228,7 +3663,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        if (bidsInFlight) return
+        if (bidsInFlight) {
+            showBidInProgress()
+            return
+        }
         val draft = DraftBidItem(
             id = "REPEAT-${System.currentTimeMillis()}",
             number = latest.numberValue,
@@ -3281,7 +3719,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         onDone = {}
                     )
 
-                    is ApiResult.Error -> reportBidFailure(result.error) {
+                    is ApiResult.Error -> reportBidFailure(
+                        error = result.error,
+                        requiredAmount = latest.amount
+                    ) {
                         repeatBidOnBackend(latest, draft)
                     }
 
@@ -3331,12 +3772,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** One error popup for both bid paths, with the same retry action. */
-    private fun reportBidFailure(error: ApiError, retry: () -> Unit) {
-        _state.update {
-            it.copy(
-                activeError = error,
-                systemPopup = apiErrorToPopup(error, "Bid Failed", retry)
-            )
+    private fun reportBidFailure(
+        error: ApiError,
+        requiredAmount: Double = 0.0,
+        retry: () -> Unit
+    ) {
+        val text = (error as? ApiError.ValidationError)?.message.orEmpty()
+        _state.update { current ->
+            if (text.isNotBlank() && isBalanceError(text)) {
+                // Show the wallet amount with an Add Funds button, not a vague error.
+                current.copy(
+                    activeError = error,
+                    systemPopup = SystemPopup.InsufficientBalance(
+                        title = "Insufficient Balance",
+                        message = "Your wallet balance (${current.walletDisplay}) is lower than the bid stake" +
+                            (if (requiredAmount > 0.0) " of ₹${requiredAmount.toInt()}." else ".") +
+                            " Add funds to continue.",
+                        requiredAmount = requiredAmount,
+                        currentBalance = current.walletBalance
+                    )
+                )
+            } else {
+                current.copy(
+                    activeError = error,
+                    systemPopup = apiErrorToPopup(error, "Bid Failed", retry)
+                )
+            }
         }
     }
 
@@ -3360,69 +3821,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        val stamp = currentTimestampLabel()
-        val before = _state.value.walletBalance
-        val after = before + amount
-        val depId = "DEP-${System.currentTimeMillis().toString().takeLast(5)}"
-        val txnId = "TXN-${System.currentTimeMillis().toString().takeLast(6)}"
-        val dep = DepositRecord(
-            id = depId,
-            method = method,
-            amount = amount,
-            status = "CREDITED",
-            timestamp = stamp
-        )
-        val ledger = PassbookReferenceItem(
-            id = txnId,
-            title = "Wallet Top-Up ($method)",
-            referenceCode = txnId,
-            dateTimeLabel = stamp,
-            categoryLabel = "CREDIT",
-            transactionType = "DEPOSIT",
-            gameType = method,
-            session = "WALLET",
-            numberValue = depId,
-            isDebit = false,
-            amount = amount,
-            balanceBefore = before,
-            balanceAfter = after
-        )
-        _state.update { current ->
-            val nextDisplay = "₹${formatBalanceRaw(after)}"
-            current.copy(
-                walletBalance = after,
-                memberProfile = current.memberProfile?.copy(referenceBadgeValue = formatBalanceRaw(after)),
-                deposits = listOf(dep) + current.deposits,
-                passbookReference = listOf(ledger) + current.passbookReference,
-                systemPopup = SystemPopup.Success(
-                    badge = "FUND ADDED",
-                    title = "Fund Added Successfully",
-                    message = "₹${amount.toInt()} has been credited to your wallet via $method.",
-                    detailLines = listOf(
-                        "Deposit ID" to depId,
-                        "Payment Mode" to method,
-                        "Credited Amount" to "₹${amount.toInt()}",
-                        "New Balance" to nextDisplay
+        // One open request per amount, so a second tap cannot create a copy.
+        val alreadyPending = _state.value.deposits.any {
+            it.amount == amount && it.status.equals("processing", ignoreCase = true)
+        }
+        if (alreadyPending) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "Request Already Sent",
+                        message = "Your ₹${amount.toInt()} deposit request is still waiting for admin approval.",
+                        badge = "PLEASE WAIT"
                     )
                 )
-            )
+            }
+            return
         }
-        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
-        if (activeFirebaseUid != null) {
-            viewModelScope.launch {
-                firestoreRepo.recordDeposit(activeFirebaseUid, after, dep, ledger)
-                    .onFailure { err ->
-                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync deposit"))
-                        _state.update {
-                            it.copy(
-                                activeError = apiErr,
-                                systemPopup = apiErrorToPopup(apiErr, "Deposit Sync Failed")
+        // The wallet lives on the server. The app only sends a deposit request,
+        // so a bid can never fail because of a balance that was made up here.
+        viewModelScope.launch(safeCoroutineHandler) {
+            _state.update { it.copy(isPaymentProcessing = true) }
+            when (val res = repository.createMemberDeposit(amount, method)) {
+                is ApiResult.Success -> {
+                    val dep = res.data
+                    _state.update { current ->
+                        current.copy(
+                            isPaymentProcessing = false,
+                            deposits = listOf(dep) + current.deposits,
+                            systemPopup = SystemPopup.Success(
+                                badge = "DEPOSIT REQUEST",
+                                title = "Deposit Request Sent",
+                                message = "Your ₹${amount.toInt()} deposit request is with the admin. " +
+                                    "The wallet updates after the admin approves the payment.",
+                                detailLines = listOf(
+                                    "Deposit ID" to dep.id,
+                                    "Payment Mode" to method,
+                                    "Amount" to "₹${amount.toInt()}",
+                                    "Status" to "Waiting for approval"
+                                )
                             )
-                        }
+                        )
                     }
+                    onSuccess()
+                }
+
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        isPaymentProcessing = false,
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Deposit Request Failed")
+                    )
+                }
+
+                ApiResult.Loading -> Unit
             }
         }
-        onSuccess()
     }
 
     /** Loads the UPI merchant accounts the admin has connected. */
@@ -3452,7 +3905,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        val amountErr = AuthInputValidator.validateAddFundsAmount(amount)
+        // One payment order at a time: a second tap never creates another
+        // order on the gateway.
+        if (_state.value.isPaymentProcessing) return
+        if (_state.value.activePaymentOrder != null) return
+        val amountErr = AuthInputValidator.validateAddFundsAmount(amount, _state.value.minDepositAmount)
         if (amountErr != null) {
             _state.update {
                 it.copy(
@@ -3462,8 +3919,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
+        _state.update { it.copy(isPaymentProcessing = true, activeError = null) }
         viewModelScope.launch(safeCoroutineHandler) {
-            _state.update { it.copy(isPaymentProcessing = true, activeError = null) }
             when (val res = repository.createPaymentOrder(amount, gatewayId)) {
                 is ApiResult.Success -> _state.update {
                     it.copy(isPaymentProcessing = false, activePaymentOrder = res.data.order)
@@ -3480,9 +3937,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Checks the UPI order in the background. A pending order stays quiet,
+     * so the auto check after the payment page does not nag the user.
+     */
+    fun autoCheckUpiPaymentStatus() = checkUpiPaymentStatus(silent = true)
+
     /** Asks the server to confirm the UPI payment and credit the wallet. */
-    fun checkUpiPaymentStatus() {
+    fun checkUpiPaymentStatus(silent: Boolean = false) {
         val order = _state.value.activePaymentOrder ?: return
+        if (silent && _state.value.isPaymentProcessing) return
         viewModelScope.launch(safeCoroutineHandler) {
             _state.update { it.copy(isPaymentProcessing = true) }
             when (val res = repository.syncPaymentOrder(order.id)) {
@@ -3517,7 +3981,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             it.copy(
                                 isPaymentProcessing = false,
                                 activePaymentOrder = result.order,
-                                systemPopup = SystemPopup.ValidationError(
+                                systemPopup = if (silent) it.systemPopup else SystemPopup.ValidationError(
                                     title = "Payment Pending",
                                     message = result.message.ifBlank {
                                         "The merchant account has not confirmed this payment yet. Try again in a minute."
@@ -3528,12 +3992,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(
-                        isPaymentProcessing = false,
-                        activeError = res.error,
-                        systemPopup = apiErrorToPopup(res.error, "Status Check Failed")
-                    )
+                is ApiResult.Error -> {
+                    if (silent) {
+                        _state.update { it.copy(isPaymentProcessing = false) }
+                    } else {
+                        _state.update {
+                            it.copy(
+                                isPaymentProcessing = false,
+                                activeError = res.error,
+                                systemPopup = apiErrorToPopup(res.error, "Status Check Failed")
+                            )
+                        }
+                    }
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -3550,7 +4020,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.adminFetchPaymentGateways()) {
                 is ApiResult.Success -> _state.update { it.copy(adminPaymentGateways = res.data) }
                 is ApiResult.Error -> _state.update {
-                    it.copy(activeError = res.error)
+                    it.copy(
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Gateways Not Loaded")
+                    )
                 }
                 is ApiResult.Loading -> Unit
             }
@@ -3689,24 +4162,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         }
-        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
-        if (activeFirebaseUid != null) {
-            viewModelScope.launch {
-                firestoreRepo.updatePayoutDetails(activeFirebaseUid, updated)
-                    .onFailure { throwable ->
-                        val apiErr = ApiError.ServerError(500, throwable.unwrapFirestoreMessage("Failed to save bank details"))
+        persistPayoutDetails(updated, current, "Bank Update Failed") {
+            saveBankDetails(accountNumber, holderName, bankName, ifscCode, onSuccess)
+        }
+        onSuccess()
+    }
+
+    /**
+     * Saves the payout details on the server (the source of truth), then mirrors
+     * them to Firestore when a Firebase user is signed in. Never wipes details
+     * after a while: the next sign-in or refresh restores them from the server.
+     */
+    private fun persistPayoutDetails(
+        details: PayoutDetails,
+        previous: PayoutDetails,
+        failureTitle: String,
+        retry: () -> Unit
+    ) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            val uid = safeFirebaseUser(getApplication())?.uid
+            if (RoyalClubApiConfig.isConfigured && NetworkClientFactory.hasActiveToken()) {
+                when (val res = repository.savePayoutDetails(details)) {
+                    is ApiResult.Success -> {
+                        _state.update { it.copy(payoutDetails = res.data, activeError = null) }
+                        if (uid != null) {
+                            runCatching { firestoreRepo.updatePayoutDetails(uid, res.data) }
+                        }
+                    }
+                    is ApiResult.Error -> {
                         _state.update {
                             it.copy(
-                                activeError = apiErr,
-                                systemPopup = apiErrorToPopup(apiErr, "Bank Update Failed") {
-                                    saveBankDetails(accountNumber, holderName, bankName, ifscCode, onSuccess)
-                                }
+                                payoutDetails = previous,
+                                activeError = res.error,
+                                systemPopup = apiErrorToPopup(res.error, failureTitle) { retry() }
                             )
                         }
                     }
+                    is ApiResult.Loading -> Unit
+                }
+            } else if (uid != null) {
+                // Google / Firebase-only session: no server token yet.
+                runCatching { firestoreRepo.updatePayoutDetails(uid, details) }
             }
         }
-        onSuccess()
     }
 
     fun saveUpiDetails(
@@ -3755,22 +4253,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         }
-        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
-        if (activeFirebaseUid != null) {
-            viewModelScope.launch {
-                firestoreRepo.updatePayoutDetails(activeFirebaseUid, updated)
-                    .onFailure { throwable ->
-                        val apiErr = ApiError.ServerError(500, throwable.unwrapFirestoreMessage("Failed to save UPI details"))
-                        _state.update {
-                            it.copy(
-                                activeError = apiErr,
-                                systemPopup = apiErrorToPopup(apiErr, "UPI Update Failed") {
-                                    saveUpiDetails(holderName, upiId, onSuccess)
-                                }
-                            )
-                        }
-                    }
-            }
+        persistPayoutDetails(updated, current, "UPI Update Failed") {
+            saveUpiDetails(holderName, upiId, onSuccess)
         }
         onSuccess()
     }
@@ -3803,6 +4287,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ifscCode = ifscCode.trim().uppercase(),
             bankName = bankName.trim()
         )
+        val previous = _state.value.payoutDetails
         _state.update { current ->
             current.copy(
                 payoutDetails = details,
@@ -3813,21 +4298,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         }
-        val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
-        if (activeFirebaseUid != null) {
-            viewModelScope.launch {
-                firestoreRepo.updatePayoutDetails(activeFirebaseUid, details)
-                    .onFailure { err ->
-                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to save payout details"))
-                        _state.update {
-                            it.copy(
-                                activeError = apiErr,
-                                systemPopup = apiErrorToPopup(apiErr, "Payout Update Failed")
-                            )
-                        }
-                    }
-            }
+        persistPayoutDetails(details, previous, "Payout Update Failed") {
+            savePayoutDetails(upiIdOrPhone, accountHolderName, bankAccountNumber, ifscCode, bankName)
         }
+    }
+
+    /** Current time in India as minutes from midnight. */
+    private fun currentIstMinuteOfDay(): Int {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+        return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    }
+
+    /** Message when withdrawals are paused or outside the admin-set hours. */
+    private fun withdrawalTimingError(): String? {
+        val state = _state.value
+        if (!state.withdrawEnabled) return "Withdrawals are paused right now. Please try again later."
+        if (!AuthInputValidator.isWithinWithdrawalWindow(
+                currentIstMinuteOfDay(),
+                state.withdrawalStart,
+                state.withdrawalEnd
+            )
+        ) {
+            val start = AuthInputValidator.formatTimeLabel(state.withdrawalStart)
+            val end = AuthInputValidator.formatTimeLabel(state.withdrawalEnd)
+            return "Withdrawal requests are accepted between $start and $end. Please try again during active hours."
+        }
+        return null
+    }
+
+    private fun withdrawalAmountError(amount: Double): String? {
+        val state = _state.value
+        return AuthInputValidator.validateWithdrawalAmount(
+            amount,
+            state.minWithdrawalAmount,
+            state.maxWithdrawalAmount
+        )
     }
 
     fun requestWithdrawal(
@@ -3845,28 +4350,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        val hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        if (!AuthInputValidator.isWithinWithdrawalHours(hourOfDay)) {
-            val msg = "Withdrawal requests are accepted between 09:00 AM and 11:59 PM. Please try again during active hours."
+        val timingErr = withdrawalTimingError()
+        if (timingErr != null) {
+            val paused = !_state.value.withdrawEnabled
             _state.update {
                 it.copy(
-                    activeError = ApiError.ValidationError(msg),
+                    activeError = ApiError.ValidationError(timingErr),
                     systemPopup = SystemPopup.MarketClosed(
-                        title = "Outside Withdrawal Hours",
-                        message = msg,
-                        badge = "TIMING RESTRICTION"
+                        title = if (paused) "Withdrawals Paused" else "Outside Withdrawal Hours",
+                        message = timingErr,
+                        badge = if (paused) "PAUSED" else "TIMING RESTRICTION"
                     )
                 )
             }
             return
         }
 
-        val amountErr = AuthInputValidator.validateWithdrawalAmount(amount)
+        val amountErr = withdrawalAmountError(amount)
         if (amountErr != null) {
             _state.update {
                 it.copy(
                     activeError = ApiError.ValidationError(amountErr),
                     systemPopup = SystemPopup.ValidationError("Invalid Withdrawal Amount", amountErr)
+                )
+            }
+            return
+        }
+        if (method.equals("UPI", ignoreCase = true) && !_state.value.upiWithdrawEnabled) {
+            val msg = "UPI withdrawal is currently unavailable. Please choose Bank."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("UPI Withdrawal Paused", msg)
                 )
             }
             return
@@ -3920,17 +4435,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ledger = PassbookReferenceItem(
             id = txnId,
             title = "Withdrawal Request",
-            referenceCode = txnId,
+            referenceCode = wdrId,
             dateTimeLabel = stamp,
-            categoryLabel = "DEBIT",
+            categoryLabel = "WITHDRAWAL",
             transactionType = "WITHDRAWAL",
-            gameType = method.ifBlank { "Payout" },
-            session = "WALLET",
-            numberValue = wdrId,
+            gameType = "",
+            session = "",
+            numberValue = "",
             isDebit = true,
             amount = amount,
             balanceBefore = before,
-            balanceAfter = after
+            balanceAfter = after,
+            details = listOf(
+                "Withdrawal pending review",
+                method.ifBlank { "UPI" },
+                dest
+            ).filter { it.isNotBlank() }.joinToString("\n")
         )
         _state.update { current ->
             val nextDisplay = "₹${formatBalanceRaw(after)}"
@@ -3970,6 +4490,176 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onSuccess()
     }
 
+    /** Sends the withdrawal OTP to the member's email address. */
+    fun sendWithdrawOtp(amount: Double, email: String = "") {
+        if (!_state.value.isAuthenticated) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        "Sign In Required",
+                        "Sign in to request withdrawals.",
+                        badge = "AUTH ERROR"
+                    )
+                )
+            }
+            return
+        }
+        val timingErr = withdrawalTimingError()
+        if (timingErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(timingErr),
+                    systemPopup = SystemPopup.ValidationError("Withdrawal Unavailable", timingErr)
+                )
+            }
+            return
+        }
+        val amountErr = withdrawalAmountError(amount)
+        if (amountErr != null) {
+            _state.update {
+                it.copy(systemPopup = SystemPopup.ValidationError("Invalid Withdrawal Amount", amountErr))
+            }
+            return
+        }
+        val target = email.trim().ifBlank { _state.value.memberProfile?.email.orEmpty() }
+        if (target.isBlank() || !target.contains("@") || !target.substringAfter("@").contains(".")) {
+            _state.update {
+                it.copy(systemPopup = SystemPopup.ValidationError(
+                    "Email Required",
+                    "Enter your email address. The OTP goes to that email."
+                ))
+            }
+            return
+        }
+        viewModelScope.launch {
+            when (val res = repository.sendWithdrawalOtp(amount, target)) {
+                is ApiResult.Success -> {
+                    // The server saves this address on the account for the next time.
+                    _state.update { current ->
+                        current.copy(memberProfile = current.memberProfile?.copy(email = target))
+                    }
+                    val text = res.data.message.ifBlank { "OTP sent to ${res.data.email}" }
+                    _state.update {
+                        it.copy(systemPopup = SystemPopup.Success(
+                            badge = "OTP SENT",
+                            title = "Check your email",
+                            message = text,
+                            detailLines = listOf("OTP valid for" to "10 minutes")
+                        ))
+                    }
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "OTP Failed")
+                    )
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Sends the withdrawal request to the server. The email OTP is checked there. */
+    fun submitWithdrawal(
+        amount: Double,
+        destination: String,
+        method: String = "",
+        otp: String = "",
+        onSuccess: () -> Unit = {}
+    ) {
+        if (!_state.value.isAuthenticated) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        "Sign In Required",
+                        "Sign in to request withdrawals.",
+                        badge = "AUTH ERROR"
+                    )
+                )
+            }
+            return
+        }
+        val timingErr = withdrawalTimingError()
+        if (timingErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(timingErr),
+                    systemPopup = SystemPopup.ValidationError("Withdrawal Unavailable", timingErr)
+                )
+            }
+            return
+        }
+        val amountErr = withdrawalAmountError(amount)
+        if (amountErr != null) {
+            _state.update {
+                it.copy(systemPopup = SystemPopup.ValidationError("Invalid Withdrawal Amount", amountErr))
+            }
+            return
+        }
+        val normalizedMethod = if (method.equals("Bank", ignoreCase = true)) "bank" else "upi"
+        if (normalizedMethod == "upi" && !_state.value.upiWithdrawEnabled) {
+            val msg = "UPI withdrawal is currently unavailable. Please choose Bank."
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("UPI Withdrawal Paused", msg)
+                )
+            }
+            return
+        }
+        if (otp.isBlank()) {
+            val msg = "Press SEND OTP and enter the code sent to your email."
+            _state.update {
+                it.copy(systemPopup = SystemPopup.ValidationError("OTP Required", msg))
+            }
+            return
+        }
+        val dest = destination.trim()
+        if (dest.isBlank()) {
+            val msg = "Please add your payout details in Funds before requesting a withdrawal."
+            _state.update {
+                it.copy(systemPopup = SystemPopup.ValidationError("Payout Details Required", msg))
+            }
+            return
+        }
+        viewModelScope.launch {
+            when (val res = repository.createMemberWithdrawal(amount, normalizedMethod, dest, otp.trim())) {
+                is ApiResult.Success -> {
+                    val bundle = res.data
+                    _state.update { current ->
+                        current.copy(
+                            walletBalance = bundle.walletBalance,
+                            memberProfile = current.memberProfile?.copy(
+                                referenceBadgeValue = formatBalanceRaw(bundle.walletBalance)
+                            ),
+                            withdrawals = listOf(bundle.withdrawal) + current.withdrawals,
+                            passbookReference = listOf(bundle.passbookEntry) + current.passbookReference,
+                            systemPopup = SystemPopup.Success(
+                                badge = "WITHDRAWAL SUBMITTED",
+                                title = "Withdrawal Request Submitted",
+                                message = "Your withdrawal request for ₹${amount.toInt()} has been submitted.",
+                                detailLines = listOf(
+                                    "Request ID" to bundle.withdrawal.id,
+                                    "Destination" to bundle.withdrawal.destination,
+                                    "Amount" to "₹${amount.toInt()}",
+                                    "Remaining Balance" to "₹${formatBalanceRaw(bundle.walletBalance)}"
+                                )
+                            )
+                        )
+                    }
+                    onSuccess()
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(
+                        activeError = res.error,
+                        systemPopup = apiErrorToPopup(res.error, "Withdrawal Failed")
+                    )
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
     private fun startOtpCooldown(contact: String) {
         otpCooldownJob?.cancel()
         _state.update { it.copy(otpCooldownSeconds = 60, otpSentContact = contact) }
@@ -3994,6 +4684,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun currentTimestampLabel(): String {
         return fullTimestampFormat.get()?.format(Date()).orEmpty()
+    }
+
+    /** "₹1,250.5" or "1250" to 1250.5, so a formatted badge cannot hide the balance. */
+    private fun parseBalanceValue(raw: String?): Double? {
+        val clean = (raw ?: return null)
+            .replace("₹", "")
+            .replace(",", "")
+            .replace(" ", "")
+            .trim()
+        return clean.toDoubleOrNull()
     }
 
     private fun formatBalanceRaw(value: Double): String {
@@ -4027,11 +4727,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun forceSessionExpiredLogout(reason: String) {
         dashboardRefreshJob?.cancel()
         dashboardAutoRefreshJob?.cancel()
+        autoSyncRingJob?.cancel()
+        autoSyncDoneOnce = false
         adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
         stopFirestoreListenersBeforeSignOut()
         NetworkClientFactory.clearAllTokens()
+        WinCelebrationStore.setActiveUser(getApplication(), null)
         viewModelScope.launch {
             sessionVault.clearAll()
             preferencesStore.clearSession()
@@ -4051,6 +4754,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val refreshToken = NetworkClientFactory.currentRefreshToken()
         dashboardRefreshJob?.cancel()
         dashboardAutoRefreshJob?.cancel()
+        autoSyncRingJob?.cancel()
+        autoSyncDoneOnce = false
         adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
@@ -4059,6 +4764,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         backendFinanceLoaded = false
         stopFirestoreListenersBeforeSignOut()
         NetworkClientFactory.clearAllTokens()
+        WinCelebrationStore.setActiveUser(getApplication(), null)
         viewModelScope.launch {
             if (RoyalClubApiConfig.isConfigured) {
                 repository.logout(refreshToken)

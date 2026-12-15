@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 
@@ -70,7 +71,7 @@ fun PhoneLoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AuthPageWhite)
+            .background(HomePeachWash)
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -105,7 +106,7 @@ fun PhoneLoginScreen(
 
             Text(
                 text = "We will send you a verification code on this number.",
-                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Normal),
+                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                 color = AuthLabelGrey,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -132,7 +133,7 @@ fun PhoneLoginScreen(
             if (!otpSentContact.isNullOrBlank()) {
                 Text(
                     text = "Code sent to $otpSentContact",
-                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 10.dp)
@@ -156,7 +157,7 @@ fun PhoneLoginScreen(
                         text = "+91",
                         style = TextStyle(
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
                         color = AuthInkGrey
@@ -177,7 +178,7 @@ fun PhoneLoginScreen(
                             singleLine = true,
                             textStyle = TextStyle(
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                                 color = AuthInkGrey,
                                 fontFeatureSettings = "tnum"
                             ),

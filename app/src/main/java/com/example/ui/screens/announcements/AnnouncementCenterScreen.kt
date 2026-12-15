@@ -90,6 +90,11 @@ fun AnnouncementCenterScreen(
         }
     }
 
+    // Admin panel Settings page: Notice Board / Rules & Regulations rich text.
+    val noticeBoardText = remember(uiState.noticeBoardHtml) {
+        htmlToPlainText(uiState.noticeBoardHtml)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -214,14 +219,15 @@ fun AnnouncementCenterScreen(
                 }
             }
 
+            val hasNoticeBoard = noticeBoardText.isNotBlank()
             when {
-                filtered.isEmpty() && uiState.isRefreshing -> {
+                filtered.isEmpty() && !hasNoticeBoard && uiState.isRefreshing -> {
                     RoyalSkeletonList(
                         count = 4,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
-                filtered.isEmpty() -> {
+                filtered.isEmpty() && !hasNoticeBoard -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -244,6 +250,41 @@ fun AnnouncementCenterScreen(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        if (hasNoticeBoard) {
+                            item(key = "admin_notice_board", contentType = "notice_board") {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, PeachHairline),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("notice_board_admin_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Notice Board / Rules & Regulations",
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.sp
+                                            ),
+                                            color = PeachGold
+                                        )
+                                        Text(
+                                            text = noticeBoardText,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = InterFontFamily,
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.sp
+                                            ),
+                                            color = PeachInk
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         items(
                             items = filtered,
                             key = { it.id },
@@ -382,4 +423,31 @@ private fun PeachSearchField(
             }
         )
     }
+}
+
+/** Turns the admin rich text HTML into clean lines for the app notice board. */
+private fun htmlToPlainText(html: String): String {
+    if (html.isBlank()) return ""
+    var text = html
+    text = text.replace(Regex("(?i)<br\\s*/?>"), "\n")
+    text = text.replace(Regex("(?i)</(p|div|h[1-6]|li|tr|ul|ol)>"), "\n")
+    text = text.replace(Regex("(?i)<li[^>]*>"), "• ")
+    text = text.replace(Regex("(?i)</t[dh]>"), "  ")
+    text = text.replace(Regex("<[^>]+>"), "")
+    text = text
+        .replace("&nbsp;", " ")
+        .replace("&#160;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+    text = text.replace(Regex("&#(\\d+);")) { match ->
+        match.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: match.value
+    }
+    return text.lines()
+        .map { it.replace(Regex("[ \\t]+"), " ").trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")
 }

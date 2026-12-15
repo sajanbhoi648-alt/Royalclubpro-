@@ -233,7 +233,7 @@ fun ProfileScreen(
                                 text = member?.memberId ?: "RCP-0000-VIP",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
                                 color = PrimaryPurple,

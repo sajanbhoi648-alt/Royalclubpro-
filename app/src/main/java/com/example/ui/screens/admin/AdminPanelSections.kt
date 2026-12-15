@@ -358,7 +358,7 @@ private fun AdminSelectField(
         Text(
             text = label,
             fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = AdminColors.TextSecondary
         )
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -486,7 +486,7 @@ internal fun AdminUsersPage(
                             )
                         }
                     }
-                    Text("${filtered.size} users", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextMuted)
+                    Text("${filtered.size} users", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextMuted)
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -527,7 +527,7 @@ internal fun AdminUsersPage(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(user.fullName, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextPrimary)
+                                Text(user.fullName, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                                 Text("${user.id} • ${user.phone}", fontSize = 11.5.sp, color = AdminColors.TextMuted)
                                 Text("${user.tier} • ${user.lastActive}", fontSize = 11.sp, color = AdminColors.Primary)
                             }
@@ -911,7 +911,7 @@ internal fun AdminSupportPage(
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(ticket.message, fontSize = 13.sp, color = AdminColors.TextPrimary)
                             if (ticket.adminReply.isNotBlank()) {
-                                Text("Admin Reply: ${ticket.adminReply}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.MintText)
+                                Text("Admin Reply: ${ticket.adminReply}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AdminColors.MintText)
                             }
                         }
                     }
@@ -971,7 +971,7 @@ internal fun AdminSettingsPage(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("FCM Token", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextSecondary)
+                        Text("FCM Token", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextSecondary)
                         Text(uiState.preferences.fcmTokenPreview, fontSize = 12.sp, fontFamily = InterFontFamily, color = AdminColors.TextPrimary)
                     }
                 }
@@ -989,7 +989,7 @@ internal fun AdminSettingsPage(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Simulate Offline State", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextPrimary)
+                        Text("Simulate Offline State", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                         Switch(
                             checked = uiState.simulatedOfflineMode,
                             onCheckedChange = onToggleSimulatedOffline,
@@ -1075,14 +1075,14 @@ internal fun AdminProfilePage(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Name: ${adminProfile?.fullName ?: "Operations Admin"}", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextPrimary)
+                        Text("Name: ${adminProfile?.fullName ?: "Operations Admin"}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextPrimary)
                         Text("Email / ID: ${adminProfile?.email ?: "Unassigned"}", fontSize = 13.sp, color = AdminColors.Primary)
                         Text("Role: ${adminProfile?.roleLabel ?: "Operations Admin"}", fontSize = 12.5.sp, color = AdminColors.TextSecondary)
                         Text(
                             text = "Session: ${if (backendConfigured) "Live Server Authorized" else "Server URL Required"}",
                             fontSize = 12.5.sp,
                             color = if (backendConfigured) AdminColors.MintText else AdminColors.AmberText,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -1104,7 +1104,7 @@ internal fun AdminProfilePage(
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = AdminColors.RoseText, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Logout", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.RoseText)
+                        Text("Logout", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = AdminColors.RoseText)
                     }
                 }
             }
@@ -1199,7 +1199,7 @@ internal fun AdminPaymentGatewayPage(
                     Spacer(Modifier.height(10.dp))
                 }
 
-                Text("Provider", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.TextSecondary)
+                Text("Provider", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AdminColors.TextSecondary)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1281,7 +1281,7 @@ internal fun AdminPaymentGatewayPage(
                         "Accept deposits on this account",
                         fontSize = 13.sp,
                         color = AdminColors.TextPrimary,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                     Switch(
                         checked = active,

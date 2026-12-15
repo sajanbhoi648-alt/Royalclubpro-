@@ -21,7 +21,11 @@ import com.example.data.remote.AdminWalletAdjustRequestDto
 import com.example.data.remote.ChartRowInputDto
 import com.example.data.remote.CreateDepositRequestDto
 import com.example.data.remote.CreatePaymentOrderRequestDto
+import com.example.data.remote.WithdrawalOtpResponseDto
+import com.example.data.remote.WithdrawalOtpRequestDto
 import com.example.data.remote.ComLoginRequest
+import com.example.data.remote.ComProfileUpdateRequest
+import com.example.data.remote.ComRefreshRequest
 import com.example.data.remote.CreateWithdrawalRequestDto
 import com.example.data.remote.EmailLoginRequestDto
 import com.example.data.remote.FcmTokenSyncDto
@@ -57,7 +61,9 @@ import com.example.domain.model.AdminWithdrawalRecord
 import com.example.domain.model.AnnouncementItem
 import com.example.domain.model.ApiError
 import com.example.domain.model.ApiResult
+import com.example.data.remote.RoyalClubApiConfig
 import com.example.domain.model.AppRemoteConfig
+import com.example.domain.model.AppUpdateInfo
 import com.example.domain.model.AuthInputValidator
 import com.example.domain.model.AuthSession
 import com.example.domain.model.BidReferenceItem
@@ -123,7 +129,7 @@ interface RoyalClubRepository {
     suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit>
     suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig>
     suspend fun savePayoutDetails(details: PayoutDetails): ApiResult<PayoutDetails>
-    suspend fun fetchUserBids(): ApiResult<List<BidReferenceItem>>
+    suspend fun fetchUserBids(date: String? = null, offsetMinutes: Int? = null): ApiResult<List<BidReferenceItem>>
     suspend fun placeMemberBids(
         marketId: String,
         marketName: String,
@@ -141,11 +147,16 @@ interface RoyalClubRepository {
     suspend fun createMemberWithdrawal(
         amount: Double,
         method: String,
-        destination: String
+        destination: String,
+        otp: String = ""
     ): ApiResult<MemberWithdrawalBundle>
-    suspend fun fetchUserPassbook(): ApiResult<List<PassbookReferenceItem>>
+
+    suspend fun sendWithdrawalOtp(amount: Double, email: String = ""): ApiResult<WithdrawalOtpResponseDto>
+    suspend fun fetchUserPassbook(date: String? = null, offsetMinutes: Int? = null): ApiResult<List<PassbookReferenceItem>>
     suspend fun fetchUserReferralStats(): ApiResult<ReferralMemberStats>
     suspend fun fetchAnnouncements(): ApiResult<List<AnnouncementItem>>
+    suspend fun fetchFaqs(): ApiResult<List<FaqItem>>
+    suspend fun fetchAppUpdate(): ApiResult<AppUpdateInfo?>
     suspend fun fetchMarkets(): ApiResult<List<MarketScheduleItem>>
     suspend fun fetchNotifications(): ApiResult<List<NotificationItem>>
     suspend fun markNotificationRead(id: String): ApiResult<Unit>
@@ -719,10 +730,9 @@ override suspend fun signup(
 
     override suspend fun refreshSession(refreshToken: String): ApiResult<AuthSession> {
         return when (
+            // Live API route: POST /auth/refresh. The old session.php route is gone.
             val res = executeRawBackendCall(isProtectedEndpoint = false) {
-                it.postSessionAction(
-                    SessionActionRequestDto(action = "refresh", refreshToken = refreshToken)
-                )
+                it.comRefresh(ComRefreshRequest(refreshToken))
             }
         ) {
             is ApiResult.Success -> {
@@ -740,17 +750,10 @@ override suspend fun signup(
     }
 
     override suspend fun logout(refreshToken: String?): ApiResult<Unit> {
-        return when (
-            val res = executeRawBackendCall(isProtectedEndpoint = false) {
-                it.postSessionAction(
-                    SessionActionRequestDto(action = "logout", refreshToken = refreshToken)
-                )
-            }
-        ) {
-            is ApiResult.Success -> ApiResult.Success(Unit)
-            is ApiResult.Error -> res
-            is ApiResult.Loading -> ApiResult.Loading
-        }
+        // Live API route: POST /auth/logout. A failed call must never block
+        // signing out on this phone.
+        executeRawBackendCall(isProtectedEndpoint = false) { it.comLogout() }
+        return ApiResult.Success(Unit)
     }
 
     override suspend fun verifyMpin(mpin: String): ApiResult<AuthSession> {
@@ -814,7 +817,7 @@ override suspend fun signup(
     }
 
     override suspend fun fetchProfile(): ApiResult<MemberProfile> {
-        return when (val res = executeRawBackendCall(isProtectedEndpoint = true) { it.getSessionProfile() }) {
+        return when (val res = executeRawBackendCall(isProtectedEndpoint = true) { it.comMe() }) {
             is ApiResult.Success -> {
                 val parsed = withContext(Dispatchers.Default) {
                     RenflairResponseParser.parseSessionProfile(res.data)
@@ -836,14 +839,8 @@ override suspend fun signup(
     override suspend fun updateProfile(fullName: String, email: String, phone: String): ApiResult<MemberProfile> {
         return when (
             val res = executeRawBackendCall(isProtectedEndpoint = true) {
-                it.postSessionAction(
-                    SessionActionRequestDto(
-                        action = "update_profile",
-                        fullName = fullName,
-                        email = email,
-                        phone = phone
-                    )
-                )
+                // Live API route: PATCH /me.
+                it.comUpdateProfile(ComProfileUpdateRequest(fullName, email, phone))
             }
         ) {
             is ApiResult.Success -> {
@@ -909,6 +906,60 @@ override suspend fun signup(
                         }
                 }
             )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchFaqs(): ApiResult<List<FaqItem>> {
+        // Admin panel: Landing FAQs page writes GET /faqs.
+        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.comFaqs() }) {
+            is ApiResult.Success -> ApiResult.Success(
+                withContext(Dispatchers.Default) {
+                    res.data
+                        .filter { it.active }
+                        .sortedBy { it.sortOrder }
+                        .map { dto ->
+                            FaqItem(
+                                id = dto.mongoId.orEmpty(),
+                                category = "General",
+                                question = dto.question.orEmpty(),
+                                answer = dto.answer.orEmpty()
+                            )
+                        }
+                        .filter { it.question.isNotBlank() && it.answer.isNotBlank() }
+                }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchAppUpdate(): ApiResult<AppUpdateInfo?> {
+        // Admin panel: App Update (APK) page feeds GET /app-update/latest.
+        return when (val res = executeBackendCall(isProtectedEndpoint = false) { it.comAppUpdate() }) {
+            is ApiResult.Success -> {
+                val dto = res.data
+                if (!dto.available) {
+                    ApiResult.Success(null)
+                } else {
+                    val raw = dto.downloadUrl.orEmpty()
+                    val absolute = if (raw.startsWith("http")) {
+                        raw
+                    } else {
+                        RoyalClubApiConfig.BASE_URL.removeSuffix("api/").removeSuffix("/") + raw
+                    }
+                    ApiResult.Success(
+                        AppUpdateInfo(
+                            versionCode = dto.versionCode,
+                            versionName = dto.versionName.orEmpty(),
+                            releaseNotes = dto.releaseNotes.orEmpty(),
+                            downloadUrl = absolute,
+                            forceUpdate = dto.forceUpdate
+                        )
+                    )
+                }
+            }
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
@@ -1128,12 +1179,23 @@ override suspend fun signup(
                         marqueeActive = dto.noticeTickerText?.isNotBlank() == true,
                         maintenanceMode = dto.maintenanceMode,
                         referralBonusAmount = dto.referralBonusPaise / 100.0,
-                        referralBannerText = dto.withdrawTerms?.takeIf { it.isNotBlank() }
-                            ?: AppRemoteConfig().referralBannerText,
+                        referralBannerText = AppRemoteConfig().referralBannerText,
                         supportWhatsapp = dto.whatsappNumber?.takeIf { it.isNotBlank() }
                             ?: AppRemoteConfig().supportWhatsapp,
                         supportTelegram = dto.telegramLink?.takeIf { it.isNotBlank() }
-                            ?: AppRemoteConfig().supportTelegram
+                            ?: AppRemoteConfig().supportTelegram,
+                        minDepositPaise = dto.minDepositPaise,
+                        minWithdrawalPaise = dto.minWithdrawalPaise,
+                        maxWithdrawalPaise = dto.maxWithdrawalPaise,
+                        withdrawalStart = dto.withdrawalStart.orEmpty(),
+                        withdrawalEnd = dto.withdrawalEnd.orEmpty(),
+                        firstDepositBonusPercent = dto.firstDepositBonusPercent,
+                        withdrawTerms = dto.withdrawTerms.orEmpty(),
+                        noticeBoardHtml = dto.noticeBoardHtml.orEmpty(),
+                        withdrawEnabled = dto.withdrawEnabled,
+                        upiWithdrawEnabled = dto.upiWithdrawEnabled,
+                        whatsappEnabled = dto.whatsappEnabled,
+                        telegramEnabled = dto.telegramEnabled
                     )
                 }
             )
@@ -1162,8 +1224,8 @@ override suspend fun signup(
         }
     }
 
-    override suspend fun fetchUserBids(): ApiResult<List<BidReferenceItem>> {
-        return when (val res = executeBackendCall { it.getUserBids() }) {
+    override suspend fun fetchUserBids(date: String?, offsetMinutes: Int?): ApiResult<List<BidReferenceItem>> {
+        return when (val res = executeBackendCall { it.getUserBids(date, offsetMinutes) }) {
             is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
@@ -1250,12 +1312,13 @@ override suspend fun signup(
     override suspend fun createMemberWithdrawal(
         amount: Double,
         method: String,
-        destination: String
+        destination: String,
+        otp: String
     ): ApiResult<MemberWithdrawalBundle> {
         return when (
             val res = executeBackendCall {
                 it.createMemberWithdrawal(
-                    CreateWithdrawalRequestDto(amount = amount, method = method, destination = destination),
+                    CreateWithdrawalRequestDto(amount = amount, method = method, destination = destination, otp = otp),
                     java.util.UUID.randomUUID().toString()
                 )
             }
@@ -1272,8 +1335,16 @@ override suspend fun signup(
         }
     }
 
-    override suspend fun fetchUserPassbook(): ApiResult<List<PassbookReferenceItem>> {
-        return when (val res = executeBackendCall { it.getUserPassbook() }) {
+    override suspend fun sendWithdrawalOtp(amount: Double, email: String): ApiResult<WithdrawalOtpResponseDto> {
+        return when (val res = executeBackendCall { it.sendWithdrawalOtp(WithdrawalOtpRequestDto(amount = amount, email = email)) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data)
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun fetchUserPassbook(date: String?, offsetMinutes: Int?): ApiResult<List<PassbookReferenceItem>> {
+        return when (val res = executeBackendCall { it.getUserPassbook(date, offsetMinutes) }) {
             is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
@@ -1695,7 +1766,8 @@ override suspend fun signup(
     override suspend fun fetchPaymentGateways(): ApiResult<List<PaymentGatewayOption>> {
         return when (val res = executeBackendCall { it.getPaymentGateways() }) {
             is ApiResult.Success -> ApiResult.Success(
-                res.data.filter { it.isActive && it.upiId.isNotBlank() }.map { it.toOption() }
+                // Online gateways have no static UPI ID, so only the active flag matters.
+                res.data.filter { it.isActive }.map { it.toOption() }
             )
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading

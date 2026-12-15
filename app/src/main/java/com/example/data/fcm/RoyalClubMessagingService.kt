@@ -188,7 +188,7 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
 
         // Closed or in the background: keep it for the next open and post one
         // congratulations notification on the phone.
-        WinCelebrationStore.save(this, celebration)
+        WinCelebrationStore.enqueue(this, celebration)
         LiveAlertNotifier.show(
             this,
             LiveAlert(

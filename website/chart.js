@@ -1,18 +1,26 @@
 const params = new URLSearchParams(window.location.search);
 let marketId = params.get("market")?.trim() ?? "";
 const marketName = params.get("name")?.trim() || "Royal Club Pro Market";
-const mode = params.get("mode") === "Jodi" ? "Jodi" : "Panna";
 const configuredApiUrl =
   typeof window.LANDING_CONFIG?.apiBaseUrl === "string"
     ? window.LANDING_CONFIG.apiBaseUrl.trim()
     : "";
 const apiBaseUrl = configuredApiUrl.replace(/\/+$/, "");
 
+const MAX_WEEKS = 18;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 const titleElement = document.querySelector("#chart-page-title");
 const statusElement = document.querySelector("#chart-status");
 const tableElement = document.querySelector("#chart-table");
 const tableBodyElement = document.querySelector("#chart-table-body");
 const refreshButton = document.querySelector("#chart-refresh");
+const jodiTab = document.querySelector("#chart-tab-jodi");
+const panelTab = document.querySelector("#chart-tab-panel");
+
+// "Jodi Chart" shows the 2 digit jodi, "Panel Chart" shows open panna, jodi and close panna.
+let activeTab = params.get("mode") === "Jodi" ? "jodi" : "panel";
+let latestEntries = [];
 
 const escapeHtml = (value) =>
   String(value).replace(
@@ -27,30 +35,25 @@ const escapeHtml = (value) =>
       })[character],
   );
 
-const isRedJodiPair = (jodi) => {
-  if (!/^\d{2}$/.test(jodi)) return false;
-  const first = Number(jodi[0]);
-  const second = Number(jodi[1]);
-  return first === second || (first + 5) % 10 === second;
-};
+// Same red jodi pairs as the app.
+const RED_JODIS = new Set([
+  "00", "05", "11", "16", "22", "27", "33", "38", "44", "49",
+  "50", "55", "61", "66", "72", "77", "83", "88", "94", "99",
+]);
 
 const parseResultParts = (rawResult) => {
   const cleaned = String(rawResult ?? "").trim();
-  const fullMatch = /^(\d{3})-(\d{2})-(\d{3})$/.exec(cleaned);
+  const fullMatch = /^(\d{3}|\*{3})-(\d{2}|\d\*|\*\d|\*{2})-(\d{3}|\*{3})$/.exec(cleaned);
   if (fullMatch) {
-    return {
-      openPanna: fullMatch[1],
-      jodi: fullMatch[2],
-      closePanna: fullMatch[3],
-    };
+    return { openPanna: fullMatch[1], jodi: fullMatch[2], closePanna: fullMatch[3] };
   }
   const openMatch = /^(\d{3})-(\d)\*?$/.exec(cleaned);
   if (openMatch) {
-    return {
-      openPanna: openMatch[1],
-      jodi: `${openMatch[2]}*`,
-      closePanna: "***",
-    };
+    return { openPanna: openMatch[1], jodi: `${openMatch[2]}*`, closePanna: "***" };
+  }
+  const closeMatch = /^\*?-(\d)-(\d{3})$/.exec(cleaned);
+  if (closeMatch) {
+    return { openPanna: "***", jodi: `*${closeMatch[1]}`, closePanna: closeMatch[2] };
   }
   return { openPanna: "***", jodi: "**", closePanna: "***" };
 };
@@ -68,6 +71,30 @@ const formatIsoDate = (date) => {
   return `${year}-${month}-${day}`;
 };
 
+// Admin chart rows look like ["Dec 15", "123-45-678"]; turn them into dated entries.
+const rowsToEntries = (rows) => {
+  const now = new Date();
+  const entries = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!Array.isArray(row) || row.length < 2) continue;
+    const label = String(row[0] ?? "").trim();
+    const result = String(row[1] ?? "").trim();
+    const match = /^([A-Za-z]{3})\s+(\d{1,2})$/.exec(label);
+    if (!match || !result) continue;
+    const monthIndex = MONTHS.findIndex(
+      (month) => month.toLowerCase() === match[1].toLowerCase(),
+    );
+    if (monthIndex < 0) continue;
+    let date = new Date(Date.UTC(now.getUTCFullYear(), monthIndex, Number(match[2])));
+    if (date.getTime() > now.getTime()) {
+      date = new Date(Date.UTC(now.getUTCFullYear() - 1, monthIndex, Number(match[2])));
+    }
+    entries.push({ date: formatIsoDate(date), result });
+  }
+  return entries;
+};
+
+// One table for every day: open panna, jodi and close panna together.
 const buildWeeklyRows = (entries) => {
   const byDate = new Map();
   for (const entry of entries) {
@@ -85,37 +112,45 @@ const buildWeeklyRows = (entries) => {
     monday.setUTCDate(date.getUTCDate() - weekday);
     const mondayKey = formatIsoDate(monday);
     if (!weeks.has(mondayKey)) {
-      const sunday = new Date(monday);
-      sunday.setUTCDate(monday.getUTCDate() + 6);
       const days = [];
       for (let offset = 0; offset < 7; offset += 1) {
         const dayDate = new Date(monday);
         dayDate.setUTCDate(monday.getUTCDate() + offset);
         days.push(formatIsoDate(dayDate));
       }
-      weeks.set(mondayKey, {
-        start: mondayKey,
-        end: formatIsoDate(sunday),
-        days,
-      });
+      const sunday = new Date(monday);
+      sunday.setUTCDate(monday.getUTCDate() + 6);
+      weeks.set(mondayKey, { start: mondayKey, end: formatIsoDate(sunday), days });
     }
   }
 
   return [...weeks.values()]
     .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(-MAX_WEEKS)
     .map((week) => {
       const cells = week.days
         .map((dayStr) => {
-          const parts = parseResultParts(byDate.get(dayStr));
-          const redClass = isRedJodiPair(parts.jodi) ? " red-digit" : "";
-          if (mode === "Jodi") {
-            return `<td><span class="tbb${redClass}">${escapeHtml(parts.jodi)}</span></td>`;
+          const raw = byDate.get(dayStr);
+          const parts = raw
+            ? parseResultParts(raw)
+            : { openPanna: "***", jodi: "**", closePanna: "***" };
+          const pending = parts.jodi.includes("*") || parts.jodi.includes("-");
+          const red = !pending && RED_JODIS.has(parts.jodi);
+          const cls = `${pending ? " pending" : ""}${red ? " red-digit" : ""}`;
+          if (activeTab === "jodi") {
+            return `<td class="chart-day-cell"><span class="tbb${cls}">${escapeHtml(parts.jodi)}</span></td>`;
           }
+          const openDigits = parts.openPanna.padEnd(3, "*").slice(0, 3).split("");
+          const closeDigits = parts.closePanna.padEnd(3, "*").slice(0, 3).split("");
+          const vertical = (digits) =>
+            digits.map((digit) => `<span>${escapeHtml(digit)}</span>`).join("");
           return `
-            <td>
-              <span class="tnn${redClass}">${escapeHtml(parts.openPanna)}</span>
-              <span class="tbb${redClass}">${escapeHtml(parts.jodi)}</span>
-              <span class="tnn${redClass}">${escapeHtml(parts.closePanna)}</span>
+            <td class="chart-day-cell">
+              <div class="chart-panel-cell${cls}">
+                <span class="tnn">${vertical(openDigits)}</span>
+                <span class="tbb">${escapeHtml(parts.jodi)}</span>
+                <span class="tnn">${vertical(closeDigits)}</span>
+              </div>
             </td>
           `;
         })
@@ -123,7 +158,11 @@ const buildWeeklyRows = (entries) => {
 
       return `
         <tr>
-          <td><p class="chart-week-date">${escapeHtml(week.start)}<br>to<br>${escapeHtml(week.end)}</p></td>
+          <td class="chart-date-cell">
+            <span class="chart-week-date">${escapeHtml(week.start)}</span>
+            <span class="chart-week-to">To</span>
+            <span class="chart-week-date">${escapeHtml(week.end)}</span>
+          </td>
           ${cells}
         </tr>
       `;
@@ -194,6 +233,7 @@ const loadChart = async () => {
   const timeout = window.setTimeout(() => controller.abort(), 10_000);
 
   try {
+    let matchedMarket = null;
     if (!/^[\da-f]{24}$/i.test(marketId)) {
       const marketsResponse = await fetch(`${apiBaseUrl}/markets`, {
         headers: { Accept: "application/json" },
@@ -203,44 +243,49 @@ const loadChart = async () => {
         throw new Error(`Market lookup failed with status ${marketsResponse.status}.`);
       }
       const marketsPayload = await marketsResponse.json();
-      const matchedMarket = Array.isArray(marketsPayload)
+      matchedMarket = Array.isArray(marketsPayload)
         ? marketsPayload.find(
             (market) =>
               typeof market?.name === "string" &&
               market.name.trim().toLowerCase() === marketName.toLowerCase(),
           )
         : null;
-      if (!matchedMarket || !/^[\da-f]{24}$/i.test(String(matchedMarket.id))) {
+      if (!matchedMarket) {
         throw new Error("This market is not available on the server yet.");
       }
-      marketId = String(matchedMarket.id);
-      if (
-        cachedEntries.length === 0 &&
-        Array.isArray(matchedMarket.recentChart) &&
-        matchedMarket.recentChart.length > 0
-      ) {
-        cachedEntries = matchedMarket.recentChart;
+      marketId = String(matchedMarket.id ?? matchedMarket._id ?? "");
+      if (Array.isArray(matchedMarket.chartRows) && matchedMarket.chartRows.length > 0) {
+        const fromRows = rowsToEntries(matchedMarket.chartRows);
+        if (fromRows.length > 0) {
+          cachedEntries = fromRows;
+          saveCachedHistory(cachedEntries);
+          renderChart(cachedEntries, "");
+        }
       }
     }
 
+    let entries = [];
     const response = await fetch(
       `${apiBaseUrl}/markets/${encodeURIComponent(marketId)}/chart`,
       { headers: { Accept: "application/json" }, signal: controller.signal },
     );
-    if (!response.ok) {
+    if (response.ok) {
+      const payload = await response.json();
+      entries = Array.isArray(payload.entries) ? payload.entries : [];
+    } else if (matchedMarket && Array.isArray(matchedMarket.chartRows)) {
+      entries = rowsToEntries(matchedMarket.chartRows);
+    } else if (!response.ok) {
       throw new Error(`Chart request failed with status ${response.status}.`);
     }
-    const payload = await response.json();
-    const entries = Array.isArray(payload.entries) ? payload.entries : [];
+
+    latestEntries = entries;
     cachedEntries = entries;
     if (entries.length > 0) {
       saveCachedHistory(entries);
     }
     renderChart(
       entries,
-      entries.length > 0
-        ? ""
-        : "No chart results have been published for this market yet.",
+      entries.length > 0 ? "" : "No chart results have been published for this market yet.",
     );
   } catch (error) {
     if (cachedEntries.length > 0) {
@@ -264,11 +309,46 @@ const loadChart = async () => {
   }
 };
 
-titleElement.textContent = `${marketName} ${mode} Chart`;
-document.title = `${marketName} ${mode} Chart - Royal Club Pro`;
+const syncTabs = () => {
+  const isJodi = activeTab === "jodi";
+  jodiTab.classList.toggle("active", isJodi);
+  panelTab.classList.toggle("active", !isJodi);
+  jodiTab.setAttribute("aria-selected", String(isJodi));
+  panelTab.setAttribute("aria-selected", String(!isJodi));
+};
+
+const updateTitle = () => {
+  const label = activeTab === "jodi" ? "Jodi" : "Panel";
+  titleElement.textContent = `${marketName} ${label} Chart`;
+  document.title = `${marketName} ${label} Chart - Royal Club Pro`;
+};
+
+const redraw = () => {
+  const entries = latestEntries.length > 0 ? latestEntries : cachedEntries;
+  renderChart(entries, entries.length > 0 ? "" : statusElement.textContent);
+};
+
+jodiTab.addEventListener("click", () => {
+  activeTab = "jodi";
+  syncTabs();
+  updateTitle();
+  redraw();
+});
+panelTab.addEventListener("click", () => {
+  activeTab = "panel";
+  syncTabs();
+  updateTitle();
+  redraw();
+});
+
+syncTabs();
+updateTitle();
 document.querySelector("#current-year").textContent = String(new Date().getFullYear());
 refreshButton.addEventListener("click", () => {
   void loadChart();
 });
+setInterval(() => {
+  void loadChart();
+}, 30_000);
 
 void loadChart();

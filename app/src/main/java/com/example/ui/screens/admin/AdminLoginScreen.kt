@@ -90,7 +90,7 @@ fun AdminLoginScreen(
                 Text(
                     text = "Back",
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     color = AdminColors.TextSecondary
                 )
             }
@@ -174,7 +174,7 @@ fun AdminLoginScreen(
                         Text(
                             text = "Forgot Password?",
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Bold,
                             color = AdminColors.Primary,
                             modifier = Modifier
                                 .clickable {

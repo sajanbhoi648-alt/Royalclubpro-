@@ -62,7 +62,8 @@ data class MemberBidDto(
     val numberValue: String,
     val amount: Double,
     val multiplier: Int = 95,
-    val payoutAmount: Double = 0.0
+    val payoutAmount: Double = 0.0,
+    val createdAt: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -79,7 +80,8 @@ data class MemberPassbookDto(
     val isDebit: Boolean,
     val amount: Double,
     val balanceBefore: Double,
-    val balanceAfter: Double
+    val balanceAfter: Double,
+    val details: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -113,7 +115,21 @@ data class MemberDepositDto(
 data class CreateWithdrawalRequestDto(
     val amount: Double,
     val method: String,
-    val destination: String
+    val destination: String,
+    val otp: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class WithdrawalOtpRequestDto(
+    val amount: Double,
+    val email: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class WithdrawalOtpResponseDto(
+    val sent: Boolean = false,
+    val email: String = "",
+    val message: String = ""
 )
 
 @JsonClass(generateAdapter = true)

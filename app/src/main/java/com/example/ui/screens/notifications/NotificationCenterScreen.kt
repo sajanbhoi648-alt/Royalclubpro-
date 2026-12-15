@@ -713,7 +713,7 @@ private fun NotificationCard(
                                         text = if (item.isRead) "Read" else "Unread",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 9.5.sp,
-                                            fontWeight = if (item.isRead) FontWeight.Medium else FontWeight.ExtraBold,
+                                            fontWeight = if (item.isRead) FontWeight.Bold else FontWeight.ExtraBold,
                                             letterSpacing = 0.3.sp
                                         ),
                                         color = if (item.isRead) SecondaryText else DarkPurple
@@ -728,7 +728,7 @@ private fun NotificationCard(
                             text = item.title,
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = MontserratFontFamily,
-                                fontWeight = if (item.isRead) FontWeight.SemiBold else FontWeight.ExtraBold,
+                                fontWeight = if (item.isRead) FontWeight.Bold else FontWeight.ExtraBold,
                                 lineHeight = 19.sp
                             ),
                             color = MainText,

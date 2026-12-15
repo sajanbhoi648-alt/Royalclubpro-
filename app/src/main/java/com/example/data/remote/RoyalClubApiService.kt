@@ -296,14 +296,20 @@ interface RoyalClubApiService {
     @POST("auth/refresh")
     suspend fun comRefresh(@Body body: ComRefreshRequest): Response<ResponseBody>
 
+    @POST("auth/logout")
+    suspend fun comLogout(): Response<ResponseBody>
+
     @GET("me")
     suspend fun comMe(): Response<ResponseBody>
+
+    @PATCH("me")
+    suspend fun comUpdateProfile(@Body body: ComProfileUpdateRequest): Response<ResponseBody>
 
     @GET("markets")
     suspend fun comMarkets(): Response<List<ComMarketDto>>
 
     @GET("banners")
-    suspend fun comBanners(): Response<List<ComBannerDto>>
+    suspend fun comBanners(@Query("platform") platform: String = "app"): Response<List<ComBannerDto>>
 
     @GET("faqs")
     suspend fun comFaqs(): Response<List<ComFaqDto>>
@@ -372,11 +378,17 @@ interface RoyalClubApiService {
     @GET("app-config")
     suspend fun getAppConfig(): Response<AppConfigDto>
 
+    @GET("app-update/latest")
+    suspend fun comAppUpdate(): Response<ComAppReleaseDto>
+
     @PUT("session/payout-details")
     suspend fun updatePayoutDetails(@Body body: PayoutDetailsDto): Response<PayoutDetailsDto>
 
     @GET("bids")
-    suspend fun getUserBids(): Response<List<MemberBidDto>>
+    suspend fun getUserBids(
+        @Query("date") date: String? = null,
+        @Query("offsetMinutes") offsetMinutes: Int? = null
+    ): Response<List<MemberBidDto>>
 
     @POST("bids")
     suspend fun placeMemberBids(
@@ -397,6 +409,11 @@ interface RoyalClubApiService {
     @GET("withdrawals")
     suspend fun getUserWithdrawals(): Response<List<MemberWithdrawalDto>>
 
+    @POST("withdrawals/otp")
+    suspend fun sendWithdrawalOtp(
+        @Body body: WithdrawalOtpRequestDto
+    ): Response<WithdrawalOtpResponseDto>
+
     @POST("withdrawals")
     suspend fun createMemberWithdrawal(
         @Body body: CreateWithdrawalRequestDto,
@@ -404,7 +421,10 @@ interface RoyalClubApiService {
     ): Response<MemberWithdrawalResponseDto>
 
     @GET("passbook")
-    suspend fun getUserPassbook(): Response<List<MemberPassbookDto>>
+    suspend fun getUserPassbook(
+        @Query("date") date: String? = null,
+        @Query("offsetMinutes") offsetMinutes: Int? = null
+    ): Response<List<MemberPassbookDto>>
 
     @GET("referrals/stats")
     suspend fun getUserReferralStats(): Response<ReferralMemberStatsDto>

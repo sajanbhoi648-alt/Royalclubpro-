@@ -365,10 +365,10 @@ fun BiometricScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             TextButton(onClick = onNavigateMpinKeypad) {
-                                Text("MPIN Keypad", color = PrimaryPurple, fontWeight = FontWeight.SemiBold)
+                                Text("MPIN Keypad", color = PrimaryPurple, fontWeight = FontWeight.Bold)
                             }
                             TextButton(onClick = onNavigatePasswordLogin) {
-                                Text("Password Login", color = PrimaryPurple, fontWeight = FontWeight.SemiBold)
+                                Text("Password Login", color = PrimaryPurple, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

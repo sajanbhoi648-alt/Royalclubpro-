@@ -3,6 +3,7 @@ package com.example
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import android.content.pm.PackageManager
 import android.os.Build
@@ -70,6 +71,7 @@ import com.example.data.firebase.safeFirebaseUser
 import com.example.data.firebase.signOutGoogleAndFirebase
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +93,7 @@ import com.example.domain.model.ApiError
 import com.example.domain.model.MarketDataSanitizer
 import com.example.ui.components.GlacierAlertHost
 import com.example.ui.components.WinCelebrationOverlay
+import com.example.ui.components.MaintenanceScreen
 import com.example.ui.components.OfflineErrorScreen
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.QuitConfirmDialog
@@ -105,6 +108,7 @@ import com.example.ui.components.RoyalSystemPopupDialog
 import com.example.ui.components.RoyalGlobalLoader
 import com.example.ui.components.RoyalVipDrawerContent
 import com.example.ui.components.SessionExpiredSheet
+import com.example.data.update.AppUpdateInstaller
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.admin.AdminLoginScreen
 import com.example.ui.screens.admin.AdminPanelScreen
@@ -184,6 +188,10 @@ private sealed interface StartupBootState {
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Screenshots and screen recording are allowed.
+        runCatching {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
         configureAppCheck(this, intent)
         runCatching { enableEdgeToEdge() }
             .onFailure { Log.w(MAIN_ACTIVITY_TAG, "enableEdgeToEdge warning: ${it.message}") }
@@ -711,7 +719,26 @@ fun RoyalClubProApp(
             return@BoxWithConstraints
         }
 
+        // Admin panel App Feature Controls: Maintenance Mode blocks the app for players.
+        if (uiState.isAuthenticated && uiState.maintenanceMode) {
+            MaintenanceScreen(
+                message = uiState.maintenanceMessage,
+                onRetry = { viewModel.refreshDashboardData() }
+            )
+            return@BoxWithConstraints
+        }
+
+        // The ring loader belongs to auto refresh only, after sign in:
+        // first auto load and auto refresh when the server sends new data
+        // (for example an admin change). Login, signup, manual refresh and
+        // quiet 15 second polls with no change never show it.
+        val globalLoaderVisible = uiState.isAuthenticated &&
+            uiState.isRefreshing &&
+            uiState.isAutoSyncing &&
+            !uiState.sessionExpired
+
         ModalNavigationDrawer(
+            modifier = if (globalLoaderVisible) Modifier.blur(8.dp) else Modifier,
             drawerState = drawerState,
             gesturesEnabled = uiState.isAuthenticated,
             drawerContent = {
@@ -1347,7 +1374,8 @@ fun RoyalClubProApp(
                                     uiState = uiState,
                                     onBack = { navController.popBackStack() },
                                     onRepeatLatestBid = viewModel::repeatLatestBid,
-                                    onDismissError = viewModel::clearError
+                                    onDismissError = viewModel::clearError,
+                                    onLoadDate = viewModel::loadBidHistoryForDate
                                 )
                             }
 
@@ -1360,7 +1388,8 @@ fun RoyalClubProApp(
                                         navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
                                     },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onRefresh = viewModel::refreshDashboardData
+                                    onRefresh = viewModel::refreshPassbook,
+                                    onLoadDate = viewModel::loadPassbookHistoryForDate
                                 )
                             }
 
@@ -1397,14 +1426,13 @@ fun RoyalClubProApp(
                                     onBack = { navController.popBackStack() },
                                     onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onAddFunds = viewModel::addFunds,
                                     onDismissError = viewModel::clearError,
                                     onLoadPaymentGateways = viewModel::loadPaymentGateways,
                                     onStartUpiPayment = { amount, gatewayId ->
                                         viewModel.startUpiPayment(amount, gatewayId)
                                     },
-                                    onCheckUpiPayment = viewModel::checkUpiPaymentStatus,
-                                    onCancelUpiPayment = viewModel::cancelUpiPayment
+                                    onCancelUpiPayment = viewModel::cancelUpiPayment,
+                                    onAutoCheckUpiPayment = viewModel::autoCheckUpiPaymentStatus
                                 )
                             }
 
@@ -1416,7 +1444,8 @@ fun RoyalClubProApp(
                                         navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
                                     },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
-                                    onRequestWithdrawal = viewModel::requestWithdrawal,
+                                    onRequestWithdrawal = viewModel::submitWithdrawal,
+                                    onSendWithdrawOtp = viewModel::sendWithdrawOtp,
                                     onDismissError = viewModel::clearError
                                 )
                             }
@@ -1765,6 +1794,7 @@ fun RoyalClubProApp(
                 }
             )
         }
+        val popupContext = LocalContext.current
         uiState.systemPopup?.let { popup ->
             RoyalSystemPopupDialog(
                 popup = popup,
@@ -1775,6 +1805,26 @@ fun RoyalClubProApp(
                         ConfirmActionKind.LOGOUT -> {
                             viewModel.dismissSystemPopup()
                             handleSignOut()
+                        }
+                        ConfirmActionKind.OPEN_APP_UPDATE -> {
+                            val url = uiState.updateDownloadUrl
+                            viewModel.dismissSystemPopup()
+                            if (url.isNotBlank()) {
+                                // Download inside the app, then hand the APK to the phone installer.
+                                viewModel.showTransientMessage("Downloading update...")
+                                coroutineScope.launch {
+                                    AppUpdateInstaller
+                                        .downloadAndInstall(popupContext.applicationContext, url)
+                                        .onSuccess {
+                                            viewModel.showTransientMessage("Opening installer...")
+                                        }
+                                        .onFailure {
+                                            viewModel.showTransientMessage(
+                                                "Update download failed. Check your internet and try again."
+                                            )
+                                        }
+                                }
+                            }
                         }
                     }
                 },
@@ -1797,7 +1847,7 @@ fun RoyalClubProApp(
         }
 
         // One loader for every page and every API call.
-        RoyalGlobalLoader(visible = uiState.isLoading && !uiState.sessionExpired)
+        RoyalGlobalLoader(visible = globalLoaderVisible)
 
         if (uiState.sessionExpired) {
             SessionExpiredSheet(

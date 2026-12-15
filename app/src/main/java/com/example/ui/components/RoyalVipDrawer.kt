@@ -223,7 +223,7 @@ fun RoyalVipDrawerContent(
                             text = resolvedPhone,
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 12.5.sp,
                                 lineHeight = 16.sp,
                                 fontFeatureSettings = "tnum"
@@ -362,7 +362,7 @@ fun RoyalVipDrawerContent(
                     text = "Version $versionName",
                     style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     ),
                     color = MenuRowMuted,
@@ -409,7 +409,7 @@ private fun MenuRow(
             text = label,
             style = androidx.compose.material3.MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Bold,
                 fontSize = 14.sp,
                 lineHeight = 18.sp
             ),

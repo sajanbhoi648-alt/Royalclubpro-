@@ -186,7 +186,7 @@ fun AdminPrimaryButton(
         Text(
             text = text,
             fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -219,7 +219,7 @@ fun AdminOutlineButton(
         Text(
             text = text,
             fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -244,7 +244,7 @@ fun AdminSmallActionButton(
         Text(
             text = text,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = if (isDanger) AdminColors.RoseText else AdminColors.TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -273,7 +273,7 @@ fun AdminInputField(
             Text(
                 text = label,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = AdminColors.TextSecondary
             )
         }
@@ -360,7 +360,7 @@ fun AdminKpiCard(
                 Text(
                     text = label,
                     fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     color = AdminColors.TextMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -454,7 +454,7 @@ fun AdminNoticeBanner(
                     Text(
                         text = "Dismiss",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = if (isError) AdminColors.RoseText else AdminColors.BlueText
                     )
                 }
@@ -711,7 +711,7 @@ fun AdminSidebarContent(
                                 Text(
                                     text = item.label,
                                     fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.Bold,
                                     color = AdminColors.TextSecondary
                                 )
                             }
@@ -740,7 +740,7 @@ fun AdminSidebarContent(
                                         Text(
                                             text = child.label,
                                             fontSize = 13.sp,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Bold,
                                             color = if (selected) AdminColors.Primary else AdminColors.TextMuted
                                         )
                                     }
@@ -764,7 +764,7 @@ fun AdminSidebarContent(
                             Text(
                                 text = item.label,
                                 fontSize = 13.5.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Bold,
                                 color = if (selected) AdminColors.Primary else AdminColors.TextSecondary
                             )
                         }
@@ -805,7 +805,7 @@ fun AdminSidebarContent(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Logout", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AdminColors.RoseText)
+                        Text("Logout", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AdminColors.RoseText)
                     }
                 }
             }
@@ -886,7 +886,7 @@ fun AdminTopBar(
                     Text(
                         text = adminBadgeText,
                         fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         color = AdminColors.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

@@ -221,13 +221,11 @@ export function DeclareResultPage({
     }
   }
 
-  async function reverse(
-    day: ResultDay,
-    targetSide: "open" | "close"
-  ): Promise<void> {
+  async function reverse(day: ResultDay, side?: "open" | "close"): Promise<void> {
+    const label = side === "open" ? "open" : side === "close" ? "close" : "full";
     if (
       !window.confirm(
-        `Revert the ${targetSide} result for ${day.date}? Credited winnings will be debited.`
+        `Revert the ${label} result for ${day.date}? Credited winnings will be debited.`
       )
     ) {
       return;
@@ -238,12 +236,12 @@ export function DeclareResultPage({
         body: JSON.stringify({
           marketId: day.marketId,
           date: day.date,
-          side: targetSide,
+          side,
         }),
       });
       clearWinnerPreview();
       await Promise.all([loadDateStatus(), loadPreviousResults()]);
-      onChanged("Result reverted.");
+      onChanged(side ? `${side === "open" ? "Open" : "Close"} result reverted.` : "Result reverted and deleted.");
     } catch (cause) {
       onError(cause);
     }
@@ -514,14 +512,29 @@ export function DeclareResultPage({
               <td>{day.openPanna ?? "—"}</td>
               <td>{day.closePanna ?? "—"}</td>
               <td className="actions">
-                <Button
-                  disabled={day.cancelled || day.line === "—"}
-                  onClick={() =>
-                    void reverse(day, day.closePanna ? "close" : "open")
-                  }
-                >
-                  Revert
-                </Button>
+                {day.openPanna && day.closePanna ? (
+                  <>
+                    <Button
+                      disabled={day.cancelled}
+                      onClick={() => void reverse(day, "open")}
+                    >
+                      Revert Open
+                    </Button>{" "}
+                    <Button
+                      disabled={day.cancelled}
+                      onClick={() => void reverse(day, "close")}
+                    >
+                      Revert Close
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    disabled={day.cancelled || (!day.openPanna && !day.closePanna)}
+                    onClick={() => void reverse(day)}
+                  >
+                    Revert
+                  </Button>
+                )}
                 {/* <Button
                   disabled={day.cancelled}
                   onClick={() => void cancel(day)}

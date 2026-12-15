@@ -18,8 +18,8 @@ import {
   issueWithdrawOtp,
   verifyWithdrawOtp,
 } from "../withdrawOtp.js";
-import { cutoffOf, istClock, marketState } from "../marketTime.js";
-import { bidJson, marketJson, transactionJson } from "../serialize.js";
+import { closeBidsOpen, istClock, marketState, minutesOf } from "../marketTime.js";
+import { bidJson, marketJson, passbookJson, transactionJson } from "../serialize.js";
 import {
   checkPay0Order,
   createPay0Order,
@@ -205,13 +205,23 @@ function userStats(userId) {
 // The admin panel keeps the 24 hour "15:45" that its time input needs.
 const to12Hour = (value) => {
   const text = String(value ?? "").trim();
-  if (!text || /(am|pm)/i.test(text)) return text;
-  const match = /^(\d{1,2}):(\d{2})$/.exec(text);
-  if (!match) return text;
-  const hour24 = Number(match[1]);
+  if (!text) return text;
+  let hour24;
+  let minute;
+  const ampm = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(text);
+  if (ampm) {
+    hour24 = Number(ampm[1]) % 12;
+    if (/pm/i.test(ampm[3])) hour24 += 12;
+    minute = ampm[2];
+  } else {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(text);
+    if (!match) return text;
+    hour24 = Number(match[1]);
+    minute = match[2];
+  }
   const suffix = hour24 < 12 ? "AM" : "PM";
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour12}:${match[2]} ${suffix}`;
+  return `${String(hour12).padStart(2, "0")}:${minute} ${suffix}`;
 };
 
 appRouter.get("/markets", (req, res) => {
@@ -226,8 +236,7 @@ appRouter.get("/markets", (req, res) => {
       if (market.openPanna) {
         // Open result is out: open bids stop and close bids start.
         state.open = false;
-        const closeCutoff = cutoffOf(row, "close");
-        state.close = closeCutoff !== null && clock.minutes < closeCutoff;
+        state.close = closeBidsOpen(row, clock);
         state.playEnabled = state.close;
         state.note = state.close ? "" : "Bidding is closed for today.";
       }
@@ -252,10 +261,29 @@ appRouter.get("/markets", (req, res) => {
   );
 });
 
+/** UTC window for one local calendar day (YYYY-MM-DD). IST offset 330 gives 18:30Z to 18:30Z. */
+function localDayWindow(dateRaw, offsetRaw) {
+  const date = String(dateRaw || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const startMs = Date.parse(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(startMs)) return null;
+  const offset = Math.max(-840, Math.min(840, Number.parseInt(offsetRaw, 10) || 0));
+  const start = new Date(startMs - offset * 60000);
+  const end = new Date(start.getTime() + 86400000);
+  return { startIso: start.toISOString(), endIso: end.toISOString(), date };
+}
+
 appRouter.get("/bids", requireUser, (req, res) => {
-  const rows = db
-    .prepare("SELECT * FROM bids WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
-    .all(req.user._id);
+  const win = localDayWindow(req.query.date, req.query.offsetMinutes);
+  const rows = win
+    ? db
+        .prepare(
+          "SELECT * FROM bids WHERE user_id = ? AND ((created_at >= ? AND created_at < ?) OR date = ?) ORDER BY created_at DESC LIMIT 1000"
+        )
+        .all(req.user._id, win.startIso, win.endIso, win.date)
+    : db
+        .prepare("SELECT * FROM bids WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
+        .all(req.user._id);
   res.json(rows.map(bidJson));
 });
 
@@ -276,8 +304,7 @@ appRouter.post("/bids", requireUser, (req, res) => {
   if (todayResult) {
     if (todayResult.open_panna) {
       state.open = false;
-      const closeCutoff = cutoffOf(market, "close");
-      state.close = closeCutoff !== null && clock.minutes < closeCutoff;
+      state.close = closeBidsOpen(market, clock);
       state.playEnabled = state.close;
       if (!state.close) state.note = "Bidding is closed for today.";
     }
@@ -365,7 +392,7 @@ appRouter.post("/bids", requireUser, (req, res) => {
     passbookEntries: db
       .prepare("SELECT * FROM transactions WHERE reference_id = ? ORDER BY created_at DESC")
       .all(slipId)
-      .map(transactionJson),
+      .map(passbookJson),
   });
 });
 
@@ -389,17 +416,24 @@ function normaliseGame(value) {
 }
 
 appRouter.get("/passbook", requireUser, (req, res) => {
-  const rows = db
-    .prepare("SELECT * FROM transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
-    .all(req.user._id);
-  res.json(rows.map(transactionJson));
+  const win = localDayWindow(req.query.date, req.query.offsetMinutes);
+  const rows = win
+    ? db
+        .prepare(
+          "SELECT * FROM transactions WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 1000"
+        )
+        .all(req.user._id, win.startIso, win.endIso)
+    : db
+        .prepare("SELECT * FROM transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
+        .all(req.user._id);
+  res.json(rows.map(passbookJson));
 });
 
 appRouter.get("/transactions", requireUser, (req, res) => {
   const rows = db
     .prepare("SELECT * FROM transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
     .all(req.user._id);
-  res.json({ rows: rows.map(transactionJson), total: rows.length });
+  res.json({ rows: rows.map(passbookJson), total: rows.length });
 });
 
 appRouter.get("/deposits", requireUser, (req, res) => {
@@ -490,6 +524,28 @@ function creditPay0Deposit(depositId, utr) {
       utr ? `Pay0 deposit • UTR ${utr}` : "Pay0 deposit",
       row.id,
     );
+    // Settings page: first deposit bonus percent applies to the first paid deposit only.
+    const settings = getSettings();
+    const percent = Number(settings.firstDepositBonusPercent) || 0;
+    const bonus = Math.round((row.amount_paise * percent) / 100);
+    if (percent > 0 && bonus > 0) {
+      const previousPaid = db
+        .prepare("SELECT COUNT(*) AS n FROM deposits WHERE user_id = ? AND status = 'paid' AND id != ?")
+        .get(row.user_id, row.id).n;
+      if (previousPaid === 0) {
+        balance = credit(
+          row.user_id,
+          bonus,
+          "bonus",
+          `First deposit bonus (${percent}%)`,
+          row.id,
+        );
+        db.prepare("UPDATE users SET total_bonus_paise = total_bonus_paise + ? WHERE id = ?").run(
+          bonus,
+          row.user_id,
+        );
+      }
+    }
   })();
   return balance;
 }
@@ -545,7 +601,7 @@ appRouter.get("/payments/gateway-health", async (_req, res) => {
 appRouter.post("/payments/orders", requireUser, async (req, res, next) => {
   try {
     if (!pay0Enabled()) {
-      throw bad("Online payment is not set up yet. Send a deposit request instead.");
+      throw bad("Online payment is not available right now. Please try again later.");
     }
     const settings = getSettings();
     const amountPaise = asInt(
@@ -656,11 +712,24 @@ appRouter.get("/withdrawals", requireUser, (req, res) => {
   );
 });
 
+/** True only inside the admin-set withdrawal hours (India time). */
+function inWithdrawalWindow(settings) {
+  const start = minutesOf(settings.withdrawalStart) ?? 9 * 60;
+  const end = minutesOf(settings.withdrawalEnd) ?? 23 * 60 + 59;
+  const nowMinutes = istClock().minutes;
+  return start <= end ? nowMinutes >= start && nowMinutes <= end : nowMinutes >= start || nowMinutes <= end;
+}
+
 // Sends the withdrawal OTP to the member's email address.
 appRouter.post("/withdrawals/otp", requireUser, async (req, res, next) => {
   try {
     const settings = getSettings();
     if (!settings.withdrawEnabled) throw bad("Withdrawals are paused right now.");
+    if (!inWithdrawalWindow(settings)) {
+      throw bad(
+        `Withdrawal requests are accepted between ${to12Hour(settings.withdrawalStart)} and ${to12Hour(settings.withdrawalEnd)}.`,
+      );
+    }
     const amountPaise = asInt(
       req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
     );
@@ -702,6 +771,11 @@ appRouter.post("/withdrawals/otp", requireUser, async (req, res, next) => {
 appRouter.post("/withdrawals", requireUser, (req, res) => {
   const settings = getSettings();
   if (!settings.withdrawEnabled) throw bad("Withdrawals are paused right now.");
+  if (!inWithdrawalWindow(settings)) {
+    throw bad(
+      `Withdrawal requests are accepted between ${to12Hour(settings.withdrawalStart)} and ${to12Hour(settings.withdrawalEnd)}.`,
+    );
+  }
   const amountPaise = asInt(
     req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
   );
@@ -727,7 +801,10 @@ appRouter.post("/withdrawals", requireUser, (req, res) => {
     throw bad("This OTP was for a different amount. Please request a new OTP.");
   }
 
-  const method = req.body?.method === "bank" ? "bank" : "upi";
+  const method = String(req.body?.method ?? "").toLowerCase() === "bank" ? "bank" : "upi";
+  if (method === "upi" && settings.upiWithdrawEnabled === false) {
+    throw bad("UPI withdrawal is currently unavailable. Please choose Bank.");
+  }
   const details = req.body?.paymentDetails ?? req.body?.details ?? JSON.parse(user.bank_details || "{}");
   const id = newId();
   db.prepare(
@@ -765,12 +842,66 @@ appRouter.post("/withdrawals", requireUser, (req, res) => {
       amount: amountPaise / 100,
       balanceBefore: user.balance_paise / 100,
       balanceAfter: user.balance_paise / 100,
+      details: [
+        "Withdrawal pending review",
+        method === "bank" ? "Bank transfer" : "UPI",
+        method === "bank"
+          ? [details?.bankName, details?.accountNumber, details?.ifscCode]
+              .map((part) => String(part || "").trim())
+              .filter(Boolean)
+              .join(" • ")
+          : [details?.upiName || details?.holderName, details?.upiId || details?.upiIdOrPhone]
+              .map((part) => String(part || "").trim())
+              .filter(Boolean)
+              .join(" • "),
+      ]
+        .filter(Boolean)
+        .join("\n"),
     },
   });
 });
 
 appRouter.put("/session/payout-details", requireUser, (req, res) => {
-  const details = req.body ?? {};
+  const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+  let existing = {};
+  try {
+    existing = JSON.parse(user?.bank_details || "{}") || {};
+  } catch {
+    existing = {};
+  }
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const text = (value) => (typeof value === "string" ? value.trim() : "");
+  const pick = (...keys) => {
+    for (const key of keys) {
+      const v = text(body[key]);
+      if (v) return v;
+    }
+    for (const key of keys) {
+      const v = text(existing[key]);
+      if (v) return v;
+    }
+    return "";
+  };
+  const holder = pick(
+    "accountHolderName", "accountHolder", "account_holder_name", "holderName", "upiName",
+  );
+  const upi = pick("upiIdOrPhone", "upiId", "upi_id_or_phone", "upi_id");
+  const accountNumber = pick("bankAccountNumber", "accountNumber", "bank_account_number", "account_number");
+  const ifsc = pick("ifscCode", "bankIfsc", "ifsc_code").toUpperCase();
+  const bankName = pick("bankName", "bank_name");
+  // Keep both naming styles: the app reads camelCase, the admin panel reads
+  // accountHolder/accountNumber/upiName/upiId.
+  const details = {
+    upiIdOrPhone: upi,
+    upiId: upi,
+    accountHolderName: holder,
+    accountHolder: holder,
+    upiName: holder,
+    bankAccountNumber: accountNumber,
+    accountNumber,
+    ifscCode: ifsc,
+    bankName,
+  };
   db.prepare("UPDATE users SET bank_details = ? WHERE id = ?").run(
     JSON.stringify(details),
     req.user._id,

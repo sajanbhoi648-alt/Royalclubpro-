@@ -465,7 +465,7 @@ private fun ChatHeader(
                 Surface(shape = RoundedCornerShape(6.dp), color = GoldContainer) {
                     Text(
                         text = chat.category.label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         color = PrimaryPurple,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -473,7 +473,7 @@ private fun ChatHeader(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = chat.reason.ifBlank { "Support chat" },
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MainText,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
@@ -533,7 +533,7 @@ private fun DayChip(day: String) {
         Surface(shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.92f), border = BorderStroke(1.dp, WarmOutline)) {
             Text(
                 text = day,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = SecondaryText,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
             )
@@ -579,7 +579,7 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MainText
                 )
                 if (attachment.fileName.isNotBlank()) {
@@ -783,7 +783,7 @@ private fun ChatBubble(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Video",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = if (fromAdmin) MainText else Color.White
                                 )
                                 Text(

@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 // ---------------------------------------------------------------------------
 // Canvas & surfaces
 // ---------------------------------------------------------------------------
-val MainBackground = Color(0xFFF5F6FB)       // Cool porcelain screen canvas
+val MainBackground = Color(0xFFFBD9AF)       // Home peach screen canvas
 val HeaderPeach = Color(0xFFFBFCFE)          // Frosted header canvas
 val DrawerPeach = Color(0xFFFDFDFF)          // Near-white drawer surface
 val DrawerActivePeach = Color(0xFFEEF0FF)    // Lavender active drawer row

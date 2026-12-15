@@ -16,6 +16,16 @@ const rateKeys = [
 
 type RateKey = (typeof rateKeys)[number];
 
+const rateLabels: Record<RateKey, string> = {
+  single: "Single Digit",
+  jodi: "Jodi",
+  sp: "Single Panna",
+  dp: "Double Panna",
+  tp: "Triple Panna",
+  halfSangam: "Half Sangam",
+  fullSangam: "Full Sangam",
+};
+
 export function RateEditor({
   markets,
   onChanged,
@@ -38,14 +48,17 @@ export function RateEditor({
 
   useEffect(() => {
     if (!market) return;
+    // Show the payout on Rs 10, for example 95 means Rs 10 -> Rs 95.
     setRates(
       Object.fromEntries(
-        rateKeys.map((key) => [
-          key,
-          String(
-            market.rateCard[key].numerator / market.rateCard[key].denominator
-          ),
-        ])
+        rateKeys.map((key) => {
+          const rate = market.rateCard?.[key];
+          const value =
+            rate && rate.denominator > 0
+              ? Number(((rate.numerator * 10) / rate.denominator).toFixed(2))
+              : "";
+          return [key, String(value)];
+        })
       ) as Record<RateKey, string>
     );
     setMinStake(String(market.limits.minPaise / 100));
@@ -58,11 +71,12 @@ export function RateEditor({
     try {
       const card = Object.fromEntries(
         rateKeys.map((key) => {
-          const text = rates[key];
+          const text = rates[key].trim();
           if (!/^\d+(\.\d{1,2})?$/.test(text) || Number(text) <= 0) {
-            throw new Error(`Invalid ${key} rate.`);
+            throw new Error(`Invalid ${rateLabels[key]} rate.`);
           }
-          const numerator = Math.round(Number(text) * 100);
+          // Input is the payout on Rs 10. Store rate = input / 10.
+          const numerator = Math.round(Number(text) * 10);
           return [key, { numerator, denominator: 100 }];
         })
       );
@@ -111,9 +125,9 @@ export function RateEditor({
         {rateKeys.map((key) => (
           <Input
             key={key}
-            label={`${key} multiplier`}
+            label={`${rateLabels[key]} - payout on Rs 10`}
             type="number"
-            min="0.01"
+            min="1"
             step="0.01"
             required
             value={rates[key]}

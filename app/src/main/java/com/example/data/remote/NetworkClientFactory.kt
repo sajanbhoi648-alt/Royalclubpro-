@@ -99,6 +99,18 @@ object NetworkClientFactory {
         onTokensRefreshed = listener
     }
 
+    @Volatile
+    private var deviceId: String? = null
+
+    @Volatile
+    private var deviceName: String? = null
+
+    /** Called once at app start. The server uses these for one-device login and alerts. */
+    fun setDeviceInfo(id: String?, name: String?) {
+        deviceId = id?.takeIf { it.isNotBlank() }
+        deviceName = name?.takeIf { it.isNotBlank() }
+    }
+
     fun setAuthToken(token: String?, refreshToken: String? = cachedRefreshToken) {
         cachedToken = token?.takeIf { it.isNotBlank() }
         cachedRefreshToken = refreshToken?.takeIf { it.isNotBlank() }
@@ -247,6 +259,8 @@ object NetworkClientFactory {
                     val original = chain.request()
                     val requestBuilder = original.newBuilder()
                         .addHeader("Accept", "application/json")
+                    deviceId?.let { requestBuilder.header("X-Device-Id", it) }
+                    deviceName?.let { requestBuilder.header("X-Device-Name", it) }
                     val token = resolveBearerTokenForPath(original.url.encodedPath)
                     if (!token.isNullOrBlank()) {
                         requestBuilder.header("Authorization", "Bearer $token")

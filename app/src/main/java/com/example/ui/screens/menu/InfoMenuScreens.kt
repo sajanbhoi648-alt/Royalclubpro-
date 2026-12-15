@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.MarketScheduleItem
+import com.example.domain.model.modesForMarket
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
 
@@ -81,7 +83,7 @@ fun HowToPlayMenuScreen(
                         text = language,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         ),
                         color = Color.White
@@ -308,6 +310,10 @@ fun GamesRatesMenuScreen(
 ) {
     var gameOpen by rememberSaveable { mutableStateOf(true) }
     var starlineOpen by rememberSaveable { mutableStateOf(true) }
+    val activeRates = remember(markets) {
+        markets.firstOrNull { it.rateCard.isNotEmpty() }?.rateCard ?: emptyMap()
+    }
+    val modes = remember(activeRates) { modesForMarket(activeRates) }
 
     Column(
         modifier = Modifier
@@ -331,7 +337,7 @@ fun GamesRatesMenuScreen(
                 dark = dark,
                 onToggle = { gameOpen = !gameOpen }
             ) {
-                GameModeDirectory.GAME_MODES.forEach { mode ->
+                modes.forEach { mode ->
                     RateRow(
                         label = mode.name,
                         value = mode.rateLabel.replace("1 Ka ", "1 → "),
@@ -424,7 +430,7 @@ private fun RateRow(label: String, value: String, dark: Boolean) {
             text = value,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 fontFeatureSettings = "tnum"
             ),

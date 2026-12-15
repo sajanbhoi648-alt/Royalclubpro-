@@ -8,10 +8,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=20261212-1" />
+    <link rel="stylesheet" href="styles.css?v=20261215-9" />
   </head>
   <body>
     <header class="site-header">
@@ -28,28 +28,40 @@
       <section class="section">
         <div class="container chart-page-card">
           <div class="chart-page-heading">
-            <span>Royal Club Pro</span>
             <h1 id="chart-page-title">Market Chart</h1>
-            <p>Results published from the Royal Club Pro game server.</p>
           </div>
+
+          <div class="chart-tabs" role="tablist">
+            <button class="chart-tab" id="chart-tab-jodi" type="button" role="tab">
+              Jodi Chart
+            </button>
+            <button class="chart-tab" id="chart-tab-panel" type="button" role="tab">
+              Panel Chart
+            </button>
+          </div>
+
           <p class="data-status" id="chart-status" role="status">Loading chart...</p>
-          <div class="chart-page-table-wrap">
-            <table class="chart-table" id="chart-table" hidden>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Mon</th>
-                  <th scope="col">Tue</th>
-                  <th scope="col">Wed</th>
-                  <th scope="col">Thu</th>
-                  <th scope="col">Fri</th>
-                  <th scope="col">Sat</th>
-                  <th scope="col">Sun</th>
-                </tr>
-              </thead>
-              <tbody id="chart-table-body"></tbody>
-            </table>
+
+          <div class="chart-table-card">
+            <div class="chart-page-table-wrap">
+              <table class="chart-table" id="chart-table" hidden>
+                <thead>
+                  <tr>
+                    <th class="chart-date-col" scope="col">Date</th>
+                    <th scope="col">MON</th>
+                    <th scope="col">TUE</th>
+                    <th scope="col">WED</th>
+                    <th scope="col">THU</th>
+                    <th scope="col">FRI</th>
+                    <th scope="col">SAT</th>
+                    <th scope="col">SUN</th>
+                  </tr>
+                </thead>
+                <tbody id="chart-table-body"></tbody>
+              </table>
+            </div>
           </div>
+
           <button class="refresh-button" id="chart-refresh" type="button">
             Refresh Chart
           </button>
@@ -64,6 +76,6 @@
     </footer>
 
     <script src="config.js?v=20261206-2"></script>
-    <script src="chart.js?v=20261206-2"></script>
+    <script src="chart.js?v=20261215-7"></script>
   </body>
 </html>

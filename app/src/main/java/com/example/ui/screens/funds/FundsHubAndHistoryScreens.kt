@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Person
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.domain.model.AuthInputValidator
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalPrimaryButton
@@ -91,6 +93,9 @@ import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.viewmodel.RoyalClubUiState
 
 private const val FUNDS_HISTORY_PAGE_SIZE = 6
+
+private fun rupeeLabel(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.US, "%.2f", value)
 
 private val PeachSuccessGreen = Color(0xFF00994D)
 private val PeachAmountTint = Color(0xFFF0A868)
@@ -144,8 +149,8 @@ fun FundsHubScreen(
                 HubOptionCard(
                     icon = Icons.Outlined.Payments,
                     title = "Withdraw Fund",
-                    subtitle = "You can withdraw winnings",
-                    onClick = onOpenWithdrawFund,
+                    subtitle = if (uiState.withdrawEnabled) "You can withdraw winnings" else "Withdrawals are paused right now",
+                    onClick = if (uiState.withdrawEnabled) onOpenWithdrawFund else ({}),
                     testTag = "funds_withdraw_fund_card"
                 )
                 HubOptionCard(
@@ -187,7 +192,8 @@ fun WithdrawalScreen(
     onBack: () -> Unit,
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onRequestWithdrawal: (amount: Double, destination: String, method: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
+    onRequestWithdrawal: (amount: Double, destination: String, method: String, otp: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _ -> },
+    onSendWithdrawOtp: (amount: Double, email: String) -> Unit = { _, _ -> },
     onDismissError: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -195,7 +201,15 @@ fun WithdrawalScreen(
     val member = uiState.memberProfile
     var showTermsModal by rememberSaveable { mutableStateOf(true) }
     var amount by rememberSaveable { mutableStateOf("") }
-    var selectedMethod by rememberSaveable { mutableStateOf(if (saved.upiIdOrPhone.isNotBlank()) "UPI" else "Bank") }
+    // The OTP goes to this address. It is saved on the account after the first send.
+    var otpEmail by rememberSaveable { mutableStateOf(member?.email.orEmpty()) }
+    var otp by rememberSaveable { mutableStateOf("") }
+    val upiAvailable = uiState.upiWithdrawEnabled
+    var selectedMethod by rememberSaveable {
+        mutableStateOf(if (uiState.upiWithdrawEnabled && saved.upiIdOrPhone.isNotBlank()) "UPI" else "Bank")
+    }
+    val activeMethod = if (selectedMethod == "UPI" && !upiAvailable) "Bank" else selectedMethod
+    val withdrawPaused = !uiState.withdrawEnabled
 
     Column(
         modifier = Modifier
@@ -227,7 +241,29 @@ fun WithdrawalScreen(
                     onWalletClick = onOpenAddFunds
                 )
 
-                // Call / WhatsApp support card.
+                if (withdrawPaused) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, RoseError),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Withdrawals are paused right now. Please try again later.",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            ),
+                            color = RoseError,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                }
+
+                // Call / WhatsApp support card (admin can hide it).
+                if (uiState.whatsappEnabled) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = Color.White,
@@ -237,7 +273,7 @@ fun WithdrawalScreen(
                         .clickable {
                             launchExternalUrl(
                                 context = context,
-                                url = "https://wa.me/919172264511?text=Withdrawal%20Support%20Request",
+                                url = uiState.supportWhatsappUrl,
                                 onFallback = {}
                             )
                         }
@@ -253,7 +289,7 @@ fun WithdrawalScreen(
                             text = "Call or WhatsApp for Withdraw Related Queries",
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Normal,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 lineHeight = 17.sp
                             ),
@@ -293,7 +329,7 @@ fun WithdrawalScreen(
                                     text = "WhatsApp Support",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Normal,
+                                        fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
                                     color = PeachInk
@@ -301,6 +337,7 @@ fun WithdrawalScreen(
                             }
                         }
                     }
+                }
                 }
 
                 Text(
@@ -340,7 +377,7 @@ fun WithdrawalScreen(
                             .clickable { selectedMethod = "Bank" }
                     ) {
                         RadioButton(
-                            selected = selectedMethod == "Bank",
+                            selected = activeMethod == "Bank",
                             onClick = { selectedMethod = "Bank" },
                             colors = RadioButtonDefaults.colors(
                                 selectedColor = PeachInk,
@@ -368,6 +405,7 @@ fun WithdrawalScreen(
                         }
                     }
 
+                    if (upiAvailable) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -375,7 +413,7 @@ fun WithdrawalScreen(
                             .clickable { selectedMethod = "UPI" }
                     ) {
                         RadioButton(
-                            selected = selectedMethod == "UPI",
+                            selected = activeMethod == "UPI",
                             onClick = { selectedMethod = "UPI" },
                             colors = RadioButtonDefaults.colors(
                                 selectedColor = PeachInk,
@@ -402,19 +440,58 @@ fun WithdrawalScreen(
                             }
                         }
                     }
+                    }
                 }
 
+                // The code goes to this email address.
+                PeachInputRow(
+                    value = otpEmail,
+                    onValueChange = { otpEmail = it.trim() },
+                    placeholder = "Your email for OTP",
+                    icon = Icons.Outlined.Email,
+                    keyboardType = KeyboardType.Email,
+                    testTag = "withdraw_email_input"
+                )
+
+                PeachInputRow(
+                    value = otp,
+                    onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                    placeholder = "Email OTP",
+                    icon = Icons.Outlined.Payments,
+                    keyboardType = KeyboardType.Number,
+                    testTag = "withdraw_otp_input"
+                )
+
+                Text(
+                    text = "SEND OTP TO MY EMAIL",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    ),
+                    color = PeachInk,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, otpEmail) }
+                        .padding(vertical = 10.dp)
+                        .testTag("withdraw_send_otp_button")
+                )
+
                 RoyalPrimaryButton(
-                    text = "SEND REQUEST",
+                    text = if (withdrawPaused) "WITHDRAWALS PAUSED" else "SEND REQUEST",
+                    enabled = !withdrawPaused,
                     onClick = {
                         val parsed = amount.toDoubleOrNull() ?: 0.0
-                        val destination = if (selectedMethod == "UPI") {
+                        val destination = if (activeMethod == "UPI") {
                             saved.upiIdOrPhone
                         } else {
                             saved.bankAccountNumber
                         }
-                        onRequestWithdrawal(parsed, destination, selectedMethod) {
+                        onRequestWithdrawal(parsed, destination, activeMethod, otp) {
                             amount = ""
+                            otp = ""
                         }
                     },
                     modifier = Modifier
@@ -427,7 +504,7 @@ fun WithdrawalScreen(
         }
     }
 
-    if (showTermsModal) {
+    if (showTermsModal && !withdrawPaused) {
         Dialog(onDismissRequest = { showTermsModal = false }) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -458,34 +535,43 @@ fun WithdrawalScreen(
                         )
                     }
 
-                    Text(
-                        text = "• Minimum Withdrawal: ₹500/-",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MainText
-                    )
-                    Text(
-                        text = "• Maximum Withdrawal: ₹50,000/-",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MainText
-                    )
-                    Text(
-                        text = "• Above ₹50,000/-: Manual request via WhatsApp support",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SecondaryText
-                    )
-                    Text(
-                        text = "• Withdrawal Timings: 09:00 AM – 11:59 PM",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MainText
-                    )
-                    Text(
-                        text = "• Processing Time: 12 – 24 Hours (except National Holidays)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SecondaryText
-                    )
+                    val adminTerms = uiState.withdrawTerms
+                        .lines()
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                    if (adminTerms.isNotEmpty()) {
+                        adminTerms.forEach { line ->
+                            Text(
+                                text = if (line.startsWith("•")) line else "• $line",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MainText
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "• Minimum Withdrawal: ₹${rupeeLabel(uiState.minWithdrawalAmount)}/-",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            color = MainText
+                        )
+                        Text(
+                            text = "• Maximum Withdrawal: ₹${rupeeLabel(uiState.maxWithdrawalAmount)}/-",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            color = MainText
+                        )
+                        Text(
+                            text = "• Withdrawal Timings: ${AuthInputValidator.formatTimeLabel(uiState.withdrawalStart)} – ${AuthInputValidator.formatTimeLabel(uiState.withdrawalEnd)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MainText
+                        )
+                        Text(
+                            text = "• Processing Time: 12 – 24 Hours (except National Holidays)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SecondaryText
+                        )
+                    }
                     Text(
                         text = "Important Notice: Please verify your Bank / UPI details carefully before requesting withdrawal.",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = RoseError
                     )
 
@@ -529,7 +615,7 @@ internal fun PeachWalletCard(
                         text = userName,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         ),
                         color = Color.White,
@@ -836,7 +922,7 @@ fun FundDepositHistoryScreen(
                             text = "Data Not Found",
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Normal,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             ),
                             color = PeachMutedInk
@@ -926,7 +1012,7 @@ fun FundWithdrawHistoryScreen(
                             text = "Data Not Found",
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Normal,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             ),
                             color = PeachMutedInk
@@ -1015,7 +1101,7 @@ private fun FundHistoryCard(
                     text = timestamp,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Normal,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     ),
                     color = PeachAmountTint
@@ -1073,7 +1159,7 @@ private fun FundHistoryCard(
                         text = "Transaction ID",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         ),
                         color = PeachInk
@@ -1106,7 +1192,7 @@ private fun FundHistoryCard(
                         text = "Request Type",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         ),
                         color = PeachInk
@@ -1126,7 +1212,7 @@ private fun FundHistoryCard(
                         text = "Deposit Mode",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         ),
                         color = PeachInk
@@ -1176,7 +1262,7 @@ private fun PeachTextPagination(
             text = "($safeCurrent/$safeTotal)",
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Normal,
+                fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             ),
             color = PeachInk,
@@ -1215,7 +1301,7 @@ private fun PeachUnderlineAction(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 letterSpacing = 0.6.sp
             ),
@@ -1273,7 +1359,7 @@ internal fun PeachInputRow(
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Normal,
+                fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 color = PeachInk
             ),
@@ -1290,7 +1376,7 @@ internal fun PeachInputRow(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Normal,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             ),
                             color = PeachMutedInk,

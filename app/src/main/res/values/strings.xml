@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ROYAL CLUB PRO</string>
+    <string name="app_name">Royal Club Pro</string>
     <string name="app_short_logo">RCP</string>
     <string name="app_tagline">Exclusive Member Portal</string>
     <string name="fcm_default_channel_id">rcp_top_alerts</string>

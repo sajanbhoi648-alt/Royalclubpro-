@@ -31,8 +31,9 @@ import com.example.ui.theme.HomePlayEnd
 import com.example.ui.theme.HomePlayStart
 
 /**
- * One loader for the whole app: a light dark overlay with a single spinning
- * gradient ring. It has no text and blocks every tap while data loads.
+ * One loader for the whole app: a light scrim with a single round spinning
+ * gradient ring. It has no box, no text and blocks every tap while data loads.
+ * The page behind it is blurred by the host.
  */
 @Composable
 fun RoyalGlobalLoader(
@@ -46,7 +47,7 @@ fun RoyalGlobalLoader(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
+            animation = tween(durationMillis = 850, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "global_loader_angle"
@@ -56,31 +57,43 @@ fun RoyalGlobalLoader(
         modifier = modifier
             .fillMaxSize()
             .zIndex(90f)
-            .background(Color.Black.copy(alpha = 0.30f))
+            .background(Color.Black.copy(alpha = 0.18f))
             .pointerInput(Unit) { detectTapGestures { } }
             .testTag("global_loader"),
         contentAlignment = Alignment.Center
     ) {
         Canvas(
             modifier = Modifier
-                .size(54.dp)
+                .size(68.dp)
                 .graphicsLayer { rotationZ = angle }
         ) {
-            val strokeWidth = 5.dp.toPx()
+            val strokeWidth = 6.dp.toPx()
             val inset = strokeWidth / 2f
+            val ringSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+            // Soft full circle behind the moving arc for a clean round track.
+            drawArc(
+                color = Color.White.copy(alpha = 0.45f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = ringSize,
+                style = Stroke(width = strokeWidth)
+            )
             drawArc(
                 brush = Brush.sweepGradient(
                     colors = listOf(
                         HomePlayStart,
                         HomePlayEnd,
+                        HomePlayEnd,
                         HomePlayStart
                     )
                 ),
                 startAngle = 0f,
-                sweepAngle = 270f,
+                sweepAngle = 280f,
                 useCenter = false,
                 topLeft = Offset(inset, inset),
-                size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                size = ringSize,
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
         }

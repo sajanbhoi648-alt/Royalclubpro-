@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.SecondaryText
@@ -125,7 +126,7 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AuthPageWhite)
+            .background(HomePeachWash)
             .testTag("splash_screen")
     ) {
         // Large outline rupee watermark in the upper-left area.
@@ -209,7 +210,7 @@ fun SplashScreen(
                     text = "Enjoy the game",
                     style = TextStyle(
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         letterSpacing = 0.2.sp
                     ),
                     color = SecondaryText
@@ -220,7 +221,7 @@ fun SplashScreen(
                 text = "v${BuildConfig.VERSION_NAME}",
                 style = TextStyle(
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Normal,
+                    fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp
                 ),
                 color = SecondaryText.copy(alpha = 0.7f)

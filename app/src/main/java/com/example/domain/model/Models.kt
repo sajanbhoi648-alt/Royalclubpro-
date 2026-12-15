@@ -107,7 +107,8 @@ data class MemberProfile(
     val isPhoneVerified: Boolean,
     val role: UserRole = UserRole.MEMBER,
     val referenceBadgeValue: String = "0",
-    val localAvatarUri: String? = null
+    val localAvatarUri: String? = null,
+    val payoutDetails: PayoutDetails? = null
 )
 
 data class AuthSession(
@@ -138,7 +139,12 @@ data class MarketScheduleItem(
     val declaredAt: String = "",
     val statusMode: String = if (isOpen) "RUNNING_NOW" else "CLOSED_FOR_TODAY",
     val playEnabled: Boolean = isOpen,
-    val sortOrder: Int = 0
+    // Server flags: after the open result only close bids can be placed.
+    val openBidsOpen: Boolean = isOpen,
+    val closeBidsOpen: Boolean = isOpen,
+    val sortOrder: Int = 0,
+    // Admin panel market rates: payout for Rs 10 (for example 95 = 1 Ka 95).
+    val rateCard: Map<String, Int> = emptyMap()
 ) {
     val canAcceptBids: Boolean
         get() = isOpen && playEnabled && statusMode != "PAUSED" && statusMode != "CLOSED_FOR_TODAY"
@@ -248,8 +254,10 @@ object MarketDataSanitizer {
     fun sanitizeItem(raw: MarketScheduleItem, fallbackIndex: Int = 0): MarketScheduleItem {
         val safeId = (raw.id as String?).orEmpty().trim().ifBlank { "mkt-fallback-$fallbackIndex" }
         val safeName = (raw.marketName as String?).orEmpty().trim().ifBlank { "MARKET ${fallbackIndex + 1}" }
-        val safeOpen = (raw.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
-        val safeClose = (raw.closeTime as String?).orEmpty().trim().ifBlank { "--:--" }
+        val rawOpen = (raw.openTime as String?).orEmpty().trim()
+        val rawClose = (raw.closeTime as String?).orEmpty().trim()
+        val safeOpen = if (rawOpen.isBlank()) "--:--" else MarketLiveClock.displayTime(rawOpen, rawOpen)
+        val safeClose = if (rawClose.isBlank()) "--:--" else MarketLiveClock.displayTime(rawClose, rawClose)
         val safeResult = (raw.resultDisplay as String?).orEmpty().trim().ifBlank { "*** - ** - ***" }
         val safeDeclaredAt = (raw.declaredAt as String?).orEmpty().trim()
         val rawRows: List<Pair<String, String>> = (raw.chartRows as List<Pair<String, String>>?).orEmpty()
@@ -271,7 +279,10 @@ object MarketDataSanitizer {
             declaredAt = safeDeclaredAt,
             statusMode = safeStatusMode,
             playEnabled = raw.playEnabled,
-            sortOrder = raw.sortOrder
+            openBidsOpen = raw.openBidsOpen,
+            closeBidsOpen = raw.closeBidsOpen,
+            sortOrder = raw.sortOrder,
+            rateCard = raw.rateCard
         )
     }
 
@@ -299,7 +310,9 @@ data class BidReferenceItem(
     val gameType: String = "Single Digit",
     val numberValue: String = "5",
     val amount: Double = 10.0,
-    val multiplier: Int = 95
+    val multiplier: Int = 95,
+    val payoutAmount: Double = 0.0,
+    val createdAt: String = ""
 )
 
 data class PassbookReferenceItem(
@@ -315,7 +328,9 @@ data class PassbookReferenceItem(
     val isDebit: Boolean = true,
     val amount: Double = 0.0,
     val balanceBefore: Double = 0.0,
-    val balanceAfter: Double = 0.0
+    val balanceAfter: Double = 0.0,
+    // Extra text from the server, for example "ANMOL MORNING open bid".
+    val details: String = ""
 )
 
 data class DraftBidItem(
@@ -452,6 +467,15 @@ data class FaqItem(
     val category: String,
     val question: String,
     val answer: String
+)
+
+/** One APK build that the admin panel published under App Update. */
+data class AppUpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val releaseNotes: String,
+    val downloadUrl: String,
+    val forceUpdate: Boolean
 )
 
 data class AccountPreferences(

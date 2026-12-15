@@ -100,9 +100,15 @@ const normalizeTelegramUrl = (value) => {
 };
 
 const formatTime = (value) => {
-  const [hourPart, minute = "00"] = String(value).split(":");
+  const text = String(value ?? "").trim();
+  // The server already sends a 12 hour time like "05:59 PM".
+  const twelve = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(text);
+  if (twelve) {
+    return `${String(Number(twelve[1])).padStart(2, "0")}:${twelve[2]} ${twelve[3].toUpperCase()}`;
+  }
+  const [hourPart, minute = "00"] = text.split(":");
   const hour = Number(hourPart);
-  if (!Number.isInteger(hour)) return String(value);
+  if (!Number.isInteger(hour)) return text;
   const period = hour >= 12 ? "PM" : "AM";
   const displayHour = hour % 12 || 12;
   return `${String(displayHour).padStart(2, "0")}:${minute} ${period}`;
@@ -154,16 +160,20 @@ const renderRates = (markets) => {
     FALLBACK_MARKETS[0];
   const rateCard = sourceMarket.rateCard ?? DEFAULT_RATE_CARD;
 
-  elements.rates.innerHTML = RATE_DEFINITIONS.map(
-    ([key, name]) => `
-      <article class="rate-card">
-        <img src="assets/game-icon.png" alt="" loading="lazy" />
-        <h3>${escapeHtml(name)}</h3>
-        <p>1 RS KA ${escapeHtml(formatRate(rateCard[key]))}</p>
-        <small>${escapeHtml(sourceMarket.name)} rates</small>
-      </article>
-    `,
-  ).join("");
+  elements.rates.innerHTML = `
+    <div class="rates-card">
+      ${RATE_DEFINITIONS.map(
+        ([key, name]) => `
+          <div class="rate-row">
+            <img src="assets/game-icon.png" alt="" loading="lazy" />
+            <span class="rate-name">${escapeHtml(name)}</span>
+            <span class="rate-value">1 RS KA ${escapeHtml(formatRate(rateCard[key]).replace(/\s*Rs$/i, ""))}</span>
+          </div>
+        `,
+      ).join("")}
+    </div>
+    <p class="rates-note">${escapeHtml(sourceMarket.name)} rates</p>
+  `;
 };
 
 const chartLinkMarkup = (market, mode) => {
@@ -222,13 +232,15 @@ const renderMarkets = (markets) => {
             : market.phase === "cancelled"
               ? "Cancelled Today"
               : "Closed for Today";
-      const marketTitle = `${market.name} ${formatTime(market.openTime)}`;
+      const marketTitle = String(market.name);
+      const timing = `${formatTime(market.openTime)} - ${formatTime(market.closeTime)}`;
 
       return `
         <article class="market-card">
           <div class="market-main">
             <div class="market-copy">
               <h3>${escapeHtml(marketTitle)}</h3>
+              <p class="market-time">${escapeHtml(timing)}</p>
               <p class="market-result">${escapeHtml(result)}</p>
             </div>
             <div class="market-status">
@@ -436,18 +448,15 @@ const updateDownloads = (release) => {
     release?.available && typeof release.downloadUrl === "string"
       ? safeHttpUrl(release.downloadUrl)
       : "";
-  // The download buttons appear only after an APK is uploaded in the admin panel.
+  // The download buttons always stay visible and point to the latest APK.
+  // When the admin panel publishes a newer release, use its link.
   document.querySelectorAll(".download-link").forEach((link) => {
-    if (url) {
-      link.href = url;
-      link.hidden = false;
-      link.removeAttribute("aria-disabled");
-    } else {
-      link.hidden = true;
-    }
+    if (url) link.href = url;
+    link.hidden = false;
+    link.removeAttribute("aria-disabled");
   });
   const section = document.getElementById("downloadSection");
-  if (section) section.hidden = !url;
+  if (section) section.hidden = false;
 };
 
 const setDataStatus = (message = "") => {

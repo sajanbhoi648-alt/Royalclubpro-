@@ -110,25 +110,74 @@ object AuthInputValidator {
     private val IFSC_REGEX = Regex("^[A-Z]{4}0[A-Z0-9]{6}$")
     private val UPI_REGEX = Regex("^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$")
 
-    fun validateAddFundsAmount(amount: Double): String? {
+    private fun formatRupees(value: Double): String {
+        return if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.2f", value)
+    }
+
+    fun validateAddFundsAmount(
+        amount: Double,
+        minAmount: Double = 50.0,
+        maxAmount: Double = 500_000.0
+    ): String? {
         return when {
             amount <= 0.0 -> "Please enter a deposit amount."
-            amount < 50.0 -> "Minimum deposit amount is ₹50."
-            amount > 500_000.0 -> "Maximum single deposit is ₹5,00,000."
+            amount < minAmount -> "Minimum deposit amount is ₹${formatRupees(minAmount)}."
+            amount > maxAmount -> "Maximum single deposit is ₹${formatRupees(maxAmount)}."
             else -> null
         }
     }
 
-    fun validateWithdrawalAmount(amount: Double): String? {
+    fun validateWithdrawalAmount(
+        amount: Double,
+        minAmount: Double = 500.0,
+        maxAmount: Double = 50_000.0
+    ): String? {
         return when {
             amount <= 0.0 -> "Please enter a withdrawal amount."
-            amount < 500.0 -> "Minimum withdrawal amount is ₹500."
-            amount > 50_000.0 -> "Maximum withdrawal is ₹50,000. For higher amounts, contact WhatsApp support."
+            amount < minAmount -> "Minimum withdrawal amount is ₹${formatRupees(minAmount)}."
+            amount > maxAmount -> "Maximum withdrawal is ₹${formatRupees(maxAmount)}. For higher amounts, contact WhatsApp support."
             else -> null
+        }
+    }
+
+    /** Minutes from midnight for a "HH:mm" or "h:mm AM/PM" time. */
+    fun minutesOfDay(value: String?): Int? {
+        val text = value?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        val amPm = Regex("^(\\d{1,2}):(\\d{2})\\s*(AM|PM)$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (amPm != null) {
+            var hour = amPm.groupValues[1].toInt() % 12
+            if (amPm.groupValues[3].equals("PM", ignoreCase = true)) hour += 12
+            return hour * 60 + amPm.groupValues[2].toInt()
+        }
+        val match = Regex("^(\\d{1,2}):(\\d{2})$").matchEntire(text) ?: return null
+        val hour = match.groupValues[1].toInt()
+        val minute = match.groupValues[2].toInt()
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return hour * 60 + minute
+    }
+
+    fun isWithinWithdrawalWindow(minutesOfDay: Int, start: String, end: String): Boolean {
+        val startMinutes = minutesOfDay(start) ?: (9 * 60)
+        val endMinutes = minutesOfDay(end) ?: (23 * 60 + 59)
+        return if (startMinutes <= endMinutes) {
+            minutesOfDay in startMinutes..endMinutes
+        } else {
+            // Window crosses midnight, for example 09:00 PM to 02:00 AM.
+            minutesOfDay >= startMinutes || minutesOfDay <= endMinutes
         }
     }
 
     fun isWithinWithdrawalHours(hourOfDay: Int): Boolean = hourOfDay in 9..23
+
+    fun formatTimeLabel(value: String): String {
+        val minutes = minutesOfDay(value) ?: return value
+        val hour24 = (minutes / 60) % 24
+        val minute = minutes % 60
+        val suffix = if (hour24 < 12) "AM" else "PM"
+        val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
+        return String.format(Locale.US, "%02d:%02d %s", hour12, minute, suffix)
+    }
 
     fun validateBankDetails(
         accountNumber: String,

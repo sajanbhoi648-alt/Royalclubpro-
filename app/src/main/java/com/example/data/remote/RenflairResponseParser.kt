@@ -142,9 +142,9 @@ object RenflairResponseParser {
             ?: root
 
         val member = extractMemberProfile(userObj, fallbackLoginId)
-        val walletBalance = userObj.dbl("wallet_balance", "walletBalance", "balance")
-            ?: dataObj?.dbl("wallet_balance", "walletBalance", "balance")
-            ?: root.dbl("wallet_balance", "walletBalance", "balance")
+        val walletBalance = walletRupees(userObj)
+            ?: dataObj?.let { walletRupees(it) }
+            ?: walletRupees(root)
 
         return AuthSession(
             accessToken = token,
@@ -176,9 +176,9 @@ object RenflairResponseParser {
         if (!hasIdentity) return null
 
         val profile = extractMemberProfile(userObj)
-        val walletBalance = userObj.dbl("wallet_balance", "walletBalance", "balance")
-            ?: dataObj?.dbl("wallet_balance", "walletBalance", "balance")
-            ?: root.dbl("wallet_balance", "walletBalance", "balance")
+        val walletBalance = walletRupees(userObj)
+            ?: dataObj?.let { walletRupees(it) }
+            ?: walletRupees(root)
         return profile to walletBalance
     }
 
@@ -189,17 +189,39 @@ object RenflairResponseParser {
             ?: root.nested("member")
             ?: dataObj?.nested("user")
             ?: root
-        val payoutObj = userObj.nested("payout_details")
-            ?: root.nested("payout_details")
+        return payoutFrom(userObj) ?: dataObj?.let { payoutFrom(it) } ?: payoutFrom(root)
+    }
+
+    /** Reads the saved bank / UPI details from a user object. */
+    private fun payoutFrom(obj: JsonObject): PayoutDetails? {
+        val payoutObj = obj.nested("payout_details")
+            ?: obj.nested("payoutDetails")
+            ?: obj.nested("bankDetails")
+            ?: obj.nested("bank_details")
             ?: return null
-        return PayoutDetails(
-            upiIdOrPhone = payoutObj.str("upi_id_or_phone", "upiIdOrPhone").orEmpty(),
-            accountHolderName = payoutObj.str("account_holder_name", "accountHolderName").orEmpty(),
-            bankAccountNumber = payoutObj.str("bank_account_number", "bankAccountNumber").orEmpty(),
-            ifscCode = payoutObj.str("ifsc_code", "ifscCode").orEmpty(),
+        val details = PayoutDetails(
+            upiIdOrPhone = payoutObj.str("upi_id_or_phone", "upiIdOrPhone", "upiId", "upi_id").orEmpty(),
+            accountHolderName = payoutObj.str(
+                "account_holder_name", "accountHolderName", "accountHolder", "holderName", "upiName"
+            ).orEmpty(),
+            bankAccountNumber = payoutObj.str(
+                "bank_account_number", "bankAccountNumber", "accountNumber", "account_number"
+            ).orEmpty(),
+            ifscCode = payoutObj.str("ifsc_code", "ifscCode", "bankIfsc").orEmpty(),
             bankName = payoutObj.str("bank_name", "bankName").orEmpty()
         )
+        val hasAny = details.upiIdOrPhone.isNotBlank() ||
+            details.accountHolderName.isNotBlank() ||
+            details.bankAccountNumber.isNotBlank() ||
+            details.ifscCode.isNotBlank() ||
+            details.bankName.isNotBlank()
+        return if (hasAny) details else null
     }
+
+    /** Rupees from a rupee field, or paise divided by 100 for API rows. */
+    private fun walletRupees(obj: JsonObject): Double? =
+        obj.dbl("wallet_balance", "walletBalance", "balance")
+            ?: obj.dbl("balance_paise", "balancePaise")?.let { it / 100.0 }
 
     private fun extractMemberProfile(obj: JsonObject, fallbackIdentifier: String = ""): MemberProfile {
         val rawId = obj.str("member_id", "memberId", "rcp_id", "user_id", "userId", "id", "uid")
@@ -214,7 +236,7 @@ object RenflairResponseParser {
 
         val tierRaw = (obj.str("tier", "membership_tier") ?: "ROYAL_GOLD").uppercase()
         val tier = MembershipTier.entries.firstOrNull { it.name == tierRaw } ?: MembershipTier.ROYAL_GOLD
-        val walletVal = obj.dbl("wallet_balance", "walletBalance", "balance")
+        val walletVal = walletRupees(obj)
 
         return MemberProfile(
             memberId = rawId,
@@ -229,7 +251,8 @@ object RenflairResponseParser {
             isPhoneVerified = obj.bool("is_phone_verified", "phone_verified", "isPhoneVerified") ?: phone.isNotBlank(),
             referenceBadgeValue = walletVal?.let {
                 if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
-            } ?: "0"
+            } ?: "0",
+            payoutDetails = payoutFrom(obj)
         )
     }
 

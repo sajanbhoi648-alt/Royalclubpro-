@@ -56,8 +56,13 @@ data class GameModeInfo(
     val multiplier: Int,
     val typeTag: String,
     val rateLabel: String,
-    val hubTab: MarketHubTab
-)
+    val hubTab: MarketHubTab,
+    // Market rates from the admin panel, keyed by server game key.
+    val rateCard: Map<String, Int> = emptyMap()
+) {
+    fun multiplierFor(rateKey: String, fallback: Int): Int =
+        rateCard[rateKey]?.takeIf { it > 0 } ?: fallback
+}
 
 object GameModeDirectory {
 
@@ -325,6 +330,35 @@ object GameModeDirectory {
             hubTab = MarketHubTab.SANGAM
         )
     )
+}
+
+fun rateKeyForMode(index: Int): String = when (index) {
+    0, 1 -> "single"
+    2, 3, 12, 15 -> "jodi"
+    4, 5, 9, 10, 13, 14 -> "sp"
+    6, 7, 11 -> "dp"
+    8 -> "tp"
+    16 -> "halfSangam"
+    17 -> "fullSangam"
+    else -> ""
+}
+
+fun GameModeInfo.withMarketRates(rates: Map<String, Int>): GameModeInfo {
+    val key = rateKeyForMode(index)
+    val liveRate = rates[key]?.takeIf { it > 0 } ?: multiplier
+    return copy(
+        multiplier = liveRate,
+        rateLabel = "1 Ka $liveRate",
+        rateCard = rates
+    )
+}
+
+fun getGameModeForMarket(index: Int, rates: Map<String, Int>): GameModeInfo {
+    return getGameModeSafe(index).withMarketRates(rates)
+}
+
+fun modesForMarket(rates: Map<String, Int>): List<GameModeInfo> {
+    return GameModeDirectory.GAME_MODES.map { it.withMarketRates(rates) }
 }
 
 fun clampModeIndex(index: Int): Int {

@@ -32,6 +32,18 @@ data class AppRemoteConfig(
     val referralEnabled: Boolean = true,
     val referralBonusAmount: Double = 50.0,
     val referralBannerText: String = "Invite friends with your member code and earn referral rewards.",
+    val minDepositPaise: Long = 10000L,
+    val minWithdrawalPaise: Long = 5000L,
+    val maxWithdrawalPaise: Long = 5000000L,
+    val withdrawalStart: String = "09:00",
+    val withdrawalEnd: String = "23:59",
+    val firstDepositBonusPercent: Double = 0.0,
+    val withdrawTerms: String = "",
+    val noticeBoardHtml: String = "",
+    val withdrawEnabled: Boolean = true,
+    val upiWithdrawEnabled: Boolean = true,
+    val whatsappEnabled: Boolean = true,
+    val telegramEnabled: Boolean = true,
     val updatedAt: String = ""
 )
 

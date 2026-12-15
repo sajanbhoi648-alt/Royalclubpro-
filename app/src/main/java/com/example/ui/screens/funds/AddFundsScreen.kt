@@ -27,9 +27,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +46,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.domain.model.PaymentOrder
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.PeachScreenHeader
@@ -55,6 +60,7 @@ import com.example.ui.theme.PeachHairline
 import com.example.ui.theme.PeachInk
 import com.example.ui.theme.PeachMutedInk
 import com.example.ui.viewmodel.RoyalClubUiState
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -63,21 +69,47 @@ fun AddFundsScreen(
     onBack: (() -> Unit)?,
     onOpenDrawer: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onAddFunds: (amount: Double, method: String, onSuccess: () -> Unit) -> Unit = { _, _, _ -> },
     onDismissError: () -> Unit = {},
     onLoadPaymentGateways: () -> Unit = {},
     onStartUpiPayment: (amount: Double, gatewayId: String) -> Unit = { _, _ -> },
-    onCheckUpiPayment: () -> Unit = {},
-    onCancelUpiPayment: () -> Unit = {}
+    onCancelUpiPayment: () -> Unit = {},
+    onAutoCheckUpiPayment: () -> Unit = {}
 ) {
     val presetAmounts = listOf("110", "200", "300", "500", "1000", "1500", "2000")
     var amountInput by rememberSaveable { mutableStateOf("") }
-    var selectedMode by rememberSaveable { mutableStateOf("UPI") }
     val member = uiState.memberProfile
     val context = LocalContext.current
     val activeOrder = uiState.activePaymentOrder
+    // True after the payment page was opened, so a return to the app checks on its own.
+    var openedPaymentPage by rememberSaveable { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOrder by rememberUpdatedState(activeOrder)
 
     LaunchedEffect(Unit) { onLoadPaymentGateways() }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && openedPaymentPage && currentOrder != null) {
+                onAutoCheckUpiPayment()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Quiet background check while a payment page is open: about 5 minutes in total.
+    LaunchedEffect(activeOrder?.id) {
+        if (activeOrder == null) {
+            openedPaymentPage = false
+            return@LaunchedEffect
+        }
+        repeat(30) {
+            delay(10_000)
+            val pending = currentOrder
+            if (pending == null || pending.isPaid) return@LaunchedEffect
+            onAutoCheckUpiPayment()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -122,6 +154,7 @@ fun AddFundsScreen(
                         order = activeOrder,
                         isProcessing = uiState.isPaymentProcessing,
                         onOpenUpiApp = {
+                            openedPaymentPage = true
                             val intent = activeOrder.upiIntent
                             val opened = runCatching {
                                 val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(intent))
@@ -131,12 +164,11 @@ fun AddFundsScreen(
                             if (!opened) {
                                 Toast.makeText(
                                     context,
-                                    "No UPI app found. Pay ₹${activeOrder.amount.toInt()} to ${activeOrder.upiId} from any UPI app.",
+                                    "No UPI app found. Open the payment page to pay ₹${activeOrder.amount.toInt()}.",
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
                         },
-                        onCheckStatus = onCheckUpiPayment,
                         onCancel = onCancelUpiPayment
                     )
                     return@Column
@@ -185,40 +217,12 @@ fun AddFundsScreen(
                                 text = preset,
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Normal,
+                                    fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     fontFeatureSettings = "tnum"
                                 ),
                                 color = if (selected) PeachGold else PeachInk,
                                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Compact mode selector (UPI / Online).
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf("UPI", "Online").forEach { mode ->
-                        val active = selectedMode == mode
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) PeachGold else Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { selectedMode = mode }
-                                .testTag("payment_method_${mode.lowercase()}")
-                        ) {
-                            Text(
-                                text = mode,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = if (active) Color.White else PeachInk,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -242,66 +246,52 @@ fun AddFundsScreen(
                             )
                             Text(
                                 text = gateway.merchantName.ifBlank { gateway.label },
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                 color = PeachInk
                             )
-                            Text(
-                                text = gateway.upiId,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
-                                color = PeachMutedInk
-                            )
+                            if (gateway.upiId.isNotBlank()) {
+                                Text(
+                                    text = gateway.upiId,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
+                                    color = PeachMutedInk
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(Modifier.height(30.dp))
 
+                val paymentAvailable = uiState.paymentGateways.isNotEmpty()
                 RoyalPrimaryButton(
-                    text = if (uiState.paymentGateways.isNotEmpty()) "PAY WITH UPI" else "ADD CASH",
-                    enabled = !uiState.isPaymentProcessing,
+                    text = "PAY WITH UPI",
+                    enabled = paymentAvailable && !uiState.isPaymentProcessing,
                     onClick = {
                         val amt = amountInput.toDoubleOrNull() ?: 0.0
-                        if (uiState.paymentGateways.isNotEmpty()) {
-                            onStartUpiPayment(amt, uiState.paymentGateways.first().id)
-                        } else {
-                            onAddFunds(amt, selectedMode) {
-                                amountInput = ""
-                            }
-                        }
+                        onStartUpiPayment(amt, uiState.paymentGateways.first().id)
                     },
                     modifier = Modifier
                         .height(52.dp)
                         .testTag("add_funds_proceed_button")
                 )
 
-                // Manual fallback when the merchant UPI ID refuses payment.
-                if (uiState.paymentGateways.isNotEmpty()) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(CircleShape)
-                            .clickable(enabled = !uiState.isPaymentProcessing) {
-                                val amt = amountInput.toDoubleOrNull() ?: 0.0
-                                onAddFunds(amt, selectedMode) { amountInput = "" }
-                            }
-                            .testTag("add_funds_manual_deposit_button")
-                    ) {
-                        Text(
-                            text = "UPI FAILED? SEND MANUAL DEPOSIT REQUEST",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = PeachInk,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .padding(vertical = 12.dp)
-                                .fillMaxWidth()
-                        )
-                    }
+                if (!paymentAvailable) {
+                    Text(
+                        text = "Online payment is not available right now. Please try again later.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PeachMutedInk,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
+
+                Text(
+                    text = "The wallet is credited with the exact amount you pay. Payment is confirmed automatically.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PeachMutedInk,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Spacer(Modifier.height(40.dp))
             }
@@ -314,7 +304,6 @@ private fun UpiPaymentPanel(
     order: PaymentOrder,
     isProcessing: Boolean,
     onOpenUpiApp: () -> Unit,
-    onCheckStatus: () -> Unit,
     onCancel: () -> Unit
 ) {
     Surface(
@@ -344,11 +333,13 @@ private fun UpiPaymentPanel(
                 style = MaterialTheme.typography.bodySmall,
                 color = PeachInk
             )
-            Text(
-                text = "UPI ID: ${order.upiId}",
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
-                color = PeachInk
-            )
+            if (order.upiId.isNotBlank()) {
+                Text(
+                    text = "UPI ID: ${order.upiId}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
+                    color = PeachInk
+                )
+            }
             Text(
                 text = "Order: ${order.id}",
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
@@ -361,12 +352,13 @@ private fun UpiPaymentPanel(
                 onClick = onOpenUpiApp,
                 modifier = Modifier.testTag("upi_open_app_button")
             )
-            RoyalPrimaryButton(
-                text = if (isProcessing) "CHECKING..." else "I HAVE PAID — CHECK STATUS",
-                enabled = !isProcessing,
-                onClick = onCheckStatus,
-                modifier = Modifier.testTag("upi_check_status_button")
-            )
+            if (isProcessing) {
+                Text(
+                    text = "CHECKING PAYMENT...",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = PeachMutedInk
+                )
+            }
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = Color.White,
@@ -378,7 +370,7 @@ private fun UpiPaymentPanel(
             ) {
                 Text(
                     text = "Cancel payment",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = PeachInk,
                     modifier = Modifier
                         .padding(vertical = 10.dp)
@@ -387,7 +379,7 @@ private fun UpiPaymentPanel(
                 )
             }
             Text(
-                text = "Pay the exact amount to the UPI ID above. The wallet is credited after the merchant account confirms the payment.",
+                text = "Pay the exact amount of ₹${order.amount.toInt()} on the payment page. The wallet is credited with this same amount after payment confirmation.",
                 style = MaterialTheme.typography.bodySmall,
                 color = PeachMutedInk
             )

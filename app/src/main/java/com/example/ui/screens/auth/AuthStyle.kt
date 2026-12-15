@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.R
+import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
 
@@ -86,7 +87,7 @@ internal fun AuthPage(verticalPadding: Int = 18, content: @Composable ColumnScop
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AuthPageWhite)
+            .background(HomePeachWash)
             .systemBarsPadding()
     ) {
         Column(

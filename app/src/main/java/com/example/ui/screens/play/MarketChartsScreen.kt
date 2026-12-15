@@ -197,7 +197,7 @@ fun ChartsSelectionModal(
                 Text(
                     text = "Tap a chart to view today's numbers",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     ),
                     color = SecondaryText,
@@ -262,7 +262,7 @@ private fun ChartTileOptionCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp
                 ),
@@ -489,7 +489,7 @@ fun MarketChartsScreen(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 7.5.sp,
                                                 lineHeight = 9.sp,
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = FontWeight.Bold
                                             ),
                                             color = SecondaryText,
                                             textAlign = TextAlign.Center
@@ -621,7 +621,7 @@ private fun PanelDayCell(
             text = "${openDigits[0]}\n${openDigits[1]}\n${openDigits[2]}",
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 8.sp,
                 lineHeight = 9.5.sp,
                 fontFeatureSettings = "tnum"
@@ -653,7 +653,7 @@ private fun PanelDayCell(
             text = "${closeDigits[0]}\n${closeDigits[1]}\n${closeDigits[2]}",
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 8.sp,
                 lineHeight = 9.5.sp,
                 fontFeatureSettings = "tnum"

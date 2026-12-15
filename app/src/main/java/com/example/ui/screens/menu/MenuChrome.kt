@@ -177,7 +177,7 @@ fun MenuInfoRow(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 fontSize = 13.sp
             ),
             color = menuMuted(dark),
@@ -187,7 +187,7 @@ fun MenuInfoRow(
             text = value.ifBlank { "Not set" },
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp
             ),
             color = menuInk(dark),
@@ -273,7 +273,7 @@ fun MenuFieldLabel(text: String, dark: Boolean) {
         text = text,
         style = MaterialTheme.typography.bodyMedium.copy(
             fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             fontSize = 13.sp
         ),
         color = menuMuted(dark),
@@ -355,7 +355,7 @@ fun MenuActionRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 ),
                 color = menuInk(dark)

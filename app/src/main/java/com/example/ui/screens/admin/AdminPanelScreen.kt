@@ -334,7 +334,7 @@ fun AdminPanelScreen(
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Tier: ${userRecord.tier}", fontSize = 13.sp, color = AdminColors.TextPrimary)
-                    Text("Status: ${userRecord.status}", fontSize = 13.sp, color = AdminColors.Primary, fontWeight = FontWeight.SemiBold)
+                    Text("Status: ${userRecord.status}", fontSize = 13.sp, color = AdminColors.Primary, fontWeight = FontWeight.Bold)
                     Text("Last Active: ${userRecord.lastActive}", fontSize = 12.5.sp, color = AdminColors.TextMuted)
                 }
             }
@@ -378,7 +378,7 @@ fun AdminPanelScreen(
                     Text(
                         text = "Market Status: ${if (openToggle) "OPEN" else "CLOSED"}",
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = AdminColors.TextPrimary
                     )
                     Switch(
@@ -462,7 +462,7 @@ fun AdminPanelScreen(
                     Text(
                         text = "Current Status: ${ticketRecord.status.label}",
                         fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = AdminColors.Primary
                     )
                     Text(ticketRecord.message, fontSize = 13.sp, color = AdminColors.TextPrimary)

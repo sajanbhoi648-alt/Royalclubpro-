@@ -20,6 +20,13 @@ data class ComRefreshRequest(
 )
 
 @JsonClass(generateAdapter = true)
+data class ComProfileUpdateRequest(
+    @Json(name = "name") val name: String,
+    @Json(name = "email") val email: String,
+    @Json(name = "phone") val phone: String
+)
+
+@JsonClass(generateAdapter = true)
 data class ComRateDto(
     @Json(name = "numerator") val numerator: Double = 0.0,
     @Json(name = "denominator") val denominator: Double = 1.0
@@ -53,7 +60,10 @@ data class ComMarketDto(
     @Json(name = "closePanna") val closePanna: String? = null,
     @Json(name = "declaredAt") val declaredAt: String? = null,
     @Json(name = "statusMode") val statusMode: String? = null,
-    @Json(name = "playEnabled") val playEnabled: Boolean? = null
+    @Json(name = "playEnabled") val playEnabled: Boolean? = null,
+    @Json(name = "openBidsOpen") val openBidsOpen: Boolean? = null,
+    @Json(name = "closeBidsOpen") val closeBidsOpen: Boolean? = null,
+    @Json(name = "chartRows") val chartRows: List<List<String?>>? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -95,6 +105,16 @@ data class ComSettingsDto(
     @Json(name = "whatsappEnabled") val whatsappEnabled: Boolean = true,
     @Json(name = "telegramEnabled") val telegramEnabled: Boolean = true,
     @Json(name = "maintenanceMode") val maintenanceMode: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class ComAppReleaseDto(
+    @Json(name = "available") val available: Boolean = false,
+    @Json(name = "downloadUrl") val downloadUrl: String? = null,
+    @Json(name = "versionCode") val versionCode: Int = 0,
+    @Json(name = "versionName") val versionName: String? = null,
+    @Json(name = "releaseNotes") val releaseNotes: String? = null,
+    @Json(name = "forceUpdate") val forceUpdate: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)

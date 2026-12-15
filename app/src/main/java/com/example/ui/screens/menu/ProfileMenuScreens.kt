@@ -118,7 +118,7 @@ fun MyProfileMenuScreen(
                     text = phoneText,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         fontFeatureSettings = "tnum"
                     ),

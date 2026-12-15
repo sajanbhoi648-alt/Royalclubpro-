@@ -283,7 +283,7 @@ fun ChatBubble(message: ChatMessage) {
                 text = message.text,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 15.sp,
-                    fontWeight = if (isUser) FontWeight.Medium else FontWeight.Normal
+                    fontWeight = if (isUser) FontWeight.Bold else FontWeight.Bold
                 ),
                 color = if (isUser) MainBackground else MainText,
                 modifier = Modifier.padding(12.dp)

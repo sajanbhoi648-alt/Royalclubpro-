@@ -1,22 +1,35 @@
 package com.example.ui.screens.funds
 
+import android.app.DatePickerDialog
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.ui.platform.LocalContext
 import com.example.ui.components.PeachScreenHeader
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,16 +58,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,6 +82,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.model.BidReferenceItem
 import com.example.domain.model.PassbookReferenceItem
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalCard
@@ -90,10 +107,10 @@ import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
+import kotlinx.coroutines.delay
 
 private const val HISTORY_PAGE_SIZE = 6
 
-private val PeachRowDivider = Color(0xFFF4E4CE)
 private val PeachHubIconBg = Color(0xFFF6F1EA)
 
 @Composable
@@ -150,33 +167,195 @@ fun MyBidsScreen(
     }
 }
 
+/** Local calendar day (yyyy-MM-dd) of a stored UTC timestamp, in the phone timezone. */
+private fun bidHistoryDateKey(bid: BidReferenceItem): String {
+    val raw = bid.createdAt.trim()
+    if (raw.isNotEmpty()) {
+        val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
+        for (pattern in patterns) {
+            try {
+                val parser = java.text.SimpleDateFormat(pattern, Locale.US)
+                parser.timeZone = TimeZone.getTimeZone("UTC")
+                val date = parser.parse(raw)
+                if (date != null) {
+                    return java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+    return raw.take(10)
+}
+
+private fun passbookHistoryDateKey(raw: String): String {
+    val text = raw.trim()
+    if (text.isEmpty()) return ""
+    val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    for (pattern in patterns) {
+        try {
+            val parser = java.text.SimpleDateFormat(pattern, Locale.US)
+            parser.timeZone = TimeZone.getTimeZone("UTC")
+            val date = parser.parse(text)
+            if (date != null) {
+                return java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return text.take(10)
+}
+
+private fun prettyHistoryDate(dateKey: String): String {
+    return try {
+        val parser = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        parser.isLenient = false
+        val date = parser.parse(dateKey) ?: return dateKey
+        java.text.SimpleDateFormat("dd MMM yyyy", Locale.US).format(date)
+    } catch (_: Exception) {
+        dateKey
+    }
+}
+
+/** Date bar for Passbook and Bid History: pick a date, or clear it to see all. */
+@Composable
+private fun ColumnScope.HistoryDateFilterBar(
+    selectedDate: String?,
+    countLabel: String,
+    onPickDate: (String) -> Unit,
+    onClear: () -> Unit
+) {
+    val context = LocalContext.current
+    val openPicker = {
+        val calendar = Calendar.getInstance()
+        if (selectedDate != null) {
+            val parts = selectedDate.split("-")
+            if (parts.size == 3) {
+                parts.getOrNull(0)?.toIntOrNull()?.let { calendar.set(Calendar.YEAR, it) }
+                parts.getOrNull(1)?.toIntOrNull()?.let { calendar.set(Calendar.MONTH, it - 1) }
+                parts.getOrNull(2)?.toIntOrNull()?.let { calendar.set(Calendar.DAY_OF_MONTH, it) }
+            }
+        }
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
+                onPickDate(picked)
+            },
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH),
+            calendar.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    Row(
+        modifier = Modifier
+            .align(Alignment.CenterHorizontally)
+            .widthIn(max = 760.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            modifier = Modifier.clickable { openPicker() }.testTag("history_date_picker_button"),
+            shape = RoundedCornerShape(12.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFE3C9A8)),
+            shadowElevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DateRange,
+                    contentDescription = "Select date",
+                    tint = PeachInk,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (selectedDate == null) "Select Date" else prettyHistoryDate(selectedDate),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    ),
+                    color = PeachInk
+                )
+            }
+        }
+        if (selectedDate != null) {
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onClear() }
+                    .testTag("history_date_clear_button"),
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFFFF8EF),
+                border = BorderStroke(1.dp, Color(0xFFE3C9A8))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Clear date",
+                        tint = PeachInk,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "All",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        ),
+                        color = PeachInk
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (countLabel.isNotBlank()) {
+            Text(
+                text = countLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp
+                ),
+                color = PeachMutedInk
+            )
+        }
+    }
+}
+
 @Composable
 fun BidHistoryScreen(
     uiState: RoyalClubUiState,
     onBack: () -> Unit,
     onRepeatLatestBid: () -> Unit = {},
-    onDismissError: () -> Unit = {}
+    onDismissError: () -> Unit = {},
+    onLoadDate: (String) -> Unit = {}
 ) {
     var selectedSessionFilter by rememberSaveable { mutableStateOf("ALL") }
+    var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     var filterMenuExpanded by remember { mutableStateOf(false) }
-    var currentPage by rememberSaveable { mutableIntStateOf(1) }
 
-    val filteredBids = remember(uiState.bidsReference, selectedSessionFilter) {
-        when (selectedSessionFilter) {
+    val filteredBids = remember(uiState.bidsReference, selectedSessionFilter, selectedDate) {
+        val sessionFiltered = when (selectedSessionFilter) {
             "OPEN" -> uiState.bidsReference.filter { it.sessionLabel.equals("OPEN", ignoreCase = true) }
             "CLOSE" -> uiState.bidsReference.filter { it.sessionLabel.equals("CLOSE", ignoreCase = true) }
             else -> uiState.bidsReference
         }
-    }
-
-    val totalPages = remember(filteredBids.size) {
-        ((filteredBids.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
-    }
-    val safePage = currentPage.coerceIn(1, totalPages)
-    val pageItems = remember(filteredBids, safePage) {
-        val from = (safePage - 1) * HISTORY_PAGE_SIZE
-        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(filteredBids.size)
-        if (from < to) filteredBids.subList(from, to) else emptyList()
+        val date = selectedDate
+        if (date == null) sessionFiltered
+        else sessionFiltered.filter { bid ->
+            bidHistoryDateKey(bid) == date || bid.dateLabel.trim().take(10) == date
+        }
     }
 
     Column(
@@ -203,7 +382,7 @@ fun BidHistoryScreen(
                             text = if (selectedSessionFilter == "ALL") "Filter Type" else selectedSessionFilter,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             ),
                             color = PeachInk
@@ -225,7 +404,6 @@ fun BidHistoryScreen(
                                 text = { Text(label) },
                                 onClick = {
                                     selectedSessionFilter = key
-                                    currentPage = 1
                                     filterMenuExpanded = false
                                 }
                             )
@@ -233,6 +411,16 @@ fun BidHistoryScreen(
                     }
                 }
             }
+        )
+
+        HistoryDateFilterBar(
+            selectedDate = selectedDate,
+            countLabel = if (selectedDate == null) "" else "${filteredBids.size} bids",
+            onPickDate = { picked ->
+                selectedDate = picked
+                onLoadDate(picked)
+            },
+            onClear = { selectedDate = null }
         )
 
         LazyColumn(
@@ -267,7 +455,7 @@ fun BidHistoryScreen(
                 }
             }
 
-            if (pageItems.isEmpty()) {
+            if (filteredBids.isEmpty()) {
                 item(key = "empty_bids", contentType = "empty_state") {
                     RoyalCard(
                         modifier = Modifier
@@ -275,8 +463,11 @@ fun BidHistoryScreen(
                             .fillMaxWidth(),
                         contentPadding = PaddingValues(20.dp)
                     ) {
+                        val dateFilterOn = selectedDate != null
                         Text(
-                            text = if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
+                            text = if (dateFilterOn) {
+                                "No Bids On ${prettyHistoryDate(selectedDate.orEmpty())}"
+                            } else if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
                                 "Loading Your Bids"
                             } else {
                                 "No Bids Placed Yet"
@@ -286,7 +477,9 @@ fun BidHistoryScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
+                            text = if (dateFilterOn) {
+                                "Pick another date or tap All to see every bid."
+                            } else if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
                                 "Please wait while your bid records load."
                             } else {
                                 "Select a market from the Home screen to place your first bid."
@@ -298,177 +491,200 @@ fun BidHistoryScreen(
                 }
             } else {
                 items(
-                    items = pageItems,
+                    items = filteredBids,
                     key = { it.id },
                     contentType = { "bid_history_card" }
                 ) { bid ->
-                    val isWin = bid.statusLabel.contains("WIN", ignoreCase = true) ||
-                        bid.statusLabel.contains("WON", ignoreCase = true)
-                    val isPlaced = bid.statusLabel.equals("PLACED", ignoreCase = true) ||
-                        bid.statusLabel.equals("PENDING", ignoreCase = true)
-
-                    val marketTitle = buildString {
-                        append(bid.marketName.uppercase())
-                        if (bid.sessionLabel.isNotBlank()) {
-                            append(" (")
-                            append(bid.sessionLabel.lowercase())
-                            append(")")
-                        }
-                    }
-
-                    Column(
+                    BidHistoryCard(
+                        bid = bid,
                         modifier = Modifier
                             .widthIn(max = 760.dp)
-                            .fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = marketTitle,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 15.sp,
-                                letterSpacing = 1.2.sp
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(Modifier.height(7.dp))
+                            .fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+}
 
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color.White,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    BidMetricCell(
-                                        label = "Game Type",
-                                        value = bid.gameType,
-                                        modifier = Modifier.weight(1.25f),
-                                        labelBold = true
-                                    )
-                                    BidMetricCell(
-                                        label = "Digits",
-                                        value = bid.numberValue,
-                                        modifier = Modifier.weight(0.85f),
-                                        alignment = Alignment.CenterHorizontally,
-                                        labelBold = true
-                                    )
-                                    BidMetricCell(
-                                        label = "Points",
-                                        value = bid.amount.toInt().toString(),
-                                        modifier = Modifier.weight(0.85f),
-                                        alignment = Alignment.End,
-                                        labelBold = true
-                                    )
-                                }
+private val BidPlacedInk = Color(0xFFB7791F)
+private val BidWonInk = Color(0xFF12805F)
+private val BidLostInk = Color(0xFFC0392B)
+private val PeachRowDivider = Color(0xFFF4E4CE)
 
-                                HorizontalDivider(color = PeachRowDivider)
+@Composable
+private fun BidHistoryCard(
+    bid: BidReferenceItem,
+    modifier: Modifier = Modifier
+) {
+    val isWon = bid.statusLabel.contains("WIN", ignoreCase = true) ||
+        bid.statusLabel.contains("WON", ignoreCase = true)
+    val isLost = bid.statusLabel.contains("LOST", ignoreCase = true) ||
+        bid.statusLabel.contains("LOSE", ignoreCase = true) ||
+        bid.statusLabel.contains("CANCEL", ignoreCase = true) ||
+        bid.statusLabel.contains("REFUND", ignoreCase = true)
 
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    BidMetricCell(
-                                        label = "Bid Id",
-                                        value = bid.id,
-                                        modifier = Modifier.weight(1f),
-                                        alignment = Alignment.CenterHorizontally
-                                    )
-                                    BidMetricCell(
-                                        label = "Bid Date",
-                                        value = bid.dateLabel,
-                                        modifier = Modifier.weight(1f),
-                                        alignment = Alignment.CenterHorizontally
-                                    )
-                                }
+    val marketTitle = buildString {
+        append(bid.marketName.trim().uppercase())
+        val sessionText = passbookWords(bid.sessionLabel)
+        if (sessionText.isNotBlank()) {
+            append(" (")
+            append(sessionText)
+            append(")")
+        }
+    }
+    val dateTime = remember(bid.createdAt, bid.dateLabel) {
+        bidStamp(bid.createdAt).ifBlank { bid.dateLabel.trim() }
+    }
+    val gameLabel = bidGameLabel(bid.gameType)
 
-                                HorizontalDivider(color = PeachRowDivider)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = marketTitle,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                letterSpacing = 1.0.sp
+            ),
+            color = PeachInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(7.dp))
 
-                                Text(
-                                    text = "Transaction Time : ${bid.dateLabel}",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Normal,
-                                        fontSize = 11.5.sp
-                                    ),
-                                    color = PeachInk,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                                )
-
-                                HorizontalDivider(color = PeachRowDivider)
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    when {
-                                        isWin -> {
-                                            Text(
-                                                text = "Congratulations! You Won",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = EmeraldSuccess
-                                            )
-                                        }
-                                        isPlaced -> {
-                                            Text(
-                                                text = "Bid Placed • Result Awaited",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = PeachInk
-                                            )
-                                        }
-                                        else -> {
-                                            Text(
-                                                text = "Better luck next time",
-                                                style = MaterialTheme.typography.labelLarge.copy(
-                                                    fontFamily = InterFontFamily,
-                                                    fontWeight = FontWeight.Normal,
-                                                    fontSize = 12.5.sp
-                                                ),
-                                                color = RoseError
-                                            )
-                                            Spacer(Modifier.width(5.dp))
-                                            Icon(
-                                                imageVector = Icons.Outlined.ThumbDown,
-                                                contentDescription = null,
-                                                tint = PeachGold,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, PassbookCardBorder),
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("bid_history_card")
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    BidMetricCell(
+                        label = "Game Type",
+                        value = gameLabel,
+                        modifier = Modifier.weight(1.25f)
+                    )
+                    BidMetricCell(
+                        label = "Digits",
+                        value = bid.numberValue.trim(),
+                        modifier = Modifier.weight(0.85f),
+                        alignment = Alignment.CenterHorizontally
+                    )
+                    BidMetricCell(
+                        label = "Points",
+                        value = formatMoney(bid.amount),
+                        modifier = Modifier.weight(0.85f),
+                        alignment = Alignment.End
+                    )
                 }
 
-                item(key = "bids_pagination", contentType = "pagination") {
-                    PeachPaginationBar(
-                        currentPage = safePage,
-                        totalPages = totalPages,
-                        onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
-                        onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
-                        modifier = Modifier
-                            .widthIn(max = 760.dp)
-                            .padding(top = 2.dp)
+                HorizontalDivider(color = PeachRowDivider)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    BidMetricCell(
+                        label = "Bid Id",
+                        value = bid.id,
+                        modifier = Modifier.weight(1f)
                     )
+                    BidMetricCell(
+                        label = "Bid Date",
+                        value = bid.dateLabel.trim(),
+                        modifier = Modifier.weight(1f),
+                        alignment = Alignment.CenterHorizontally
+                    )
+                }
+
+                HorizontalDivider(color = PeachRowDivider)
+
+                Text(
+                    text = "Transaction Time : $dateTime",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp
+                    ),
+                    color = PeachInk,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                )
+
+                HorizontalDivider(color = PeachRowDivider)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    when {
+                        isWon -> {
+                            Text(
+                                text = if (bid.payoutAmount > 0.0) {
+                                    "Congratulations! You Won ₹${passbookMoney(bid.payoutAmount)}"
+                                } else {
+                                    "Congratulations! You Won"
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp
+                                ),
+                                color = BidWonInk
+                            )
+                        }
+                        isLost -> {
+                            Text(
+                                text = "Better luck next time",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp
+                                ),
+                                color = BidLostInk
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Icon(
+                                imageVector = Icons.Outlined.ThumbDown,
+                                contentDescription = null,
+                                tint = PeachGold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        else -> {
+                            Text(
+                                text = "Bid Placed • Result Awaited",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                ),
+                                color = BidPlacedInk
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -480,18 +696,17 @@ private fun BidMetricCell(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    alignment: Alignment.Horizontal = Alignment.Start,
-    labelBold: Boolean = false
+    alignment: Alignment.Horizontal = Alignment.Start
 ) {
     Column(modifier = modifier, horizontalAlignment = alignment) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFontFamily,
-                fontWeight = if (labelBold) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = FontWeight.Bold,
                 fontSize = 11.5.sp
             ),
-            color = if (labelBold) PeachInk else PeachMutedInk
+            color = PeachMutedInk
         )
         Spacer(Modifier.height(3.dp))
         Text(
@@ -509,19 +724,86 @@ private fun BidMetricCell(
     }
 }
 
-private val PassbookTableWidth = 720.dp
-private val PassbookDateWidth = 140.dp
-private val PassbookParticularsWidth = 240.dp
-private val PassbookAmountWidth = 110.dp
-private val PassbookTxnWidth = 120.dp
-private val PassbookCurrentWidth = 110.dp
-private val PassbookDivider = Color(0xFFE5E5E5)
+/** Turns server game codes such as "single" or "sp" into clean labels. */
+private fun bidGameLabel(raw: String): String {
+    val key = raw.trim().lowercase(java.util.Locale.US)
+        .replace(" ", "")
+        .replace("_", "")
+        .replace("-", "")
+    return when (key) {
+        "single", "singleank", "ank", "singledigit" -> "Single Digit"
+        "jodi" -> "Jodi"
+        "sp", "singlepanna", "panna" -> "Single Panna"
+        "dp", "doublepanna" -> "Double Panna"
+        "tp", "triplepanna" -> "Triple Panna"
+        "halfsangam" -> "Half Sangam"
+        "fullsangam" -> "Full Sangam"
+        "bid" -> "Bid"
+        "" -> ""
+        else -> passbookWords(raw)
+    }
+}
+
+/** Clean local date and time from an ISO stamp, for example "15 Dec 2026 • 10:15 AM". */
+private fun bidStamp(raw: String): String {
+    val text = raw.trim()
+    if (text.isEmpty()) return ""
+    val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    for (pattern in patterns) {
+        try {
+            val parser = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+            parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val date = parser.parse(text)
+            if (date != null) {
+                return java.text.SimpleDateFormat("dd MMM yyyy • hh:mm a", java.util.Locale.US).format(date)
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return passbookStamp(text)
+}
+
+private val PassbookDivider = Color(0xFFEDE3D8)
+private val PassbookCardBorder = Color(0xFFF0E3D2)
+private val PassbookTitleInk = Color(0xFF2A2A2A)
+private val PassbookBodyInk = Color(0xFF3F3F3F)
+private val PassbookPaperFill = Color(0xFFFBF7F2)
+private val PassbookPaperBorder = Color(0xFFF2E7DA)
+private val PassbookBalanceFill = Color(0xFFFFF8EF)
+private val PassbookBalanceBorder = Color(0xFFF0E0CB)
+private val PassbookCreditInk = Color(0xFF12805F)
+private val PassbookCreditSoft = Color(0xFFE7F5EE)
+private val PassbookDebitInk = Color(0xFFC0392B)
+private val PassbookDebitSoft = Color(0xFFFDECEA)
+
+private val PassbookLabelStyle = TextStyle(
+    fontFamily = InterFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 10.sp,
+    lineHeight = 13.sp,
+    letterSpacing = 0.5.sp
+)
 
 private val PassbookValueStyle = TextStyle(
     fontFamily = RobotoFontFamily,
-    fontWeight = FontWeight.Normal,
-    fontSize = 12.5.sp,
-    lineHeight = 16.sp,
+    fontWeight = FontWeight.Bold,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
+    fontFeatureSettings = "tnum"
+)
+
+private val PassbookTitleStyle = TextStyle(
+    fontFamily = RobotoFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 16.sp,
+    lineHeight = 21.sp
+)
+
+private val PassbookMoneyStyle = TextStyle(
+    fontFamily = RobotoFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 18.sp,
+    lineHeight = 23.sp,
     fontFeatureSettings = "tnum"
 )
 
@@ -533,9 +815,48 @@ private val PassbookPillGradient = Brush.linearGradient(
     )
 )
 
-/** Two decimals, so the passbook always shows a decimal value. */
+/** Two decimals with thousands separators, so every amount reads the same way. */
 private fun passbookMoney(value: Double): String =
-    String.format(java.util.Locale.US, "%.2f", kotlin.math.round(value * 100.0) / 100.0)
+    String.format(java.util.Locale.US, "%,.2f", kotlin.math.round(value * 100.0) / 100.0)
+
+/** Turns raw codes such as "bet" or "single_digit" into clean, readable words. */
+private fun passbookWords(raw: String): String {
+    val clean = raw.trim().replace('_', ' ').replace('-', ' ')
+    if (clean.isEmpty()) return ""
+    return clean.split(' ')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word ->
+            word.lowercase(java.util.Locale.US)
+                .replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(java.util.Locale.US) else ch.toString() }
+        }
+}
+
+private fun passbookTypeLabel(raw: String): String = when (raw.trim().lowercase(java.util.Locale.US)) {
+    "bet", "bid" -> "Bid"
+    "win", "winning" -> "Winning"
+    "withdrawal" -> "Withdrawal"
+    "deposit" -> "Deposit"
+    "bonus" -> "Bonus"
+    "adjustment" -> "Adjustment"
+    "credit" -> "Credit"
+    "debit" -> "Debit"
+    else -> passbookWords(raw)
+}
+
+/** Full date and time as one clean line, without raw ISO markers. */
+private fun passbookStamp(raw: String): String {
+    val text = raw.trim()
+    if (text.isEmpty()) return ""
+    if (text.contains("•")) {
+        return text.split("•").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" • ")
+    }
+    var clean = text.replace('T', ' ').removeSuffix("Z")
+    val dot = clean.indexOf('.')
+    if (dot > 0 && clean.substring(0, dot).contains(':')) clean = clean.substring(0, dot)
+    val plus = clean.lastIndexOf('+')
+    if (plus > 0 && clean.substring(0, plus).contains(':')) clean = clean.substring(0, plus)
+    return clean.trim()
+}
 
 @Composable
 fun PassbookScreen(
@@ -544,20 +865,26 @@ fun PassbookScreen(
     onOpenDrawer: () -> Unit = {},
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    onLoadDate: (String) -> Unit = {}
 ) {
-    var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    val totalPages = remember(uiState.passbookReference.size) {
-        ((uiState.passbookReference.size + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE).coerceAtLeast(1)
+    var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val allEntries = uiState.passbookReference
+    val entries = remember(allEntries, selectedDate) {
+        val date = selectedDate
+        if (date == null) allEntries
+        else allEntries.filter { entry ->
+            entry.dateTimeLabel.trim().take(10) == date || passbookHistoryDateKey(entry.dateTimeLabel) == date
+        }
     }
-    val safePage = currentPage.coerceIn(1, totalPages)
-    val pageEntries = remember(uiState.passbookReference, safePage) {
-        val from = (safePage - 1) * HISTORY_PAGE_SIZE
-        val to = (from + HISTORY_PAGE_SIZE).coerceAtMost(uiState.passbookReference.size)
-        if (from < to) uiState.passbookReference.subList(from, to) else emptyList()
+    val currentOnRefresh by rememberUpdatedState(onRefresh)
+    // The passbook stays fresh by itself: load now, then again every 8 seconds.
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentOnRefresh()
+            delay(8_000)
+        }
     }
-    val verticalState = rememberScrollState()
-    val horizontalState = rememberScrollState()
 
     Column(
         modifier = Modifier
@@ -572,336 +899,329 @@ fun PassbookScreen(
             walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFunds,
             trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.55f))
-                        .clickable(onClick = onRefresh)
-                        .testTag("passbook_refresh_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh Passbook",
-                        tint = PeachInk,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
+                PassbookRefreshIndicator(refreshing = uiState.isPassbookRefreshing)
             }
         )
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(Color.White)
-                .verticalScroll(verticalState)
-        ) {
+        HistoryDateFilterBar(
+            selectedDate = selectedDate,
+            countLabel = if (selectedDate == null) "" else "${entries.size} ${if (entries.size == 1) "entry" else "entries"}",
+            onPickDate = { picked ->
+                selectedDate = picked
+                onLoadDate(picked)
+            },
+            onClear = { selectedDate = null }
+        )
+
+        if (entries.isEmpty()) {
             Column(
                 modifier = Modifier
-                    .horizontalScroll(horizontalState)
-                    .padding(bottom = 6.dp)
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(vertical = 40.dp, horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(modifier = Modifier.width(PassbookTableWidth)) {
-                    PassbookTableHeader()
-
-                    if (pageEntries.isEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 26.dp, horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "No Passbook Entries Yet",
-                                style = TextStyle(
-                                    fontFamily = RobotoFontFamily,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp,
-                                    lineHeight = 18.sp
-                                ),
-                                color = PeachInk
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Deposits, bids, wins, refunds and payouts appear here.",
-                                style = TextStyle(
-                                    fontFamily = RobotoFontFamily,
-                                    fontWeight = FontWeight.Normal,
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp
-                                ),
-                                color = PeachMutedInk,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    } else {
-                        pageEntries.forEach { entry ->
-                            PassbookRow(entry = entry)
-                        }
+                Text(
+                    text = if (selectedDate != null) "No Entries On ${prettyHistoryDate(selectedDate.orEmpty())}" else "No Passbook Entries Yet",
+                    style = TextStyle(
+                        fontFamily = RobotoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp
+                    ),
+                    color = PeachInk
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (selectedDate != null) "Pick another date or tap All to see every entry." else "Deposits, bids, wins, refunds and payouts appear here.",
+                    style = TextStyle(
+                        fontFamily = RobotoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    ),
+                    color = PeachMutedInk,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .testTag("passbook_table"),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 480.dp)
+                            .fillMaxWidth()
+                            .padding(start = 3.dp, end = 3.dp, bottom = 2.dp)
+                    ) {
+                        Text(
+                            text = "TRANSACTION STATEMENT",
+                            style = PassbookLabelStyle.copy(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
+                            color = PeachInk
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "${entries.size} ${if (entries.size == 1) "entry" else "entries"}  •  newest first",
+                            style = PassbookLabelStyle.copy(fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.3.sp),
+                            color = PeachMutedInk
+                        )
                     }
+                }
+                items(entries.size, key = { index -> entries[index].id + "_" + index }) { index ->
+                    PassbookEntryCard(entry = entries[index])
                 }
             }
         }
-
-        PassbookPagerBar(
-            currentPage = safePage,
-            totalPages = totalPages,
-            onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
-            onNext = { if (safePage < totalPages) currentPage = safePage + 1 }
-        )
     }
 }
 
+/** Round icon that spins only while the passbook is loading new entries. */
 @Composable
-private fun PassbookTableHeader() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PassbookHeaderCell("Transaction Date", PassbookDateWidth)
-        PassbookHeaderCell("Particulars", PassbookParticularsWidth)
-        PassbookHeaderCell("Previous Amount", PassbookAmountWidth)
-        PassbookHeaderCell("Transaction Amount", PassbookTxnWidth)
-        PassbookHeaderCell("Current Amount", PassbookCurrentWidth)
-    }
-    HorizontalDivider(thickness = 1.dp, color = PassbookDivider)
-}
-
-@Composable
-private fun PassbookHeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
-    Text(
-        text = text,
-        style = TextStyle(
-            fontFamily = RobotoFontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.5.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.1.sp
+private fun PassbookRefreshIndicator(refreshing: Boolean) {
+    val transition = rememberInfiniteTransition(label = "passbook_refresh")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = LinearEasing)
         ),
-        color = Color(0xFF3A3A3A),
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .width(width)
-            .padding(end = 6.dp)
+        label = "passbook_refresh_angle"
     )
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .testTag("passbook_auto_refresh_indicator"),
+        contentAlignment = Alignment.Center
+    ) {
+        if (refreshing) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = "Refreshing Passbook",
+                    tint = PeachInk,
+                    modifier = Modifier
+                        .size(21.dp)
+                        .rotate(angle)
+                )
+            }
+        }
+    }
 }
 
 @Composable
-private fun PassbookRow(entry: PassbookReferenceItem) {
-    var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
-    val amountColor = if (entry.isDebit) Color(0xFFE85D5D) else Color(0xFF12A07A)
-    val amountText = "${if (entry.isDebit) "- ₹" else "+ ₹"}${passbookMoney(entry.amount)}"
-    val dateParts = remember(entry.dateTimeLabel) {
-        entry.dateTimeLabel.split("•").map { it.trim() }.filter { it.isNotEmpty() }
+private fun PassbookEntryCard(entry: PassbookReferenceItem) {
+    val isDebit = entry.isDebit
+    val amountColor = if (isDebit) PassbookDebitInk else PassbookCreditInk
+    val amountSoft = if (isDebit) PassbookDebitSoft else PassbookCreditSoft
+    val amountText = "${if (isDebit) "−" else "+"} ₹${passbookMoney(entry.amount)}"
+    val details = remember(entry) {
+        listOf(
+            "Date and time" to passbookStamp(entry.dateTimeLabel),
+            "Details" to entry.details.trim(),
+            "Transaction type" to passbookTypeLabel(entry.transactionType),
+            "Category" to passbookWords(entry.categoryLabel),
+            "Game" to passbookWords(entry.gameType),
+            "Session" to passbookWords(entry.session),
+            "Number / Digit" to entry.numberValue.trim(),
+            "Reference no." to entry.referenceCode.trim()
+        ).filter { (_, value) -> value.isNotBlank() && value != "-" }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { expanded = !expanded }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.width(PassbookDateWidth)) {
-                Text(
-                    text = dateParts.getOrNull(0).orEmpty(),
-                    style = PassbookValueStyle,
-                    color = Color(0xFF2E2E2E),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = dateParts.getOrNull(1).orEmpty(),
-                    style = PassbookValueStyle.copy(fontWeight = FontWeight.Medium),
-                    color = Color(0xFF3A3A3A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(
-                modifier = Modifier.width(PassbookParticularsWidth),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = entry.title,
-                    style = PassbookValueStyle.copy(
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF2B2B2B)
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 4.dp)
-                )
-                Icon(
-                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Expand Particulars",
-                    tint = PeachGold,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
-            Text(
-                text = "₹${passbookMoney(entry.balanceBefore)}",
-                style = PassbookValueStyle,
-                color = Color(0xFF2E2E2E),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
+    Surface(
+        modifier = Modifier
+            .widthIn(max = 480.dp)
+            .fillMaxWidth()
+            .testTag("passbook_entry_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, PassbookCardBorder),
+        shadowElevation = 2.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
                 modifier = Modifier
-                    .width(PassbookAmountWidth)
-                    .padding(end = 6.dp)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(PassbookPillGradient)
             )
 
-            Text(
-                text = amountText,
-                style = PassbookValueStyle.copy(fontWeight = FontWeight.Medium),
-                color = amountColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier
-                    .width(PassbookTxnWidth)
-                    .padding(end = 6.dp)
-            )
-
-            Text(
-                text = "₹${passbookMoney(entry.balanceAfter)}",
-                style = PassbookValueStyle,
-                color = Color(0xFF2E2E2E),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier
-                    .width(PassbookCurrentWidth)
-                    .padding(end = 6.dp)
-            )
-        }
-
-        AnimatedVisibility(visible = expanded) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFF7F5F2))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .padding(horizontal = 13.dp, vertical = 12.dp)
             ) {
-                Text(
-                    text = "Game: ${entry.gameType} (${entry.session}) • Digit: ${entry.numberValue}",
-                    style = PassbookValueStyle,
-                    color = Color(0xFF3A3A3A)
-                )
-                Text(
-                    text = "Reference: ${entry.referenceCode}",
-                    style = PassbookValueStyle.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                    color = PeachMutedInk
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(amountSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (isDebit) "−" else "+",
+                            style = PassbookMoneyStyle.copy(fontSize = 24.sp, lineHeight = 26.sp),
+                            color = amountColor
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.title.ifBlank { if (isDebit) "Debit entry" else "Credit entry" },
+                            style = PassbookTitleStyle,
+                            color = PassbookTitleInk,
+                            maxLines = 2
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = amountSoft
+                            ) {
+                                Text(
+                                    text = if (isDebit) "DEBIT" else "CREDIT",
+                                    style = PassbookLabelStyle.copy(
+                                        fontSize = 9.5.sp,
+                                        lineHeight = 12.sp,
+                                        letterSpacing = 0.8.sp
+                                    ),
+                                    color = amountColor,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = amountText,
+                                style = PassbookMoneyStyle,
+                                color = amountColor,
+                                textAlign = TextAlign.End,
+                                maxLines = 2
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(11.dp))
+
+                if (details.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = PassbookPaperFill,
+                        border = BorderStroke(1.dp, PassbookPaperBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 2.dp)
+                        ) {
+                            details.forEachIndexed { index, (label, value) ->
+                                if (index > 0) {
+                                    HorizontalDivider(thickness = 1.dp, color = PassbookDivider)
+                                }
+                                PassbookDetailRow(label = label, value = value)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PassbookBalanceCell(
+                        label = "Opening balance",
+                        amount = entry.balanceBefore,
+                        modifier = Modifier.weight(1f)
+                    )
+                    PassbookBalanceCell(
+                        label = "Closing balance",
+                        amount = entry.balanceAfter,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
-
-        HorizontalDivider(thickness = 1.dp, color = PassbookDivider)
     }
 }
 
 @Composable
-private fun PassbookPagerBar(
-    currentPage: Int,
-    totalPages: Int,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit
-) {
-    val safeTotal = totalPages.coerceAtLeast(1)
-    val safeCurrent = currentPage.coerceIn(1, safeTotal)
-
+private fun PassbookDetailRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PeachCanvasBrush)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        PassbookPill(
-            text = "PREVIOUS",
-            enabled = safeCurrent > 1,
-            onClick = onPrevious,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("pagination_previous_button")
+        Text(
+            text = label.uppercase(),
+            style = PassbookLabelStyle,
+            color = PeachMutedInk,
+            softWrap = true,
+            modifier = Modifier.weight(0.4f)
         )
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = Color.White,
-            modifier = Modifier
-                .weight(0.72f)
-                .height(46.dp)
-                .testTag("pagination_page_indicator")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = "($safeCurrent/$safeTotal)",
-                    style = TextStyle(
-                        fontFamily = RobotoFontFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp,
-                        lineHeight = 16.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = Color(0xFF2B2B2B),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        PassbookPill(
-            text = "NEXT",
-            enabled = safeCurrent < safeTotal,
-            onClick = onNext,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("pagination_next_button")
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = value,
+            style = PassbookValueStyle,
+            color = PassbookBodyInk,
+            textAlign = TextAlign.End,
+            softWrap = true,
+            modifier = Modifier.weight(0.6f)
         )
     }
 }
 
 @Composable
-private fun PassbookPill(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
+private fun PassbookBalanceCell(
+    label: String,
+    amount: Double,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .height(46.dp)
-            .shadow(if (enabled) 3.dp else 0.dp, CircleShape)
-            .clip(CircleShape)
-            .background(PassbookPillGradient)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = PassbookBalanceFill,
+        border = BorderStroke(1.dp, PassbookBalanceBorder)
     ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = RobotoFontFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                letterSpacing = 0.8.sp
-            ),
-            color = Color.White,
-            maxLines = 1
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = label.uppercase(),
+                style = PassbookLabelStyle.copy(fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.4.sp),
+                color = PeachMutedInk
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "₹${passbookMoney(amount)}",
+                style = PassbookValueStyle.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+                color = PassbookTitleInk,
+                maxLines = 2
+            )
+        }
     }
 }
 

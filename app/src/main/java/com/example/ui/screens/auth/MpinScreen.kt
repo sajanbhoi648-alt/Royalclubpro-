@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
@@ -80,7 +81,7 @@ fun MpinScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AuthPageWhite)
+            .background(HomePeachWash)
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -130,7 +131,7 @@ fun MpinScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Linked: $linkedAccountLabel",
-                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthLabelGrey,
                     textAlign = TextAlign.Center,
                     maxLines = 1
@@ -163,7 +164,7 @@ fun MpinScreen(
             } else if (!isSetupMode && failedAttempts in 1 until maxAttempts) {
                 Text(
                     text = "Remaining attempts: ${maxAttempts - failedAttempts}",
-                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                     color = RoseError,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 10.dp)
@@ -173,7 +174,7 @@ fun MpinScreen(
             if (isSetupMode) {
                 Text(
                     text = "Enter MPIN",
-                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -197,7 +198,7 @@ fun MpinScreen(
 
                 Text(
                     text = "Re-enter MPIN",
-                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -220,7 +221,7 @@ fun MpinScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "MPIN does not match. Please try again.",
-                        style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                         color = RoseError,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
@@ -259,7 +260,7 @@ fun MpinScreen(
 
                 Text(
                     text = "Forgot MPIN ?",
-                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
@@ -287,7 +288,7 @@ fun MpinScreen(
                 ) {
                     Text(
                         text = "Use Fingerprint",
-                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                         color = AuthLabelGrey,
                         modifier = Modifier
                             .clickable(onClick = onNavigateBiometric)
@@ -296,7 +297,7 @@ fun MpinScreen(
                     if (hasPersistedUnlockSession) {
                         Text(
                             text = "Switch Account",
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                             color = AuthLabelGrey,
                             modifier = Modifier
                                 .clickable(onClick = onSignOutSession)

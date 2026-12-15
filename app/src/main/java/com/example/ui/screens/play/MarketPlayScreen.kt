@@ -30,7 +30,24 @@ import androidx.compose.material.icons.outlined.Filter2
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Dialpad
+import androidx.compose.material.icons.outlined.DonutLarge
+import androidx.compose.material.icons.outlined.FamilyRestroom
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LooksOne
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.ViewModule
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -59,6 +77,7 @@ import com.example.domain.model.GameModeInfo
 import com.example.domain.model.MarketLiveClock
 import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketScheduleItem
+import com.example.domain.model.modesForMarket
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.PeachCanvasBrush
@@ -68,8 +87,10 @@ import com.example.ui.theme.PeachMutedInk
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.delay
 
-private val ModeCardBorder = Color(0xFFC62828)
-private val ModeCircleRing = Color(0xFFF1E7DC)
+private val ModeCardBorder = Color(0xFFF2C078)
+private val ModeBadgeFill = Color(0xFF7F037D)
+private val ModeBadgeFillEnd = Color(0xFFA4089B)
+private val ModeLabelInk = Color(0xFF3A2A14)
 
 /**
  * Peach market game-mode grid: back arrow, market name, wallet and a two column
@@ -105,6 +126,8 @@ fun buildMarketPlayPage(
     }
     val marketPlayable = selectedMarket?.isOpen == true &&
         (liveStatus == null || liveStatus.phase == MarketLivePhase.RUNNING)
+    val marketRates = selectedMarket?.rateCard.orEmpty()
+    val modes = remember(marketRates) { modesForMarket(marketRates) }
 
     Column(
         modifier = Modifier
@@ -139,7 +162,7 @@ fun buildMarketPlayPage(
             Text(
                 text = selectedMarket?.marketName?.uppercase() ?: "MARKET PLAY",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                     letterSpacing = 0.4.sp
                 ),
@@ -170,7 +193,7 @@ fun buildMarketPlayPage(
                     text = uiState.walletDisplay,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         fontFeatureSettings = "tnum"
                     ),
@@ -224,11 +247,11 @@ fun buildMarketPlayPage(
                     .fillMaxSize()
                     .testTag("market_play_scroll_list"),
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(
-                    items = GameModeDirectory.GAME_MODES,
+                    items = modes,
                     key = { it.index },
                     contentType = { "game_mode_card" }
                 ) { mode ->
@@ -258,39 +281,47 @@ private fun PeachModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(elevation = 2.dp, shape = shape, ambientColor = Color(0x33B07A2A), spotColor = Color(0x33B07A2A))
             .clip(shape)
             .background(Color.White)
-            .border(1.5.dp, ModeCardBorder, shape)
+            .border(1.dp, ModeCardBorder, shape)
             .clickable(onClick = onClick)
             .testTag("game_mode_card_${mode.index}")
-            .padding(vertical = 12.dp, horizontal = 6.dp),
+            .padding(vertical = 11.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(104.dp)
-                .shadow(elevation = 4.dp, shape = CircleShape)
+                .size(56.dp)
+                .shadow(elevation = 3.dp, shape = CircleShape, ambientColor = Color(0x557F037D), spotColor = Color(0x557F037D))
                 .clip(CircleShape)
-                .background(Color.White)
-                .border(1.dp, ModeCircleRing, CircleShape),
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(ModeBadgeFill, ModeBadgeFillEnd)
+                    )
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = modeCategoryIcon(mode.category),
+                imageVector = modeIcon(mode.index, mode.category),
                 contentDescription = mode.name,
-                tint = PeachGold,
-                modifier = Modifier.size(42.dp)
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = mode.name,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-            color = Color(0xFF3A3A3A),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 16.sp
+            ),
+            color = ModeLabelInk,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -299,10 +330,34 @@ private fun PeachModeCard(
     }
 }
 
+internal fun modeIcon(index: Int, category: GameModeCategory): ImageVector {
+    return when (index) {
+        0 -> Icons.Outlined.LooksOne
+        1 -> Icons.Outlined.Dialpad
+        2 -> Icons.Outlined.Link
+        3 -> Icons.Outlined.GridView
+        4 -> Icons.Outlined.ConfirmationNumber
+        5 -> Icons.Outlined.AutoAwesomeMosaic
+        6 -> Icons.Outlined.Layers
+        7 -> Icons.Outlined.ViewModule
+        8 -> Icons.Outlined.WorkspacePremium
+        9 -> Icons.Outlined.Category
+        10 -> Icons.Outlined.Speed
+        11 -> Icons.Outlined.Autorenew
+        12 -> Icons.Outlined.LocalFireDepartment
+        13 -> Icons.Outlined.FamilyRestroom
+        14 -> Icons.Outlined.DonutLarge
+        15 -> Icons.Outlined.Hub
+        16 -> Icons.Outlined.PieChart
+        17 -> Icons.Outlined.Album
+        else -> modeCategoryIcon(category)
+    }
+}
+
 internal fun modeCategoryIcon(category: GameModeCategory): ImageVector {
     return when (category) {
         GameModeCategory.DIGIT -> Icons.Outlined.LooksOne
-        GameModeCategory.JODI -> Icons.Outlined.Filter2
+        GameModeCategory.JODI -> Icons.Outlined.Link
         GameModeCategory.PANNA -> Icons.Outlined.GridView
         GameModeCategory.MOTOR -> Icons.Outlined.AutoAwesomeMosaic
         GameModeCategory.SANGAM, GameModeCategory.ALL -> Icons.Outlined.Layers

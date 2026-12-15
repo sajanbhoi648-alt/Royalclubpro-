@@ -46,7 +46,8 @@ data class CachedMarketItem(
     val resultDisplay: String = "",
     val isOpen: Boolean = true,
     val chartRows: List<CachedChartRow> = emptyList(),
-    val declaredAt: String = ""
+    val declaredAt: String = "",
+    val rateCard: Map<String, Int> = emptyMap()
 ) {
     fun toDomain(fallbackIndex: Int = 0): MarketScheduleItem = MarketDataSanitizer.sanitizeItem(
         MarketScheduleItem(
@@ -57,7 +58,8 @@ data class CachedMarketItem(
             resultDisplay = resultDisplay,
             isOpen = isOpen,
             chartRows = chartRows.map { it.dateLabel to it.resultRaw },
-            declaredAt = declaredAt
+            declaredAt = declaredAt,
+            rateCard = rateCard
         ),
         fallbackIndex
     )
@@ -71,7 +73,8 @@ data class CachedMarketItem(
             resultDisplay = item.resultDisplay,
             isOpen = item.isOpen,
             chartRows = item.chartRows.map { CachedChartRow(it.first, it.second) },
-            declaredAt = item.declaredAt
+            declaredAt = item.declaredAt,
+            rateCard = item.rateCard
         )
     }
 }

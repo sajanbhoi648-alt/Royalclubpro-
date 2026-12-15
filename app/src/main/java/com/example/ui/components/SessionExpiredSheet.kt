@@ -129,7 +129,7 @@ fun SessionExpiredSheet(
                 text = "Please Login Again",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 13.5.sp
                 ),
                 color = SessionMuted,

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 
 private const val OTP_LENGTH = 6
@@ -56,7 +57,7 @@ fun OtpVerificationScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AuthPageWhite)
+            .background(HomePeachWash)
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -110,7 +111,7 @@ fun OtpVerificationScreen(
                     text = "  $targetPhone",
                     style = TextStyle(
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
                     color = AuthInkGrey
@@ -144,7 +145,7 @@ fun OtpVerificationScreen(
                     text = "Resend in ${otpCooldownSeconds}s",
                     style = TextStyle(
                         fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
                     color = AuthLabelGrey,
@@ -189,7 +190,7 @@ fun OtpVerificationScreen(
 
             Text(
                 text = "Need any help? Contact Support",
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 color = AuthInkGrey,
                 textAlign = TextAlign.Center,
                 modifier = Modifier

@@ -1,11 +1,14 @@
 package com.example.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 private val RoyalLightColorScheme = lightColorScheme(
@@ -56,7 +59,15 @@ fun RoyalClubProTheme(
     MaterialTheme(
         colorScheme = RoyalLightColorScheme,
         typography = RoyalTypography,
-        shapes = RoyalShapes,
-        content = content
-    )
+        shapes = RoyalShapes
+    ) {
+        // Every text and number in the app is bold by default.
+        CompositionLocalProvider(
+            LocalTextStyle provides RoyalTypography.bodyMedium.copy(
+                fontWeight = FontWeight.Bold
+            )
+        ) {
+            content()
+        }
+    }
 }

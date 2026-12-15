@@ -339,7 +339,7 @@ fun CustomerSupportScreen(
                             ) {
                                 Text(
                                     text = faq.question,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MainText,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -564,7 +564,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = thread.reason.ifBlank { thread.category.label },
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MainText,
                         maxLines = 1,
                         modifier = Modifier.weight(1f)
@@ -589,7 +589,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
                 ) {
                     Text(
                         text = if (closed) "Closed" else "Open",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                         color = if (closed) SecondaryText else DarkPurple,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                     )

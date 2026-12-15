@@ -152,7 +152,7 @@ fun MenuSettingScreen(
                             text = option,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Bold,
                                 fontSize = 14.sp
                             ),
                             color = menuInk(dark)
@@ -193,7 +193,7 @@ private fun MenuToggleRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 ),
                 color = menuInk(dark)

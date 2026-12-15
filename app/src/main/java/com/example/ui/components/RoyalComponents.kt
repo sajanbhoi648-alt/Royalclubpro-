@@ -463,7 +463,7 @@ fun RoyalVipStickyBar(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontSize = 9.5.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.6.sp
                             ),
                             color = DarkPurple,
@@ -899,7 +899,7 @@ fun RoyalGradientPillButton(
                 text = text,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                     letterSpacing = 0.35.sp
@@ -1232,7 +1232,7 @@ fun RoyalWalletSummaryCard(
                     text = userPhone.ifBlank { "Verified Member" },
                     style = RoyalNumericStyle.copy(
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     ),
                     color = Color.White.copy(alpha = 0.85f)
                 )
@@ -1279,7 +1279,7 @@ fun RoyalWalletSummaryCard(
                         Text(
                             text = "Current Balance",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp
                             ),
                             color = SecondaryText
@@ -1446,7 +1446,7 @@ fun ProModalDialog(
                                 Text(
                                     text = cancelText,
                                     color = SecondaryText,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1544,7 +1544,7 @@ fun RoyalAnimatedSnackbarHost(
                     }
                     Text(
                         text = data.visuals.message,
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = MainText,
                         modifier = Modifier.weight(1f)
                     )
@@ -1555,110 +1555,15 @@ fun RoyalAnimatedSnackbarHost(
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun ApiErrorBanner(
     error: ApiError?,
     onDismiss: () -> Unit,
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    AnimatedVisibility(
-        visible = error != null,
-        enter = fadeIn(tween(220)) + expandVertically(
-            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
-        ),
-        exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
-        modifier = modifier
-    ) {
-        if (error != null) {
-            val (title, body, bgColor, accentColor, icon) = when (error) {
-                is ApiError.NetworkOffline -> Quintuple(
-                    "Internet Connection Offline",
-                    "You are currently offline. Restore connectivity and retry.",
-                    RoseContainer,
-                    RoseError,
-                    Icons.Outlined.WifiOff
-                )
-                is ApiError.BackendNotConfigured -> Quintuple(
-                    "Backend Not Connected",
-                    error.message,
-                    AmberContainer,
-                    AmberWarning,
-                    Icons.Outlined.CloudOff
-                )
-                is ApiError.ValidationError -> Quintuple(
-                    "Check Input",
-                    error.message,
-                    RoseContainer,
-                    RoseError,
-                    Icons.Rounded.WarningAmber
-                )
-                is ApiError.Unauthorized -> Quintuple(
-                    "Authentication Failed",
-                    error.message,
-                    RoseContainer,
-                    RoseError,
-                    Icons.Outlined.ErrorOutline
-                )
-                is ApiError.Forbidden -> Quintuple(
-                    "Access Restricted",
-                    error.message,
-                    RoseContainer,
-                    RoseError,
-                    Icons.Outlined.ErrorOutline
-                )
-                is ApiError.ServerError -> Quintuple(
-                    "Server Error (${error.code})",
-                    error.message,
-                    RoseContainer,
-                    RoseError,
-                    Icons.Outlined.ErrorOutline
-                )
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = bgColor,
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = accentColor,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onDismiss) {
-                            Text("Dismiss", color = accentColor)
-                        }
-                    }
-                    Text(
-                        text = body,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MainText
-                    )
-                    if (onRetry != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TextButton(onClick = onRetry) {
-                                Text("Retry", color = PrimaryPurple, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    // The popup already shows every error. This inline card was a duplicate
+    // error box on the page behind the popup, so it is kept as a no-op.
 }
 
 private data class Quintuple<A, B, C, D, E>(
@@ -1668,6 +1573,59 @@ private data class Quintuple<A, B, C, D, E>(
     val fourth: D,
     val fifth: E
 )
+
+@Composable
+fun MaintenanceScreen(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .cinematicBackground()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        RoyalCard(
+            modifier = Modifier.widthIn(max = 460.dp),
+            contentPadding = PaddingValues(28.dp)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "UNDER MAINTENANCE",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = RoseError,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "We will be back soon",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MainText,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = message.ifBlank { "Scheduled maintenance in progress. Please try again shortly." },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SecondaryText,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(24.dp))
+                RoyalPrimaryButton(
+                    text = "Retry",
+                    onClick = onRetry,
+                    icon = Icons.Rounded.Refresh,
+                    modifier = Modifier.testTag("maintenance_retry_button")
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun OfflineErrorScreen(
@@ -1893,7 +1851,7 @@ fun RoyalBottomNavBar(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 10.5.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Bold
                                 ),
                                 color = if (selected) navInk else navGray,
                                 maxLines = 1,
@@ -2476,7 +2434,7 @@ fun RoyalSystemPopupDialog(
                                 Text(
                                     text = style.secondaryText,
                                     color = SecondaryText,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

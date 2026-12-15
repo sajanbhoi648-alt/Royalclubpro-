@@ -229,9 +229,13 @@ function winnerFor(bid, result) {
 
   switch (bid.game) {
     case "single":
-      if (bid.session === "open" && openSingle !== null && number === String(openSingle)) return payout(bid.amount_paise);
-      if (bid.session === "close" && closeSingle !== null && number === String(closeSingle)) return payout(bid.amount_paise);
-      return 0;
+      // Keep the bid pending until its own side result is declared.
+      if (bid.session === "open") {
+        if (openSingle === null) return null;
+        return number === String(openSingle) ? payout(bid.amount_paise) : 0;
+      }
+      if (closeSingle === null) return null;
+      return number === String(closeSingle) ? payout(bid.amount_paise) : 0;
     case "jodi":
       if (jodi && number.padStart(2, "0") === jodi) return payout(bid.amount_paise);
       return null;
@@ -318,6 +322,8 @@ adminRouter.get("/admin/results/history", requireAdmin, (req, res) => {
   }
   const limit = pageSizeOf(req.query.pageSize ?? 100);
   const page = Math.max(asInt(req.query.page, 1), 1);
+  // Hide empty placeholder rows: a day with no panna and no cancel is not a result.
+  where.push("(r.cancelled = 1 OR r.open_panna IS NOT NULL OR r.close_panna IS NOT NULL)");
   const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const rows = db
     .prepare(
@@ -425,19 +431,27 @@ adminRouter.get("/admin/results/winners-preview", requireAdmin, (req, res) => {
 adminRouter.post("/admin/results/reverse", requireAdmin, requirePermission("results"), (req, res) => {
   const marketId = String(req.body?.marketId ?? "");
   const date = String(req.body?.date ?? today());
-  const side = req.body?.side === "close" ? "close" : "open";
   const result = findResult(marketId, date);
   if (!result) throw new HttpError(404, "Result not found.");
+  const rawSide = String(req.body?.side ?? "").toLowerCase();
+  const side = rawSide === "open" || rawSide === "close" ? rawSide : "all";
+  // Undo winnings and put all bids of the day back to pending.
   revertMarketDay(marketId, date);
-  if (side === "open") {
+  // Revert only the chosen side when asked and the other side stays declared.
+  if (side === "open" && result.close_panna) {
     db.prepare("UPDATE results SET open_panna = NULL, open_declared_at = NULL WHERE id = ?").run(result.id);
-  } else {
+  } else if (side === "close" && result.open_panna) {
     db.prepare("UPDATE results SET close_panna = NULL, close_declared_at = NULL WHERE id = ?").run(result.id);
+  } else {
+    // Delete the day so it leaves the result list and the app shows no result.
+    db.prepare("DELETE FROM results WHERE id = ?").run(result.id);
+    return res.json({ ok: true, deleted: true, marketId, date });
   }
   const updated = findResult(marketId, date);
-  db.prepare("UPDATE results SET line = ? WHERE id = ?").run(lineOf(updated), updated.id);
+  const line = lineOf(updated);
+  db.prepare("UPDATE results SET line = ? WHERE id = ?").run(line, updated.id);
   settle(marketId, date);
-  res.json(resultJson({ ...updated, line: lineOf(updated) }));
+  res.json({ ok: true, deleted: false, side, line, marketId, date });
 });
 
 adminRouter.post("/admin/results/cancel", requireAdmin, requirePermission("results"), (req, res) => {

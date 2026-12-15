@@ -17,6 +17,26 @@ publicRouter.get("/markets", (_req, res) => {
   res.json(rows.map(marketJson));
 });
 
+// Website chart: published results of one market, oldest first.
+publicRouter.get("/markets/:id/chart", (req, res) => {
+  const market = db.prepare("SELECT id, name FROM markets WHERE id = ?").get(req.params.id);
+  if (!market) return res.status(404).json({ error: "Market not found." });
+  const rows = db
+    .prepare(
+      `SELECT date, line FROM results
+       WHERE market_id = ? AND cancelled = 0
+         AND (open_panna IS NOT NULL OR close_panna IS NOT NULL)
+         AND line <> '***-**-***'
+       ORDER BY date ASC LIMIT 300`,
+    )
+    .all(market.id);
+  return res.json({
+    marketId: market.id,
+    marketName: market.name,
+    entries: rows.map((row) => ({ date: row.date, result: row.line })),
+  });
+});
+
 publicRouter.get("/banners", (req, res) => {
   const platform = req.query.platform === "app" ? "app" : "website";
   const rows = db

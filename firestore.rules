@@ -177,8 +177,8 @@ service cloud.firestore {
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'memberId', 'fullName', 'email', 'phone',
-                         'tier', 'walletBalance', 'upiIdOrPhone', 'accountHolderName',
-                         'bankAccountNumber', 'ifscCode', 'appLanguage',
+                         'tier', 'walletBalance',                          'upiIdOrPhone', 'accountHolderName',
+                         'bankAccountNumber', 'ifscCode', 'bankName', 'appLanguage',
                          'createdAt', 'updatedAt'
                        ]) &&
                        isValidUserAccount(incoming());
@@ -197,7 +197,7 @@ service cloud.firestore {
                              'walletBalance', 'updatedAt'
                            ]) ||
                            incoming().diff(existing()).affectedKeys().hasOnly([
-                             'upiIdOrPhone', 'accountHolderName', 'bankAccountNumber', 'ifscCode', 'updatedAt'
+                             'upiIdOrPhone', 'accountHolderName', 'bankAccountNumber', 'ifscCode', 'bankName', 'updatedAt'
                            ]) ||
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'appLanguage', 'updatedAt'
