@@ -823,7 +823,7 @@ internal fun ModeBidInputPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickFillPill(
-                        label = "Open Panna + Close Ank",
+                        label = "Panna + Ank",
                         selected = isOpenPannaMode,
                         enabled = openBidsAllowed,
                         onClick = {
@@ -838,7 +838,7 @@ internal fun ModeBidInputPanel(
                         modifier = Modifier.weight(1f)
                     )
                     QuickFillPill(
-                        label = "Open Ank + Close Panna",
+                        label = "Ank + Panna",
                         selected = !isOpenPannaMode,
                         onClick = {
                             isOpenPannaMode = false
@@ -851,15 +851,16 @@ internal fun ModeBidInputPanel(
                 Spacer(Modifier.height(10.dp))
             }
 
+            // Short labels fit inside the half-width field on 320dp phones.
             val firstLabel = when {
-                mode.index == 17 -> "Open Panna (3 Digits)"
-                isOpenPannaMode -> "Open Panna (3 Digits)"
-                else -> "Open Ank (1 Digit)"
+                mode.index == 17 -> "Open Panna"
+                isOpenPannaMode -> "Open Panna"
+                else -> "Open Ank"
             }
             val secondLabel = when {
-                mode.index == 17 -> "Close Panna (3 Digits)"
-                isOpenPannaMode -> "Close Ank (1 Digit)"
-                else -> "Close Panna (3 Digits)"
+                mode.index == 17 -> "Close Panna"
+                isOpenPannaMode -> "Close Ank"
+                else -> "Close Panna"
             }
             val firstMax = if (mode.index == 17 || isOpenPannaMode) 3 else 1
             val secondMax = if (mode.index == 17 || !isOpenPannaMode) 3 else 1

@@ -43,3 +43,6 @@ debug.keystore
 *.jks
 /deploy/*.jks
 /deploy/*.txt
+
+# Old APK builds stay out of git; only the live ones are uploaded.
+/apk-site/*.apk
