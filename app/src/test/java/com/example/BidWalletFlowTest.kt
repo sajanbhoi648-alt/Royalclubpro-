@@ -2,16 +2,9 @@ package com.example
 
 import android.app.Application
 import com.example.data.network.NetworkMonitor
-import com.example.data.remote.MemberBidDto
-import com.example.data.remote.MemberPassbookDto
-import com.example.data.remote.PlaceBidsRequestDto
-import com.example.data.remote.PlaceBidsResponseDto
-import com.example.data.remote.RoyalClubApiService
 import com.example.data.repository.BackendRoyalClubRepository
 import com.example.domain.model.ApiResult
 import com.example.domain.model.DraftBidItem
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,8 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import retrofit2.Response
-import java.lang.reflect.Proxy
 
 /**
  * Sends real draft bids through the real repository and checks the wallet.
@@ -33,89 +24,12 @@ import java.lang.reflect.Proxy
 @Config(sdk = [34])
 class BidWalletFlowTest {
 
-    /** Simulated server: owns the wallet and deducts the stake it receives. */
-    private class FakeWalletServer(initialBalance: Double) {
-        var walletBalance: Double = initialBalance
-            private set
-
-        val requests = mutableListOf<Pair<PlaceBidsRequestDto, String?>>()
-
-        fun placeBids(request: PlaceBidsRequestDto, idempotencyKey: String?): Response<PlaceBidsResponseDto> {
-            requests += request to idempotencyKey
-            val stake = request.bids.sumOf { it.amount }
-            if (stake > walletBalance) {
-                return Response.error(
-                    400,
-                    """{"message":"Insufficient wallet balance."}""".toResponseBody("application/json".toMediaType())
-                )
-            }
-            val balanceBefore = walletBalance
-            walletBalance -= stake
-
-            val bids = request.bids.mapIndexed { index, line ->
-                MemberBidDto(
-                    id = "bid-$index",
-                    marketId = request.marketId,
-                    marketName = request.marketName,
-                    sessionLabel = request.sessionLabel,
-                    referenceValue = "REF-$index",
-                    dateLabel = "Today",
-                    statusLabel = "Pending",
-                    gameType = line.gameType,
-                    numberValue = line.number,
-                    amount = line.amount,
-                    multiplier = line.multiplier
-                )
-            }
-            val passbook = request.bids.mapIndexed { index, line ->
-                MemberPassbookDto(
-                    id = "pb-$index",
-                    title = "Bid Placed",
-                    referenceCode = "REF-$index",
-                    dateTimeLabel = "Today",
-                    categoryLabel = "Bid",
-                    transactionType = "Debit",
-                    gameType = line.gameType,
-                    session = line.session.orEmpty(),
-                    numberValue = line.number,
-                    isDebit = true,
-                    amount = line.amount,
-                    balanceBefore = balanceBefore,
-                    balanceAfter = walletBalance
-                )
-            }
-            return Response.success(
-                PlaceBidsResponseDto(
-                    walletBalance = walletBalance,
-                    bids = bids,
-                    passbookEntries = passbook
-                )
-            )
-        }
-    }
-
     /** Wires the real repository to the fake server instead of the internet. */
-    private fun repositoryFor(server: FakeWalletServer): BackendRoyalClubRepository {
-        val api = Proxy.newProxyInstance(
-            RoyalClubApiService::class.java.classLoader,
-            arrayOf(RoyalClubApiService::class.java)
-        ) { _, method, args ->
-            when (method.name) {
-                "placeMemberBids" -> server.placeBids(
-                    args[0] as PlaceBidsRequestDto,
-                    args[1] as String?
-                )
-                "toString" -> "FakeRoyalClubApiService"
-                "hashCode" -> 0
-                "equals" -> false
-                else -> error("Unexpected API call in bid test: ${method.name}")
-            }
-        } as RoyalClubApiService
-        return BackendRoyalClubRepository(
+    private fun repositoryFor(server: FakeWalletServer): BackendRoyalClubRepository =
+        BackendRoyalClubRepository(
             networkMonitor = NetworkMonitor(RuntimeEnvironment.getApplication() as Application),
-            apiProvider = { api }
+            apiProvider = { server.api() }
         )
-    }
 
     private fun draft(
         number: String,

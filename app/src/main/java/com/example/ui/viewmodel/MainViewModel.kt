@@ -21,6 +21,7 @@ import com.example.data.network.NetworkMonitor
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.remote.RoyalClubApiConfig
 import com.example.data.repository.BackendRoyalClubRepository
+import com.example.data.repository.RoyalClubRepository
 import com.example.data.repository.RoyalClubPreviewCatalog
 import com.example.domain.model.AccountPreferences
 import com.example.domain.model.AdminAuditEntry
@@ -254,12 +255,17 @@ data class RoyalClubUiState(
         }
 }
 
-class MainViewModel(application: Application) : AndroidViewModel(application) {
+class MainViewModel @JvmOverloads constructor(
+    application: Application,
+    // Tests pass their own repository. The app keeps the live backend one.
+    injectedRepository: RoyalClubRepository? = null
+) : AndroidViewModel(application) {
 
     private val networkMonitor = NetworkMonitor(application)
     private val preferencesStore = SessionPreferencesStore(application)
     private val sessionVault: SessionVault = AndroidKeystoreSessionVault(application)
-    private val repository = BackendRoyalClubRepository(networkMonitor)
+    private val repository: RoyalClubRepository =
+        injectedRepository ?: BackendRoyalClubRepository(networkMonitor)
     private val firestoreRepo = FirebaseFirestoreRepository(application)
     private var firestoreSyncJob: Job? = null
     private var dashboardRefreshJob: Job? = null
@@ -4757,7 +4763,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleSimulatedOffline(enabled: Boolean) {
-        repository.simulateOffline = enabled
+        (repository as? BackendRoyalClubRepository)?.simulateOffline = enabled
         _state.update {
             it.copy(
                 simulatedOfflineMode = enabled,
