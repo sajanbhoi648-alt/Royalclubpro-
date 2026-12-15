@@ -135,6 +135,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -365,6 +366,7 @@ fun RoyalPageBadgeIcon(badge: RoyalPageBadge, size: Dp = 34.dp) {
 @Composable
 fun RoyalVipStickyBar(
     title: String = "ROYAL CLUB PRO",
+    titleFontSize: TextUnit = 14.5.sp,
     subtitle: String? = "LIVE MARKETS",
     walletDisplay: String? = null,
     unreadCount: Int = 0,
@@ -450,7 +452,7 @@ fun RoyalVipStickyBar(
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.5.sp,
+                            fontSize = titleFontSize,
                             letterSpacing = 0.4.sp
                         ),
                         color = MainText,

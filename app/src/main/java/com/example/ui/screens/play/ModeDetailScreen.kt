@@ -241,8 +241,9 @@ fun buildDedicatedModeDetailScreen(
     ) {
         RoyalVipStickyBar(
             badge = RoyalPageBadge.PLAY,
-            title = "${selectedMarket?.marketName ?: "MARKET"} - ${mode.name}",
-            subtitle = "PLACE BET",
+            title = mode.name,
+            titleFontSize = 12.5.sp,
+            subtitle = "${selectedMarket?.marketName ?: "MARKET"} • PLACE BET",
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
