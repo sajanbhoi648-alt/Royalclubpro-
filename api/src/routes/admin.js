@@ -270,6 +270,56 @@ function winnerFor(bid, result) {
   }
 }
 
+const rupees = (paise) =>
+  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+function gameLabelFor(game) {
+  switch (String(game || "")) {
+    case "single":
+      return "SINGLE";
+    case "jodi":
+      return "JODI";
+    case "sp":
+      return "SINGLE PANNA";
+    case "dp":
+      return "DOUBLE PANNA";
+    case "tp":
+      return "TRIPLE PANNA";
+    case "halfSangam":
+      return "HALF SANGAM";
+    case "fullSangam":
+      return "FULL SANGAM";
+    default:
+      return String(game || "").toUpperCase();
+  }
+}
+
+/** Writes the win into the member's notification list and sends one push. */
+function notifyWin(bid, winPaise) {
+  const amount = rupees(winPaise);
+  const title = `You Won ${amount}`;
+  const details = [
+    bid.market_name,
+    String(bid.session || "").toUpperCase(),
+    gameLabelFor(bid.game),
+    String(bid.number ?? ""),
+  ]
+    .filter(Boolean)
+    .join(" • ");
+  const body = `${details}. ${amount} added to your wallet.`;
+  db.prepare(
+    "INSERT INTO notifications (id, user_id, title, body, read, created_at) VALUES (?, ?, ?, ?, 0, ?)",
+  ).run(newId(), bid.user_id, title, body, now());
+  if (pushConfigured()) {
+    sendPush({
+      userId: bid.user_id,
+      title,
+      body,
+      data: { type: "notification", navigate_to: "notifications" },
+    }).catch((error) => console.error(`win push failed: ${error.message}`));
+  }
+}
+
 function settle(marketId, date) {
   const result = findResult(marketId, date);
   if (!result || result.cancelled) return;
@@ -286,6 +336,7 @@ function settle(marketId, date) {
       db.prepare(
         "UPDATE users SET total_won_paise = total_won_paise + ? WHERE id = ?",
       ).run(win, bid.user_id);
+      notifyWin(bid, win);
     }
   }
 }
