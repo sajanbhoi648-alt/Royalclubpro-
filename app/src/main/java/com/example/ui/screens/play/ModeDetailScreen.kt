@@ -241,9 +241,8 @@ fun buildDedicatedModeDetailScreen(
     ) {
         RoyalVipStickyBar(
             badge = RoyalPageBadge.PLAY,
-            title = mode.name,
-            titleFontSize = 12.5.sp,
-            subtitle = "${selectedMarket?.marketName ?: "MARKET"} • PLACE BET",
+            title = selectedMarket?.marketName ?: "MARKET",
+            subtitle = "PLACE BET",
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
@@ -279,6 +278,46 @@ fun buildDedicatedModeDetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Mode name heading
+                RoyalCard(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = mode.name.uppercase(),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = MontserratFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 21.sp,
+                                lineHeight = 27.sp,
+                                letterSpacing = 0.5.sp,
+                                textAlign = TextAlign.Center
+                            ),
+                            color = PrimaryPurple,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "${selectedMarket?.marketName ?: "MARKET"} • PLACE BET",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.6.sp,
+                                textAlign = TextAlign.Center
+                            ),
+                            color = SecondaryText,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
                 // 1. Date/Time + Session Toggles + Mode Inputs Card
                 RoyalCard(
                     modifier = Modifier
