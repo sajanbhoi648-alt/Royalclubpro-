@@ -294,10 +294,9 @@ function gameLabelFor(game) {
   }
 }
 
-/** Writes the win into the member's notification list and sends one push. */
-function notifyWin(bid, winPaise) {
+/** Title and body of one win notification. */
+function winText(bid, winPaise) {
   const amount = rupees(winPaise);
-  const title = `You Won ${amount}`;
   const details = [
     bid.market_name,
     String(bid.session || "").toUpperCase(),
@@ -306,7 +305,12 @@ function notifyWin(bid, winPaise) {
   ]
     .filter(Boolean)
     .join(" • ");
-  const body = `${details}. ${amount} added to your wallet.`;
+  return { title: `You Won ${amount}`, body: `${details}. ${amount} added to your wallet.` };
+}
+
+/** Writes the win into the member's notification list and sends one push. */
+function notifyWin(bid, winPaise) {
+  const { title, body } = winText(bid, winPaise);
   // One fixed id per bid: a re-declared result updates this row in place,
   // so the member never gets two "You Won" rows for the same win.
   db.prepare(
@@ -323,6 +327,25 @@ function notifyWin(bid, winPaise) {
       data: { type: "notification", navigate_to: "notifications" },
     }).catch((error) => console.error(`win push failed: ${error.message}`));
   }
+}
+
+/**
+ * Removes the win from the member's notification list. Rows made before the
+ * fixed id change have a random id, so they are matched by their text and the
+ * days around the bid date.
+ */
+function removeWinNotification(bid, winPaise) {
+  db.prepare("DELETE FROM notifications WHERE id = ?").run(`win-${bid.id}`);
+  const { title, body } = winText(bid, winPaise);
+  const from = new Date(`${bid.date}T00:00:00+05:30`);
+  from.setDate(from.getDate() - 2);
+  const to = new Date(`${bid.date}T00:00:00+05:30`);
+  to.setDate(to.getDate() + 5);
+  db.prepare(
+    `DELETE FROM notifications
+     WHERE user_id = ? AND title = ? AND body = ? AND id NOT LIKE 'win-%'
+       AND created_at >= ? AND created_at <= ?`,
+  ).run(bid.user_id, title, body, from.toISOString(), to.toISOString());
 }
 
 function settle(marketId, date) {
@@ -354,7 +377,7 @@ function revertMarketDay(marketId, date) {
     const amount = bid.winning_paise ?? 0;
     if (amount > 0) {
       debit(bid.user_id, amount, "reversal", `${bid.market_name} winning reverted`, bid.id);
-      db.prepare("DELETE FROM notifications WHERE id = ?").run(`win-${bid.id}`);
+      removeWinNotification(bid, amount);
       db.prepare("UPDATE users SET total_won_paise = MAX(total_won_paise - ?, 0) WHERE id = ?").run(
         amount,
         bid.user_id,
