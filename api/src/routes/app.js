@@ -341,6 +341,10 @@ appRouter.post("/bids", requireUser, (req, res) => {
     if (itemSession === "close" && !state.close) {
       throw bad("Close bids are not open yet.");
     }
+    // Jodi and Full Sangam need the open side bid, so they stop with open bidding.
+    if ((game === "jodi" || game === "fullSangam") && itemSession === "close") {
+      throw bad("This game is available only during open bidding.");
+    }
     const rawNumber = String(item?.number ?? item?.numberValue ?? item?.value ?? "").trim();
     if (!rawNumber) throw bad("Enter the number for each bid.");
     const number = cleanBidNumber(game, rawNumber, itemSession);

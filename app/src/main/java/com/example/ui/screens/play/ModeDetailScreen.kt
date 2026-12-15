@@ -195,12 +195,12 @@ fun buildDedicatedModeDetailScreen(
     // bids. Full-cycle games use the close side while it is open, because
     // the server takes close bids in both halves of a running market.
     val defaultSession = remember(safeIndex, selectedSession, openSessionAllowed, closeSessionAllowed) {
-        if (BidCalculators.isFullCycleOnly(mode)) {
-            if (closeSessionAllowed) "CLOSE" else "OPEN"
-        } else if (selectedSession == "CLOSE") {
-            "CLOSE"
-        } else {
-            "OPEN"
+        when {
+            // Jodi, Jodi Family and Full Sangam need the open bidding window.
+            BidCalculators.needsOpenWindow(mode.index) -> "OPEN"
+            BidCalculators.isFullCycleOnly(mode) -> if (closeSessionAllowed) "CLOSE" else "OPEN"
+            selectedSession == "CLOSE" -> "CLOSE"
+            else -> "OPEN"
         }
     }
     fun resolveSession(sessionOverride: String?): String {
@@ -322,7 +322,7 @@ fun buildDedicatedModeDetailScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (isFullOnly) {
                                 SessionChip(
-                                    label = "FULL",
+                                    label = if (BidCalculators.needsOpenWindow(mode.index)) "OPEN ONLY" else "FULL",
                                     selected = true,
                                     enabled = openSessionAllowed || closeSessionAllowed,
                                     onClick = {}
@@ -378,6 +378,7 @@ fun buildDedicatedModeDetailScreen(
                         mode = mode,
                         draftBids = draftBids,
                         activeSession = defaultSession,
+                        openBidsAllowed = openSessionAllowed,
                         onAddOrIncrementBid = { num, amt, typeLabel, mult, gameKey, sessionOverride ->
                             val targetSession = resolveSession(sessionOverride)
                             if (!blockIfClosed(targetSession)) {

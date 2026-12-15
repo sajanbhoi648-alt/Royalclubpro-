@@ -1314,6 +1314,9 @@ fun RoyalClubProApp(
                                         )
                                     },
                                     onMarketClosed = viewModel::showMarketClosedPopup,
+                                    onModeBlocked = { msg ->
+                                        viewModel.showValidationPopup("Not Available Now", msg)
+                                    },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { safeNavigateSingleTop(AppRoute.NotificationsRoute) },
                                     onBack = { if (!safePopBackStack()) navigateToDashboardClearingAuth() }

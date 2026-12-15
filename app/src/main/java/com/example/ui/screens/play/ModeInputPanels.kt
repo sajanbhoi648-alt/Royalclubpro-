@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -78,6 +80,7 @@ internal fun ModeBidInputPanel(
     mode: GameModeInfo,
     draftBids: List<DraftBidItem>,
     activeSession: String = "OPEN",
+    openBidsAllowed: Boolean = true,
     onAddOrIncrementBid: (
         number: String,
         amount: Int,
@@ -812,7 +815,10 @@ internal fun ModeBidInputPanel(
 
         // 16: Half Sangam | 17: Full Sangam -> Dual inputs + Mode Switcher
         else -> {
-            var isOpenPannaMode by rememberSaveable(mode.index) { mutableStateOf(true) }
+            var isOpenPannaMode by rememberSaveable(mode.index) { mutableStateOf(openBidsAllowed) }
+            LaunchedEffect(openBidsAllowed) {
+                if (!openBidsAllowed) isOpenPannaMode = false
+            }
             var firstInput by rememberSaveable(mode.index) { mutableStateOf("") }
             var secondInput by rememberSaveable(mode.index) { mutableStateOf("") }
 
@@ -824,10 +830,15 @@ internal fun ModeBidInputPanel(
                     QuickFillPill(
                         label = "Open Panna + Close Ank",
                         selected = isOpenPannaMode,
+                        enabled = openBidsAllowed,
                         onClick = {
-                            isOpenPannaMode = true
-                            firstInput = ""
-                            secondInput = ""
+                            if (!openBidsAllowed) {
+                                onShowValidationError("Open bids are closed. Use Open Ank + Close Panna for close bidding.")
+                            } else {
+                                isOpenPannaMode = true
+                                firstInput = ""
+                                secondInput = ""
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -993,13 +1004,15 @@ private fun QuickFillPill(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    selected: Boolean = false
+    selected: Boolean = false,
+    enabled: Boolean = true
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) PrimaryPurple else PurpleContainer,
         border = BorderStroke(1.dp, if (selected) PrimaryPurple else PrimaryPurple.copy(alpha = 0.3f)),
         modifier = modifier
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
     ) {

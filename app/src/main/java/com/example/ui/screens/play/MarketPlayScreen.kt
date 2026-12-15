@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -78,6 +79,7 @@ import com.example.domain.model.MarketLiveClock
 import com.example.domain.model.MarketLivePhase
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.modesForMarket
+import com.example.ui.screens.play.BidCalculators.needsOpenWindow
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.PeachCanvasBrush
@@ -102,6 +104,7 @@ fun buildMarketPlayPage(
     initialMarketId: String,
     onOpenModeDetail: (marketId: String, modeIndex: Int) -> Unit,
     onMarketClosed: (MarketScheduleItem) -> Unit = {},
+    onModeBlocked: (String) -> Unit = {},
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onBack: () -> Unit
@@ -124,8 +127,14 @@ fun buildMarketPlayPage(
         if (market == null) null
         else runCatching { MarketLiveClock.status(market.openTime, market.closeTime, clockNow) }.getOrNull()
     }
+    // Server flags decide the live session: after open bidding ends, only
+    // close-time games stay usable and the rest of the cards get blocked.
+    val openWindowOpen = selectedMarket?.openBidsOpen == true
+    val closeWindowOpen = selectedMarket?.closeBidsOpen == true
     val marketPlayable = selectedMarket?.isOpen == true &&
+        (openWindowOpen || closeWindowOpen) &&
         (liveStatus == null || liveStatus.phase == MarketLivePhase.RUNNING)
+    val closeOnlyWindow = !openWindowOpen && closeWindowOpen
     val marketRates = selectedMarket?.rateCard.orEmpty()
     val modes = remember(marketRates) { modesForMarket(marketRates) }
 
@@ -255,13 +264,17 @@ fun buildMarketPlayPage(
                     key = { it.index },
                     contentType = { "game_mode_card" }
                 ) { mode ->
+                    val modeBlocked = closeOnlyWindow && needsOpenWindow(mode.index)
                     PeachModeCard(
                         mode = mode,
+                        blocked = modeBlocked,
                         onClick = {
-                            if (marketPlayable) {
-                                onOpenModeDetail(selectedMarket.id, mode.index)
-                            } else {
-                                onMarketClosed(selectedMarket)
+                            when {
+                                !marketPlayable -> onMarketClosed(selectedMarket)
+                                modeBlocked -> onModeBlocked(
+                                    "${mode.name} is available only during open bidding. Close bids are running now."
+                                )
+                                else -> onOpenModeDetail(selectedMarket.id, mode.index)
                             }
                         }
                     )
@@ -278,6 +291,7 @@ fun buildMarketPlayPage(
 @Composable
 private fun PeachModeCard(
     mode: GameModeInfo,
+    blocked: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -285,6 +299,7 @@ private fun PeachModeCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (blocked) 0.45f else 1f)
             .shadow(elevation = 2.dp, shape = shape, ambientColor = Color(0x33B07A2A), spotColor = Color(0x33B07A2A))
             .clip(shape)
             .background(Color.White)
@@ -327,6 +342,20 @@ private fun PeachModeCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+        if (blocked) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "OPEN TIME ONLY",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = Color(0xFFB3261E),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 

@@ -156,6 +156,11 @@ object BidCalculators {
         return mode.index in setOf(2, 3, 12, 15, 16, 17)
     }
 
+    /** Modes that need the open bidding window: they stop once open bids close. */
+    fun needsOpenWindow(modeIndex: Int): Boolean {
+        return modeIndex in setOf(2, 3, 12, 15, 17)
+    }
+
     fun allHundredJodis(): List<String> = (0..99).map { it.toString().padStart(2, '0') }
 
     fun allTriplePannas(): List<String> = (0..9).map { "$it$it$it" }
