@@ -45,6 +45,49 @@ function deviceMeta(req) {
   };
 }
 
+/**
+ * One reply per Idempotency-Key. The app sends one key per tap, so a double
+ * tap or a retry returns the first answer and never books the bid or the
+ * withdrawal twice. Only a successful reply is saved, so a failed tap can be
+ * tried again with a new key.
+ */
+function idempotent(route, handler) {
+  return (req, res, next) => {
+    const rawKey = String(req.headers["idempotency-key"] ?? "").trim();
+    const userId = String(req.user?._id ?? "");
+    if (!rawKey || rawKey.length > 120 || !userId) return handler(req, res, next);
+    const key = `${userId}:${route}:${rawKey}`;
+    const bodyHash = crypto
+      .createHash("sha256")
+      .update(JSON.stringify(req.body ?? {}))
+      .digest("hex");
+    const saved = db
+      .prepare("SELECT status_code, body, body_hash FROM idempotency_keys WHERE key = ?")
+      .get(key);
+    if (saved) {
+      if (saved.body_hash && saved.body_hash !== bodyHash) {
+        return next(new HttpError(409, "This request key was already used for a different request."));
+      }
+      return res.status(Number(saved.status_code) || 200).json(JSON.parse(saved.body));
+    }
+    const sendJson = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        try {
+          db.prepare(
+            `INSERT INTO idempotency_keys (key, user_id, route, status_code, body, body_hash, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO NOTHING`,
+          ).run(key, userId, route, res.statusCode, JSON.stringify(body), bodyHash, now());
+        } catch (error) {
+          console.error("[idempotency] save failed:", error?.message ?? error);
+        }
+      }
+      return sendJson(body);
+    };
+    return handler(req, res, next);
+  };
+}
+
 /** In-app alert plus push: a new phone signed in to this account. */
 function warnAboutNewLogin(user, meta) {
   const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
@@ -288,7 +331,7 @@ appRouter.get("/bids", requireUser, (req, res) => {
   res.json(rows.map(bidJson));
 });
 
-appRouter.post("/bids", requireUser, (req, res) => {
+appRouter.post("/bids", requireUser, idempotent("bids", (req, res) => {
   const body = req.body ?? {};
   const marketId = String(body.marketId ?? "").trim();
   const market = db.prepare("SELECT * FROM markets WHERE id = ? AND active = 1").get(marketId);
@@ -409,7 +452,7 @@ appRouter.post("/bids", requireUser, (req, res) => {
       .all(slipId)
       .map(passbookJson),
   });
-});
+}));
 
 /**
  * Checks and cleans one bid number for its game. Returns null when the number
@@ -820,7 +863,7 @@ appRouter.post("/withdrawals/otp", requireUser, async (req, res, next) => {
   }
 });
 
-appRouter.post("/withdrawals", requireUser, (req, res) => {
+appRouter.post("/withdrawals", requireUser, idempotent("withdrawals", (req, res) => {
   const settings = getSettings();
   if (!settings.withdrawEnabled) throw bad("Withdrawals are paused right now.");
   if (!inWithdrawalWindow(settings)) {
@@ -911,7 +954,7 @@ appRouter.post("/withdrawals", requireUser, (req, res) => {
         .join("\n"),
     },
   });
-});
+}));
 
 appRouter.put("/session/payout-details", requireUser, (req, res) => {
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);

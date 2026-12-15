@@ -3467,6 +3467,9 @@ class MainViewModel @JvmOverloads constructor(
     /** One bid request is in flight at a time, so a tap cannot post twice. */
     private var bidsInFlight = false
 
+    /** One withdrawal request is in flight at a time, so a tap cannot post twice. */
+    private var withdrawalInFlight = false
+
     private sealed interface BidCheck {
         data class Invalid(val message: String) : BidCheck
     }
@@ -4677,40 +4680,59 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
+        // One withdrawal request is in flight at a time, so a double tap
+        // cannot send the same request twice.
+        if (withdrawalInFlight) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "Withdrawal In Progress",
+                        message = "Your withdrawal request is still being sent. Wait a moment, then check your requests.",
+                        badge = "PLEASE WAIT"
+                    )
+                )
+            }
+            return
+        }
+        withdrawalInFlight = true
         viewModelScope.launch {
-            when (val res = repository.createMemberWithdrawal(amount, normalizedMethod, dest, otp.trim())) {
-                is ApiResult.Success -> {
-                    val bundle = res.data
-                    _state.update { current ->
-                        current.copy(
-                            walletBalance = bundle.walletBalance,
-                            memberProfile = current.memberProfile?.copy(
-                                referenceBadgeValue = formatBalanceRaw(bundle.walletBalance)
-                            ),
-                            withdrawals = listOf(bundle.withdrawal) + current.withdrawals,
-                            passbookReference = listOf(bundle.passbookEntry) + current.passbookReference,
-                            systemPopup = SystemPopup.Success(
-                                badge = "WITHDRAWAL SUBMITTED",
-                                title = "Withdrawal Request Submitted",
-                                message = "Your withdrawal request for ₹${amount.toInt()} has been submitted.",
-                                detailLines = listOf(
-                                    "Request ID" to bundle.withdrawal.id,
-                                    "Destination" to bundle.withdrawal.destination,
-                                    "Amount" to "₹${amount.toInt()}",
-                                    "Remaining Balance" to "₹${formatBalanceRaw(bundle.walletBalance)}"
+            try {
+                when (val res = repository.createMemberWithdrawal(amount, normalizedMethod, dest, otp.trim())) {
+                    is ApiResult.Success -> {
+                        val bundle = res.data
+                        _state.update { current ->
+                            current.copy(
+                                walletBalance = bundle.walletBalance,
+                                memberProfile = current.memberProfile?.copy(
+                                    referenceBadgeValue = formatBalanceRaw(bundle.walletBalance)
+                                ),
+                                withdrawals = listOf(bundle.withdrawal) + current.withdrawals,
+                                passbookReference = listOf(bundle.passbookEntry) + current.passbookReference,
+                                systemPopup = SystemPopup.Success(
+                                    badge = "WITHDRAWAL SUBMITTED",
+                                    title = "Withdrawal Request Submitted",
+                                    message = "Your withdrawal request for ₹${amount.toInt()} has been submitted.",
+                                    detailLines = listOf(
+                                        "Request ID" to bundle.withdrawal.id,
+                                        "Destination" to bundle.withdrawal.destination,
+                                        "Amount" to "₹${amount.toInt()}",
+                                        "Remaining Balance" to "₹${formatBalanceRaw(bundle.walletBalance)}"
+                                    )
                                 )
                             )
+                        }
+                        onSuccess()
+                    }
+                    is ApiResult.Error -> _state.update {
+                        it.copy(
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Withdrawal Failed")
                         )
                     }
-                    onSuccess()
+                    is ApiResult.Loading -> Unit
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(
-                        activeError = res.error,
-                        systemPopup = apiErrorToPopup(res.error, "Withdrawal Failed")
-                    )
-                }
-                is ApiResult.Loading -> Unit
+            } finally {
+                withdrawalInFlight = false
             }
         }
     }

@@ -161,6 +161,16 @@ CREATE TABLE IF NOT EXISTS withdrawals (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  key TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  route TEXT NOT NULL,
+  status_code INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  body_hash TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS banners (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
