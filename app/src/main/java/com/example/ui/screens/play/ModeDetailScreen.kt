@@ -278,42 +278,40 @@ fun buildDedicatedModeDetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Mode name heading
-                RoyalCard(
+                // Compact mode banner
+                Box(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(RoyalButtonGradient)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = mode.name.uppercase(),
-                            style = MaterialTheme.typography.titleLarge.copy(
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 21.sp,
-                                lineHeight = 27.sp,
-                                letterSpacing = 0.5.sp,
-                                textAlign = TextAlign.Center
+                                fontSize = 17.sp,
+                                lineHeight = 22.sp,
+                                letterSpacing = 0.4.sp
                             ),
-                            color = PrimaryPurple,
-                            modifier = Modifier.fillMaxWidth()
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${selectedMarket?.marketName ?: "MARKET"} • PLACE BET",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                letterSpacing = 0.6.sp,
-                                textAlign = TextAlign.Center
+                                fontSize = 10.sp,
+                                letterSpacing = 0.6.sp
                             ),
-                            color = SecondaryText,
-                            modifier = Modifier.fillMaxWidth()
+                            color = Color.White.copy(alpha = 0.82f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -323,7 +321,7 @@ fun buildDedicatedModeDetailScreen(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
-                    contentPadding = PaddingValues(14.dp)
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     // Date/Time Pill + Session Selector
                     Row(
@@ -402,13 +400,17 @@ fun buildDedicatedModeDetailScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     HorizontalDivider(color = WarmDivider)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     Text(
                         text = "Bid limit: ₹$minBidRupees – ₹$maxBidRupees per number",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
                         color = SecondaryText
                     )
                     Spacer(Modifier.height(8.dp))
@@ -496,7 +498,7 @@ fun buildDedicatedModeDetailScreen(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
-                    contentPadding = PaddingValues(14.dp)
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

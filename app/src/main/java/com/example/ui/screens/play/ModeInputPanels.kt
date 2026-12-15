@@ -2,6 +2,7 @@ package com.example.ui.screens.play
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -48,10 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.DraftBidItem
@@ -150,11 +155,11 @@ internal fun ModeBidInputPanel(
             Spacer(Modifier.height(12.dp))
 
             val pairs = (0..9).chunked(2)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 pairs.forEach { rowDigits ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         rowDigits.forEach { digit ->
                             val existingDraft = draftBids.firstOrNull { it.number == digit.toString() && it.session == activeSession }
@@ -162,30 +167,30 @@ internal fun ModeBidInputPanel(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(11.dp))
                                     .background(SoftBackground)
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    .padding(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(30.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(PrimaryPurple),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = digit.toString(),
-                                        style = MaterialTheme.typography.titleSmall.copy(
+                                        style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = InterFontFamily,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.ExtraBold,
                                             fontFeatureSettings = "tnum"
                                         ),
                                         color = Color.White
                                     )
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                OutlinedTextField(
+                                Spacer(Modifier.width(4.dp))
+                                CompactField(
                                     value = displayValue,
                                     onValueChange = { next ->
                                         val clean = next.filter(Char::isDigit).take(5)
@@ -199,11 +204,10 @@ internal fun ModeBidInputPanel(
                                         if (v != null) map[digit] = v
                                         onSetSingleDigitMap(map)
                                     },
-                                    placeholder = { Text("₹", fontSize = 12.sp, color = SecondaryText) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = vipFieldColors(),
+                                    placeholder = "₹",
+                                    fontSize = 14,
+                                    height = 38,
+                                    containerColor = CardBackground,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("single_digit_input_$digit")
@@ -261,7 +265,7 @@ internal fun ModeBidInputPanel(
                             border = BorderStroke(1.dp, if (existing != null) PrimaryPurple else WarmOutline),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(54.dp)
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     if (parsedAmount <= 0) {
@@ -298,9 +302,10 @@ internal fun ModeBidInputPanel(
                             ) {
                                 Text(
                                     text = dStr,
-                                    style = MaterialTheme.typography.titleMedium.copy(
+                                    style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 16.sp,
                                         fontFeatureSettings = "tnum"
                                     ),
                                     color = if (existing != null) Color.White else MainText
@@ -329,23 +334,20 @@ internal fun ModeBidInputPanel(
                 else -> listOf("118", "224", "244", "339", "550")
             }
 
-            OutlinedTextField(
+            CompactField(
                 value = numInput,
                 onValueChange = { numInput = it.filter(Char::isDigit).take(maxLen) },
-                label = { Text(if (mode.index == 2) "Enter 2-Digit Jodi (00-99)" else "Enter 3-Digit Panna") },
-                placeholder = { Text(presets.first()) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(12.dp),
-                colors = vipFieldColors(),
+                placeholder = if (mode.index == 2) "Enter 2-Digit Jodi (00-99)" else "Enter 3-Digit Panna",
+                fontSize = 16,
+                height = 48,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("mode_number_input")
             )
             Spacer(Modifier.height(10.dp))
             AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
-            Spacer(Modifier.height(10.dp))
-            Text("Quick Sample Presets:", style = MaterialTheme.typography.labelSmall, color = SecondaryText)
+            Spacer(Modifier.height(8.dp))
+            Text("Quick Picks", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SecondaryText)
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier
@@ -443,22 +445,20 @@ internal fun ModeBidInputPanel(
                 )
             }
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
+            CompactField(
                 value = jodiFilter,
                 onValueChange = { jodiFilter = it.filter(Char::isDigit).take(2) },
-                label = { Text("Search Jodi (00-99)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(12.dp),
-                colors = vipFieldColors(),
+                placeholder = "Search Jodi (00-99)",
+                fontSize = 14,
+                height = 44,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 180.dp, max = 280.dp),
+                    .heightIn(min = 170.dp, max = 270.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -481,7 +481,7 @@ internal fun ModeBidInputPanel(
                             }
                         ),
                         modifier = Modifier
-                            .height(44.dp)
+                            .height(40.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable {
                                 if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
@@ -549,7 +549,7 @@ internal fun ModeBidInputPanel(
                             }
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -582,14 +582,12 @@ internal fun ModeBidInputPanel(
                 "TP" -> tpMultiplier
                 else -> spMultiplier
             }
-            OutlinedTextField(
+            CompactField(
                 value = ankText,
                 onValueChange = { ankText = it.filter(Char::isDigit).take(1) },
-                label = { Text("Enter Ank Digit (0-9)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(12.dp),
-                colors = vipFieldColors(),
+                placeholder = "Enter Ank Digit (0-9)",
+                fontSize = 15,
+                height = 46,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(10.dp))
@@ -667,15 +665,12 @@ internal fun ModeBidInputPanel(
                 else -> listOf("12", "46", "38")
             }
 
-            OutlinedTextField(
+            CompactField(
                 value = poolInput,
                 onValueChange = { poolInput = it.filter(Char::isDigit).take(maxChars) },
-                label = { Text(labelText) },
-                placeholder = { Text(presets.first()) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(12.dp),
-                colors = vipFieldColors(),
+                placeholder = labelText,
+                fontSize = 15,
+                height = 48,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("mode_motor_input")
@@ -783,7 +778,7 @@ internal fun ModeBidInputPanel(
                             border = BorderStroke(1.dp, if (active != null) PrimaryPurple else RoseError.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(42.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
@@ -873,24 +868,20 @@ internal fun ModeBidInputPanel(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                CompactField(
                     value = firstInput,
                     onValueChange = { firstInput = it.filter(Char::isDigit).take(firstMax) },
-                    label = { Text(firstLabel, fontSize = 11.5.sp) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = vipFieldColors(),
+                    placeholder = firstLabel,
+                    fontSize = 14,
+                    height = 46,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                CompactField(
                     value = secondInput,
                     onValueChange = { secondInput = it.filter(Char::isDigit).take(secondMax) },
-                    label = { Text(secondLabel, fontSize = 11.5.sp) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = vipFieldColors(),
+                    placeholder = secondLabel,
+                    fontSize = 14,
+                    height = 46,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -943,23 +934,104 @@ private fun AmountInputWithPresets(
     amountText: String,
     onAmountChange: (String) -> Unit
 ) {
-    OutlinedTextField(
-        value = amountText,
-        onValueChange = { onAmountChange(it.filter(Char::isDigit).take(6)) },
-        label = { Text("Enter Bet Amount (₹)") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(12.dp),
-        colors = vipFieldColors(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("mode_amount_input")
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "AMOUNT",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp
+            ),
+            color = SecondaryText
+        )
+        CompactField(
+            value = amountText,
+            onValueChange = { onAmountChange(it.filter(Char::isDigit).take(6)) },
+            placeholder = "0",
+            prefix = "₹",
+            fontSize = 16,
+            height = 44,
+            containerColor = PurpleContainer.copy(alpha = 0.55f),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("mode_amount_input")
+        )
+    }
     Spacer(Modifier.height(8.dp))
     QuickStakePresetRow(
         selectedAmount = amountText.toIntOrNull() ?: 0,
         onSelect = { onAmountChange(it.toString()) }
     )
+}
+
+@Composable
+private fun CompactField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    prefix: String? = null,
+    fontSize: Int = 15,
+    height: Int = 46,
+    containerColor: Color = SoftBackground
+) {
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        modifier = modifier
+            .height(height.dp)
+            .clip(shape)
+            .background(containerColor)
+            .border(1.dp, WarmOutline, shape)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (prefix != null) {
+            Text(
+                text = prefix,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = (fontSize + 1).sp
+                ),
+                color = PrimaryPurple
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontSize = 12.5.sp
+                    ),
+                    color = SecondaryText.copy(alpha = 0.75f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = fontSize.sp,
+                    color = MainText,
+                    fontFeatureSettings = "tnum"
+                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                cursorBrush = SolidColor(PrimaryPurple),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }
 
 @Composable
@@ -989,10 +1061,11 @@ private fun QuickStakePresetRow(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
                         fontFeatureSettings = "tnum"
                     ),
                     color = if (selected) Color.White else OnGoldContainer,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                 )
             }
         }
@@ -1018,10 +1091,14 @@ private fun QuickFillPill(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp
+            ),
             color = if (selected) Color.White else PrimaryPurple,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
         )
     }
 }
@@ -1035,10 +1112,10 @@ private fun GoldAddBidButton(onClick: () -> Unit) {
             containerColor = RoyalGold,
             contentColor = DarkPurple
         ),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(vertical = 10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(46.dp)
             .testTag("add_bid_gold_button")
     ) {
         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
