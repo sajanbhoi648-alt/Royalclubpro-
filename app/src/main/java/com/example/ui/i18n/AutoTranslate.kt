@@ -1,5 +1,6 @@
 package com.example.ui.i18n
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -8,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -16,11 +18,51 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Translates free text that comes from the server (notices, banners, announcements,
  * server messages) into the selected app language. Results are cached in memory and
- * pushed into [AppLocale.autoTranslations], so the screen redraws as soon as a line is ready.
+ * saved on the phone, so the same translation shows at once after the app is opened again.
  */
 object AutoTranslator {
     private const val TAG = "AutoTranslator"
+    private const val PREFS = "royal_auto_translations"
+    private const val KEY_MAP = "map"
+    private const val MAX_SAVED = 600
     private val codes = listOf("hi", "kn", "te", "mr", "gu")
+    @Volatile private var prefs: android.content.SharedPreferences? = null
+    private var loaded = false
+
+    /** Loads saved translations from the phone. Call once at app start, on the main thread. */
+    fun init(context: Context) {
+        if (loaded) return
+        loaded = true
+        runCatching {
+            val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            prefs = p
+            val saved = p.getString(KEY_MAP, null) ?: return@runCatching
+            val obj = JSONObject(saved)
+            val map = LinkedHashMap<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optString(k)
+                if (k.isNotBlank() && v.isNotBlank()) map[k] = v
+            }
+            if (map.isNotEmpty()) AppLocale.autoTranslations = map
+        }.onFailure { Log.w(TAG, "Load saved translations failed: ${it.message}") }
+    }
+
+    /** Saves the current translation map to the phone (async write). */
+    private fun persist(map: Map<String, String>) {
+        val p = prefs ?: return
+        val trimmed = if (map.size > MAX_SAVED) {
+            LinkedHashMap<String, String>().apply {
+                map.entries.toList().takeLast(MAX_SAVED).forEach { put(it.key, it.value) }
+            }
+        } else map
+        val obj = JSONObject()
+        for ((k, v) in trimmed) obj.put(k, v)
+        runCatching { p.edit().putString(KEY_MAP, obj.toString()).apply() }
+            .onFailure { Log.w(TAG, "Save translations failed: ${it.message}") }
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -35,7 +77,9 @@ object AutoTranslator {
                 val translated = translateLines(text, codes[index])
                 if (translated.isNotBlank() && translated != text) {
                     mainHandler.post {
-                        AppLocale.autoTranslations = AppLocale.autoTranslations + (key to translated)
+                        val updated = AppLocale.autoTranslations + (key to translated)
+                        AppLocale.autoTranslations = updated
+                        persist(updated)
                     }
                 }
             } catch (t: Throwable) {

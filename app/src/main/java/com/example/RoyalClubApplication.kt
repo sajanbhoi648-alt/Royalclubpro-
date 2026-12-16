@@ -9,6 +9,7 @@ class RoyalClubApplication : Application() {
         super.onCreate()
         runCatching { com.example.data.firebase.ensureFirebaseInitialized(this) }
         runCatching { NotificationChannelHelper.ensureChannelsCreated(this) }
+        runCatching { com.example.ui.i18n.AutoTranslator.init(this) }
         runCatching {
             FirebaseMessaging.getInstance().subscribeToTopic("royal_club_all")
         }
