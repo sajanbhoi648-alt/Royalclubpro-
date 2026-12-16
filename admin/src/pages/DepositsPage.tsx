@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, rupees, type DepositListResponse, type DepositRequestItem } from "../api";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api, newRequestKey, rupees, type DepositListResponse, type DepositRequestItem } from "../api";
 import { Badge, Button } from "../components/atoms";
 import { DataTable, Pager, Panel, SummaryStrip, paginateRows } from "../components/molecules";
 import { TransactionHistoryView } from "../components/organisms";
@@ -13,6 +13,7 @@ export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
   const [requests, setRequests] = useState<DepositRequestItem[]>([]);
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef(false);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -39,10 +40,13 @@ export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
     ) {
       return;
     }
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusyId(item._id);
     try {
       await api(`/admin/deposits/${item._id}/review`, {
         method: "PATCH",
+        headers: { "Idempotency-Key": newRequestKey() },
         body: JSON.stringify({ status: approve ? "paid" : "failed" }),
       });
       onChanged(
@@ -54,6 +58,7 @@ export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
     } catch (cause) {
       onError(cause);
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };

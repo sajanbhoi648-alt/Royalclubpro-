@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, rupees, type WithdrawalRequestItem } from "../api";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api, newRequestKey, rupees, type WithdrawalRequestItem } from "../api";
 import { Badge, Button } from "../components/atoms";
 import { DataTable, Pager, Panel, SummaryStrip, paginateRows } from "../components/molecules";
 import type { ActionProps } from "../navigation";
@@ -12,6 +12,7 @@ export function WithdrawalRequestsPage({
   const [requests, setRequests] = useState<WithdrawalRequestItem[]>([]);
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef(false);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -38,10 +39,13 @@ export function WithdrawalRequestsPage({
       action === "reject"
         ? window.prompt("Optional rejection reason (shown in notification):", "") ?? ""
         : "";
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusyId(item._id);
     try {
       await api(`/admin/withdrawals/${item._id}/${action}`, {
         method: "POST",
+        headers: { "Idempotency-Key": newRequestKey() },
         body: JSON.stringify(note.trim() ? { note: note.trim() } : {}),
       });
       onChanged(
@@ -53,6 +57,7 @@ export function WithdrawalRequestsPage({
     } catch (cause) {
       onError(cause);
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };

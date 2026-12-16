@@ -2,12 +2,14 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
 import {
   api,
+  newRequestKey,
   rupees,
   type WithdrawHistoryItem,
   type WithdrawHistoryResponse,
@@ -61,6 +63,7 @@ export function WithdrawalsPage({
   const [appliedSearch, setAppliedSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef(false);
 
   const [sortBy, setSortBy] = useState<WithdrawSortKey>("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -107,10 +110,13 @@ export function WithdrawalsPage({
       action === "reject"
         ? window.prompt("Optional failed/rejection reason:", "") ?? ""
         : "";
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusyId(item._id);
     try {
       await api(`/admin/withdrawals/${item._id}/${action}`, {
         method: "POST",
+        headers: { "Idempotency-Key": newRequestKey() },
         body: JSON.stringify(note.trim() ? { note: note.trim() } : {}),
       });
       onChanged(
@@ -122,6 +128,7 @@ export function WithdrawalsPage({
     } catch (cause) {
       onError(cause);
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };

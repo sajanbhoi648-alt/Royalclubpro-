@@ -30,6 +30,7 @@ import {
   withdrawalRequestJson,
 } from "../serialize.js";
 import { credit, debit } from "./app.js";
+import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
 
 export const adminRouter = Router();
@@ -930,7 +931,7 @@ adminRouter.get("/admin/deposits", requireAdmin, requirePermission("transactions
   res.json({ rows: rows.map(depositJson), total, page, pageSize });
 });
 
-adminRouter.patch("/admin/deposits/:id/review", requireAdmin, requirePermission("transactions"), (req, res) => {
+adminRouter.patch("/admin/deposits/:id/review", requireAdmin, requirePermission("transactions"), idempotent("admin-deposit-review", (req, res) => {
   const row = db.prepare("SELECT * FROM deposits WHERE id = ?").get(req.params.id);
   if (!row) throw new HttpError(404, "Deposit not found.");
   const status = req.body?.status === "paid" ? "paid" : "failed";
@@ -958,7 +959,7 @@ adminRouter.patch("/admin/deposits/:id/review", requireAdmin, requirePermission(
     row.id,
   );
   res.json(depositJson(db.prepare("SELECT * FROM deposits WHERE id = ?").get(row.id)));
-});
+}));
 
 adminRouter.get("/admin/withdrawals", requireAdmin, requirePermission("withdrawals.approve"), (_req, res) => {
   const rows = db
@@ -1024,7 +1025,7 @@ for (const action of ["accept", "reject"]) {
     `/admin/withdrawals/:id/${action}`,
     requireAdmin,
     requirePermission("withdrawals.approve"),
-    (req, res) => {
+    idempotent(`admin-withdrawal-${action}`, (req, res) => {
       const row = db.prepare("SELECT * FROM withdrawals WHERE id = ?").get(req.params.id);
       if (!row) throw new HttpError(404, "Withdrawal not found.");
       if (row.status !== "pending") throw bad("This withdrawal is already reviewed.");
@@ -1038,8 +1039,12 @@ for (const action of ["accept", "reject"]) {
       db.prepare(
         "UPDATE withdrawals SET status = ?, admin_note = ?, reviewed_at = ? WHERE id = ?",
       ).run(action === "accept" ? "approved" : "rejected", note, now(), row.id);
-      res.status(204).end();
-    },
+      res.json({
+        ok: true,
+        id: row.id,
+        status: action === "accept" ? "approved" : "rejected",
+      });
+    }),
   );
 }
 

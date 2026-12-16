@@ -637,6 +637,15 @@ export async function uploadAppRelease(
   }
 }
 
+/** One fresh key per admin action, so a double tap cannot review twice. */
+export function newRequestKey(): string {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === "function") {
+    return cryptoApi.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export async function api<T>(
   path: string,
   options: RequestInit = {}
