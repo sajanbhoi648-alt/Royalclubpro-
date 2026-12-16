@@ -1788,10 +1788,10 @@ private fun BiddingClosedDialog(
 
                 Spacer(Modifier.height(14.dp))
 
-                ClosedTimingRow("Open Result Time :", openTime)
-                ClosedTimingRow("Open Bid Last Time :", openTime)
-                ClosedTimingRow("Close Result Time :", closeTime)
-                ClosedTimingRow("Close Bid Last Time :", closeTime)
+                ClosedTimingRow(tr("Open Result Time :"), openTime)
+                ClosedTimingRow(tr("Open Bid Last Time :"), openTime)
+                ClosedTimingRow(tr("Close Result Time :"), closeTime)
+                ClosedTimingRow(tr("Close Bid Last Time :"), closeTime)
 
                 Spacer(Modifier.height(18.dp))
 

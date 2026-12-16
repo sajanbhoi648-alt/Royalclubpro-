@@ -12,9 +12,6 @@ object AppLocale {
     var language: String by mutableStateOf("English")
 }
 
-/** Languages supported by the Setting screen, in picker order. */
-val AppLanguageOptions = listOf("English", "हिन्दी", "ಕನ್ನಡ", "తెలుగు", "मराठी", "ગુજરાતી")
-
 private fun languageIndex(language: String): Int = when (language.trim().lowercase()) {
     "हिन्दी", "हिंदी" -> 0
     "ಕನ್ನಡ" -> 1
@@ -25,12 +22,7 @@ private fun languageIndex(language: String): Int = when (language.trim().lowerca
 }
 
 /** Returns the text in the selected app language. Unknown text stays as it is. */
-fun tr(text: String): String {
-    val index = languageIndex(AppLocale.language)
-    if (index < 0) return text
-    val entry = translations[text] ?: return text
-    return entry.getOrElse(index) { text }
-}
+fun tr(text: String): String = translations[text]?.getOrNull(languageIndex(AppLocale.language)) ?: text
 
 // Order of each list: हिन्दी, ಕನ್ನಡ, తెలుగు, मराठी, ગુજરાતી
 private val translations: Map<String, List<String>> = mapOf(
@@ -50,7 +42,6 @@ private val translations: Map<String, List<String>> = mapOf(
     "Privacy Policy" to listOf("प्राइवेसी पॉलिसी", "ಗೌಪ್ಯತೆ ನೀತಿ", "ప్రైవసీ పాలసీ", "गोपनीयता धोरण", "પ્રાઇવસી પોલિસી"),
     "Terms & Conditions" to listOf("नियम और शर्तें", "ನಿಯಮ ಮತ್ತು ಷರತ್ತುಗಳು", "నిబంధనలు & షరతులు", "नियम व अटी", "નિયમો અને શરતો"),
     "Setting" to listOf("सेटिंग", "ಸೆಟ್ಟಿಂಗ್", "సెట్టింగ్", "सेटिंग", "સેટિંગ"),
-    "Settings" to listOf("सेटिंग", "ಸೆಟ್ಟಿಂಗ್", "సెట్టింగ్", "सेटिंग", "સેટિંગ"),
     "Share Application" to listOf("ऐप शेयर करें", "ಆ್ಯಪ್ ಶೇರ್ ಮಾಡಿ", "యాప్ షేర్ చేయండి", "अॅप शेअर करा", "ઍપ શેર કરો"),
     "Dark Mode" to listOf("डार्क मोड", "ಡಾರ್ಕ್ ಮೋಡ್", "డార్క్ మోడ్", "डार्क मोड", "ડાર્ક મોડ"),
     "Logout" to listOf("लॉगआउट", "ಲಾಗ್ಔಟ್", "లాగ్అవుట్", "लॉगआउट", "લોગઆઉટ"),

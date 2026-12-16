@@ -122,7 +122,7 @@ private data class DateHeading(val title: String, val dateText: String)
  */
 private fun buildDateHeading(raw: String): DateHeading {
     val text = raw.trim()
-    if (text.isEmpty()) return DateHeading("Recent updates", "")
+    if (text.isEmpty()) return DateHeading(tr("Recent updates"), "")
 
     val parser = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
     val parsed = runCatching { parser.parse(text) }.getOrNull()
@@ -133,8 +133,8 @@ private fun buildDateHeading(raw: String): DateHeading {
     val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time
 
     val title = when (keyFormat.format(parsed)) {
-        keyFormat.format(Date()) -> "Today"
-        keyFormat.format(yesterday) -> "Yesterday"
+        keyFormat.format(Date()) -> tr("Today")
+        keyFormat.format(yesterday) -> tr("Yesterday")
         else -> SimpleDateFormat("EEEE", Locale.US).format(parsed)
     }
 
@@ -158,7 +158,7 @@ fun NotificationCenterScreen(
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
 
     val sections = remember(items) {
-        items.groupBy { it.dateLabel.trim().ifBlank { tr("Recent updates") } }
+        items.groupBy { it.dateLabel.trim().ifBlank { "Recent updates" } }
     }
 
     Scaffold(
@@ -711,7 +711,7 @@ private fun NotificationCard(
                                         .padding(horizontal = 9.dp, vertical = 2.5.dp)
                                 ) {
                                     Text(
-                                        text = if (item.isRead) "Read" else "Unread",
+                                        text = if (item.isRead) tr("Read") else tr("Unread"),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 9.5.sp,
                                             fontWeight = if (item.isRead) FontWeight.Bold else FontWeight.ExtraBold,
@@ -785,7 +785,7 @@ private fun NotificationCard(
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        text = if (expanded) "Less" else "Expand",
+                                        text = if (expanded) tr("Less") else tr("Expand"),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold
@@ -840,7 +840,7 @@ private fun EmptyNotificationsView(
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = if (hasOtherItems) "No Matches in This Filter" else "You Are All Caught Up",
+                    text = if (hasOtherItems) tr("No Matches in This Filter") else tr("You Are All Caught Up"),
                     style = MaterialTheme.typography.titleLarge,
                     color = MainText,
                     textAlign = TextAlign.Center

@@ -1323,8 +1323,8 @@ fun ProModalDialog(
     badge: String,
     title: String,
     description: String,
-    confirmText: String = "Confirm",
-    cancelText: String = "Cancel",
+    confirmText: String = tr("Confirm"),
+    cancelText: String = tr("Cancel"),
     showCancel: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
@@ -1672,7 +1672,7 @@ fun OfflineErrorScreen(
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = if (isOffline) "No Internet Connection" else "Connection Error",
+                    text = if (isOffline) tr("No Internet Connection") else tr("Connection Error"),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MainText,
                     textAlign = TextAlign.Center
