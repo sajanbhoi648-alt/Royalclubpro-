@@ -54,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -164,6 +165,7 @@ import com.example.ui.screens.support.FaqScreen
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.HomeNavyDeep
+import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
@@ -742,6 +744,7 @@ fun RoyalClubProApp(
             uiState.isAutoSyncing &&
             !uiState.sessionExpired
 
+        CompositionLocalProvider(LocalDarkMode provides uiState.preferences.darkModeEnabled) {
         ModalNavigationDrawer(
             modifier = if (globalLoaderVisible) Modifier.blur(8.dp) else Modifier,
             drawerState = drawerState,
@@ -795,6 +798,7 @@ fun RoyalClubProApp(
                         RoyalBottomNavBar(
                             currentRoute = activeMainTab ?: AppRoute.DashboardRoute,
                             unreadCount = uiState.unreadNotificationCount,
+                            dark = uiState.preferences.darkModeEnabled,
                             onNavigate = ::navigateMainTab
                         )
                     }
@@ -809,6 +813,7 @@ fun RoyalClubProApp(
                         RoyalNavigationRail(
                             currentRoute = activeMainTab ?: AppRoute.DashboardRoute,
                             unreadCount = uiState.unreadNotificationCount,
+                            dark = uiState.preferences.darkModeEnabled,
                             onNavigate = ::navigateMainTab
                         )
                     }
@@ -1695,6 +1700,7 @@ fun RoyalClubProApp(
                     }
                 }
             }
+        }
         }
 
         if (showExitConfirmDialog) {

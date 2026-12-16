@@ -91,18 +91,26 @@ import com.example.domain.model.TicketStatus
 import com.example.ui.components.RoyalTextField
 import com.example.ui.screens.dashboard.launchExternalUrl
 import com.example.ui.theme.BrightGold
+import com.example.ui.theme.DarkBorderColor
+import com.example.ui.theme.DarkCanvasColor
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.DarkCardColor
+import com.example.ui.theme.DarkDivider
+import com.example.ui.theme.DarkInk
+import com.example.ui.theme.DarkMutedInk
+import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.MainText
+import com.example.ui.theme.MainText as MainTextLight
 import com.example.ui.theme.MontserratFontFamily
-import com.example.ui.theme.PrimaryPurple
-import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.PrimaryPurple as PrimaryPurpleLight
+import com.example.ui.theme.PurpleContainer as PurpleContainerLight
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
-import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SoftBackground
-import com.example.ui.theme.WarmDivider
-import com.example.ui.theme.WarmOutline
+import com.example.ui.theme.SecondaryText as SecondaryTextLight
+import com.example.ui.theme.SoftBackground as SoftBackgroundLight
+import com.example.ui.theme.WarmDivider as WarmDividerLight
+import com.example.ui.theme.WarmOutline as WarmOutlineLight
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -111,6 +119,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val MainText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else MainTextLight
+private val SecondaryText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else SecondaryTextLight
+private val SoftBackground: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCanvasColor else SoftBackgroundLight
+private val WarmDivider: Color
+    @Composable get() = if (LocalDarkMode.current) DarkDivider else WarmDividerLight
+private val WarmOutline: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else WarmOutlineLight
+private val PrimaryPurple: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFF8B7CF6) else PrimaryPurpleLight
+private val PurpleContainer: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFF2A2F55) else PurpleContainerLight
+private val ChatCardBg: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
+
 
 private const val MAX_VOICE_FILE_BYTES = 6 * 1024 * 1024
 private const val VOICE_BARS = 18
@@ -238,7 +264,7 @@ fun SupportChatThreadScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .chatWallpaper()
+                .chatWallpaper(LocalDarkMode.current)
         ) {
             if (chat.messages.isEmpty()) {
                 ChatEmptyState()
@@ -270,7 +296,7 @@ fun SupportChatThreadScreen(
         }
 
         Surface(
-            color = Color.White,
+            color = ChatCardBg,
             shadowElevation = 10.dp,
             modifier = Modifier.navigationBarsPadding()
         ) {
@@ -389,7 +415,7 @@ private fun ChatHeader(
     onBack: () -> Unit,
     onNewChat: () -> Unit
 ) {
-    Surface(color = Color.White, shadowElevation = 3.dp) {
+    Surface(color = ChatCardBg, shadowElevation = 3.dp) {
         Column {
             Row(
                 modifier = Modifier
@@ -530,7 +556,7 @@ private fun DayChip(day: String) {
             .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.Center
     ) {
-        Surface(shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.92f), border = BorderStroke(1.dp, WarmOutline)) {
+        Surface(shape = RoundedCornerShape(8.dp), color = if (LocalDarkMode.current) DarkCardAlt else Color.White.copy(alpha = 0.92f), border = BorderStroke(1.dp, WarmOutline)) {
             Text(
                 text = day,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -561,7 +587,7 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(ChatCardBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -708,7 +734,7 @@ private fun ChatBubble(
                 bottomStart = if (fromAdmin) 4.dp else 16.dp,
                 bottomEnd = if (fromAdmin) 16.dp else 4.dp
             ),
-            color = if (fromAdmin) Color.White else PrimaryPurple,
+            color = if (fromAdmin) ChatCardBg else PrimaryPurple,
             border = if (fromAdmin) BorderStroke(1.dp, WarmDivider) else null,
             shadowElevation = if (fromAdmin) 1.dp else 2.dp,
             modifier = Modifier.widthIn(max = 310.dp)
@@ -958,10 +984,10 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
     }
 }
 
-private fun Modifier.chatWallpaper(): Modifier = drawBehind {
+private fun Modifier.chatWallpaper(dark: Boolean): Modifier = drawBehind {
     val step = 26.dp.toPx()
     val radius = 1.4.dp.toPx()
-    val color = PrimaryPurple.copy(alpha = 0.06f)
+    val color = if (dark) Color.White.copy(alpha = 0.05f) else PrimaryPurpleLight.copy(alpha = 0.06f)
     var y = step / 2
     while (y < size.height) {
         var x = step / 2

@@ -217,6 +217,7 @@ private val HomeTickerBadgeGradient = HomeActionGradient
 @Composable
 private fun HomeAnnouncementMarquee(
     message: String,
+    dark: Boolean,
     onClick: () -> Unit
 ) {
     val density = LocalDensity.current
@@ -252,7 +253,7 @@ private fun HomeAnnouncementMarquee(
             .shadow(elevation = 2.dp, shape = RoundedCornerShape(50))
             .border(width = 1.5.dp, brush = HomeTickerBadgeGradient, shape = RoundedCornerShape(50))
             .clip(RoundedCornerShape(50))
-            .background(Color.White)
+            .background(if (dark) HomeNavyLight else Color.White)
             .clickable(onClick = onClick)
             .padding(vertical = 5.dp)
             .testTag("home_ticker_strip"),
@@ -288,7 +289,7 @@ private fun HomeAnnouncementMarquee(
                 Text(
                     text = safeMessage,
                     style = textStyle,
-                    color = HomeInk,
+                    color = if (dark) Color.White else HomeInk,
                     maxLines = 1,
                     softWrap = false,
                     textAlign = TextAlign.Center,
@@ -325,7 +326,7 @@ private fun HomeAnnouncementMarquee(
                         Text(
                             text = safeMessage,
                             style = textStyle,
-                            color = HomeInk,
+                            color = if (dark) Color.White else HomeInk,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -356,19 +357,20 @@ fun DashboardScreen(
     onExternalLaunchFallback: (String) -> Unit
 ) {
     val context = LocalContext.current
-    // Keep the phone's status and navigation bars in the Home peach colours.
+    val darkMode = uiState.preferences.darkModeEnabled
+    // Keep the phone's status and navigation bars in the Home colours.
     val view = LocalView.current
-    DisposableEffect(view) {
+    DisposableEffect(view, darkMode) {
         val window = findActivityWindow(view.context)
         if (window == null) {
             onDispose { }
         } else {
             runCatching {
-                window.statusBarColor = HomePeachTop.toArgb()
-                window.navigationBarColor = HomePeachBottom.toArgb()
+                window.statusBarColor = if (darkMode) HomeNavyDeep.toArgb() else HomePeachTop.toArgb()
+                window.navigationBarColor = if (darkMode) Color(0xFF0D1226).toArgb() else HomePeachBottom.toArgb()
                 val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = true
-                controller.isAppearanceLightNavigationBars = true
+                controller.isAppearanceLightStatusBars = !darkMode
+                controller.isAppearanceLightNavigationBars = !darkMode
             }
             onDispose { }
         }
@@ -393,7 +395,10 @@ fun DashboardScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(HomePeachWash)
+            .background(
+                if (darkMode) Brush.verticalGradient(listOf(Color(0xFF141A2A), Color(0xFF0D1226)))
+                else HomePeachWash
+            )
             .testTag("home_dashboard_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -411,6 +416,7 @@ fun DashboardScreen(
 
             HomeAnnouncementMarquee(
                 message = tickerMessage,
+                dark = darkMode,
                 onClick = onOpenAnnouncements
             )
 
@@ -438,6 +444,7 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 HomeQuickCard(
+                    dark = darkMode,
                     onOpenAddFunds = onOpenAddFunds,
                     onOpenInvite = { showInviteModal = true },
                     onOpenWithdrawal = onOpenWithdrawal,
@@ -506,8 +513,8 @@ fun DashboardScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp, vertical = 3.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, HomeOutline)
+                        colors = CardDefaults.cardColors(containerColor = if (darkMode) HomeNavyLight else Color.White),
+                        border = BorderStroke(1.dp, if (darkMode) Color.White.copy(alpha = 0.14f) else HomeOutline)
                     ) {
                         Column(
                             modifier = Modifier
@@ -519,7 +526,7 @@ fun DashboardScreen(
                             Text(
                                 text = "No Markets Available",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = HomeInk
+                                color = if (darkMode) Color.White else HomeInk
                             )
                             Button(
                                 onClick = onRefresh,
@@ -544,6 +551,7 @@ fun DashboardScreen(
                     ) {
                         RoyalMarketCard(
                             market = market,
+                            dark = darkMode,
                             onOpenChart = { onOpenMarketCharts(market) },
                             onOpenPlay = {
                                 if (isMarketOpenNow(market)) {
@@ -1220,6 +1228,7 @@ private fun HomeActionButton(
 
 @Composable
 private fun HomeQuickCard(
+    dark: Boolean = false,
     onOpenAddFunds: () -> Unit,
     onOpenInvite: () -> Unit,
     onOpenWithdrawal: () -> Unit,
@@ -1234,8 +1243,8 @@ private fun HomeQuickCard(
             .fillMaxWidth()
             .testTag("home_quick_card"),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, HomeOutline),
+        color = if (dark) HomeNavyLight else Color.White,
+        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
         shadowElevation = 2.dp
     ) {
         Column(
@@ -1353,6 +1362,7 @@ private fun HomeContactRow(
 @Composable
 private fun RoyalMarketCard(
     market: MarketScheduleItem,
+    dark: Boolean = false,
     onOpenChart: () -> Unit,
     onOpenPlay: () -> Unit
 ) {
@@ -1451,7 +1461,7 @@ private fun RoyalMarketCard(
             }
             .testTag("market_card_${market.id}"),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
+        color = if (dark) HomeNavyLight else Color.White,
         shadowElevation = 2.dp
     ) {
         Row(
@@ -1497,7 +1507,7 @@ private fun RoyalMarketCard(
                         lineHeight = homeText(18f),
                         letterSpacing = 0.2.sp
                     ),
-                    color = Color(0xFF1F1F1F),
+                    color = if (dark) Color.White else Color(0xFF1F1F1F),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1514,7 +1524,7 @@ private fun RoyalMarketCard(
                         letterSpacing = 0.6.sp,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = Color(0xFF24379E),
+                    color = if (dark) HomeGoldLight else Color(0xFF24379E),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1561,7 +1571,7 @@ private fun RoyalMarketCard(
                                 lineHeight = homeText(12f),
                                 letterSpacing = 0.sp
                             ),
-                            color = Color(0xFF3A3A3A),
+                            color = if (dark) Color(0xFFC9CFE0) else Color(0xFF3A3A3A),
                             maxLines = 1
                         )
                         Text(
@@ -1574,7 +1584,7 @@ private fun RoyalMarketCard(
                                 letterSpacing = 0.sp,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = if (openBidActive) HomeLiveGreen else Color(0xFF2E2E2E),
+                            color = if (openBidActive) HomeLiveGreen else if (dark) Color(0xFFE7EAF3) else Color(0xFF2E2E2E),
                             maxLines = 1
                         )
                     }
@@ -1588,7 +1598,7 @@ private fun RoyalMarketCard(
                                 lineHeight = homeText(12f),
                                 letterSpacing = 0.sp
                             ),
-                            color = Color(0xFF3A3A3A),
+                            color = if (dark) Color(0xFFC9CFE0) else Color(0xFF3A3A3A),
                             maxLines = 1
                         )
                         Text(
@@ -1601,7 +1611,7 @@ private fun RoyalMarketCard(
                                 letterSpacing = 0.sp,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = if (closeBidActive) Color(0xFF8E1C8C) else Color(0xFF2E2E2E),
+                            color = if (closeBidActive) (if (dark) HomeGoldLight else Color(0xFF8E1C8C)) else if (dark) Color(0xFFE7EAF3) else Color(0xFF2E2E2E),
                             maxLines = 1
                         )
                     }
@@ -1694,7 +1704,7 @@ private fun RoyalMarketCard(
                         lineHeight = homeText(11.5f),
                         letterSpacing = 0.sp
                     ),
-                    color = Color(0xFF333333),
+                    color = if (dark) Color(0xFFE7EAF3) else Color(0xFF333333),
                     maxLines = 1
                 )
             }

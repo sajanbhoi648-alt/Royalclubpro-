@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -54,13 +55,31 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachCanvasBrush as PeachCanvasBrushLight
+import com.example.ui.theme.DarkBorderColor
+import com.example.ui.theme.DarkCanvasBrush
+import com.example.ui.theme.DarkCardColor
+import com.example.ui.theme.DarkInk
+import com.example.ui.theme.DarkMutedInk
+import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.PeachGold
-import com.example.ui.theme.PeachHairline
-import com.example.ui.theme.PeachInk
-import com.example.ui.theme.PeachMutedInk
+import com.example.ui.theme.PeachHairline as PeachHairlineLight
+import com.example.ui.theme.PeachInk as PeachInkLight
+import com.example.ui.theme.PeachMutedInk as PeachMutedInkLight
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.delay
+
+private val PeachCanvasBrush: Brush
+    @Composable get() = if (LocalDarkMode.current) DarkCanvasBrush else PeachCanvasBrushLight
+private val PeachInk: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else PeachInkLight
+private val PeachMutedInk: Color
+    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else PeachMutedInkLight
+private val PeachHairline: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else PeachHairlineLight
+private val PeachCardBg: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -308,7 +327,7 @@ private fun UpiPaymentPanel(
 ) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = Color.White,
+        color = PeachCardBg,
         border = BorderStroke(1.dp, PeachGold),
         modifier = Modifier
             .fillMaxWidth()
@@ -361,7 +380,7 @@ private fun UpiPaymentPanel(
             }
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Color.White,
+                color = PeachCardBg,
                 border = BorderStroke(1.dp, PeachHairline),
                 modifier = Modifier
                     .fillMaxWidth()

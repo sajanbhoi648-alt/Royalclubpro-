@@ -67,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -95,26 +96,50 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.MainText
+import com.example.ui.theme.MainText as MainTextLight
+import com.example.ui.theme.DarkBorderColor
+import com.example.ui.theme.DarkCanvasBrush
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.DarkCardColor
+import com.example.ui.theme.DarkDivider
+import com.example.ui.theme.DarkInk
+import com.example.ui.theme.DarkMutedInk
+import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MontserratFontFamily
-import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachCanvasBrush as PeachCanvasBrushLight
 import com.example.ui.theme.PeachGold
-import com.example.ui.theme.PeachHairline
-import com.example.ui.theme.PeachSoftFill
+import com.example.ui.theme.PeachHairline as PeachHairlineLight
+import com.example.ui.theme.PeachSoftFill as PeachSoftFillLight
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
-import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.SecondaryText as SecondaryTextLight
 import com.example.ui.theme.SoftBackground
-import com.example.ui.theme.WarmDivider
+import com.example.ui.theme.WarmDivider as WarmDividerLight
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val PeachCanvasBrush: Brush
+    @Composable get() = if (LocalDarkMode.current) DarkCanvasBrush else PeachCanvasBrushLight
+private val MainText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else MainTextLight
+private val SecondaryText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else SecondaryTextLight
+private val PeachHairline: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else PeachHairlineLight
+private val PeachSoftFill: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardAlt else PeachSoftFillLight
+private val WarmDivider: Color
+    @Composable get() = if (LocalDarkMode.current) DarkDivider else WarmDividerLight
+private val PeachCardBg: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
+
 
 private const val MAX_CHAT_ATTACHMENT_BYTES = 6 * 1024 * 1024
 
@@ -281,7 +306,7 @@ fun CustomerSupportScreen(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White,
+                    color = PeachCardBg,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -313,7 +338,7 @@ fun CustomerSupportScreen(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White,
+                    color = PeachCardBg,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -463,6 +488,7 @@ private fun SupportChatStartSection(
                                                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = PeachGold,
                     selectedLabelColor = Color.White,
+                    labelColor = if (LocalDarkMode.current) DarkInk else Color.Unspecified,
                     containerColor = PeachSoftFill
                 )
             )
@@ -490,6 +516,7 @@ private fun SupportChatStartSection(
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = PeachGold,
                     selectedLabelColor = Color.White,
+                    labelColor = if (LocalDarkMode.current) DarkInk else Color.Unspecified,
                     containerColor = PeachSoftFill
                 )
             )
@@ -533,7 +560,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
     val closed = thread.status == TicketStatus.RESOLVED
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = PeachCardBg,
         border = BorderStroke(1.dp, if (thread.unread > 0) PrimaryPurple.copy(alpha = 0.45f) else WarmOutline),
         shadowElevation = if (thread.unread > 0) 2.dp else 0.dp,
         modifier = Modifier
@@ -549,7 +576,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(if (closed) SolidColor(SoftBackground) else RoyalButtonGradient),
+                    .background(if (closed) SolidColor(if (LocalDarkMode.current) DarkCardAlt else SoftBackground) else RoyalButtonGradient),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -585,7 +612,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
                 Spacer(Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (closed) SoftBackground else GoldContainer
+                    color = if (closed) if (LocalDarkMode.current) DarkCardAlt else SoftBackground else GoldContainer
                 ) {
                     Text(
                         text = if (closed) "Closed" else "Open",

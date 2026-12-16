@@ -64,8 +64,12 @@ import com.example.ui.theme.HomeActionGradient
 import com.example.ui.theme.HomeBrandDeep
 import com.example.ui.theme.HomeBrandMid
 import com.example.ui.theme.HomeClosedRed
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldLight
 import com.example.ui.theme.HomeInk
 import com.example.ui.theme.HomeMutedInk
+import com.example.ui.theme.HomeNavyDeep
+import com.example.ui.theme.HomeNavyLight
 import com.example.ui.theme.HomeOutline
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.InterFontFamily
@@ -108,9 +112,17 @@ fun RoyalVipDrawerContent(
     val resolvedName = memberName.ifBlank { "Royal Member" }
     val resolvedPhone = memberPhone.ifBlank { "Signed in" }
     val initials = initialsOf(resolvedName)
+    val dark = darkModeEnabled
+    val sheetBg = if (dark) HomeNavyDeep else MenuSheetWhite
+    val headerTop = if (dark) Color(0xFF1D2742) else MenuHeaderTop
+    val headerBottom = if (dark) HomeNavyDeep else MenuHeaderBottom
+    val cardBg = if (dark) HomeNavyLight else Color.White.copy(alpha = 0.92f)
+    val cardBorder = if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline.copy(alpha = 0.7f)
+    val ink = if (dark) Color.White else HomeInk
+    val muted = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
 
     ModalDrawerSheet(
-        drawerContainerColor = MenuSheetWhite,
+        drawerContainerColor = sheetBg,
         modifier = Modifier
             .widthIn(max = 330.dp)
             .fillMaxWidth(0.88f),
@@ -119,14 +131,14 @@ fun RoyalVipDrawerContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MenuSheetWhite)
+                .background(sheetBg)
                 .navigationBarsPadding()
         ) {
             // ---- Brand bar + member card ---------------------------------
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(MenuHeaderTop, MenuHeaderBottom)))
+                    .background(Brush.verticalGradient(listOf(headerTop, headerBottom)))
                     .statusBarsPadding()
                     .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)
             ) {
@@ -161,7 +173,7 @@ fun RoyalVipDrawerContent(
                                 fontSize = 13.5.sp,
                                 letterSpacing = 1.1.sp
                             ),
-                            color = HomeInk,
+                            color = ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -173,14 +185,14 @@ fun RoyalVipDrawerContent(
                                 fontSize = 9.5.sp,
                                 letterSpacing = 1.2.sp
                             ),
-                            color = HomeMutedInk,
+                            color = muted,
                             maxLines = 1
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(11.dp),
-                        color = Color.White.copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, HomeOutline),
+                        color = cardBg,
+                        border = BorderStroke(1.dp, cardBorder),
                         shadowElevation = 1.dp,
                         modifier = Modifier
                             .size(34.dp)
@@ -192,7 +204,7 @@ fun RoyalVipDrawerContent(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close menu",
-                                tint = HomeInk,
+                                tint = ink,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -204,8 +216,8 @@ fun RoyalVipDrawerContent(
                 // Member card
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, HomeOutline.copy(alpha = 0.7f)),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, cardBorder),
                     shadowElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -243,7 +255,7 @@ fun RoyalVipDrawerContent(
                                         fontSize = 15.sp,
                                         lineHeight = 19.sp
                                     ),
-                                    color = HomeInk,
+                                    color = ink,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -257,7 +269,7 @@ fun RoyalVipDrawerContent(
                                         lineHeight = 15.sp,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = HomeMutedInk,
+                                    color = muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -265,7 +277,7 @@ fun RoyalVipDrawerContent(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = "Open profile",
-                                tint = HomeMutedInk,
+                                tint = muted,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -275,7 +287,10 @@ fun RoyalVipDrawerContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(HomePeachWash)
+                                    .then(
+                                        if (dark) Modifier.background(Color(0xFF232C49))
+                                        else Modifier.background(HomePeachWash)
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -283,7 +298,7 @@ fun RoyalVipDrawerContent(
                                 Icon(
                                     imageVector = Icons.Outlined.AccountBalanceWallet,
                                     contentDescription = "Wallet balance",
-                                    tint = HomeBrandMid,
+                                    tint = if (dark) HomeGoldLight else HomeBrandMid,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -293,7 +308,7 @@ fun RoyalVipDrawerContent(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.5.sp
                                     ),
-                                    color = HomeMutedInk,
+                                    color = muted,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
@@ -304,7 +319,7 @@ fun RoyalVipDrawerContent(
                                         fontSize = 12.5.sp,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = MenuBaseDeep,
+                                    color = if (dark) Color.White else MenuBaseDeep,
                                     maxLines = 1
                                 )
                             }
@@ -322,9 +337,10 @@ fun RoyalVipDrawerContent(
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MenuSectionHeader("ACCOUNT")
-                MenuGroup {
+                MenuSectionHeader("ACCOUNT", dark)
+                MenuGroup(dark) {
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.Person,
                         label = "My Profile",
                         selected = activeRoute == AppRoute.ProfileRoute,
@@ -332,6 +348,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_my_profile"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.VpnKey,
                         label = "Change MPIN",
                         selected = activeRoute == AppRoute.ChangeMpinRoute,
@@ -340,9 +357,10 @@ fun RoyalVipDrawerContent(
                     )
                 }
 
-                MenuSectionHeader("FEATURES")
-                MenuGroup {
+                MenuSectionHeader("FEATURES", dark)
+                MenuGroup(dark) {
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.BarChart,
                         label = "Charts",
                         selected = activeRoute == AppRoute.MarketResultsRoute,
@@ -350,6 +368,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_charts"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.NotificationsNone,
                         label = "Notifications",
                         selected = activeRoute == AppRoute.NotificationsRoute,
@@ -358,6 +377,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_notifications"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.ErrorOutline,
                         label = "How to Play",
                         selected = activeRoute == AppRoute.HowToPlayRoute,
@@ -365,6 +385,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_how_to_play"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.Lightbulb,
                         label = "User's Idea",
                         selected = activeRoute == AppRoute.UserIdeaRoute,
@@ -372,6 +393,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_user_idea"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.WorkspacePremium,
                         label = "Games Rates",
                         selected = activeRoute == AppRoute.GamesRatesRoute,
@@ -380,9 +402,10 @@ fun RoyalVipDrawerContent(
                     )
                 }
 
-                MenuSectionHeader("MORE")
-                MenuGroup {
+                MenuSectionHeader("MORE", dark)
+                MenuGroup(dark) {
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.Info,
                         label = "Privacy Policy",
                         selected = activeRoute == AppRoute.PrivacyPolicyRoute,
@@ -390,6 +413,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_privacy_policy"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.WarningAmber,
                         label = "Terms & Conditions",
                         selected = activeRoute == AppRoute.TermsRoute,
@@ -397,6 +421,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_terms"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.Settings,
                         label = "Setting",
                         selected = activeRoute == AppRoute.SettingsRoute,
@@ -404,6 +429,7 @@ fun RoyalVipDrawerContent(
                         testTag = "drawer_settings"
                     )
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.Share,
                         label = "Share Application",
                         selected = false,
@@ -412,9 +438,10 @@ fun RoyalVipDrawerContent(
                     )
                 }
 
-                MenuSectionHeader("PREFERENCES")
-                MenuGroup {
+                MenuSectionHeader("PREFERENCES", dark)
+                MenuGroup(dark) {
                     MenuRow(
+                        dark = dark,
                         icon = Icons.Outlined.DarkMode,
                         label = "Dark Mode",
                         selected = false,
@@ -439,8 +466,9 @@ fun RoyalVipDrawerContent(
                     )
                 }
 
-                MenuGroup {
+                MenuGroup(dark) {
                     MenuRow(
+                        dark = dark,
                         icon = Icons.AutoMirrored.Rounded.Logout,
                         label = "Logout",
                         selected = false,
@@ -459,7 +487,7 @@ fun RoyalVipDrawerContent(
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
                         ),
-                        color = MenuRowMuted,
+                        color = if (dark) Color(0xFFB9C2D8) else MenuRowMuted,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 2.dp, bottom = 6.dp)
@@ -473,7 +501,7 @@ fun RoyalVipDrawerContent(
 }
 
 @Composable
-private fun MenuSectionHeader(title: String) {
+private fun MenuSectionHeader(title: String, dark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -485,7 +513,7 @@ private fun MenuSectionHeader(title: String) {
             modifier = Modifier
                 .size(width = 3.dp, height = 12.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(HomeBrandMid)
+                .background(if (dark) HomeGold else HomeBrandMid)
         )
         Text(
             text = title,
@@ -495,17 +523,17 @@ private fun MenuSectionHeader(title: String) {
                 fontSize = 10.sp,
                 letterSpacing = 1.3.sp
             ),
-            color = HomeMutedInk
+            color = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
         )
     }
 }
 
 @Composable
-private fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
+private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, HomeOutline.copy(alpha = 0.6f)),
+        color = if (dark) HomeNavyLight else Color.White,
+        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.12f) else HomeOutline.copy(alpha = 0.6f)),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -521,6 +549,7 @@ private fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun MenuRow(
+    dark: Boolean,
     icon: ImageVector,
     label: String,
     selected: Boolean,
@@ -532,8 +561,8 @@ private fun MenuRow(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val rowFill = when {
-        destructive -> MenuLogoutFill
-        selected -> MenuSelectedFill
+        destructive -> if (dark) Color(0xFF3A2126) else MenuLogoutFill
+        selected -> if (dark) Color(0xFF35305E) else MenuSelectedFill
         else -> Color.Transparent
     }
     Row(
@@ -549,7 +578,8 @@ private fun MenuRow(
     ) {
         val iconChipModifier = when {
             selected -> Modifier.background(HomeActionGradient)
-            destructive -> Modifier.background(Color(0xFFFFE1DC))
+            destructive -> Modifier.background(if (dark) Color(0xFF57303A) else Color(0xFFFFE1DC))
+            dark -> Modifier.background(Color(0xFF232C49))
             else -> Modifier.background(HomePeachWash)
         }
         Box(
@@ -564,8 +594,8 @@ private fun MenuRow(
                 contentDescription = null,
                 tint = when {
                     selected -> Color.White
-                    destructive -> MenuLogoutRed
-                    else -> HomeBrandMid
+                    destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
+                    else -> if (dark) HomeGoldLight else HomeBrandMid
                 },
                 modifier = Modifier.size(18.dp)
             )
@@ -579,9 +609,9 @@ private fun MenuRow(
                 lineHeight = 18.sp
             ),
             color = when {
-                destructive -> MenuLogoutRed
-                selected -> MenuBaseDeep
-                else -> MenuRowInk
+                destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
+                selected -> if (dark) Color.White else MenuBaseDeep
+                else -> if (dark) Color.White else MenuRowInk
             },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -612,7 +642,7 @@ private fun MenuRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = HomeMutedInk.copy(alpha = 0.8f),
+                tint = if (dark) Color(0xFFB9C2D8) else HomeMutedInk.copy(alpha = 0.8f),
                 modifier = Modifier.size(18.dp)
             )
         }

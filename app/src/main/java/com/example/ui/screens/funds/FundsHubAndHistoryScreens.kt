@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,17 +81,41 @@ import com.example.ui.screens.dashboard.launchExternalUrl
 import com.example.ui.theme.DarkSlateCard
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.MainText
+import com.example.ui.theme.MainText as MainTextLight
 import com.example.ui.theme.NavyGradientStart
-import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.PeachCanvasBrush as PeachCanvasBrushLight
+import com.example.ui.theme.DarkBorderColor
+import com.example.ui.theme.DarkCanvasBrush
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.DarkCardColor
+import com.example.ui.theme.DarkDivider
+import com.example.ui.theme.DarkInk
+import com.example.ui.theme.DarkMutedInk
+import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.PeachGold
-import com.example.ui.theme.PeachInk
-import com.example.ui.theme.PeachMutedInk
+import com.example.ui.theme.PeachInk as PeachInkLight
+import com.example.ui.theme.PeachMutedInk as PeachMutedInkLight
 import com.example.ui.theme.RoseError
-import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.SecondaryText as SecondaryTextLight
 import com.example.ui.theme.WarmOutline
 import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.viewmodel.RoyalClubUiState
+
+
+private val PeachCanvasBrush: Brush
+    @Composable get() = if (LocalDarkMode.current) DarkCanvasBrush else PeachCanvasBrushLight
+private val PeachInk: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else PeachInkLight
+private val PeachMutedInk: Color
+    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else PeachMutedInkLight
+private val MainText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else MainTextLight
+private val SecondaryText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else SecondaryTextLight
+private val PeachCardBg: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
+private val PeachCardOutline: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else WarmOutline
 
 private const val FUNDS_HISTORY_PAGE_SIZE = 6
 
@@ -244,7 +269,7 @@ fun WithdrawalScreen(
                 if (withdrawPaused) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color.White,
+                        color = PeachCardBg,
                         border = BorderStroke(1.dp, RoseError),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -266,7 +291,7 @@ fun WithdrawalScreen(
                 if (uiState.whatsappEnabled) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color.White,
+                    color = PeachCardBg,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
@@ -511,8 +536,8 @@ fun WithdrawalScreen(
         Dialog(onDismissRequest = { showTermsModal = false }) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, WarmOutline),
+                color = PeachCardBg,
+                border = BorderStroke(1.dp, PeachCardOutline),
                 shadowElevation = 10.dp
             ) {
                 Column(
@@ -600,7 +625,7 @@ internal fun PeachWalletCard(
 ) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = Color.White,
+        color = PeachCardBg,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1087,7 +1112,7 @@ private fun FundHistoryCard(
 
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = Color.White,
+        color = PeachCardBg,
         modifier = Modifier
             .widthIn(max = 760.dp)
             .fillMaxWidth()
@@ -1182,7 +1207,7 @@ private fun FundHistoryCard(
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF2B2B2B), thickness = 1.dp)
+            HorizontalDivider(color = if (LocalDarkMode.current) DarkDivider else Color(0xFF2B2B2B), thickness = 1.dp)
 
             Row(
                 modifier = Modifier
@@ -1338,7 +1363,7 @@ internal fun PeachInputRow(
             .height(60.dp)
             .shadow(elevation = 3.dp, shape = RoundedCornerShape(30.dp))
             .clip(RoundedCornerShape(30.dp))
-            .background(Color.White)
+            .background(PeachCardBg)
             .padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

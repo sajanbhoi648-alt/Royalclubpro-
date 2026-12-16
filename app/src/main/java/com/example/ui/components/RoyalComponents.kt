@@ -166,6 +166,10 @@ import com.example.ui.theme.MainText
 import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.NavyGradientStart
+import com.example.ui.theme.LocalDarkMode
+import com.example.ui.theme.DarkBorderColor
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.DarkInk
 import com.example.ui.theme.PeachInk
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
@@ -1793,10 +1797,11 @@ val vipBottomNavItems = listOf(
 fun RoyalBottomNavBar(
     currentRoute: AppRoute,
     unreadCount: Int,
+    dark: Boolean = false,
     onNavigate: (AppRoute) -> Unit
 ) {
-    val navInk = Color(0xFF2B2B2B)
-    val navGray = Color(0xFF6B6B6B)
+    val navInk = if (dark) Color.White else Color(0xFF2B2B2B)
+    val navGray = if (dark) Color(0xFF9AA3BC) else Color(0xFF6B6B6B)
     val homeGradient = Brush.horizontalGradient(
         colors = listOf(Color(0xFF5A1B7A), Color(0xFF9C1C8E), Color(0xFFDF1F8C))
     )
@@ -1804,7 +1809,7 @@ fun RoyalBottomNavBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.White)
+            .background(if (dark) Color(0xFF0D1226) else Color.White)
     ) {
         Box(
             modifier = Modifier
@@ -1910,10 +1915,11 @@ fun RoyalBottomNavBar(
 fun RoyalNavigationRail(
     currentRoute: AppRoute,
     unreadCount: Int,
+    dark: Boolean = false,
     onNavigate: (AppRoute) -> Unit
 ) {
     NavigationRail(
-        containerColor = CardBackground,
+        containerColor = if (dark) Color(0xFF0D1226) else CardBackground,
         header = {
             Spacer(Modifier.height(12.dp))
             RoyalVipSquareEmblem(size = 44.dp)
@@ -1940,11 +1946,11 @@ fun RoyalNavigationRail(
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = PrimaryPurple,
-                    selectedTextColor = PrimaryPurple,
-                    indicatorColor = PurpleContainer,
-                    unselectedIconColor = SecondaryText,
-                    unselectedTextColor = SecondaryText
+                    selectedIconColor = if (dark) Color.White else PrimaryPurple,
+                    selectedTextColor = if (dark) Color.White else PrimaryPurple,
+                    indicatorColor = if (dark) Color(0xFF35305E) else PurpleContainer,
+                    unselectedIconColor = if (dark) Color(0xFF9AA3BC) else SecondaryText,
+                    unselectedTextColor = if (dark) Color(0xFF9AA3BC) else SecondaryText
                 )
             )
         }
@@ -2588,6 +2594,7 @@ fun PeachScreenHeader(
     modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null
 ) {
+    val dark = LocalDarkMode.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -2600,8 +2607,8 @@ fun PeachScreenHeader(
         if (menuAction != null) {
             Surface(
                 shape = RoundedCornerShape(11.dp),
-                color = Color.White.copy(alpha = 0.9f),
-                border = BorderStroke(1.dp, Color(0xFFE3C9A8)),
+                color = if (dark) DarkCardAlt else Color.White.copy(alpha = 0.9f),
+                border = BorderStroke(1.dp, if (dark) DarkBorderColor else Color(0xFFE3C9A8)),
                 shadowElevation = 2.dp,
                 modifier = Modifier
                     .size(38.dp)
@@ -2613,7 +2620,7 @@ fun PeachScreenHeader(
                     Icon(
                         imageVector = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Menu,
                         contentDescription = if (onBack != null) "Navigate Back" else "Open Menu",
-                        tint = PeachInk,
+                        tint = if (dark) DarkInk else PeachInk,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -2627,7 +2634,7 @@ fun PeachScreenHeader(
                 fontSize = 21.sp,
                 letterSpacing = 0.2.sp
             ),
-            color = PeachInk,
+            color = if (dark) DarkInk else PeachInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -2649,7 +2656,7 @@ fun PeachScreenHeader(
                 Icon(
                     imageVector = Icons.Outlined.AccountBalanceWallet,
                     contentDescription = "Wallet Balance",
-                    tint = PeachInk,
+                    tint = if (dark) DarkInk else PeachInk,
                     modifier = Modifier.size(19.dp)
                 )
                 Text(
@@ -2659,7 +2666,7 @@ fun PeachScreenHeader(
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     ),
-                    color = PeachInk,
+                    color = if (dark) DarkInk else PeachInk,
                     maxLines = 1
                 )
             }

@@ -97,16 +97,24 @@ import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.RobotoFontFamily
-import com.example.ui.theme.MainText
-import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.MainText as MainTextLight
+import com.example.ui.theme.PeachCanvasBrush as PeachCanvasBrushLight
+import com.example.ui.theme.DarkBorderColor
+import com.example.ui.theme.DarkCanvasBrush
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.DarkCardColor
+import com.example.ui.theme.DarkDivider
+import com.example.ui.theme.DarkInk
+import com.example.ui.theme.DarkMutedInk
+import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.PeachGold
 import com.example.ui.theme.PeachHairline
-import com.example.ui.theme.PeachInk
-import com.example.ui.theme.PeachMutedInk
+import com.example.ui.theme.PeachInk as PeachInkLight
+import com.example.ui.theme.PeachMutedInk as PeachMutedInkLight
 import com.example.ui.theme.PeachPillBrush
 import com.example.ui.theme.PeachSoftFill
 import com.example.ui.theme.RoseError
-import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.SecondaryText as SecondaryTextLight
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
@@ -120,7 +128,24 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val HISTORY_PAGE_SIZE = 6
 
-private val PeachHubIconBg = Color(0xFFF6F1EA)
+
+private val PeachCanvasBrush: Brush
+    @Composable get() = if (LocalDarkMode.current) DarkCanvasBrush else PeachCanvasBrushLight
+private val PeachInk: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else PeachInkLight
+private val PeachMutedInk: Color
+    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else PeachMutedInkLight
+private val MainText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else MainTextLight
+private val SecondaryText: Color
+    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else SecondaryTextLight
+private val PeachCardBg: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
+private val PeachCardBorder: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else Color(0xFFE3C9A8)
+
+private val PeachHubIconBg: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardAlt else Color(0xFFF6F1EA)
 
 @Composable
 fun MyBidsScreen(
@@ -268,8 +293,8 @@ private fun ColumnScope.HistoryDateFilterBar(
         Surface(
             modifier = Modifier.clickable { openPicker() }.testTag("history_date_picker_button"),
             shape = RoundedCornerShape(12.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE3C9A8)),
+            color = PeachCardBg,
+            border = BorderStroke(1.dp, PeachCardBorder),
             shadowElevation = 2.dp
         ) {
             Row(
@@ -507,6 +532,8 @@ fun BidHistoryScreen(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
                             .fillMaxWidth(),
+                        containerColor = PeachCardBg,
+                        borderColor = PeachCardBorder,
                         contentPadding = PaddingValues(20.dp)
                     ) {
                         val dateFilterOn = selectedDate != null
@@ -553,10 +580,14 @@ fun BidHistoryScreen(
     }
 }
 
-private val BidPlacedInk = Color(0xFFB7791F)
-private val BidWonInk = Color(0xFF12805F)
-private val BidLostInk = Color(0xFFC0392B)
-private val PeachRowDivider = Color(0xFFF4E4CE)
+private val BidPlacedInk: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFFFBBF24) else Color(0xFFB7791F)
+private val BidWonInk: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFF4ADE80) else Color(0xFF12805F)
+private val BidLostInk: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFFF87171) else Color(0xFFC0392B)
+private val PeachRowDivider: Color
+    @Composable get() = if (LocalDarkMode.current) DarkDivider else Color(0xFFF4E4CE)
 
 @Composable
 private fun BidHistoryCard(
@@ -604,7 +635,7 @@ private fun BidHistoryCard(
 
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = Color.White,
+            color = PeachCardBg,
             border = BorderStroke(1.dp, PassbookCardBorder),
             shadowElevation = 2.dp,
             modifier = Modifier
@@ -809,14 +840,22 @@ private fun bidStamp(raw: String): String {
     return passbookStamp(text)
 }
 
-private val PassbookDivider = Color(0xFFEDE3D8)
-private val PassbookCardBorder = Color(0xFFF0E3D2)
-private val PassbookTitleInk = Color(0xFF2A2A2A)
-private val PassbookBodyInk = Color(0xFF3F3F3F)
-private val PassbookPaperFill = Color(0xFFFBF7F2)
-private val PassbookPaperBorder = Color(0xFFF2E7DA)
-private val PassbookBalanceFill = Color(0xFFFFF8EF)
-private val PassbookBalanceBorder = Color(0xFFF0E0CB)
+private val PassbookDivider: Color
+    @Composable get() = if (LocalDarkMode.current) DarkDivider else Color(0xFFEDE3D8)
+private val PassbookCardBorder: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else Color(0xFFF0E3D2)
+private val PassbookTitleInk: Color
+    @Composable get() = if (LocalDarkMode.current) DarkInk else Color(0xFF2A2A2A)
+private val PassbookBodyInk: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFFE3E8F4) else Color(0xFF3F3F3F)
+private val PassbookPaperFill: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFF232C49) else Color(0xFFFBF7F2)
+private val PassbookPaperBorder: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else Color(0xFFF2E7DA)
+private val PassbookBalanceFill: Color
+    @Composable get() = if (LocalDarkMode.current) DarkCardAlt else Color(0xFFFFF8EF)
+private val PassbookBalanceBorder: Color
+    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else Color(0xFFF0E0CB)
 private val PassbookCreditInk = Color(0xFF12805F)
 private val PassbookCreditSoft = Color(0xFFE7F5EE)
 private val PassbookDebitInk = Color(0xFFC0392B)
@@ -1094,7 +1133,7 @@ private fun HistoryPdfErrorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = PeachCardBg,
         title = {
             Text(
                 text = "PDF Not Downloaded",
@@ -1168,8 +1207,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.HistoryPdfDownloadRow
                 .clickable(enabled = enabled && !busy) { onClick() }
                 .testTag(testTag),
             shape = RoundedCornerShape(12.dp),
-            color = if (enabled) Color.White else Color(0xFFF4EDE4),
-            border = BorderStroke(1.dp, Color(0xFFE3C9A8)),
+            color = if (enabled) PeachCardBg else if (LocalDarkMode.current) DarkCardAlt else Color(0xFFF4EDE4),
+            border = BorderStroke(1.dp, PeachCardBorder),
             shadowElevation = if (enabled) 2.dp else 0.dp
         ) {
             Row(
@@ -1223,7 +1262,7 @@ private fun PassbookRefreshIndicator(refreshing: Boolean) {
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.55f)),
+                    .background(if (LocalDarkMode.current) DarkCardAlt else Color.White.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1264,7 +1303,7 @@ private fun PassbookEntryCard(entry: PassbookReferenceItem) {
             .fillMaxWidth()
             .testTag("passbook_entry_card"),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = PeachCardBg,
         border = BorderStroke(1.dp, PassbookCardBorder),
         shadowElevation = 2.dp
     ) {
@@ -1470,8 +1509,8 @@ private fun PeachPaginationBar(
 
         Surface(
             shape = RoundedCornerShape(23.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, WarmOutline),
+            color = PeachCardBg,
+            border = BorderStroke(1.dp, if (LocalDarkMode.current) DarkBorderColor else WarmOutline),
             shadowElevation = 1.dp,
             modifier = Modifier
                 .weight(0.62f)
@@ -1560,7 +1599,7 @@ internal fun HubOptionCard(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color.White,
+        color = PeachCardBg,
         shadowElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
