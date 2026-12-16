@@ -364,7 +364,7 @@ fun CustomerSupportScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = faq.question,
+                                    text = tr(faq.question),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MainText,
                                     modifier = Modifier.weight(1f)
@@ -378,7 +378,7 @@ fun CustomerSupportScreen(
                             if (expanded) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = faq.answer,
+                                    text = tr(faq.answer),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SecondaryText
                                 )

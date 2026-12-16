@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.domain.model.WinCelebration
+import com.example.ui.i18n.tr
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.InterFontFamily
 import kotlin.math.sin
@@ -307,7 +308,7 @@ fun WinCelebrationOverlay(
                             WinChip(celebration.numbers)
                         }
                         if (celebration.gameType.isNotBlank()) {
-                            WinChip(celebration.gameType)
+                            WinChip(celebration.gameType.split(" • ").joinToString(" • ") { tr(it) })
                         }
                     }
                 }

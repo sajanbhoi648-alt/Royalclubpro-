@@ -14,6 +14,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import com.example.domain.model.BidReferenceItem
 import com.example.domain.model.PassbookReferenceItem
+import com.example.ui.i18n.tr
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Date
@@ -69,7 +70,7 @@ internal fun exportBidHistoryPdf(
                 stamp,
                 bid.marketName.trim().uppercase(Locale.US),
                 bid.sessionLabel.trim().uppercase(Locale.US),
-                pdfBidGameLabel(bid.gameType),
+                tr(pdfBidGameLabel(bid.gameType)),
                 bid.numberValue.trim(),
                 pdfMoney(bid.amount),
                 bid.statusLabel.trim().ifBlank { "PLACED" },

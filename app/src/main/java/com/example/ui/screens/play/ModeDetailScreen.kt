@@ -113,6 +113,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trGameLabel
 
 /**
  * Interactive Bid Placement Screen (Section 5, SCREEN_MODE_DETAIL = 21) across all 18 Game Modes.
@@ -620,7 +621,7 @@ fun buildDedicatedModeDetailScreen(
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
                                     ) {
                                         Text(
-                                            text = bid.typeLabel,
+                                            text = trGameLabel(bid.typeLabel),
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
                                             color = OnGoldContainer,
                                             textAlign = TextAlign.Center,
@@ -851,7 +852,7 @@ private fun BidSlipDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "${bid.session.lowercase()} • ${bid.typeLabel}",
+                                    text = "${bid.session.lowercase()} • ${trGameLabel(bid.typeLabel)}",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                                     color = MainText,
                                     textAlign = TextAlign.Center,

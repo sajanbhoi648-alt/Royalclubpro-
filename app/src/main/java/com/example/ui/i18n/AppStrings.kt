@@ -31,6 +31,16 @@ fun tr(text: String, vararg args: Any): String {
     return out
 }
 
+/** Translates a game type label such as "RED-JODI" or "SP-BULK(123)". */
+fun trGameLabel(label: String): String {
+    val open = label.indexOf('(')
+    return if (open > 0 && label.endsWith(")")) {
+        tr(label.substring(0, open).trim()) + label.substring(open)
+    } else {
+        tr(label)
+    }
+}
+
 // Order of each list: हिन्दी, ಕನ್ನಡ, తెలుగు, मराठी, ગુજરાતી
 private val translations: Map<String, List<String>> = mapOf(
     // ---- Drawer ----
@@ -595,4 +605,34 @@ private val translations: Map<String, List<String>> = mapOf(
     "Account" to listOf("खाता", "ಖಾತೆ", "ఖాతా", "खाते", "ખાતું"),
     "Security" to listOf("सुरक्षा", "ಭದ್ರತೆ", "భద్రత", "सुरक्षा", "સુરક્ષા"),
     "Membership" to listOf("सदस्यता", "ಸದಸ್ಯತ್ವ", "సభ్యత్వం", "सदस्यत्व", "સભ્યપદ"),
+
+    // ---- Game type labels ----
+    "SINGLE" to listOf("सिंगल", "ಸಿಂಗಲ್", "సింగిల్", "सिंगल", "સિંગલ"),
+    "JODI" to listOf("जोड़ी", "ಜೋಡಿ", "జోడి", "जोडी", "જોડી"),
+    "TWINS" to listOf("ट्विन्स", "ಟ್ವಿನ್ಸ್", "ట్విన్స్", "ट्विन्स", "ટ્વિન્સ"),
+    "RED-JODI" to listOf("रेड जोड़ी", "ರೆಡ್ ಜೋಡಿ", "రెడ్ జోడి", "रेड जोडी", "રેડ જોડી"),
+    "CUT-JODI" to listOf("कट जोड़ी", "ಕಟ್ ಜೋಡಿ", "కట్ జోడి", "कट जोडी", "કટ જોડી"),
+    "TRIPLE PANNA" to listOf("ट्रिपल पन्ना", "ಟ್ರಿಪಲ್ ಪನ್ನಾ", "ట్రిపుల్ పన్నా", "ट्रिपल पन्ना", "ટ્રિપલ પન્ના"),
+    "SP-BULK" to listOf("सिंगल पन्ना बल्क", "ಸಿಂಗಲ್ ಪನ್ನಾ ಬಲ್ಕ್", "సింగిల్ పన్నా బల్క్", "सिंगल पन्ना बल्क", "સિંગલ પન્ના બલ્ક"),
+    "DP-BULK" to listOf("डबल पन्ना बल्क", "ಡಬಲ್ ಪನ್ನಾ ಬಲ್ಕ್", "డబుల్ పన్నా బల్క్", "डबल पन्ना बल्क", "ડબલ પન્ના બલ્ક"),
+    "TP-BULK" to listOf("ट्रिपल पन्ना बल्क", "ಟ್ರಿಪಲ್ ಪನ್ನಾ ಬಲ್ಕ್", "ట్రిపుల్ పన్నా బల్క్", "ट्रिपल पन्ना बल्क", "ટ્રિપલ પન્ના બલ્ક"),
+    "Single Digit" to listOf("सिंगल अंक", "ಸಿಂಗಲ್ ಅಂಕೆ", "సింగిల్ అంకె", "सिंगल अंक", "સિંગલ અંક"),
+    "Single Panna" to listOf("सिंगल पन्ना", "ಸಿಂಗಲ್ ಪನ್ನಾ", "సింగిల్ పన్నా", "सिंगल पन्ना", "સિંગલ પન્ના"),
+    "Double Panna" to listOf("डबल पन्ना", "ಡಬಲ್ ಪನ್ನಾ", "డబుల్ పన్నా", "डबल पन्ना", "ડબલ પન્ના"),
+    "Triple Panna" to listOf("ट्रिपल पन्ना", "ಟ್ರಿಪಲ್ ಪನ್ನಾ", "ట్రిపుల్ పన్నా", "ट्रिपल पन्ना", "ટ્રિપલ પન્ના"),
+    "Half Sangam" to listOf("हाफ संगम", "ಹಾಫ್ ಸಂಗಮ್", "హాఫ్ సంగమ్", "हाफ संगम", "હાફ સંગમ"),
+    "Full Sangam" to listOf("फुल संगम", "ಫುಲ್ ಸಂಗಮ್", "ఫుల్ సంగమ్", "फुल संगम", "ફુલ સંગમ"),
+    "Bid" to listOf("बिड", "ಬಿಡ್", "బిడ్", "बिड", "બિડ"),
+
+    // ---- FAQ questions and answers ----
+    "How do I switch between Password, Phone OTP, and MPIN login?" to listOf("मैं Password, Phone OTP और MPIN लॉगिन के बीच कैसे बदलूँ?", "Password, Phone OTP ಮತ್ತು MPIN ಲಾಗಿನ್ ನಡುವೆ ಹೇಗೆ ಬದಲಾಯಿಸಬೇಕು?", "Password, Phone OTP మరియు MPIN లాగిన్ మధ్య ఎలా మారాలి?", "Password, Phone OTP आणि MPIN लॉगिनमध्ये कसे बदलावे?", "Password, Phone OTP અને MPIN લોગિન વચ્ચે કેવી રીતે બદલવું?"),
+    "From the Login screen, sign in with your Login ID & Password or Phone OTP. Once signed in, you can configure a 4-digit MPIN and Fingerprint unlock inside Profile or Settings." to listOf("लॉगिन स्क्रीन से अपने Login ID और Password या Phone OTP से साइन इन करें। साइन इन करने के बाद आप Profile या Settings में 4 अंकों का MPIN और फिंगरप्रिंट अनलॉक सेट कर सकते हैं।", "ಲಾಗಿನ್ ಸ್ಕ್ರೀನ್‌ನಿಂದ ನಿಮ್ಮ Login ID ಮತ್ತು Password ಅಥವಾ Phone OTP ಬಳಸಿ ಸೈನ್ ಇನ್ ಮಾಡಿ. ಸೈನ್ ಇನ್ ಆದ ಮೇಲೆ Profile ಅಥವಾ Settings ನಲ್ಲಿ 4 ಅಂಕಿಯ MPIN ಮತ್ತು ಫಿಂಗರ್‌ಪ್ರಿಂಟ್ ಅನ್‌ಲಾಕ್ ಸೆಟ್ ಮಾಡಬಹುದು.", "లాగిన్ స్క్రీన్ నుండి మీ Login ID & Password లేదా Phone OTP తో సైన్ ఇన్ చేయండి. సైన్ ఇన్ అయ్యాక Profile లేదా Settings లో 4 అంకెల MPIN మరియు ఫింగర్‌ప్రింట్ అన్‌లాక్ సెట్ చేయవచ్చు.", "लॉगिन स्क्रीनवरून तुमच्या Login ID आणि Password किंवा Phone OTP ने साइन इन करा. साइन इन केल्यानंतर Profile किंवा Settings मध्ये 4 अंकी MPIN आणि फिंगरप्रिंट अनलॉक सेट करू शकता.", "લોગિન સ્ક્રીન પરથી તમારા Login ID અને Password કે Phone OTP થી સાઇન ઇન કરો. સાઇન ઇન પછી Profile કે Settings માં 4 અંકનો MPIN અને ફિંગરપ્રિન્ટ અનલોક સેટ કરી શકો છો."),
+    "How does Fingerprint Authentication work on ROYAL CLUB PRO?" to listOf("ROYAL CLUB PRO पर फिंगरप्रिंट ऑथेंटिकेशन कैसे काम करता है?", "ROYAL CLUB PRO ನಲ್ಲಿ ಫಿಂಗರ್‌ಪ್ರಿಂಟ್ ದೃಢೀಕರಣ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ?", "ROYAL CLUB PROలో ఫింగర్‌ప్రింట్ ధృవీకరణ ఎలా పనిచేస్తుంది?", "ROYAL CLUB PRO वर फिंगरप्रिंट प्रमाणीकरण कसे चालते?", "ROYAL CLUB PRO પર ફિંગરપ્રિન્ટ પ્રમાણીકરણ કેવી રીતે કામ કરે છે?"),
+    "ROYAL CLUB PRO uses Android's native BiometricPrompt API bound to your encrypted authenticated session. Enable or disable biometric unlock anytime inside Settings." to listOf("ROYAL CLUB PRO आपके एन्क्रिप्टेड लॉगिन सत्र से जुड़े Android के नेटिव BiometricPrompt API का उपयोग करता है। आप Settings में कभी भी बायोमेट्रिक अनलॉक चालू या बंद कर सकते हैं।", "ROYAL CLUB PRO ನಿಮ್ಮ ಎನ್‌ಕ್ರಿಪ್ಟೆಡ್ ಸೈನ್-ಇನ್ ಸೆಷನ್‌ಗೆ ಬದ್ಧವಾದ Android ನ BiometricPrompt API ಬಳಸುತ್ತದೆ. Settings ನಲ್ಲಿ ಯಾವಾಗ ಬೇಕಾದರೂ ಬಯೋಮೆಟ್ರಿಕ್ ಅನ್‌ಲಾಕ್ ಆನ್ ಅಥವಾ ಆಫ್ ಮಾಡಬಹುದು.", "ROYAL CLUB PRO మీ ఎన్‌క్రిప్టెడ్ సైన్-ఇన్ సెషన్‌కు కట్టుబడిన Android యొక్క BiometricPrompt APIని ఉపయోగిస్తుంది. Settings లో ఎప్పుడైనా బయోమెట్రిక్ అన్‌లాక్ ఆన్ లేదా ఆఫ్ చేయవచ్చు.", "ROYAL CLUB PRO तुमच्या एन्क्रिप्टेड साइन-इन सत्राशी जोडलेल्या Android च्या BiometricPrompt API चा वापर करते. Settings मध्ये कधीही बायोमेट्रिक अनलॉक चालू किंवा बंद करू शकता.", "ROYAL CLUB PRO તમારા એન્ક્રિપ્ટેડ સાઇન-ઇન સેશન સાથે જોડાયેલ Android ના BiometricPrompt API નો ઉપયોગ કરે છે. Settings માં ક્યારેય પણ બાયોમેટ્રિક અનલોક ચાલુ કે બંધ કરી શકો છો."),
+    "Why am I asked for Notification permission on first launch?" to listOf("पहली बार ऐप खोलने पर मुझसे Notification की अनुमति क्यों माँगी जाती है?", "ಮೊದಲ ಬಾರಿ ಆ್ಯಪ್ ತೆರೆದಾಗ ನನ್ನಿಂದ Notification ಅನುಮತಿ ಏಕೆ ಕೇಳುತ್ತಾರೆ?", "యాప్‌ను మొదటిసారి తెరిచినప్పుడు నా నుండి Notification అనుమతి ఎందుకు అడుగుతారు?", "पहिल्यांदा अॅप उघडल्यावर मला Notification परवानगी का विचारली जाते?", "પહેલી વાર એપ ખોલતી વખતે મારી પાસે Notification પરવાનગી કેમ માંગવામાં આવે છે?"),
+    "Android 13+ requires explicit permission to show push notifications. Granting it ensures you receive critical account-security alerts and official club announcements." to listOf("Android 13+ में पुश नोटिफिकेशन दिखाने के लिए साफ अनुमति चाहिए। अनुमति देने पर आपको अकाउंट सुरक्षा अलर्ट और क्लब की आधिकारिक घोषणाएँ मिलती रहेंगी।", "Android 13+ ನಲ್ಲಿ ಪುಷ್ ನೋಟಿಫಿಕೇಶನ್ ತೋರಿಸಲು ಸ್ಪಷ್ಟ ಅನುಮತಿ ಬೇಕು. ಅನುಮತಿ ನೀಡಿದರೆ ಖಾತೆ ಭದ್ರತಾ ಎಚ್ಚರಿಕೆಗಳು ಮತ್ತು ಕ್ಲಬ್‌ನ ಅಧಿಕೃತ ಪ್ರಕಟಣೆಗಳು ನಿಮಗೆ ತಲುಪುತ್ತವೆ.", "Android 13+లో పుష్ నోటిఫికేషన్లు చూపించడానికి స్పష్టమైన అనుమతి కావాలి. అనుమతి ఇస్తే ఖాతా భద్రతా హెచ్చరికలు మరియు క్లబ్ అధికారిక ప్రకటనలు మీకు అందుతాయి.", "Android 13+ मध्ये पुश नोटिफिकेशन दाखवण्यासाठी स्पष्ट परवानगी लागते. परवानगी दिल्यास खाते सुरक्षा सूचना आणि क्लबच्या अधिकृत घोषणा तुम्हाला मिळत राहतील.", "Android 13+ માં પુશ નોટિફિકેશન બતાવવા માટે સ્પષ્ટ પરવાનગી જરૂરી છે. પરવાનગી આપશો તો ખાતા સુરક્ષા ચેતવણીઓ અને ક્લબની અધિકૃત જાહેરાતો તમને મળશે."),
+    "How can I reach official WhatsApp or Telegram concierge support?" to listOf("मैं आधिकारिक WhatsApp या Telegram सपोर्ट से कैसे संपर्क करूँ?", "ಅಧಿಕೃತ WhatsApp ಅಥವಾ Telegram ಸಪೋರ್ಟ್ ಅನ್ನು ಹೇಗೆ ಸಂಪರ್ಕಿಸಬೇಕು?", "అధికారిక WhatsApp లేదా Telegram సపోర్ట్‌ను ఎలా సంప్రదించాలి?", "अधिकृत WhatsApp किंवा Telegram सपोर्टशी कसे संपर्क करावे?", "અધિકૃત WhatsApp કે Telegram સપોર્ટનો સંપર્ક કેવી રીતે કરવો?"),
+    "Direct verified links to our WhatsApp and Telegram concierge desks are available on both the Home Dashboard and the Customer Support screen, alongside in-app ticket submission." to listOf("हमारे WhatsApp और Telegram सपोर्ट के सत्यापित सीधे लिंक Home Dashboard और Customer Support स्क्रीन दोनों पर हैं। वहीं ऐप के अंदर भी टिकट भेज सकते हैं।", "ನಮ್ಮ WhatsApp ಮತ್ತು Telegram ಸಪೋರ್ಟ್‌ನ ಪರಿಶೀಲಿಸಿದ ನೇರ ಲಿಂಕ್‌ಗಳು Home Dashboard ಮತ್ತು Customer Support ಸ್ಕ್ರೀನ್ ಎರಡರಲ್ಲೂ ಇವೆ. ಜೊತೆಗೆ ಆ್ಯಪ್ ಒಳಗೆಯೇ ಟಿಕೆಟ್ ಕೂಡ ಕಳುಹಿಸಬಹುದು.", "మా WhatsApp మరియు Telegram సపోర్ట్ యొక్క ధృవీకరించిన నేరు లింక్‌లు Home Dashboard మరియు Customer Support స్క్రీన్ రెండింటిలోనూ ఉన్నాయి. అలాగే యాప్ లోపలే టికెట్ కూడా పంపవచ్చు.", "आमच्या WhatsApp आणि Telegram सपोर्टचे पडताळलेले थेट लिंक Home Dashboard आणि Customer Support स्क्रीन दोन्हीवर आहेत. तसेच अॅपमध्येच तिकीटही पाठवू शकता.", "અમારા WhatsApp અને Telegram સપોર્ટની ચકાસાયેલી સીધી લિંક Home Dashboard અને Customer Support સ્ક્રીન બંને પર છે. ઉપરાંત એપની અંદર જ ટિકિટ પણ મોકલી શકો છો."),
+    "What happens if I forget my MPIN or password?" to listOf("अगर मैं अपना MPIN या पासवर्ड भूल जाऊँ तो क्या होगा?", "ನನ್ನ MPIN ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ಮರೆತರೆ ಏನಾಗುತ್ತದೆ?", "నా MPIN లేదా పాస్‌వర్డ్ మర్చిపోతే ఏమవుతుంది?", "माझा MPIN किंवा पासवर्ड विसरलो तर काय होईल?", "હું મારો MPIN કે પાસવર્ડ ભૂલી જાઉં તો શું થાય?"),
+    "Tap Forgot Password on the Login screen to request a verification code for your registered phone number and set a new password, or sign out and sign back in with your credentials." to listOf("अपने रजिस्टर्ड फोन नंबर पर वेरिफिकेशन कोड मँगाकर नया पासवर्ड सेट करने के लिए Login स्क्रीन पर Forgot Password टैप करें, या साइन आउट करके अपनी जानकारी से दोबारा साइन इन करें।", "ನಿಮ್ಮ ನೋಂದಾಯಿತ ಫೋನ್ ನಂಬರ್‌ಗೆ ವೆರಿಫಿಕೇಶನ್ ಕೋಡ್ ಕೇಳಿ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಸೆಟ್ ಮಾಡಲು Login ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ Forgot Password ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಸೈನ್ ಔಟ್ ಆಗಿ ನಿಮ್ಮ ಮಾಹಿತಿಯಿಂದ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.", "మీ రిజిస్టర్డ్ ఫోన్ నంబర్‌కు వెరిఫికేషన్ కోడ్ అడిగి కొత్త పాస్‌వర్డ్ సెట్ చేయడానికి Login స్క్రీన్‌లో Forgot Password ట్యాప్ చేయండి, లేదా సైన్ అవుట్ అయి మీ వివరాలతో మళ్లీ సైన్ ఇన్ చేయండి.", "तुमच्या नोंदणीकृत फोन नंबरवर व्हेरिफिकेशन कोड मागून नवीन पासवर्ड सेट करण्यासाठी Login स्क्रीनवर Forgot Password टॅप करा, किंवा साइन आउट करून तुमच्या माहितीने पुन्हा साइन इन करा.", "તમારા નોંધાયેલા ફોન નંબર પર વેરિફિકેશન કોડ મંગાવીને નવો પાસવર્ડ સેટ કરવા Login સ્ક્રીન પર Forgot Password ટેપ કરો, અથવા સાઇન આઉટ થઈને તમારી માહિતીથી ફરી સાઇન ઇન કરો."),
 )

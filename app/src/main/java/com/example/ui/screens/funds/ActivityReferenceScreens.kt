@@ -615,7 +615,7 @@ private fun BidHistoryCard(
     val dateTime = remember(bid.createdAt, bid.dateLabel) {
         bidStamp(bid.createdAt).ifBlank { bid.dateLabel.trim() }
     }
-    val gameLabel = bidGameLabel(bid.gameType)
+    val gameLabel = tr(bidGameLabel(bid.gameType))
 
     Column(
         modifier = modifier,
