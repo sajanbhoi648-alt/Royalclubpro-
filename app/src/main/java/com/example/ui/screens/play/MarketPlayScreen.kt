@@ -152,21 +152,7 @@ fun buildMarketPlayPage(
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onBack)
-                    .testTag("top_bar_back_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Navigate Back",
-                    tint = Color(0xFF3A3A3A),
-                    modifier = Modifier.size(26.dp)
-                )
-            }
+            com.example.ui.components.RoyalBackButton(onClick = onBack)
 
             Text(
                 text = selectedMarket?.marketName?.uppercase() ?: "MARKET PLAY",
@@ -175,7 +161,7 @@ fun buildMarketPlayPage(
                     fontSize = 20.sp,
                     letterSpacing = 0.4.sp
                 ),
-                color = Color(0xFF2F2F2F),
+                color = com.example.ui.theme.PeachInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -195,7 +181,7 @@ fun buildMarketPlayPage(
                 Icon(
                     imageVector = Icons.Outlined.AccountBalanceWallet,
                     contentDescription = "Wallet",
-                    tint = Color(0xFF2F2F2F),
+                    tint = com.example.ui.theme.PeachInk,
                     modifier = Modifier.size(24.dp)
                 )
                 Text(
@@ -206,7 +192,7 @@ fun buildMarketPlayPage(
                         fontSize = 15.sp,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = Color(0xFF2F2F2F),
+                    color = com.example.ui.theme.PeachInk,
                     maxLines = 1
                 )
             }
@@ -302,7 +288,7 @@ private fun PeachModeCard(
             .alpha(if (blocked) 0.45f else 1f)
             .shadow(elevation = 2.dp, shape = shape, ambientColor = Color(0x33B07A2A), spotColor = Color(0x33B07A2A))
             .clip(shape)
-            .background(Color.White)
+            .background(com.example.ui.theme.CardBackground)
             .border(1.dp, ModeCardBorder, shape)
             .clickable(onClick = onClick)
             .testTag("game_mode_card_${mode.index}")
@@ -336,7 +322,7 @@ private fun PeachModeCard(
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp
             ),
-            color = ModeLabelInk,
+            color = com.example.ui.theme.PeachInk,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

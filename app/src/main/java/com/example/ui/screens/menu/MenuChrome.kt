@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.HomeActionGradient
 import com.example.ui.theme.HomeBrandDeep
 import com.example.ui.theme.HomeBrandMid
+import com.example.ui.theme.DarkCanvasBrush
+import com.example.ui.theme.BrightGold
 import com.example.ui.theme.HomeClosedRed
 import com.example.ui.theme.HomeIconGradientMuted
 import com.example.ui.theme.HomeInk
@@ -86,26 +88,12 @@ fun MenuTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MenuHeaderBrush)
+            .background(if (dark) DarkCanvasBrush else MenuHeaderBrush)
             .statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.55f))
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back",
-                tint = HomeInk,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        com.example.ui.components.RoyalBackButton(onClick = onBack)
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium.copy(
@@ -113,7 +101,7 @@ fun MenuTopBar(
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp
             ),
-            color = HomeInk,
+            color = menuInk(dark),
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier = Modifier
@@ -154,7 +142,7 @@ fun MenuCardTitle(title: String, dark: Boolean) {
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp
         ),
-        color = HomeBrandMid,
+        color = if (dark) BrightGold else HomeBrandMid,
         modifier = Modifier.padding(bottom = 6.dp)
     )
 }
@@ -184,7 +172,7 @@ fun MenuInfoRow(
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = value.ifBlank { "Not set" },
+            text = value.ifBlank { com.example.ui.i18n.tr("Not set") },
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,

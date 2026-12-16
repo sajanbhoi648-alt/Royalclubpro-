@@ -132,15 +132,8 @@ fun AiAssistantScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("ai_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MainText
-                        )
+                    Box(modifier = Modifier.padding(start = 10.dp)) {
+                        com.example.ui.components.RoyalBackButton(onClick = onBack, testTag = "ai_back_button")
                     }
                 },
                 actions = {

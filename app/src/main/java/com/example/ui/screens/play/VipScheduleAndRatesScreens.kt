@@ -353,7 +353,7 @@ fun GameRatesScreen(
                         .widthIn(max = 820.dp)
                         .fillMaxWidth(),
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White.copy(alpha = 0.35f)
+                    color = CardBackground.copy(alpha = 0.75f)
                 ) {
                     Text(
                         text = "Game Win Ratio for All Bids",
@@ -380,7 +380,7 @@ fun GameRatesScreen(
                         .widthIn(max = 820.dp)
                         .fillMaxWidth(),
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White
+                    color = CardBackground
                 ) {
                     Column(
                         modifier = Modifier

@@ -424,8 +424,8 @@ private fun ChatHeader(
                     .padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("support_chat_back")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MainText)
+                Box(modifier = Modifier.padding(horizontal = 4.dp)) {
+                    com.example.ui.components.RoyalBackButton(onClick = onBack, testTag = "support_chat_back")
                 }
                 Box(
                     modifier = Modifier

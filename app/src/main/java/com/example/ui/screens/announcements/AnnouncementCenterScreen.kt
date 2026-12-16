@@ -145,7 +145,7 @@ fun AnnouncementCenterScreen(
                 if (onOpenMarketResults != null) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color.White,
+                        color = com.example.ui.theme.CardBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(6.dp))
@@ -206,7 +206,7 @@ fun AnnouncementCenterScreen(
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = PeachGold,
                                 selectedLabelColor = Color.White,
-                                containerColor = Color.White,
+                                containerColor = com.example.ui.theme.CardBackground,
                                 labelColor = PeachInk
                             ),
                             border = FilterChipDefaults.filterChipBorder(
@@ -389,7 +389,7 @@ private fun PeachSearchField(
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
+            .background(com.example.ui.theme.CardBackground)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

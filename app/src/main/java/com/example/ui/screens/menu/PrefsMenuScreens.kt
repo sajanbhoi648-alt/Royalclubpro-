@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.NotificationItem
+import com.example.ui.i18n.tr
 import com.example.ui.components.RoyalEmptyState
 import com.example.ui.theme.HomeNavyLight
 import com.example.ui.theme.HomeOutline
@@ -320,7 +321,7 @@ fun NotificationsMenuScreen(
             .background(menuCanvas(dark))
             .testTag("screen_notifications")
     ) {
-        MenuTopBar(title = "Notifications", onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("Notifications"), onBack = onBack, dark = dark)
 
         if (isLoading && notifications.isEmpty()) {
             Box(
@@ -337,8 +338,8 @@ fun NotificationsMenuScreen(
                 contentAlignment = Alignment.Center
             ) {
                 RoyalEmptyState(
-                    title = "No Notifications Yet",
-                    message = "We'll notify you as soon as there's something new to share.",
+                    title = tr("No Notifications Yet"),
+                    message = tr("We'll notify you as soon as there's something new to share."),
                     dark = dark
                 )
             }

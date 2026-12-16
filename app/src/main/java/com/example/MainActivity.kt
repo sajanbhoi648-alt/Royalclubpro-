@@ -166,6 +166,7 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.HomeNavyDeep
 import com.example.ui.theme.LocalDarkMode
+import com.example.ui.theme.RoyalThemeMode
 import com.example.ui.i18n.AppLocale
 import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.MainBackground
@@ -745,7 +746,10 @@ fun RoyalClubProApp(
             uiState.isAutoSyncing &&
             !uiState.sessionExpired
 
-        androidx.compose.runtime.SideEffect { AppLocale.language = uiState.preferences.appLanguage }
+        androidx.compose.runtime.SideEffect {
+            AppLocale.language = uiState.preferences.appLanguage
+            RoyalThemeMode.dark = uiState.preferences.darkModeEnabled
+        }
         CompositionLocalProvider(LocalDarkMode provides uiState.preferences.darkModeEnabled) {
         ModalNavigationDrawer(
             modifier = if (globalLoaderVisible) Modifier.blur(8.dp) else Modifier,
@@ -1569,7 +1573,8 @@ fun RoyalClubProApp(
                                 HowToPlayMenuScreen(
                                     dark = uiState.preferences.darkModeEnabled,
                                     onBack = { navController.popBackStack() },
-                                    initialLanguage = "English"
+                                    initialLanguage = uiState.preferences.appLanguage,
+                                    onSelectLanguage = viewModel::setAppLanguage
                                 )
                             }
 

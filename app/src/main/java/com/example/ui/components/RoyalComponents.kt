@@ -399,48 +399,15 @@ fun RoyalVipStickyBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onOpenMenu != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = CardBackground,
-                        border = BorderStroke(1.dp, WarmOutline),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onOpenMenu)
-                            .testTag("header_menu_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Menu,
-                                contentDescription = "Open Menu",
-                                tint = MainText,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    RoyalTopIconButton(
+                        icon = Icons.Rounded.Menu,
+                        contentDescription = tr("Open Menu"),
+                        onClick = onOpenMenu,
+                        testTag = "header_menu_button"
+                    )
                     Spacer(Modifier.width(8.dp))
                 } else if (onBack != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = CardBackground,
-                        border = BorderStroke(1.dp, WarmOutline),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onBack)
-                            .testTag("top_bar_back_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Navigate Back",
-                                tint = MainText,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    RoyalBackButton(onClick = onBack)
                     Spacer(Modifier.width(8.dp))
                 }
 
@@ -2582,6 +2549,57 @@ fun RoyalSkeletonList(
 }
 
 /**
+ * Single shared top-bar icon button used by every back / menu button in the app.
+ * Same rounded square, border, surface and icon every time.
+ */
+@Composable
+fun RoyalTopIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String = "top_bar_back_button"
+) {
+    val dark = LocalDarkMode.current
+    Surface(
+        shape = RoundedCornerShape(11.dp),
+        color = if (dark) DarkCardAlt else Color.White.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, if (dark) DarkBorderColor else Color(0xFFE3C9A8)),
+        shadowElevation = 2.dp,
+        modifier = modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (dark) DarkInk else PeachInk,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+/** The one back button style for the whole app. */
+@Composable
+fun RoyalBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String = "top_bar_back_button"
+) {
+    RoyalTopIconButton(
+        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+        contentDescription = tr("Back"),
+        onClick = onClick,
+        modifier = modifier,
+        testTag = testTag
+    )
+}
+
+/**
  * Peach screen header used by the "Royal Club" style screens:
  * flat back chevron + bold title on the left, wallet balance or a custom action on the right.
  */
@@ -2606,26 +2624,11 @@ fun PeachScreenHeader(
     ) {
         val menuAction = onBack ?: onOpenMenu
         if (menuAction != null) {
-            Surface(
-                shape = RoundedCornerShape(11.dp),
-                color = if (dark) DarkCardAlt else Color.White.copy(alpha = 0.9f),
-                border = BorderStroke(1.dp, if (dark) DarkBorderColor else Color(0xFFE3C9A8)),
-                shadowElevation = 2.dp,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .clickable(onClick = menuAction)
-                    .testTag("top_bar_back_button")
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Menu,
-                        contentDescription = if (onBack != null) "Navigate Back" else "Open Menu",
-                        tint = if (dark) DarkInk else PeachInk,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+            RoyalTopIconButton(
+                icon = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Menu,
+                contentDescription = if (onBack != null) tr("Back") else tr("Open Menu"),
+                onClick = menuAction
+            )
         }
         Text(
             text = title,

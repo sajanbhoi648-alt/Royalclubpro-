@@ -11,19 +11,19 @@ import androidx.compose.ui.graphics.Color
 // ---------------------------------------------------------------------------
 // Canvas & surfaces
 // ---------------------------------------------------------------------------
-val MainBackground = Color(0xFFFBD9AF)       // Home peach screen canvas
-val HeaderPeach = Color(0xFFFBFCFE)          // Frosted header canvas
-val DrawerPeach = Color(0xFFFDFDFF)          // Near-white drawer surface
-val DrawerActivePeach = Color(0xFFEEF0FF)    // Lavender active drawer row
-val TickerPeach = Color(0xFFEEF1FC)          // Soft indigo highlight strip
-val BannerCream = Color(0xFFF8FAFF)          // Brand hero banner wash
-val CardBackground = Color(0xFFFFFFFF)       // Pure white card surface
-val SoftBackground = Color(0xFFF3F5FC)       // Nested cell surface
-val AuthInputFill = Color(0xFFFFFFFF)        // Auth input fill
+val MainBackground: Color get() = dk(Color(0xFFFBD9AF), Color(0xFF141A2A))       // Home peach screen canvas
+val HeaderPeach: Color get() = dk(Color(0xFFFBFCFE), Color(0xFF1E2740))          // Frosted header canvas
+val DrawerPeach: Color get() = dk(Color(0xFFFDFDFF), Color(0xFF141A2A))          // Near-white drawer surface
+val DrawerActivePeach: Color get() = dk(Color(0xFFEEF0FF), Color(0xFF2A3450))    // Lavender active drawer row
+val TickerPeach: Color get() = dk(Color(0xFFEEF1FC), Color(0xFF232C49))          // Soft indigo highlight strip
+val BannerCream: Color get() = dk(Color(0xFFF8FAFF), Color(0xFF1E2740))          // Brand hero banner wash
+val CardBackground: Color get() = dk(Color(0xFFFFFFFF), Color(0xFF1E2740))       // Pure white card surface
+val SoftBackground: Color get() = dk(Color(0xFFF3F5FC), Color(0xFF232C49))       // Nested cell surface
+val AuthInputFill: Color get() = dk(Color(0xFFFFFFFF), Color(0xFF1E2740))        // Auth input fill
 val DarkSlateCard = Color(0xFF0D1226)        // Midnight ink card / ticker
 
 // Glass + hairline tokens used by the upgraded cards, headers and dock.
-val GlassSurface = Color(0xF2FFFFFF)         // Translucent frosted panel
+val GlassSurface: Color get() = dk(Color(0xF2FFFFFF), Color(0xF2202A45))         // Translucent frosted panel
 val GlassStroke = Color(0x140B1020)          // Cool hairline on glass
 val AuroraLine = Color(0x336D28D9)           // Violet hairline accent
 val SoftShadowTint = Color(0x14202B5E)       // Ambient elevation tint
@@ -59,11 +59,11 @@ val RoyalMutedButtonGradient = Brush.horizontalGradient(
 // Every screen, header, button, icon, tab, loader, popup, switch and banner
 // reads these tokens. Do not add new colour codes in screen files.
 // ---------------------------------------------------------------------------
-val HomePeachTop = Color(0xFFFBD9AF)
-val HomePeachBottom = Color(0xFFF7C38D)
-val HomeInk = Color(0xFF262626)
-val HomeMutedInk = Color(0xFF5B5B5B)
-val HomeOutline = Color(0xFFF0E2D0)
+val HomePeachTop: Color get() = dk(Color(0xFFFBD9AF), Color(0xFF141A2A))
+val HomePeachBottom: Color get() = dk(Color(0xFFF7C38D), Color(0xFF0D1226))
+val HomeInk: Color get() = dk(Color(0xFF262626), Color(0xFFFFFFFF))
+val HomeMutedInk: Color get() = dk(Color(0xFF5B5B5B), Color(0xFFB9C2D8))
+val HomeOutline: Color get() = dk(Color(0xFFF0E2D0), Color(0xFF33405F))
 val HomeLiveGreen = Color(0xFF118A44)
 val HomeClosedRed = Color(0xFFC62828)
 val HomeResultInk = Color(0xFF3B137A)
@@ -88,7 +88,7 @@ val HomeIconEnd = Color(0xFFD91E8A)
 val HomeMutedStart = Color(0xFF9E96AE)
 val HomeMutedEnd = Color(0xFFBBB1C9)
 
-val HomePeachWash = Brush.verticalGradient(
+val HomePeachWash: Brush get() = Brush.verticalGradient(
     colors = listOf(HomePeachTop, HomePeachBottom)
 )
 
@@ -115,22 +115,22 @@ val HomeIconGradientMuted = Brush.linearGradient(
 // ---------------------------------------------------------------------------
 // "Royal Club" peach screens — sampled from the reference app.
 // ---------------------------------------------------------------------------
-val PeachCanvasTop = Color(0xFFFBD9AF)
-val PeachCanvasBottom = Color(0xFFF7C38D)
-val PeachDrawerTop = Color(0xFFFDE7CE)
-val PeachDrawerBottom = Color(0xFFFFFFFF)
-val PeachInk = Color(0xFF1F1F1F)
-val PeachMutedInk = Color(0xFF6E6E6E)
-val PeachHairline = Color(0xFFEEDCC6)
+val PeachCanvasTop: Color get() = dk(Color(0xFFFBD9AF), Color(0xFF141A2A))
+val PeachCanvasBottom: Color get() = dk(Color(0xFFF7C38D), Color(0xFF0D1226))
+val PeachDrawerTop: Color get() = dk(Color(0xFFFDE7CE), Color(0xFF141A2A))
+val PeachDrawerBottom: Color get() = dk(Color(0xFFFFFFFF), Color(0xFF0D1226))
+val PeachInk: Color get() = dk(Color(0xFF1F1F1F), Color(0xFFFFFFFF))
+val PeachMutedInk: Color get() = dk(Color(0xFF6E6E6E), Color(0xFFB9C2D8))
+val PeachHairline: Color get() = dk(Color(0xFFEEDCC6), Color(0xFF33405F))
 val PeachGold = Color(0xFFE2A82B)
-val PeachSoftFill = Color(0xFFF1ECE4)
-val PeachCardWhite = Color(0xFFFFFFFF)
+val PeachSoftFill: Color get() = dk(Color(0xFFF1ECE4), Color(0xFF232C49))
+val PeachCardWhite: Color get() = dk(Color(0xFFFFFFFF), Color(0xFF1E2740))
 
-val PeachCanvasBrush = Brush.verticalGradient(
+val PeachCanvasBrush: Brush get() = if (RoyalThemeMode.dark) DarkCanvasBrush else Brush.verticalGradient(
     colors = listOf(PeachCanvasTop, PeachCanvasBottom)
 )
 
-val PeachDrawerBrush = Brush.verticalGradient(
+val PeachDrawerBrush: Brush get() = Brush.verticalGradient(
     colors = listOf(PeachDrawerTop, PeachDrawerBottom)
 )
 
@@ -139,7 +139,7 @@ val PeachPillBrush = Brush.horizontalGradient(
 )
 
 // Cool porcelain wash for auth / full-screen surfaces.
-val RoyalCanvasBrush = Brush.verticalGradient(
+val RoyalCanvasBrush: Brush get() = if (RoyalThemeMode.dark) DarkCanvasBrush else Brush.verticalGradient(
     colors = listOf(Color(0xFFFBFCFE), Color(0xFFF4F6FC), Color(0xFFEDF0FA))
 )
 
@@ -159,7 +159,7 @@ val RoyalAuroraGradient = Brush.linearGradient(
 )
 
 // Frosted panel gradient for cards and docks.
-val RoyalGlassGradient = Brush.verticalGradient(
+val RoyalGlassGradient: Brush get() = if (RoyalThemeMode.dark) Brush.verticalGradient(listOf(DarkCardColor, DarkCardAlt)) else Brush.verticalGradient(
     colors = listOf(Color(0xFFFFFFFF), Color(0xFFF9FAFE))
 )
 
@@ -175,31 +175,31 @@ val RoyalBadgeBorderGradient = Brush.linearGradient(
 // ---------------------------------------------------------------------------
 // Text
 // ---------------------------------------------------------------------------
-val MainText = Color(0xFF0F1428)             // Midnight ink, high contrast
-val SecondaryText = Color(0xFF5A6178)        // Cool slate gray captions
+val MainText: Color get() = dk(Color(0xFF0F1428), Color(0xFFFFFFFF))             // Midnight ink, high contrast
+val SecondaryText: Color get() = dk(Color(0xFF5A6178), Color(0xFFB9C2D8))        // Cool slate gray captions
 
 // ---------------------------------------------------------------------------
 // Borders, dividers & elevations
 // ---------------------------------------------------------------------------
-val WarmOutline = Color(0xFFE5E8F2)          // Hairline card border
-val WarmDivider = Color(0xFFEDEFF7)          // Thin divider
+val WarmOutline: Color get() = dk(Color(0xFFE5E8F2), Color(0xFF33405F))          // Hairline card border
+val WarmDivider: Color get() = dk(Color(0xFFEDEFF7), Color(0xFF2E3A59))          // Thin divider
 val GoldOutline = Color(0xFFC8963E)          // Gold accent border
 val VipShadowTint = Color(0x140F1428)        // Subtle indigo elevation tint
 
 // ---------------------------------------------------------------------------
 // Semantic & action tokens
 // ---------------------------------------------------------------------------
-val GoldContainer = Color(0xFFFFF6E4)
-val OnGoldContainer = Color(0xFF6B4700)
-val PurpleContainer = Color(0xFFECEAFE)      // Soft lavender icon surface
-val OnPurpleContainer = Color(0xFF241A66)
+val GoldContainer: Color get() = dk(Color(0xFFFFF6E4), Color(0xFF33291A))
+val OnGoldContainer: Color get() = dk(Color(0xFF6B4700), Color(0xFFF3D08A))
+val PurpleContainer: Color get() = dk(Color(0xFFECEAFE), Color(0xFF2A3450))      // Soft lavender icon surface
+val OnPurpleContainer: Color get() = dk(Color(0xFF241A66), Color(0xFFE4E0FF))
 val EmeraldSuccess = Color(0xFF0F8A4C)       // Positive / success green
-val EmeraldContainer = Color(0xFFE6F7EE)     // Success mint pill
+val EmeraldContainer: Color get() = dk(Color(0xFFE6F7EE), Color(0xFF12331F))     // Success mint pill
 val RoseError = Color(0xFFDC2645)            // Debit / negative coral-red
-val RoseContainer = Color(0xFFFFECEF)        // Error soft pill
+val RoseContainer: Color get() = dk(Color(0xFFFFECEF), Color(0xFF3A1820))        // Error soft pill
 val CoralHighlight = Color(0xFFC8963E)       // Gold highlight figure
 val AmberWarning = Color(0xFFC98A12)
-val AmberContainer = Color(0xFFFFF6E2)
+val AmberContainer: Color get() = dk(Color(0xFFFFF6E2), Color(0xFF3A2C12))
 val WhatsAppGreen = Color(0xFF22C55E)
 val TelegramBlue = Color(0xFF2563EB)
 

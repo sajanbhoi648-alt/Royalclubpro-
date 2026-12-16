@@ -59,7 +59,7 @@ fun MyProfileMenuScreen(
         nameParts.firstOrNull()?.firstOrNull()?.let { append(it.uppercaseChar()) }
         nameParts.getOrNull(1)?.firstOrNull()?.let { append(it.uppercaseChar()) }
     }.ifBlank { "R" }
-    val phoneText = member?.phone.orEmpty().ifBlank { "Not linked" }
+    val phoneText = member?.phone.orEmpty().ifBlank { tr("Not linked") }
 
     Column(
         modifier = Modifier

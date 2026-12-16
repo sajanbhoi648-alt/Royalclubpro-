@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.modesForMarket
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.tr
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
 
@@ -57,9 +59,10 @@ private val MenuLanguages = listOf("English", "हिंदी", "ಕನ್ನ�
 fun HowToPlayMenuScreen(
     dark: Boolean,
     onBack: () -> Unit,
-    initialLanguage: String = "English"
+    initialLanguage: String = "English",
+    onSelectLanguage: (String) -> Unit = {}
 ) {
-    var language by rememberSaveable { mutableStateOf(initialLanguage) }
+    val language = AppLocale.language
     var menuOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -68,12 +71,12 @@ fun HowToPlayMenuScreen(
             .background(menuCanvas(dark))
             .testTag("screen_how_to_play")
     ) {
-        MenuTopBar(title = "How to Play", onBack = onBack, dark = dark) {
+        MenuTopBar(title = tr("How to Play"), onBack = onBack, dark = dark) {
             Box {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .background(menuSoftFill(dark))
                         .clickable { menuOpen = true }
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -86,12 +89,12 @@ fun HowToPlayMenuScreen(
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         ),
-                        color = Color.White
+                        color = menuInk(dark)
                     )
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Choose language",
-                        tint = Color.White,
+                        contentDescription = tr("Choose language"),
+                        tint = menuInk(dark),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -100,7 +103,7 @@ fun HowToPlayMenuScreen(
                         DropdownMenuItem(
                             text = { Text(text = option, fontSize = 14.sp) },
                             onClick = {
-                                language = option
+                                onSelectLanguage(option)
                                 menuOpen = false
                             }
                         )
@@ -118,38 +121,38 @@ fun HowToPlayMenuScreen(
         ) {
             HowToPlayStep(
                 number = "1",
-                title = "Pick a market",
-                body = "Open Home and choose the market you want to play. Check the open and close bid timings before you start.",
+                title = tr("Pick a market"),
+                body = tr("Open Home and choose the market you want to play. Check the open and close bid timings before you start."),
                 dark = dark
             )
             HowToPlayStep(
                 number = "2",
-                title = "Choose your game type",
-                body = "Single digit, Jodi, Panna, Sangam and more are available. Each game type shows its own rate.",
+                title = tr("Choose your game type"),
+                body = tr("Single digit, Jodi, Panna, Sangam and more are available. Each game type shows its own rate."),
                 dark = dark
             )
             HowToPlayStep(
                 number = "3",
-                title = "Enter your bid",
-                body = "Type your number and the amount. The app shows the possible win amount before you confirm.",
+                title = tr("Enter your bid"),
+                body = tr("Type your number and the amount. The app shows the possible win amount before you confirm."),
                 dark = dark
             )
             HowToPlayStep(
                 number = "4",
-                title = "Check your bids",
-                body = "Your bids live in My Bids. Results appear in Charts after the market declares.",
+                title = tr("Check your bids"),
+                body = tr("Your bids live in My Bids. Results appear in Charts after the market declares."),
                 dark = dark
             )
             HowToPlayStep(
                 number = "5",
-                title = "Withdraw your winnings",
-                body = "A winning bid is added to your wallet. Use Funds to withdraw to your bank or UPI.",
+                title = tr("Withdraw your winnings"),
+                body = tr("A winning bid is added to your wallet. Use Funds to withdraw to your bank or UPI."),
                 dark = dark
             )
             MenuCard(dark = dark) {
-                MenuCardTitle(title = "Good to know", dark = dark)
+                MenuCardTitle(title = tr("Good to know"), dark = dark)
                 MenuEmptyNote(
-                    text = "Bids close before the market open time. A market that is closed for the day stops taking bids. Play with care and never spend more than you can afford.",
+                    text = tr("Bids close before the market open time. A market that is closed for the day stops taking bids. Play with care and never spend more than you can afford."),
                     dark = dark
                 )
             }
@@ -206,7 +209,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
             .background(menuCanvas(dark))
             .testTag("screen_user_idea")
     ) {
-        MenuTopBar(title = "User's Idea", onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("User's Idea"), onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -218,7 +221,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Tell us what you want to see next in ROYAL CLUB PRO.",
+                text = tr("Tell us what you want to see next in ROYAL CLUB PRO."),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = InterFontFamily,
                     fontSize = 13.sp,
@@ -254,7 +257,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
                     decorationBox = { inner ->
                         if (idea.isEmpty()) {
                             Text(
-                                text = "Write your idea here...",
+                                text = tr("Write your idea here..."),
                                 style = TextStyle(
                                     fontFamily = InterFontFamily,
                                     fontSize = 14.sp,
@@ -278,7 +281,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             MenuPrimaryButton(
-                text = "SUBMIT YOUR IDEA",
+                text = tr("SUBMIT YOUR IDEA"),
                 enabled = idea.isNotBlank(),
                 onClick = {
                     idea = ""
@@ -287,7 +290,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
             )
             if (submitted) {
                 Text(
-                    text = "Thank you. Your idea is saved for the team.",
+                    text = tr("Thank you. Your idea is saved for the team."),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 13.sp
@@ -321,7 +324,7 @@ fun GamesRatesMenuScreen(
             .background(menuCanvas(dark))
             .testTag("screen_games_rates")
     ) {
-        MenuTopBar(title = "Games Rates", onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("Games Rates"), onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -332,7 +335,7 @@ fun GamesRatesMenuScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             RateSection(
-                title = "Game",
+                title = tr("Game"),
                 open = gameOpen,
                 dark = dark,
                 onToggle = { gameOpen = !gameOpen }
@@ -347,14 +350,14 @@ fun GamesRatesMenuScreen(
             }
 
             RateSection(
-                title = "Starline",
+                title = tr("Starline"),
                 open = starlineOpen,
                 dark = dark,
                 onToggle = { starlineOpen = !starlineOpen }
             ) {
                 val starlineMarkets = markets.take(12)
                 if (starlineMarkets.isEmpty()) {
-                    MenuEmptyNote(text = "Starline rates load when markets are live.", dark = dark)
+                    MenuEmptyNote(text = tr("Starline rates load when markets are live."), dark = dark)
                 } else {
                     starlineMarkets.forEach { market ->
                         RateRow(
@@ -524,8 +527,8 @@ private val TermsSections = listOf(
 @Composable
 fun PrivacyPolicyMenuScreen(dark: Boolean, onBack: () -> Unit) {
     LegalMenuScreen(
-        title = "Privacy Policy",
-        intro = "This policy explains what ROYAL CLUB PRO collects, why it collects it, and the control you have over it.",
+        title = tr("Privacy Policy"),
+        intro = tr("This policy explains what ROYAL CLUB PRO collects, why it collects it, and the control you have over it."),
         sections = PrivacySections,
         dark = dark,
         onBack = onBack,
@@ -536,8 +539,8 @@ fun PrivacyPolicyMenuScreen(dark: Boolean, onBack: () -> Unit) {
 @Composable
 fun TermsMenuScreen(dark: Boolean, onBack: () -> Unit) {
     LegalMenuScreen(
-        title = "Terms & Conditions",
-        intro = "Read these terms before you use ROYAL CLUB PRO. Using the app means you accept them.",
+        title = tr("Terms & Conditions"),
+        intro = tr("Read these terms before you use ROYAL CLUB PRO. Using the app means you accept them."),
         sections = TermsSections,
         dark = dark,
         onBack = onBack,

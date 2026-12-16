@@ -321,21 +321,10 @@ internal fun AuthBrandTopBar(
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onBack)
-                .testTag("auth_back_button"),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Navigate Back",
-                tint = AuthInkGrey,
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        com.example.ui.components.RoyalBackButton(
+            onClick = onBack,
+            testTag = "auth_back_button"
+        )
         Row(
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.Center,

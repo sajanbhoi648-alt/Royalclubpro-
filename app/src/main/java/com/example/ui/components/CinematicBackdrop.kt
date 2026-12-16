@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalThemeMode
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -225,7 +226,7 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
         label = "screen_canvas_breathe"
     )
 
-    val isDark = variant == CinematicVariant.DARK
+    val isDark = variant == CinematicVariant.DARK || RoyalThemeMode.dark
     val dust = backdropParticles(14)
 
     return this.drawBehind {
