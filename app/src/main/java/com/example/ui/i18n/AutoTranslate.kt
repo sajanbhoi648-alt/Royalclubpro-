@@ -14,6 +14,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Translates free text that comes from the server (notices, banners, announcements,
@@ -30,6 +32,11 @@ object AutoTranslator {
     private val codes = listOf("hi", "kn", "te", "mr", "gu")
     @Volatile private var prefs: android.content.SharedPreferences? = null
     private var loaded = false
+    // Disk copy of the translations. Saved on a worker thread, never on the UI thread.
+    private val diskLock = Any()
+    private val diskMap = LinkedHashMap<String, String>()
+    private val saveQueued = AtomicBoolean(false)
+    private val saveExecutor = Executors.newSingleThreadExecutor()
 
     /** Loads saved translations from the phone. Call once at app start, on the main thread. */
     fun init(context: Context) {
@@ -47,41 +54,58 @@ object AutoTranslator {
                 val v = obj.optString(k)
                 if (k.isNotBlank() && v.isNotBlank()) map[k] = v
             }
-            if (map.isNotEmpty()) AppLocale.autoTranslations = map
+            if (map.isNotEmpty()) {
+                AppLocale.autoTranslations.putAll(map)
+                synchronized(diskLock) { diskMap.putAll(map) }
+            }
         }.onFailure { Log.w(TAG, "Load saved translations failed: ${it.message}") }
     }
 
-    /** Saves the current translation map to the phone (async write). */
-    private fun persist(map: Map<String, String>) {
-        val p = prefs ?: return
-        val trimmed = if (map.size > MAX_SAVED) {
-            LinkedHashMap<String, String>().apply {
-                map.entries.toList().takeLast(MAX_SAVED).forEach { put(it.key, it.value) }
+    /**
+     * Asks the worker thread to save the translations. Many new lines in one frame
+     * become one write, and the UI thread does no file work.
+     */
+    private fun schedulePersist() {
+        if (!saveQueued.compareAndSet(false, true)) return
+        saveExecutor.execute {
+            saveQueued.set(false)
+            val p = prefs ?: return@execute
+            val snapshot = synchronized(diskLock) {
+                if (diskMap.size > MAX_SAVED) {
+                    val trimmed = LinkedHashMap<String, String>()
+                    diskMap.entries.toList().takeLast(MAX_SAVED).forEach { trimmed[it.key] = it.value }
+                    diskMap.clear()
+                    diskMap.putAll(trimmed)
+                }
+                LinkedHashMap(diskMap)
             }
-        } else map
-        val obj = JSONObject()
-        for ((k, v) in trimmed) obj.put(k, v)
-        runCatching { p.edit().putString(KEY_MAP, obj.toString()).apply() }
-            .onFailure { Log.w(TAG, "Save translations failed: ${it.message}") }
+            val obj = JSONObject()
+            for ((k, v) in snapshot) obj.put(k, v)
+            runCatching { p.edit().putString(KEY_MAP, obj.toString()).apply() }
+                .onFailure { Log.w(TAG, "Save translations failed: ${it.message}") }
+        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
+    // A line that failed once is not requested again on every redraw. A fresh app open retries it.
+    private val attempted = ConcurrentHashMap.newKeySet<String>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Schedules a translation for [text] when it is English or Hinglish text. */
     fun request(text: String, index: Int) {
         if (index !in codes.indices) return
         val key = "${KEY_VERSION}|$index|$text"
+        if (!attempted.add(key)) return
         if (!inFlight.add(key)) return
         scope.launch {
             try {
                 val translated = translateLines(text, codes[index])
                 if (translated.isNotBlank() && translated != text) {
                     mainHandler.post {
-                        val updated = AppLocale.autoTranslations + (key to translated)
-                        AppLocale.autoTranslations = updated
-                        persist(updated)
+                        AppLocale.autoTranslations[key] = translated
+                        synchronized(diskLock) { diskMap[key] = translated }
+                        schedulePersist()
                     }
                 }
             } catch (t: Throwable) {

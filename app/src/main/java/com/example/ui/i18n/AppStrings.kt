@@ -1,6 +1,7 @@
 package com.example.ui.i18n
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.domain.model.FaqItem
@@ -12,9 +13,10 @@ import com.example.domain.model.FaqItem
 object AppLocale {
     var language: String by mutableStateOf("English")
     // FAQ text from the server with its five translations, keyed by the English text.
-    var serverTranslations: Map<String, List<String>> by mutableStateOf(emptyMap())
+    // State maps update one key at a time, so the UI does not copy the whole map.
+    val serverTranslations = mutableStateMapOf<String, List<String>>()
     // Translations fetched at runtime for server text that came without translations.
-    var autoTranslations: Map<String, String> by mutableStateOf(emptyMap())
+    val autoTranslations = mutableStateMapOf<String, String>()
 }
 
 private val SERVER_LANGUAGE_CODES = listOf("hi", "kn", "te", "mr", "gu")
@@ -26,7 +28,7 @@ fun setServerTextTranslations(text: String, byCode: Map<String, String>) {
         byCode[code]?.takeIf { it.isNotBlank() } ?: text
     }
     if (values.all { it == text }) return
-    AppLocale.serverTranslations = AppLocale.serverTranslations + (text to values)
+    AppLocale.serverTranslations[text] = values
 }
 
 /** Stores FAQ translations that come from the server so [tr] can use them. */
@@ -48,13 +50,27 @@ fun setServerFaqTranslations(items: List<FaqItem>) {
     }
 }
 
-private fun languageIndex(language: String): Int = when (language.trim().lowercase()) {
-    "हिन्दी", "हिंदी" -> 0
-    "ಕನ್ನಡ" -> 1
-    "తెలుగు" -> 2
-    "मराठी" -> 3
-    "ગુજરાતી" -> 4
-    else -> -1
+/**
+ * Last language to index result. Screens call tr many times in one frame;
+ * this avoids repeating the same comparisons for every text.
+ */
+@Volatile private var cachedLanguage: String = "\u0000"
+@Volatile private var cachedLanguageIndex: Int = -1
+
+private fun languageIndex(language: String): Int {
+    val key = language.trim()
+    if (key == cachedLanguage) return cachedLanguageIndex
+    val index = when (key.lowercase()) {
+        "हिन्दी", "हिंदी" -> 0
+        "ಕನ್ನಡ" -> 1
+        "తెలుగు" -> 2
+        "मराठी" -> 3
+        "ગુજરાતી" -> 4
+        else -> -1
+    }
+    cachedLanguage = key
+    cachedLanguageIndex = index
+    return index
 }
 
 /** Returns the text in the selected app language. Unknown text stays as it is. */
