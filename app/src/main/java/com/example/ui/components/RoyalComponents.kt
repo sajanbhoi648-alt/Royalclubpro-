@@ -1794,6 +1794,7 @@ fun RoyalBottomNavBar(
     dark: Boolean = false,
     onNavigate: (AppRoute) -> Unit
 ) {
+    val navAccent = if (dark) BrightGold else Color(0xFF8E1C8C)
     val navInk = if (dark) Color.White else Color(0xFF2B2B2B)
     val navGray = if (dark) Color(0xFF9AA3BC) else Color(0xFF6B6B6B)
     val homeGradient = Brush.horizontalGradient(
@@ -1805,6 +1806,13 @@ fun RoyalBottomNavBar(
             .fillMaxWidth()
             .then(if (dark) Modifier.cinematicBottomBar(true) else Modifier.background(Color.White))
     ) {
+        // Thin top hairline separates the bar from the page without a heavy shadow.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFFF0E2D0))
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1832,29 +1840,41 @@ fun RoyalBottomNavBar(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clickable { onNavigate(item.route) }
-                                .padding(top = 7.dp, bottom = 5.dp)
+                                .padding(top = 5.dp, bottom = 4.dp)
                                 .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
                         ) {
-                            Icon(
-                                imageVector = if (selected) item.activeIcon else item.inactiveIcon,
-                                contentDescription = tr(item.label),
-                                tint = if (selected) navInk else navGray,
+                            // Soft rounded highlight behind the icon of the open tab.
+                            Box(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    }
-                            )
-                            Spacer(Modifier.height(4.dp))
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (selected) navAccent.copy(alpha = if (dark) 0.18f else 0.10f)
+                                        else Color.Transparent
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (selected) item.activeIcon else item.inactiveIcon,
+                                    contentDescription = tr(item.label),
+                                    tint = if (selected) navAccent else navGray,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = tr(item.label),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 10.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Bold
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (selected) navInk else navGray,
+                                color = if (selected) navAccent else navGray,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

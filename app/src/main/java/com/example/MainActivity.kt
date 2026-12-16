@@ -769,14 +769,22 @@ fun RoyalClubProApp(
             !uiState.sessionExpired
 
         // Keep the phone's status and navigation bars in step with dark mode on every screen.
+        // The system navigation bar uses the same colour as the app bottom navigation bar,
+        // so the strip below the icons matches it in light and dark mode.
         val rootView = LocalView.current
         val barsDark = uiState.preferences.darkModeEnabled
-        DisposableEffect(rootView, barsDark) {
+        val bottomNavVisible = showNavigationChrome && !useNavigationRail
+        val systemNavBarColor = when {
+            !barsDark -> Color.White
+            bottomNavVisible -> Color(0xFF241050)
+            else -> Color(0xFF0D1226)
+        }
+        DisposableEffect(rootView, barsDark, systemNavBarColor, bottomNavVisible) {
             val window = findMainActivityWindow(rootView.context)
             if (window != null) {
                 runCatching {
                     window.statusBarColor = if (barsDark) HomeNavyDeep.toArgb() else HomePeachTop.toArgb()
-                    window.navigationBarColor = if (barsDark) Color(0xFF0D1226).toArgb() else HomePeachBottom.toArgb()
+                    window.navigationBarColor = systemNavBarColor.toArgb()
                     val controller = WindowCompat.getInsetsController(window, rootView)
                     controller.isAppearanceLightStatusBars = !barsDark
                     controller.isAppearanceLightNavigationBars = !barsDark

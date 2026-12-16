@@ -369,23 +369,7 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     val darkMode = uiState.preferences.darkModeEnabled
-    // Keep the phone's status and navigation bars in the Home colours.
-    val view = LocalView.current
-    DisposableEffect(view, darkMode) {
-        val window = findActivityWindow(view.context)
-        if (window == null) {
-            onDispose { }
-        } else {
-            runCatching {
-                window.statusBarColor = if (darkMode) HomeNavyDeep.toArgb() else HomePeachTop.toArgb()
-                window.navigationBarColor = if (darkMode) Color(0xFF0D1226).toArgb() else HomePeachBottom.toArgb()
-                val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = !darkMode
-                controller.isAppearanceLightNavigationBars = !darkMode
-            }
-            onDispose { }
-        }
-    }
+    // Status and navigation bar colours are set once in MainActivity for every screen.
     val member = uiState.memberProfile
     var showInviteModal by rememberSaveable { mutableStateOf(false) }
     // Closed market tap shows the bidding timing pop-up instead of opening play.
