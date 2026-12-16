@@ -5,10 +5,27 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import http from "node:http";
 import express from "express";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "rcp-idempotency-"));
 process.env.DATABASE_FILE = path.join(tempDir, "test.db");
+
+// A fake Pay0 gateway so payment order tests never call the real service.
+let gatewayCalls = 0;
+const gateway = http.createServer((_req, res) => {
+  gatewayCalls += 1;
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(
+    JSON.stringify({
+      status: true,
+      result: { payment_url: "https://pay.example/checkout", orderid: `gw-${gatewayCalls}` },
+    }),
+  );
+});
+await new Promise((resolve) => gateway.listen(0, "127.0.0.1", resolve));
+process.env.PAY0_API_KEY = "testkey123";
+process.env.PAY0_BASE_URL = `http://127.0.0.1:${gateway.address().port}`;
 
 const { db, newId, now, defaultRateCard, saveSettings } = await import("../src/db.js");
 const { appRouter } = await import("../src/routes/app.js");
@@ -163,7 +180,83 @@ test("a member with a pending withdrawal cannot send a second one", async () => 
   assert.match(body.error, /pending withdrawal/i);
 });
 
+async function postJson(path, key, body) {
+  const res = await fetch(`${base}${path}`, {
+    method: "POST",
+    headers: authHeaders(key ? { "Idempotency-Key": key } : {}),
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+function depositCount() {
+  return db.prepare("SELECT COUNT(*) AS n FROM deposits WHERE user_id = ?").get(userId).n;
+}
+
+test("a repeated deposit request with the same key saves one deposit", async () => {
+  const before = depositCount();
+  const first = await postJson("/deposits", "dep-1", { amount: 100, provider: "manual" });
+  const second = await postJson("/deposits", "dep-1", { amount: 100, provider: "manual" });
+  const after = depositCount();
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.equal(second.body.id, first.body.id);
+  assert.equal(after - before, 1, "only one deposit request must be saved");
+});
+
+test("the same key with different deposit details is refused", async () => {
+  const before = depositCount();
+  const first = await postJson("/deposits", "dep-2", { amount: 100, provider: "manual" });
+  const second = await postJson("/deposits", "dep-2", { amount: 200, provider: "manual" });
+  const after = depositCount();
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 409);
+  assert.equal(after - before, 1);
+});
+
+test("a new deposit tap with a new key saves a new deposit", async () => {
+  const before = depositCount();
+  const first = await postJson("/deposits", "dep-3", { amount: 100, provider: "manual" });
+  const second = await postJson("/deposits", "dep-4", { amount: 100, provider: "manual" });
+  const after = depositCount();
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.notEqual(second.body.id, first.body.id);
+  assert.equal(after - before, 2);
+});
+
+test("a repeated payment order with the same key creates one order", async () => {
+  const before = depositCount();
+  const callsBefore = gatewayCalls;
+  const first = await postJson("/payments/orders", "pay-1", { amount: 100 });
+  const second = await postJson("/payments/orders", "pay-1", { amount: 100 });
+  const after = depositCount();
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.equal(second.body.order.id, first.body.order.id);
+  assert.equal(after - before, 1, "only one payment order must be saved");
+  assert.equal(gatewayCalls - callsBefore, 1, "the gateway must be called once");
+});
+
+test("the same key with a different payment amount is refused", async () => {
+  const before = depositCount();
+  const callsBefore = gatewayCalls;
+  const first = await postJson("/payments/orders", "pay-2", { amount: 100 });
+  const second = await postJson("/payments/orders", "pay-2", { amount: 200 });
+  const after = depositCount();
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 409);
+  assert.equal(after - before, 1);
+  assert.equal(gatewayCalls - callsBefore, 1);
+});
+
 test.after(() => {
   server.close();
+  gateway.close();
   fs.rmSync(tempDir, { recursive: true, force: true });
 });

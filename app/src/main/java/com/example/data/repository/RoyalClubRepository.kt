@@ -1778,7 +1778,10 @@ override suspend fun signup(
     override suspend fun createPaymentOrder(amount: Double, gatewayId: String): ApiResult<PaymentOrderResult> {
         return when (
             val res = executeBackendCall {
-                it.createPaymentOrder(CreatePaymentOrderRequestDto(amount = amount, gatewayId = gatewayId))
+                it.createPaymentOrder(
+                    CreatePaymentOrderRequestDto(amount = amount, gatewayId = gatewayId),
+                    java.util.UUID.randomUUID().toString()
+                )
             }
         ) {
             is ApiResult.Success -> {

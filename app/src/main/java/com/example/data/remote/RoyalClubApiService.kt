@@ -573,7 +573,8 @@ interface RoyalClubApiService {
 
     @POST("payments/orders")
     suspend fun createPaymentOrder(
-        @Body body: CreatePaymentOrderRequestDto
+        @Body body: CreatePaymentOrderRequestDto,
+        @Header("Idempotency-Key") idempotencyKey: String? = null
     ): Response<CreatePaymentOrderResponseDto>
 
     @POST("payments/orders/{id}/sync")

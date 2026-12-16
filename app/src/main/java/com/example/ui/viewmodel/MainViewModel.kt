@@ -3459,6 +3459,12 @@ class MainViewModel @JvmOverloads constructor(
     /** One withdrawal request is in flight at a time, so a tap cannot post twice. */
     private var withdrawalInFlight = false
 
+    /** One deposit request is in flight at a time, so a tap cannot post twice. */
+    private var depositInFlight = false
+
+    /** One payment order is in flight at a time, so a tap cannot create two orders. */
+    private var paymentOrderInFlight = false
+
     private sealed interface BidCheck {
         data class Invalid(val message: String) : BidCheck
     }
@@ -3813,9 +3819,25 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
+        // One deposit request is in flight at a time, so a double tap cannot
+        // send the same request twice.
+        if (depositInFlight) {
+            _state.update {
+                it.copy(
+                    systemPopup = SystemPopup.ValidationError(
+                        title = "Deposit In Progress",
+                        message = "Your deposit request is still being sent. Wait a moment, then check your deposits.",
+                        badge = "PLEASE WAIT"
+                    )
+                )
+            }
+            return
+        }
+        depositInFlight = true
         // The wallet lives on the server. The app only sends a deposit request,
         // so a bid can never fail because of a balance that was made up here.
         viewModelScope.launch(safeCoroutineHandler) {
+            try {
             _state.update { it.copy(isPaymentProcessing = true) }
             when (val res = repository.createMemberDeposit(amount, method)) {
                 is ApiResult.Success -> {
@@ -3851,6 +3873,9 @@ class MainViewModel @JvmOverloads constructor(
 
                 ApiResult.Loading -> Unit
             }
+            } finally {
+                depositInFlight = false
+            }
         }
     }
 
@@ -3883,6 +3908,7 @@ class MainViewModel @JvmOverloads constructor(
         }
         // One payment order at a time: a second tap never creates another
         // order on the gateway.
+        if (paymentOrderInFlight) return
         if (_state.value.isPaymentProcessing) return
         if (_state.value.activePaymentOrder != null) return
         val amountErr = AuthInputValidator.validateAddFundsAmount(amount, _state.value.minDepositAmount)
@@ -3895,20 +3921,25 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
+        paymentOrderInFlight = true
         _state.update { it.copy(isPaymentProcessing = true, activeError = null) }
         viewModelScope.launch(safeCoroutineHandler) {
-            when (val res = repository.createPaymentOrder(amount, gatewayId)) {
-                is ApiResult.Success -> _state.update {
-                    it.copy(isPaymentProcessing = false, activePaymentOrder = res.data.order)
+            try {
+                when (val res = repository.createPaymentOrder(amount, gatewayId)) {
+                    is ApiResult.Success -> _state.update {
+                        it.copy(isPaymentProcessing = false, activePaymentOrder = res.data.order)
+                    }
+                    is ApiResult.Error -> _state.update {
+                        it.copy(
+                            isPaymentProcessing = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Payment Could Not Start")
+                        )
+                    }
+                    ApiResult.Loading -> Unit
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(
-                        isPaymentProcessing = false,
-                        activeError = res.error,
-                        systemPopup = apiErrorToPopup(res.error, "Payment Could Not Start")
-                    )
-                }
-                is ApiResult.Loading -> Unit
+            } finally {
+                paymentOrderInFlight = false
             }
         }
     }

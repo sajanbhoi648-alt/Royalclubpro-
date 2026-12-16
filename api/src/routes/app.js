@@ -47,9 +47,9 @@ function deviceMeta(req) {
 
 /**
  * One reply per Idempotency-Key. The app sends one key per tap, so a double
- * tap or a retry returns the first answer and never books the bid or the
- * withdrawal twice. Only a successful reply is saved, so a failed tap can be
- * tried again with a new key.
+ * tap or a retry returns the first answer and never books a bid, a withdrawal,
+ * a deposit request or a payment order twice. Only a successful reply is
+ * saved, so a failed tap can be tried again with a new key.
  */
 function idempotent(route, handler) {
   return (req, res, next) => {
@@ -554,7 +554,7 @@ appRouter.get("/deposits", requireUser, (req, res) => {
   );
 });
 
-appRouter.post("/deposits", requireUser, (req, res) => {
+appRouter.post("/deposits", requireUser, idempotent("deposits", (req, res) => {
   const settings = getSettings();
   // The app sends amount in rupees; amountPaise stays in paise.
   const amountPaise = asInt(
@@ -580,7 +580,7 @@ appRouter.post("/deposits", requireUser, (req, res) => {
     timestamp: now(),
     message: "Deposit request created. It will be credited after payment confirmation.",
   });
-});
+}));
 
 /* ----------------------------------------------- pay0 online wallet top-up */
 
@@ -693,7 +693,7 @@ appRouter.get("/payments/gateway-health", async (_req, res) => {
   res.json(report);
 });
 
-appRouter.post("/payments/orders", requireUser, async (req, res, next) => {
+appRouter.post("/payments/orders", requireUser, idempotent("payment-orders", async (req, res, next) => {
   try {
     if (!pay0Enabled()) {
       throw bad("Online payment is not available right now. Please try again later.");
@@ -730,7 +730,7 @@ appRouter.post("/payments/orders", requireUser, async (req, res, next) => {
   } catch (error) {
     next(error);
   }
-});
+}));
 
 appRouter.post("/payments/orders/:id/sync", requireUser, async (req, res, next) => {
   try {

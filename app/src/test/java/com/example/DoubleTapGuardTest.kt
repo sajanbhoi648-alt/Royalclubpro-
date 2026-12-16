@@ -7,6 +7,7 @@ import com.example.data.remote.NetworkClientFactory
 import com.example.data.repository.BackendRoyalClubRepository
 import com.example.data.repository.RoyalClubRepository
 import com.example.domain.model.ApiResult
+import com.example.domain.model.DepositRecord
 import com.example.domain.model.DraftBidItem
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.MarketScheduleItem
@@ -15,6 +16,8 @@ import com.example.domain.model.MemberProfile
 import com.example.domain.model.MemberWithdrawalBundle
 import com.example.domain.model.MembershipTier
 import com.example.domain.model.PassbookReferenceItem
+import com.example.domain.model.PaymentOrder
+import com.example.domain.model.PaymentOrderResult
 import com.example.domain.model.UserRole
 import com.example.domain.model.WithdrawalRecord
 import com.example.ui.viewmodel.MainViewModel
@@ -234,5 +237,107 @@ class DoubleTapGuardTest {
         assertTrue(firstSuccess)
         assertFalse(secondSuccess)
         assertTrue(state.value.systemPopup is SystemPopup.Success)
+    }
+
+    @Test
+    fun secondDepositTapWhileSendingDoesNotReachTheServer() {
+        val server = FakeWalletServer(initialBalance = 500.0)
+        val gate = CompletableDeferred<Unit>()
+        val live = liveRepository(server)
+        var depositCalls = 0
+        val repository = object : RoyalClubRepository by live {
+            override suspend fun createMemberDeposit(
+                amount: Double,
+                method: String,
+                referenceCode: String,
+                proofNote: String
+            ): ApiResult<DepositRecord> {
+                depositCalls++
+                gate.await()
+                return ApiResult.Success(
+                    DepositRecord(
+                        id = "dep-1",
+                        method = "UPI",
+                        amount = amount,
+                        status = "processing",
+                        timestamp = "Today"
+                    )
+                )
+            }
+        }
+        val viewModel = MainViewModel(app, repository)
+        val state = signIn(viewModel, balance = 500.0)
+
+        var firstSuccess = false
+        var secondSuccess = false
+        viewModel.addFunds(100.0, "UPI") { firstSuccess = true }
+        idleMain()
+        assertEquals(1, depositCalls)
+        // Second tap while the first deposit request is still on its way.
+        viewModel.addFunds(100.0, "UPI") { secondSuccess = true }
+        idleMain()
+
+        assertEquals("second tap must not start another request", 1, depositCalls)
+        assertEquals(
+            "Deposit In Progress",
+            (state.value.systemPopup as? SystemPopup.ValidationError)?.title
+        )
+        assertFalse(secondSuccess)
+
+        gate.complete(Unit)
+        assertTrue(
+            "first deposit request did not finish",
+            waitUntil { state.value.deposits.size == 1 }
+        )
+        assertEquals("only one deposit request may reach the server", 1, depositCalls)
+        assertTrue(firstSuccess)
+        assertFalse(secondSuccess)
+        assertTrue(state.value.systemPopup is SystemPopup.Success)
+    }
+
+    @Test
+    fun secondUpiPayTapWhileSendingDoesNotCreateTwoOrders() {
+        val server = FakeWalletServer(initialBalance = 500.0)
+        val gate = CompletableDeferred<Unit>()
+        val live = liveRepository(server)
+        var orderCalls = 0
+        val repository = object : RoyalClubRepository by live {
+            override suspend fun createPaymentOrder(
+                amount: Double,
+                gatewayId: String
+            ): ApiResult<PaymentOrderResult> {
+                orderCalls++
+                gate.await()
+                return ApiResult.Success(
+                    PaymentOrderResult(
+                        order = PaymentOrder(
+                            id = "ord-1",
+                            amount = amount,
+                            status = "PENDING",
+                            provider = "pay0",
+                            upiIntent = "upi://pay"
+                        )
+                    )
+                )
+            }
+        }
+        val viewModel = MainViewModel(app, repository)
+        val state = signIn(viewModel, balance = 500.0)
+
+        viewModel.startUpiPayment(100.0, "pay0")
+        idleMain()
+        assertEquals(1, orderCalls)
+        // Second tap while the first order is still being created.
+        viewModel.startUpiPayment(100.0, "pay0")
+        idleMain()
+        assertEquals("second tap must not create another order", 1, orderCalls)
+
+        gate.complete(Unit)
+        assertTrue(
+            "first payment order did not finish",
+            waitUntil { state.value.activePaymentOrder?.id == "ord-1" }
+        )
+        assertEquals("only one payment order may reach the server", 1, orderCalls)
+        assertFalse(state.value.isPaymentProcessing)
     }
 }
