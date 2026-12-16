@@ -99,7 +99,6 @@ enum class NotificationFilter(val label: String) {
 }
 
 enum class ConfirmActionKind {
-    PLACE_BID,
     LOGOUT,
     OPEN_APP_UPDATE
 }
@@ -289,15 +288,6 @@ class MainViewModel @JvmOverloads constructor(
     private var otpCooldownJob: Job? = null
     private var resetOtpCooldownJob: Job? = null
 
-    private data class PendingBidRequest(
-        val market: MarketScheduleItem,
-        val mode: GameModeInfo,
-        val session: String,
-        val bids: List<DraftBidItem>,
-        val onSuccess: () -> Unit
-    )
-
-    private var pendingBidRequest: PendingBidRequest? = null
     private var pendingRetryAction: (() -> Unit)? = null
 
     private val _state = MutableStateFlow(
@@ -712,7 +702,6 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun dismissSystemPopup() {
-        pendingBidRequest = null
         pendingRetryAction = null
         // The popup already showed this error, so clear the inline banner state with it
         // instead of leaving a duplicate error card on the screen behind it.
@@ -3524,77 +3513,6 @@ class MainViewModel @JvmOverloads constructor(
             (lower.contains("low") || lower.contains("insufficient") || lower.contains("not enough"))
     }
 
-    fun requestBidConfirmation(
-        market: MarketScheduleItem,
-        mode: GameModeInfo,
-        session: String,
-        bids: List<DraftBidItem>,
-        onSuccess: () -> Unit
-    ) {
-        if (!_state.value.isAuthenticated) {
-            _state.update {
-                it.copy(
-                    activeError = ApiError.Unauthorized("Sign in to place bids."),
-                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to place bids.", badge = "AUTH ERROR")
-                )
-            }
-            return
-        }
-        val closedBid = closedBidFor(market, bids)
-        if (closedBid != null) {
-            showBidWindowClosedPopup(market, closedBid.session)
-            return
-        }
-        val totalCost = bids.sumOf { it.amount }.toDouble()
-        bidCheck(bids, market)?.let { issue ->
-            showBidCheck(issue)
-            return
-        }
-
-        pendingBidRequest = PendingBidRequest(
-            market = market,
-            mode = mode,
-            session = session,
-            bids = bids,
-            onSuccess = onSuccess
-        )
-        _state.update {
-            it.copy(
-                systemPopup = SystemPopup.ConfirmAction(
-                    badge = "CONFIRM BID",
-                    title = "Confirm Bid Placement",
-                    message = "Please review your bid details before submitting.",
-                    confirmText = "Place Bid",
-                    cancelText = "Cancel",
-                    summaryLines = listOf(
-                        "Market" to market.marketName,
-                        "Game Mode" to "${mode.name} ($session)",
-                        "Total Bids" to "${bids.size}",
-                        "Total Amount" to "₹${totalCost.toInt()}"
-                    ),
-                    kind = ConfirmActionKind.PLACE_BID
-                )
-            )
-        }
-    }
-
-    fun confirmPendingBids() {
-        if (bidsInFlight) {
-            pendingBidRequest = null
-            showBidInProgress()
-            return
-        }
-        val pending = pendingBidRequest ?: return
-        pendingBidRequest = null
-        placeBids(
-            market = pending.market,
-            mode = pending.mode,
-            session = pending.session,
-            bids = pending.bids,
-            onSuccess = pending.onSuccess
-        )
-    }
-
     fun placeBids(
         market: MarketScheduleItem,
         mode: GameModeInfo,
@@ -4836,7 +4754,6 @@ class MainViewModel @JvmOverloads constructor(
         adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
-        pendingBidRequest = null
         pendingRetryAction = null
         backendFinanceLoaded = false
         stopFirestoreListenersBeforeSignOut()

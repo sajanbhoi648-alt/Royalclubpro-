@@ -1804,7 +1804,6 @@ fun RoyalClubProApp(
                 onDismiss = viewModel::dismissSystemPopup,
                 onConfirmAction = { kind ->
                     when (kind) {
-                        ConfirmActionKind.PLACE_BID -> viewModel.confirmPendingBids()
                         ConfirmActionKind.LOGOUT -> {
                             viewModel.dismissSystemPopup()
                             handleSignOut()
