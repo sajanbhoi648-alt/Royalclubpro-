@@ -1343,7 +1343,7 @@ fun RoyalClubProApp(
                                     onModeChanged = { newIndex ->
                                         viewModel.openModeDetailScreen(args.marketId, newIndex)
                                     },
-                                    onPlaceBids = viewModel::requestBidConfirmation,
+                                    onPlaceBids = viewModel::placeBids,
                                     onMarketClosed = viewModel::showMarketClosedPopup,
                                     onShowMessage = { msg ->
                                         viewModel.showValidationPopup("Check Bid Input", msg)
