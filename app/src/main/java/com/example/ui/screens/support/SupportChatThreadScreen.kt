@@ -64,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -504,7 +505,7 @@ private fun ChatHeader(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = chat.reason.ifBlank { tr("Support chat") },
+                    text = if (chat.reason.isBlank()) tr("Support chat") else trServer(chat.reason),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MainText,
                     modifier = Modifier.weight(1f),
@@ -775,7 +776,7 @@ private fun ChatBubble(
                 if (message.body.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = message.body,
+                        text = if (fromAdmin) trServer(message.body) else message.body,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (fromAdmin) MainText else Color.White
                     )

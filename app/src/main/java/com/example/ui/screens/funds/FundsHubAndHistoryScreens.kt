@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -576,7 +577,7 @@ fun WithdrawalScreen(
                     if (adminTerms.isNotEmpty()) {
                         adminTerms.forEach { line ->
                             Text(
-                                text = if (line.startsWith("•")) tr(line) else "• ${tr(line)}",
+                                text = if (line.startsWith("•")) trServer(line) else "• ${trServer(line)}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                 color = MainText
                             )
