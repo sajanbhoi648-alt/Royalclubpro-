@@ -78,17 +78,17 @@ private val GlacierShape = RoundedCornerShape(22.dp)
 // Frosted ice glass surface: cool translucent white/cyan over a deep slate base.
 private val GlacierBrush = Brush.linearGradient(
     listOf(
-        Color(0xCC0B1E33),
-        Color(0xCC102A44),
-        Color(0xCC0E2238)
+        Color(0xE60B1230),
+        Color(0xE6161244),
+        Color(0xE6281050)
     )
 )
 
 private val GlacierEdgeBrush = Brush.linearGradient(
     listOf(
-        Color(0x99B8F0FF),
-        Color(0x667DD3FC),
-        Color(0x99E0F7FF)
+        Color(0x99F3D08A),
+        Color(0x665B21B6),
+        Color(0x99F3D08A)
     )
 )
 

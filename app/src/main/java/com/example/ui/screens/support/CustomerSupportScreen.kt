@@ -284,7 +284,7 @@ fun CustomerSupportScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_support_center")
     ) {
         PeachScreenHeader(

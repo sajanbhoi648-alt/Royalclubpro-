@@ -1,5 +1,7 @@
 package com.example.ui.screens.ai
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +96,10 @@ fun AiAssistantScreen(
     }
 
     Scaffold(
-        containerColor = MainBackground,
+        modifier = Modifier
+            .fillMaxSize()
+            .cinematicBackground(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -150,7 +155,7 @@ fun AiAssistantScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MainBackground)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         }
     ) { innerPadding ->
@@ -193,7 +198,7 @@ fun AiAssistantScreen(
 
             // Input Bar
             Surface(
-                color = MainBackground,
+                color = androidx.compose.ui.graphics.Color.Transparent,
                 tonalElevation = 4.dp,
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()

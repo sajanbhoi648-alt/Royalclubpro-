@@ -1,5 +1,7 @@
 package com.example.ui.screens.menu
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,7 +70,7 @@ fun HowToPlayMenuScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag("screen_how_to_play")
     ) {
         MenuTopBar(title = tr("How to Play"), onBack = onBack, dark = dark) {
@@ -206,7 +208,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag("screen_user_idea")
     ) {
         MenuTopBar(title = tr("User's Idea"), onBack = onBack, dark = dark)
@@ -321,7 +323,7 @@ fun GamesRatesMenuScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag("screen_games_rates")
     ) {
         MenuTopBar(title = tr("Games Rates"), onBack = onBack, dark = dark)
@@ -560,7 +562,7 @@ private fun LegalMenuScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag(testTag)
     ) {
         MenuTopBar(title = title, onBack = onBack, dark = dark)

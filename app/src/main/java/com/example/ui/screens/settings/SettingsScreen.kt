@@ -1,5 +1,7 @@
 package com.example.ui.screens.settings
 
+import com.example.ui.components.cinematicBackground
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -129,7 +131,7 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_settings")
     ) {
         PeachScreenHeader(

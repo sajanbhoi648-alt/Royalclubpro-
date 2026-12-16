@@ -122,7 +122,10 @@ fun ProfileScreen(
     )
 
     Scaffold(
-        containerColor = MainBackground,
+        modifier = Modifier
+            .fillMaxSize()
+            .cinematicBackground(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.PROFILE,
@@ -137,8 +140,7 @@ fun ProfileScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .cinematicBackground()
-                .padding(padding)
+                                .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally

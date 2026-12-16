@@ -85,7 +85,10 @@ fun FaqScreen(
     }
 
     Scaffold(
-        containerColor = MainBackground,
+        modifier = Modifier
+            .fillMaxSize()
+            .cinematicBackground(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.HELP,
@@ -98,8 +101,7 @@ fun FaqScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .cinematicBackground()
-                .padding(padding),
+                                .padding(padding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(

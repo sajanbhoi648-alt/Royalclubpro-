@@ -126,6 +126,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -183,6 +184,7 @@ import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalButtonTextStyle
 import com.example.ui.theme.RoyalCrestFontFamily
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalThemeMode
 import com.example.ui.theme.RoyalHeroGradient
 import com.example.ui.theme.RoyalMutedButtonGradient
 import com.example.ui.theme.RoyalNumericStyle
@@ -1286,6 +1288,11 @@ fun RoyalWalletSummaryCard(
     }
 }
 
+// Dark-mode alert dialog surface: a deep cinematic navy-indigo-violet gradient.
+private val DarkDialogBrush = Brush.linearGradient(
+    listOf(Color(0xFF141B38), Color(0xFF1B1548), Color(0xFF26104A))
+)
+
 @Composable
 fun ProModalDialog(
     badge: String,
@@ -1325,9 +1332,11 @@ fun ProModalDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 440.dp)
-                    .testTag("pro_modal_dialog"),
+                    .testTag("pro_modal_dialog")
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (RoyalThemeMode.dark) DarkDialogBrush else SolidColor(CardBackground)),
                 shape = RoundedCornerShape(24.dp),
-                color = CardBackground,
+                color = Color.Transparent,
                 shadowElevation = 18.dp,
                 border = BorderStroke(1.dp, WarmOutline)
             ) {
@@ -2248,9 +2257,11 @@ fun RoyalSystemPopupDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 440.dp)
-                    .testTag("royal_system_popup_dialog"),
+                    .testTag("royal_system_popup_dialog")
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (RoyalThemeMode.dark) DarkDialogBrush else SolidColor(CardBackground)),
                 shape = RoundedCornerShape(24.dp),
-                color = CardBackground,
+                color = Color.Transparent,
                 shadowElevation = 18.dp,
                 border = BorderStroke(1.dp, WarmOutline)
             ) {

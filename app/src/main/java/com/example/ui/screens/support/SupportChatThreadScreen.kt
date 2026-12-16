@@ -1,5 +1,7 @@
 package com.example.ui.screens.support
 
+import com.example.ui.components.cinematicBackground
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -249,7 +251,10 @@ fun SupportChatThreadScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SoftBackground)
+            .then(
+                if (LocalDarkMode.current) Modifier.cinematicBackground()
+                else Modifier.background(SoftBackground)
+            )
             .statusBarsPadding()
             .imePadding()
             .testTag("screen_support_chat")

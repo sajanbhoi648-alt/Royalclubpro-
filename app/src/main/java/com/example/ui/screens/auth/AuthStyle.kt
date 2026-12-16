@@ -1,5 +1,7 @@
 package com.example.ui.screens.auth
 
+import com.example.ui.components.cinematicBackground
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -95,7 +97,7 @@ internal fun AuthPage(verticalPadding: Int = 18, content: @Composable ColumnScop
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(HomePeachWash)
+            .cinematicBackground()
             .systemBarsPadding()
     ) {
         Column(

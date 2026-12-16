@@ -1,5 +1,7 @@
 package com.example.ui.screens.menu
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,6 +73,11 @@ val MenuAccentRed = HomeClosedRed
 val MenuHeaderBrush = HomePeachWash
 
 fun menuCanvas(dark: Boolean): Color = if (dark) HomeNavyDeep else HomePeachTop
+
+/** Dark mode uses the animated cinematic backdrop; light mode keeps the peach canvas. */
+@Composable
+fun Modifier.menuCanvasBg(dark: Boolean): Modifier =
+    if (dark) cinematicBackground() else background(menuCanvas(dark))
 fun menuSurface(dark: Boolean): Color = if (dark) HomeNavyLight else Color.White
 fun menuInk(dark: Boolean): Color = if (dark) Color.White else HomeInk
 fun menuMuted(dark: Boolean): Color = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
@@ -89,7 +96,7 @@ fun MenuTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (dark) DarkCanvasBrush else MenuHeaderBrush)
+            .then(if (dark) Modifier.cinematicBackground() else Modifier.background(MenuHeaderBrush))
             .statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -310,7 +317,7 @@ fun MenuPageBody(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
     ) {
         Column(
             modifier = Modifier

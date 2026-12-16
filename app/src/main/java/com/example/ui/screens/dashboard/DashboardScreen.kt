@@ -1,5 +1,7 @@
 package com.example.ui.screens.dashboard
 
+import com.example.ui.components.cinematicBackground
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -403,9 +405,9 @@ fun DashboardScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (darkMode) Brush.verticalGradient(listOf(Color(0xFF141A2A), Color(0xFF0D1226)))
-                else HomePeachWash
+            .then(
+                if (darkMode) Modifier.cinematicBackground()
+                else Modifier.background(HomePeachWash)
             )
             .testTag("home_dashboard_screen"),
         contentAlignment = Alignment.TopCenter

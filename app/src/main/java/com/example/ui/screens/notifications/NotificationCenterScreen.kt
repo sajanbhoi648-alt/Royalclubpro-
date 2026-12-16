@@ -171,7 +171,10 @@ fun NotificationCenterScreen(
     }
 
     Scaffold(
-        containerColor = MainBackground,
+        modifier = Modifier
+            .fillMaxSize()
+            .cinematicBackground(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.NOTIFICATIONS,
@@ -205,8 +208,7 @@ fun NotificationCenterScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .cinematicBackground()
-                .padding(padding),
+                                .padding(padding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(

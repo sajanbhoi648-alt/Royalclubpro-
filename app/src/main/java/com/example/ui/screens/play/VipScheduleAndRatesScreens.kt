@@ -333,7 +333,7 @@ fun GameRatesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_game_rates")
     ) {
         PeachScreenHeader(

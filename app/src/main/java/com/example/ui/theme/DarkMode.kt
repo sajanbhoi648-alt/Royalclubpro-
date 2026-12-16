@@ -21,8 +21,14 @@ object RoyalThemeMode {
 /** Picks the dark colour when dark mode is on, otherwise the light one. */
 fun dk(light: Color, dark: Color): Color = if (RoyalThemeMode.dark) dark else light
 
-val DarkCanvasBrush = Brush.verticalGradient(listOf(Color(0xFF141A2A), Color(0xFF0D1226)))
-val DarkCanvasColor = Color(0xFF141A2A)
+val DarkCanvasBrush = Brush.verticalGradient(
+    0.0f to Color(0xFF050814),
+    0.30f to Color(0xFF0B1230),
+    0.62f to Color(0xFF161244),
+    0.86f to Color(0xFF261048),
+    1.0f to Color(0xFF0A081C)
+)
+val DarkCanvasColor = Color(0xFF070B18)
 val DarkCardColor = Color(0xFF1E2740)
 val DarkCardAlt = Color(0xFF232C49)
 val DarkBorderColor = Color(0xFF33405F)

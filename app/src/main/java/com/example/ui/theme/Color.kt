@@ -61,8 +61,8 @@ val RoyalMutedButtonGradient = Brush.horizontalGradient(
 // Every screen, header, button, icon, tab, loader, popup, switch and banner
 // reads these tokens. Do not add new colour codes in screen files.
 // ---------------------------------------------------------------------------
-val HomePeachTop: Color get() = dk(Color(0xFFFBD9AF), Color(0xFF141A2A))
-val HomePeachBottom: Color get() = dk(Color(0xFFF7C38D), Color(0xFF0D1226))
+val HomePeachTop: Color get() = dk(Color(0xFFFBD9AF), Color(0xFF050814))
+val HomePeachBottom: Color get() = dk(Color(0xFFF7C38D), Color(0xFF0A081C))
 val HomeInk: Color get() = dk(Color(0xFF262626), Color(0xFFFFFFFF))
 val HomeMutedInk: Color get() = dk(Color(0xFF5B5B5B), Color(0xFFB9C2D8))
 val HomeOutline: Color get() = dk(Color(0xFFF0E2D0), Color(0xFF33405F))
@@ -117,10 +117,10 @@ val HomeIconGradientMuted = Brush.linearGradient(
 // ---------------------------------------------------------------------------
 // "Royal Club" peach screens — sampled from the reference app.
 // ---------------------------------------------------------------------------
-val PeachCanvasTop: Color get() = dk(Color(0xFFFBD9AF), Color(0xFF141A2A))
-val PeachCanvasBottom: Color get() = dk(Color(0xFFF7C38D), Color(0xFF0D1226))
-val PeachDrawerTop: Color get() = dk(Color(0xFFFDE7CE), Color(0xFF141A2A))
-val PeachDrawerBottom: Color get() = dk(Color(0xFFFFFFFF), Color(0xFF0D1226))
+val PeachCanvasTop: Color get() = dk(Color(0xFFFBD9AF), Color(0xFF050814))
+val PeachCanvasBottom: Color get() = dk(Color(0xFFF7C38D), Color(0xFF0A081C))
+val PeachDrawerTop: Color get() = dk(Color(0xFFFDE7CE), Color(0xFF0B1026))
+val PeachDrawerBottom: Color get() = dk(Color(0xFFFFFFFF), Color(0xFF170F3A))
 val PeachInk: Color get() = dk(Color(0xFF1F1F1F), Color(0xFFFFFFFF))
 val PeachMutedInk: Color get() = dk(Color(0xFF6E6E6E), Color(0xFFB9C2D8))
 val PeachHairline: Color get() = dk(Color(0xFFEEDCC6), Color(0xFF33405F))

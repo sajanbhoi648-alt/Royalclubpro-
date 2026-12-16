@@ -1,5 +1,7 @@
 package com.example.ui.screens.announcements
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,7 +101,7 @@ fun AnnouncementCenterScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("announcement_center_screen")
     ) {
         PeachScreenHeader(

@@ -155,7 +155,7 @@ fun WinCelebrationOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xF20A0414))
+                .cinematicBackground(CinematicVariant.DARK)
                 .testTag("win_celebration_popup"),
             contentAlignment = Alignment.Center
         ) {

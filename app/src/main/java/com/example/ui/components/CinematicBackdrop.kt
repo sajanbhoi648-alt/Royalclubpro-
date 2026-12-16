@@ -67,11 +67,11 @@ private fun backdropParticles(count: Int): List<BackdropParticle> = List(count) 
 }
 
 private val darkBackdropBrush = Brush.verticalGradient(
-    0.0f to Color(0xFF0B0620),
-    0.28f to Color(0xFF241046),
-    0.58f to Color(0xFF6A0F4D),
-    0.82f to Color(0xFF8E1988),
-    1.0f to Color(0xFF0B0620)
+    0.0f to Color(0xFF050814),
+    0.30f to Color(0xFF0B1230),
+    0.62f to Color(0xFF161244),
+    0.86f to Color(0xFF261048),
+    1.0f to Color(0xFF0A081C)
 )
 
 // Matches the home screen peach canvas.

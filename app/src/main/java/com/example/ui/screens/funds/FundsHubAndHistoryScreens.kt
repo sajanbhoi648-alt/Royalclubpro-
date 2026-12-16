@@ -1,5 +1,7 @@
 package com.example.ui.screens.funds
 
+import com.example.ui.components.cinematicBackground
+
 import com.example.ui.components.PeachScreenHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -146,7 +148,7 @@ fun FundsHubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_funds_hub")
     ) {
         PeachScreenHeader(
@@ -243,7 +245,7 @@ fun WithdrawalScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_withdrawals")
     ) {
         PeachScreenHeader(
@@ -743,7 +745,7 @@ fun AddBankDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_add_bank_details")
     ) {
         PeachScreenHeader(
@@ -839,7 +841,7 @@ fun AddUpiDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_add_upi_details")
     ) {
         PeachScreenHeader(
@@ -926,7 +928,7 @@ fun FundDepositHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_deposit_history")
     ) {
         PeachScreenHeader(
@@ -1016,7 +1018,7 @@ fun FundWithdrawHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_withdraw_history")
     ) {
         PeachScreenHeader(

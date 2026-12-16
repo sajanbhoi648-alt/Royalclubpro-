@@ -1,5 +1,7 @@
 package com.example.ui.screens.auth
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -82,7 +84,7 @@ fun MpinScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(HomePeachWash)
+            .cinematicBackground()
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())

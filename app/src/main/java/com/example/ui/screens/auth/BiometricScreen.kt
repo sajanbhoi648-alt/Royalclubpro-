@@ -172,7 +172,10 @@ fun BiometricScreen(
     }
 
     Scaffold(
-        containerColor = MainBackground,
+        modifier = Modifier
+            .fillMaxSize()
+            .cinematicBackground(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.SECURITY,
@@ -185,8 +188,7 @@ fun BiometricScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .cinematicBackground()
-                .padding(padding)
+                                .padding(padding)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

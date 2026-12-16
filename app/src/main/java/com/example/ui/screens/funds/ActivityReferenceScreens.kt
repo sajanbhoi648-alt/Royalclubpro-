@@ -1,5 +1,7 @@
 package com.example.ui.screens.funds
 
+import com.example.ui.components.cinematicBackground
+
 import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.compose.material.icons.outlined.DateRange
@@ -163,7 +165,7 @@ fun MyBidsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_my_bids")
     ) {
         PeachScreenHeader(
@@ -437,7 +439,7 @@ fun BidHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_bid_history")
     ) {
         PeachScreenHeader(
@@ -1085,7 +1087,7 @@ fun PassbookScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_passbook")
     ) {
         PeachScreenHeader(

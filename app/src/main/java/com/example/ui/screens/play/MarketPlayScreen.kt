@@ -1,5 +1,7 @@
 package com.example.ui.screens.play
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -142,7 +144,7 @@ fun buildMarketPlayPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PeachCanvasBrush)
+            .cinematicBackground()
             .testTag("screen_market_play")
     ) {
         Row(

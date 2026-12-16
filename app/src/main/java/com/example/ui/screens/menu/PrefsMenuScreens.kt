@@ -1,5 +1,7 @@
 package com.example.ui.screens.menu
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +155,7 @@ fun MenuSettingScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag("screen_settings")
     ) {
         MenuTopBar(title = labels.title, onBack = onBack, dark = dark)
@@ -319,7 +321,7 @@ fun NotificationsMenuScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag("screen_notifications")
     ) {
         MenuTopBar(title = tr("Notifications"), onBack = onBack, dark = dark)

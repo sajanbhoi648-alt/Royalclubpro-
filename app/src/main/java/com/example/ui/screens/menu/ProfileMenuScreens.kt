@@ -1,5 +1,7 @@
 package com.example.ui.screens.menu
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +66,7 @@ fun MyProfileMenuScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag("screen_my_profile")
     ) {
         MenuTopBar(title = tr("My Profile"), onBack = onBack, dark = dark)
@@ -159,7 +161,7 @@ fun ChangeMpinMenuScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(menuCanvas(dark))
+            .menuCanvasBg(dark)
             .testTag("screen_change_mpin")
     ) {
         MenuTopBar(title = tr("Change MPIN"), onBack = onBack, dark = dark)

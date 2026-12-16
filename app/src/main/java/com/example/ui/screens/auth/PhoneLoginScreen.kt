@@ -1,5 +1,7 @@
 package com.example.ui.screens.auth
 
+import com.example.ui.components.cinematicBackground
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +76,7 @@ fun PhoneLoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(HomePeachWash)
+            .cinematicBackground()
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
