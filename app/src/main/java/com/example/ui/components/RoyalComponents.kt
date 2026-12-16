@@ -2598,20 +2598,25 @@ fun PeachScreenHeader(
     ) {
         val menuAction = onBack ?: onOpenMenu
         if (menuAction != null) {
-            Box(
+            Surface(
+                shape = RoundedCornerShape(11.dp),
+                color = Color.White.copy(alpha = 0.9f),
+                border = BorderStroke(1.dp, Color(0xFFE3C9A8)),
+                shadowElevation = 2.dp,
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(11.dp))
                     .clickable(onClick = menuAction)
-                    .testTag("top_bar_back_button"),
-                contentAlignment = Alignment.Center
+                    .testTag("top_bar_back_button")
             ) {
-                Icon(
-                    imageVector = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Menu,
-                    contentDescription = if (onBack != null) "Navigate Back" else "Open Menu",
-                    tint = PeachInk,
-                    modifier = Modifier.size(26.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Menu,
+                        contentDescription = if (onBack != null) "Navigate Back" else "Open Menu",
+                        tint = PeachInk,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
         Text(

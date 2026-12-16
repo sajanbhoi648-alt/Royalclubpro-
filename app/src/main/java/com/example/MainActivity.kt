@@ -648,6 +648,11 @@ fun RoyalClubProApp(
         safeNavigateSingleTop(route)
     }
 
+    // A menu button tap opens the drawer at once, even if a close is still running.
+    fun openMenuDrawer() {
+        coroutineScope.launch { drawerState.snapTo(DrawerValue.Open) }
+    }
+
     // Phone back button: inner screens go back, root tabs go home, home asks to quit.
     val isRootBackDestination = currentDestination == null ||
         currentDestination.hasRoute<AppRoute.DashboardRoute>() ||
@@ -740,7 +745,8 @@ fun RoyalClubProApp(
         ModalNavigationDrawer(
             modifier = if (globalLoaderVisible) Modifier.blur(8.dp) else Modifier,
             drawerState = drawerState,
-            gesturesEnabled = uiState.isAuthenticated,
+            // Swiping the page must never open the menu. Only the menu button opens it.
+            gesturesEnabled = false,
             drawerContent = {
                 RoyalVipDrawerContent(
                     walletDisplay = uiState.walletDisplay,
@@ -1147,9 +1153,7 @@ fun RoyalClubProApp(
                             composable<AppRoute.DashboardRoute> {
                                 DashboardScreen(
                                     uiState = uiState,
-                                    onOpenDrawer = {
-                                        coroutineScope.launch { drawerState.open() }
-                                    },
+                                    onOpenDrawer = { openMenuDrawer() },
                                     onRefresh = viewModel::refreshDashboardData,
                                     onDismissError = viewModel::clearError,
                                     onOpenAddFunds = {
@@ -1358,7 +1362,7 @@ fun RoyalClubProApp(
                                 MyBidsScreen(
                                     uiState = uiState,
                                     onBack = { navigateToDashboardClearingAuth() },
-                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenDrawer = { openMenuDrawer() },
                                     onOpenAddFunds = {
                                         navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
                                     },
@@ -1386,7 +1390,7 @@ fun RoyalClubProApp(
                                 PassbookScreen(
                                     uiState = uiState,
                                     onBack = { navigateToDashboardClearingAuth() },
-                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenDrawer = { openMenuDrawer() },
                                     onOpenAddFunds = {
                                         navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
                                     },
@@ -1401,7 +1405,7 @@ fun RoyalClubProApp(
                                 FundsHubScreen(
                                     uiState = uiState,
                                     onBack = { navigateToDashboardClearingAuth() },
-                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenDrawer = { openMenuDrawer() },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onOpenAddFund = {
                                         navController.navigate(AppRoute.AddFundDetailRoute) { launchSingleTop = true }
@@ -1428,7 +1432,7 @@ fun RoyalClubProApp(
                                 AddFundsScreen(
                                     uiState = uiState,
                                     onBack = { navController.popBackStack() },
-                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenDrawer = { openMenuDrawer() },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onDismissError = viewModel::clearError,
                                     onLoadPaymentGateways = viewModel::loadPaymentGateways,
@@ -1584,7 +1588,7 @@ fun RoyalClubProApp(
                                 CustomerSupportScreen(
                                     uiState = uiState,
                                     onBack = { navigateToDashboardClearingAuth() },
-                                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                    onOpenDrawer = { openMenuDrawer() },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onDismissError = viewModel::clearError,

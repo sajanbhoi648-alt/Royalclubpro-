@@ -797,13 +797,14 @@ private fun HomeTopBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(HomeGoldLight.copy(alpha = 0.35f), HomeGold.copy(alpha = 0.18f))
+                                    listOf(HomeGoldLight.copy(alpha = 0.5f), HomeGold.copy(alpha = 0.26f))
                                 )
                             )
+                            .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(11.dp))
                             .clickable(onClick = onOpenMenu)
                             .testTag("header_menu_button"),
                         contentAlignment = Alignment.Center
@@ -812,7 +813,7 @@ private fun HomeTopBar(
                             imageVector = Icons.Rounded.Menu,
                             contentDescription = "Open Menu",
                             tint = Color.White,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                     Spacer(Modifier.width(6.dp))

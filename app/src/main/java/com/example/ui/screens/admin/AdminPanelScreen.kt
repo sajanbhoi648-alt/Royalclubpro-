@@ -282,6 +282,7 @@ fun AdminPanelScreen(
         } else {
             ModalNavigationDrawer(
                 drawerState = drawerState,
+                gesturesEnabled = false,
                 drawerContent = {
                     ModalDrawerSheet(
                         drawerContainerColor = AdminColors.BgSurface,
