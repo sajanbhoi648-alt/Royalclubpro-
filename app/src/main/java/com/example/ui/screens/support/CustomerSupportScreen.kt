@@ -440,7 +440,7 @@ private fun SupportChatStartSection(
                 color = MainText
             )
             Text(
-                text = "Live chat • photo, video and voice note supported",
+                text = tr("Live chat • photo, video and voice note supported"),
                 style = MaterialTheme.typography.labelSmall,
                 color = SecondaryText
             )
@@ -537,7 +537,7 @@ private fun SupportChatStartSection(
         value = problemText,
         onValueChange = onProblemTextChange,
         label = tr("Message"),
-        placeholder = "Describe the problem. You can also share a photo, video or voice note in the chat.",
+        placeholder = tr("Describe the problem. You can also share a photo, video or voice note in the chat."),
         singleLine = false,
         minLines = 3,
         modifier = Modifier.testTag("support_chat_start_message")
@@ -593,7 +593,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = thread.reason.ifBlank { tr(thread.category.label) },
+                        text = thread.reason.takeIf { it.isNotBlank() }?.let { tr(it) } ?: tr(thread.category.label),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MainText,
                         maxLines = 1,

@@ -175,7 +175,7 @@ fun NotificationCenterScreen(
             RoyalTopBar(
                 badge = RoyalPageBadge.NOTIFICATIONS,
                 title = tr("NOTIFICATIONS"),
-                subtitle = "${uiState.unreadNotificationCount} unread • FCM Sync",
+                subtitle = tr("{0} unread • FCM Sync", uiState.unreadNotificationCount),
                 onBack = onBack,
                 actions = {
                     if (uiState.notifications.isNotEmpty()) {
@@ -276,7 +276,7 @@ fun NotificationCenterScreen(
                                 )
                                 Column {
                                     Text(
-                                        text = "${uiState.unreadNotificationCount} unread alert${if (uiState.unreadNotificationCount > 1) "s" else ""}",
+                                        text = if (uiState.unreadNotificationCount == 1) tr("1 unread alert") else tr("{0} unread alerts", uiState.unreadNotificationCount),
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = MontserratFontFamily,
                                             fontWeight = FontWeight.Bold
@@ -286,7 +286,7 @@ fun NotificationCenterScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Today • ${todayDateText()}",
+                                        text = tr("Today • {0}", todayDateText()),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = InterFontFamily,
                                             fontSize = 10.sp,
@@ -420,7 +420,7 @@ fun NotificationCenterScreen(
         val n = selectedNotification!!
         ProModalDialog(
             badge = n.category.label.uppercase(),
-            title = n.title,
+            title = tr(n.title),
             description = tr("Delivered via Royal Club notifications"),
             confirmText = tr("Close"),
             showCancel = false,
@@ -434,7 +434,7 @@ fun NotificationCenterScreen(
                     border = BorderStroke(1.dp, WarmOutline)
                 ) {
                     Text(
-                        text = n.description,
+                        text = tr(n.description),
                         style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                         color = MainText,
                         modifier = Modifier.padding(14.dp)
@@ -490,7 +490,7 @@ private fun DateSectionHeader(
                 modifier = Modifier.size(14.dp)
             )
             Text(
-                text = heading.title,
+                text = tr(heading.title),
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -740,7 +740,7 @@ private fun NotificationCard(
                         Spacer(Modifier.height(7.dp))
 
                         Text(
-                            text = item.title,
+                            text = tr(item.title),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = if (item.isRead) FontWeight.Bold else FontWeight.ExtraBold,
@@ -754,7 +754,7 @@ private fun NotificationCard(
                         Spacer(Modifier.height(4.dp))
 
                         Text(
-                            text = item.description,
+                            text = tr(item.description),
                             style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.5.sp),
                             color = SecondaryText,
                             maxLines = if (expanded) Int.MAX_VALUE else 2,
@@ -862,9 +862,9 @@ private fun EmptyNotificationsView(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (hasOtherItems) {
-                        "Switch back to All to inspect your remaining club announcements and security alerts."
+                        tr("Switch back to All to inspect your remaining club announcements and security alerts.")
                     } else {
-                        "General club announcements and account-security alerts delivered via Firebase Cloud Messaging will appear here."
+                        tr("General club announcements and account-security alerts delivered via Firebase Cloud Messaging will appear here.")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = SecondaryText,

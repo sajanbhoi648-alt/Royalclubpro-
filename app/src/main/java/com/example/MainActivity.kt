@@ -188,6 +188,7 @@ import com.example.ui.theme.TickerPeach
 import com.example.ui.viewmodel.ConfirmActionKind
 import com.example.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
+import com.example.ui.i18n.tr
 
 private const val MAIN_ACTIVITY_TAG = "RoyalClubMainActivity"
 
@@ -253,7 +254,7 @@ class MainActivity : FragmentActivity() {
                             LoginScreen(
                                 isLoading = false,
                                 activeError = ApiError.ValidationError(
-                                    "Safe Mode: ${bootState.errorMessage}. Tap Retry Startup or go back to retry."
+                                    tr("Safe Mode: {0}. Tap Retry Startup or go back to retry.", bootState.errorMessage)
                                 ),
                                 onDismissError = { safeFallbackLoginMode = false },
                                 onSignIn = { _, _ -> safeFallbackLoginMode = false },
@@ -408,14 +409,14 @@ fun RoyalClubStartupFallbackScreen(
                             }
                         }
                         Text(
-                            text = "Safe Startup Recovery",
+                            text = tr("Safe Startup Recovery"),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MainText
                         )
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Some background services failed to initialize during launch. You can retry startup safely without losing your account.",
+                        text = tr("Some background services failed to initialize during launch. You can retry startup safely without losing your account."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = SecondaryText
                     )
@@ -437,14 +438,14 @@ fun RoyalClubStartupFallbackScreen(
                     }
                     Spacer(Modifier.height(18.dp))
                     RoyalPrimaryButton(
-                        text = "Retry Startup",
+                        text = tr("Retry Startup"),
                         icon = Icons.Rounded.Refresh,
                         onClick = onRetryStartup,
                         modifier = Modifier.testTag("startup_retry_button")
                     )
                     Spacer(Modifier.height(10.dp))
                     RoyalOutlinedButton(
-                        text = "Open Login Preview",
+                        text = tr("Open Login Preview"),
                         onClick = onContinueToSafeLogin,
                         modifier = Modifier.testTag("startup_safe_login_button")
                     )
@@ -528,7 +529,7 @@ fun RoyalClubProApp(
     LaunchedEffect(uiState.transientMessage) {
         val msg = uiState.transientMessage
         if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.showSnackbar(tr(msg))
             viewModel.clearTransientMessage()
         }
     }
@@ -814,7 +815,7 @@ fun RoyalClubProApp(
                                 putExtra(Intent.EXTRA_SUBJECT, "ROYAL CLUB PRO")
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "Play on ROYAL CLUB PRO. Get the app here: https://royalclubpro.app"
+                                    tr("Play on ROYAL CLUB PRO. Get the app here: {0}", "https://royalclubpro.app")
                                 )
                             }
                             context.startActivity(
@@ -1232,7 +1233,7 @@ fun RoyalClubProApp(
                                         }
                                     },
                                     onExternalLaunchFallback = { msg ->
-                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(tr(msg)) }
                                     }
                                 )
                             }
@@ -1642,7 +1643,7 @@ fun RoyalClubProApp(
                                     onLeaveChat = viewModel::leaveSupportChat,
                                     onOpenFaq = { navController.navigate(AppRoute.FaqRoute) },
                                     onExternalLaunchFallback = { msg ->
-                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(tr(msg)) }
                                     }
                                 )
                             }
@@ -1761,10 +1762,10 @@ fun RoyalClubProApp(
 
         if (showAppUpdateDialog) {
             ProModalDialog(
-                badge = "APP UPDATE",
+                badge = tr("APP UPDATE"),
                 title = "ROYAL CLUB PRO",
-                description = "Installed build version: v1.0.0-debug. You are running the latest VIP release.",
-                confirmText = "OK",
+                description = tr("Installed build version: v{0}. You are running the latest VIP release.", BuildConfig.VERSION_NAME),
+                confirmText = tr("OK"),
                 showCancel = false,
                 onDismiss = { showAppUpdateDialog = false },
                 onConfirm = { showAppUpdateDialog = false }
@@ -1773,11 +1774,11 @@ fun RoyalClubProApp(
 
         if (showInviteDrawerDialog) {
             ProModalDialog(
-                badge = "INVITE FRIENDS",
-                title = "Share ROYAL CLUB PRO",
-                description = "Share your member referral code with friends to join ROYAL CLUB PRO.",
-                confirmText = "Share Link",
-                cancelText = "Close",
+                badge = tr("INVITE FRIENDS"),
+                title = tr("Share ROYAL CLUB PRO"),
+                description = tr("Share your member referral code with friends to join ROYAL CLUB PRO."),
+                confirmText = tr("Share Link"),
+                cancelText = tr("Close"),
                 onDismiss = { showInviteDrawerDialog = false },
                 onConfirm = {
                     showInviteDrawerDialog = false
@@ -1785,14 +1786,14 @@ fun RoyalClubProApp(
                         type = "text/plain"
                         putExtra(
                             Intent.EXTRA_TEXT,
-                            "Join ROYAL CLUB PRO with my referral code ${uiState.memberProfile?.memberId?.ifBlank { "ROYALCLUBPRO" } ?: "ROYALCLUBPRO"}!"
+                            tr("Join ROYAL CLUB PRO with my referral code {0}!", uiState.memberProfile?.memberId?.ifBlank { "ROYALCLUBPRO" } ?: "ROYALCLUBPRO")
                         )
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     try {
-                        context.startActivity(Intent.createChooser(shareIntent, "Invite via"))
+                        context.startActivity(Intent.createChooser(shareIntent, tr("Invite via")))
                     } catch (_: Exception) {
-                        viewModel.showTransientMessage("No share app available on this device.")
+                        viewModel.showTransientMessage(tr("No share app available on this device."))
                     }
                 }
             ) {
@@ -1808,7 +1809,7 @@ fun RoyalClubProApp(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Referral Code", style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+                        Text(tr("Referral Code"), style = MaterialTheme.typography.bodySmall, color = SecondaryText)
                         Text(
                             text = uiState.memberProfile?.memberId?.ifBlank { "Unassigned" } ?: "Unassigned",
                             style = MaterialTheme.typography.titleSmall.copy(
@@ -1866,11 +1867,11 @@ fun RoyalClubProApp(
                                     AppUpdateInstaller
                                         .downloadAndInstall(popupContext.applicationContext, url)
                                         .onSuccess {
-                                            viewModel.showTransientMessage("Opening installer...")
+                                            viewModel.showTransientMessage(tr("Opening installer..."))
                                         }
                                         .onFailure {
                                             viewModel.showTransientMessage(
-                                                "Update download failed. Check your internet and try again."
+                                                tr("Update download failed. Check your internet and try again.")
                                             )
                                         }
                                 }

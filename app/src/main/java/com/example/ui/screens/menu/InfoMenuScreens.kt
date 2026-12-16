@@ -576,8 +576,8 @@ private fun LegalMenuScreen(
             MenuEmptyNote(text = intro, dark = dark)
             sections.forEach { section ->
                 MenuCard(dark = dark) {
-                    MenuCardTitle(title = section.title, dark = dark)
-                    MenuEmptyNote(text = section.body, dark = dark)
+                    MenuCardTitle(title = tr(section.title), dark = dark)
+                    MenuEmptyNote(text = tr(section.body), dark = dark)
                 }
             }
             Spacer(Modifier.height(6.dp))

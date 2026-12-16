@@ -184,7 +184,7 @@ fun AddFundsScreen(
                             if (!opened) {
                                 Toast.makeText(
                                     context,
-                                    "No UPI app found. Open the payment page to pay ₹${activeOrder.amount.toInt()}.",
+                                    tr("No UPI app found. Open the payment page to pay ₹{0}.", activeOrder.amount.toInt()),
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -297,7 +297,7 @@ fun AddFundsScreen(
 
                 if (!paymentAvailable) {
                     Text(
-                        text = "Online payment is not available right now. Please try again later.",
+                        text = tr("Online payment is not available right now. Please try again later."),
                         style = MaterialTheme.typography.bodySmall,
                         color = PeachMutedInk,
                         textAlign = TextAlign.Center,
@@ -306,7 +306,7 @@ fun AddFundsScreen(
                 }
 
                 Text(
-                    text = "The wallet is credited with the exact amount you pay. Payment is confirmed automatically.",
+                    text = tr("The wallet is credited with the exact amount you pay. Payment is confirmed automatically."),
                     style = MaterialTheme.typography.bodySmall,
                     color = PeachMutedInk,
                     textAlign = TextAlign.Center,
@@ -349,19 +349,19 @@ private fun UpiPaymentPanel(
                 color = PeachInk
             )
             Text(
-                text = "Merchant: ${order.merchantName.ifBlank { order.gatewayLabel.ifBlank { order.provider } }}",
+                text = tr("Merchant: {0}", order.merchantName.ifBlank { order.gatewayLabel.ifBlank { order.provider } }),
                 style = MaterialTheme.typography.bodySmall,
                 color = PeachInk
             )
             if (order.upiId.isNotBlank()) {
                 Text(
-                    text = "UPI ID: ${order.upiId}",
+                    text = tr("UPI ID: {0}", order.upiId),
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
                     color = PeachInk
                 )
             }
             Text(
-                text = "Order: ${order.id}",
+                text = tr("Order: {0}", order.id),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
                 color = PeachMutedInk
             )
@@ -399,7 +399,7 @@ private fun UpiPaymentPanel(
                 )
             }
             Text(
-                text = "Pay the exact amount of ₹${order.amount.toInt()} on the payment page. The wallet is credited with this same amount after payment confirmation.",
+                text = tr("Pay the exact amount of ₹{0} on the payment page. The wallet is credited with this same amount after payment confirmation.", order.amount.toInt()),
                 style = MaterialTheme.typography.bodySmall,
                 color = PeachMutedInk
             )

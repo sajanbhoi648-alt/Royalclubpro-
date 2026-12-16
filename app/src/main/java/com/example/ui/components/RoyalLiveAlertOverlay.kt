@@ -71,6 +71,7 @@ import com.example.domain.model.LiveAlertKind
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
 import kotlinx.coroutines.delay
+import com.example.ui.i18n.tr
 
 private val GlacierShape = RoundedCornerShape(22.dp)
 
@@ -339,7 +340,7 @@ private fun GlacierAlertCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = alert.badge,
+                        text = tr(alert.badge),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.ExtraBold,
@@ -350,7 +351,7 @@ private fun GlacierAlertCard(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = alert.title,
+                        text = tr(alert.title),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -367,7 +368,7 @@ private fun GlacierAlertCard(
                             GlacierDigits(message = alert.message)
                         } else {
                             Text(
-                                text = alert.message,
+                                text = tr(alert.message),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 12.5.sp,

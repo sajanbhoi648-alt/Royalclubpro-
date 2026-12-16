@@ -94,6 +94,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import com.example.ui.i18n.tr
 
 enum class NotificationFilter(val label: String) {
     ALL("All"),
@@ -710,6 +711,14 @@ class MainViewModel @JvmOverloads constructor(
         if (prefs.marketPushEnabled) add(RoyalClubApiConfig.TOPIC_MARKET_UPDATES)
     }
 
+    /** Registers server notification translations so tr() shows them in the chosen language. */
+    private fun registerNotificationTranslations(items: List<NotificationItem>) {
+        for (item in items) {
+            if (item.title.isNotBlank()) setServerTextTranslations(item.title, item.titleTranslations)
+            if (item.description.isNotBlank()) setServerTextTranslations(item.description, item.descriptionTranslations)
+        }
+    }
+
     fun clearError() {
         _state.update { current ->
             val clearPopup = when (current.systemPopup) {
@@ -738,13 +747,13 @@ class MainViewModel @JvmOverloads constructor(
         updatePromptShown = true
         pendingUpdateInfo = null
         return SystemPopup.ConfirmAction(
-            badge = "APP UPDATE",
-            title = "Update to v${info.versionName.ifBlank { "latest" }}",
+            badge = tr("APP UPDATE"),
+            title = tr("Update to v{0}", info.versionName.ifBlank { tr("latest") }),
             message = info.releaseNotes.ifBlank {
-                "A new version of ROYAL CLUB PRO is ready to install."
+                tr("A new version of ROYAL CLUB PRO is ready to install.")
             },
             confirmText = if (info.forceUpdate) "Update now" else "Update",
-            cancelText = "Later",
+            cancelText = tr("Later"),
             kind = ConfirmActionKind.OPEN_APP_UPDATE
         )
     }
@@ -770,16 +779,16 @@ class MainViewModel @JvmOverloads constructor(
     fun showMarketClosedPopup(market: MarketScheduleItem) {
         val status = liveStatusOf(market)
         val message = if (status == null) {
-            "${market.marketName} is closed for today.\nOpen: ${market.openTime} • Close: ${market.closeTime}"
+            tr("{0} is closed for today.\nOpen: {1} • Close: {2}", market.marketName, market.openTime, market.closeTime)
         } else {
-            "${market.marketName} is not taking bids right now.\n${status.label}"
+            tr("{0} is not taking bids right now.\n{1}", market.marketName, tr(status.label))
         }
         _state.update {
             it.copy(
                 systemPopup = SystemPopup.MarketClosed(
-                    title = "Market Closed",
+                    title = tr("Market Closed"),
                     message = message,
-                    badge = "CLOSED FOR TODAY"
+                    badge = tr("CLOSED FOR TODAY")
                 )
             )
         }
@@ -805,33 +814,33 @@ class MainViewModel @JvmOverloads constructor(
         val wantsClose = sessionLabel.uppercase().contains("CLOSE")
         when {
             status.phase == MarketLivePhase.CLOSED -> {
-                title = "Market Closed"
-                message = "${market.marketName} closed at ${market.closeTime} for today.\nOpens again at ${market.openTime}."
-                badge = "CLOSED FOR TODAY"
+                title = tr("Market Closed")
+                message = tr("{0} closed at {1} for today.\nOpens again at {2}.", market.marketName, market.closeTime, market.openTime)
+                badge = tr("CLOSED FOR TODAY")
             }
 
             wantsClose && !market.closeBidsOpen -> {
-                title = "Close Bid Closed"
-                message = "Close bids for ${market.marketName} are closed right now."
-                badge = "CLOSE BID CLOSED"
+                title = tr("Close Bid Closed")
+                message = tr("Close bids for {0} are closed right now.", market.marketName)
+                badge = tr("CLOSE BID CLOSED")
             }
 
             !wantsClose && !market.openBidsOpen -> {
-                title = "Open Bid Closed"
-                message = "Open bids for ${market.marketName} closed at ${market.openTime}.\nClose bids run now until ${market.closeTime}."
-                badge = "OPEN BID CLOSED"
+                title = tr("Open Bid Closed")
+                message = tr("Open bids for {0} closed at {1}.\nClose bids run now until {2}.", market.marketName, market.openTime, market.closeTime)
+                badge = tr("OPEN BID CLOSED")
             }
 
             status.session == MarketBidSession.CLOSE -> {
-                title = "Open Bid Closed"
-                message = "Open bids for ${market.marketName} closed at ${market.openTime}.\nClose bids run now until ${market.closeTime}."
-                badge = "OPEN BID CLOSED"
+                title = tr("Open Bid Closed")
+                message = tr("Open bids for {0} closed at {1}.\nClose bids run now until {2}.", market.marketName, market.openTime, market.closeTime)
+                badge = tr("OPEN BID CLOSED")
             }
 
             else -> {
-                title = "Close Bid Closed"
-                message = "Close bids for ${market.marketName} closed at ${market.closeTime}.\nThe market is closed for today. Opens at ${market.openTime}."
-                badge = "CLOSE BID CLOSED"
+                title = tr("Close Bid Closed")
+                message = tr("Close bids for {0} closed at {1}.\nThe market is closed for today. Opens at {2}.", market.marketName, market.closeTime, market.openTime)
+                badge = tr("CLOSE BID CLOSED")
             }
         }
         _state.update {
@@ -863,11 +872,11 @@ class MainViewModel @JvmOverloads constructor(
         _state.update {
             it.copy(
                 systemPopup = SystemPopup.ConfirmAction(
-                    badge = "LOGOUT",
-                    title = "Confirm Logout",
-                    message = "Are you sure you want to log out of your ROYAL CLUB PRO account?",
-                    confirmText = "Logout",
-                    cancelText = "Stay Logged In",
+                    badge = tr("LOGOUT"),
+                    title = tr("Confirm Logout"),
+                    message = tr("Are you sure you want to log out of your ROYAL CLUB PRO account?"),
+                    confirmText = tr("Logout"),
+                    cancelText = tr("Stay Logged In"),
                     kind = ConfirmActionKind.LOGOUT
                 )
             )
@@ -911,19 +920,19 @@ class MainViewModel @JvmOverloads constructor(
         pendingRetryAction = retryAction
         return when (error) {
             is ApiError.NetworkOffline -> SystemPopup.NetworkError(
-                badge = "OFFLINE",
+                badge = tr("OFFLINE"),
                 title = titleOverride ?: "No Internet Connection",
-                message = "You appear to be offline. Check your Wi-Fi or mobile data and try again.",
+                message = tr("You appear to be offline. Check your Wi-Fi or mobile data and try again."),
                 canRetry = retryAction != null
             )
             is ApiError.BackendNotConfigured -> SystemPopup.NetworkError(
-                badge = "SYSTEM NOTICE",
+                badge = tr("SYSTEM NOTICE"),
                 title = titleOverride ?: "Service Unavailable",
                 message = error.message,
                 canRetry = false
             )
             is ApiError.ServerError -> SystemPopup.NetworkError(
-                badge = "SERVER ERROR",
+                badge = tr("SERVER ERROR"),
                 title = titleOverride ?: "Server Error",
                 message = error.message,
                 canRetry = retryAction != null
@@ -931,17 +940,17 @@ class MainViewModel @JvmOverloads constructor(
             is ApiError.Unauthorized -> SystemPopup.ValidationError(
                 title = titleOverride ?: "Authentication Failed",
                 message = error.message,
-                badge = "AUTH ERROR"
+                badge = tr("AUTH ERROR")
             )
             is ApiError.Forbidden -> SystemPopup.ValidationError(
                 title = titleOverride ?: "Access Restricted",
                 message = error.message,
-                badge = "RESTRICTED"
+                badge = tr("RESTRICTED")
             )
             is ApiError.ValidationError -> SystemPopup.ValidationError(
                 title = titleOverride ?: "Check Input",
                 message = error.message,
-                badge = "VALIDATION"
+                badge = tr("VALIDATION")
             )
         }
     }
@@ -1119,6 +1128,7 @@ class MainViewModel @JvmOverloads constructor(
                 firestoreRepo.observeNotifications(uid)
                     .catch { err -> handleFlowFailure(err, "Failed to sync notifications") }
                     .collect { items ->
+                        registerNotificationTranslations(items)
                         _state.update { it.copy(notifications = items) }
                     }
             }
@@ -1266,7 +1276,7 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             isAdminAuthenticated = true,
                             adminProfile = res.data.admin,
-                            transientMessage = "Admin session authorized."
+                            transientMessage = tr("Admin session authorized.")
                         )
                     }
                     refreshAdminConsoleData()
@@ -1302,7 +1312,7 @@ class MainViewModel @JvmOverloads constructor(
                 adminProfile = null,
                 adminUsers = emptyList(),
                 adminAuditLogs = emptyList(),
-                transientMessage = "Signed out of Admin Console."
+                transientMessage = tr("Signed out of Admin Console.")
             )
         }
     }
@@ -1400,9 +1410,9 @@ class MainViewModel @JvmOverloads constructor(
                                 mpinLockedOut = false,
                                 lastSyncedLabel = "Live Synced",
                                 systemPopup = SystemPopup.Success(
-                                    badge = "WELCOME",
-                                    title = "Account Created",
-                                    message = "Welcome to ROYAL CLUB PRO, ${session.member.fullName}!"
+                                    badge = tr("WELCOME"),
+                                    title = tr("Account Created"),
+                                    message = tr("Welcome to ROYAL CLUB PRO, {0}!", session.member.fullName)
                                 )
                             )
                         }
@@ -1430,9 +1440,9 @@ class MainViewModel @JvmOverloads constructor(
                                             memberProfile = session.member,
                                             walletBalance = session.walletBalance ?: it.walletBalance,
                                             systemPopup = SystemPopup.Success(
-                                                badge = "OTP SENT",
-                                                title = "Verify Mobile Number",
-                                                message = "OTP Sent to : $cleanPhone"
+                                                badge = tr("OTP SENT"),
+                                                title = tr("Verify Mobile Number"),
+                                                message = tr("OTP Sent to : {0}", cleanPhone)
                                             )
                                         )
                                     }
@@ -1459,9 +1469,9 @@ class MainViewModel @JvmOverloads constructor(
                                     isLoading = false,
                                     memberProfile = session.member,
                                     systemPopup = SystemPopup.Success(
-                                        badge = "OTP SENT",
-                                        title = "Verify Mobile Number",
-                                        message = "OTP Sent to : $cleanPhone"
+                                        badge = tr("OTP SENT"),
+                                        title = tr("Verify Mobile Number"),
+                                        message = tr("OTP Sent to : {0}", cleanPhone)
                                     )
                                 )
                             }
@@ -1491,7 +1501,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun requestPhoneOtp(countryCode: String, phone: String, onOtpSent: (String) -> Unit) {
         if (_state.value.otpCooldownSeconds > 0) {
-            val msg = "Please wait ${_state.value.otpCooldownSeconds}s before requesting another OTP."
+            val msg = tr("Please wait {0}s before requesting another OTP.", _state.value.otpCooldownSeconds)
             _state.update {
                 it.copy(
                     activeError = ApiError.ValidationError(msg),
@@ -1524,8 +1534,8 @@ class MainViewModel @JvmOverloads constructor(
                         it.copy(
                             isLoading = false,
                             systemPopup = SystemPopup.Success(
-                                badge = "OTP SENT",
-                                title = "OTP Sent",
+                                badge = tr("OTP SENT"),
+                                title = tr("OTP Sent"),
                                 message = res.data
                             )
                         )
@@ -1553,7 +1563,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun requestMemberPhoneVerificationOtp(phone: String, onOtpSent: (String) -> Unit) {
         if (_state.value.otpCooldownSeconds > 0) {
-            val msg = "Please wait ${_state.value.otpCooldownSeconds}s before requesting another OTP."
+            val msg = tr("Please wait {0}s before requesting another OTP.", _state.value.otpCooldownSeconds)
             _state.update {
                 it.copy(
                     activeError = ApiError.ValidationError(msg),
@@ -1584,8 +1594,8 @@ class MainViewModel @JvmOverloads constructor(
                         it.copy(
                             isLoading = false,
                             systemPopup = SystemPopup.Success(
-                                badge = "OTP SENT",
-                                title = "OTP Sent",
+                                badge = tr("OTP SENT"),
+                                title = tr("OTP Sent"),
                                 message = res.data
                             )
                         )
@@ -1665,12 +1675,12 @@ class MainViewModel @JvmOverloads constructor(
                             mpinFailedAttempts = 0,
                             mpinLockedOut = false,
                             systemPopup = SystemPopup.Success(
-                                badge = "VERIFIED",
-                                title = "Phone Verified",
+                                badge = tr("VERIFIED"),
+                                title = tr("Phone Verified"),
                                 message = if (isVerifyOnly) {
-                                    "Your mobile number (${contact.trim()}) has been verified."
+                                    tr("Your mobile number ({0}) has been verified.", contact.trim())
                                 } else {
-                                    "OTP verified for ${contact.trim()}. Welcome to ROYAL CLUB PRO!"
+                                    tr("OTP verified for {0}. Welcome to ROYAL CLUB PRO!", contact.trim())
                                 }
                             )
                         )
@@ -1699,7 +1709,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun requestPasswordResetOtp(contact: String) {
         if (_state.value.resetOtpCooldownSeconds > 0) {
-            val msg = "Wait ${_state.value.resetOtpCooldownSeconds}s before requesting another reset code."
+            val msg = tr("Wait {0}s before requesting another reset code.", _state.value.resetOtpCooldownSeconds)
             _state.update {
                 it.copy(
                     activeError = ApiError.ValidationError(msg),
@@ -1732,8 +1742,8 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             resetOtpSentContact = clean,
                             systemPopup = SystemPopup.Success(
-                                badge = "OTP SENT",
-                                title = "Reset Code Sent",
+                                badge = tr("OTP SENT"),
+                                title = tr("Reset Code Sent"),
                                 message = res.data
                             )
                         )
@@ -1793,8 +1803,8 @@ class MainViewModel @JvmOverloads constructor(
                             resetOtpCooldownSeconds = 0,
                             resetOtpSentContact = null,
                             systemPopup = SystemPopup.Success(
-                                badge = "PASSWORD CHANGED",
-                                title = "Password Changed",
+                                badge = tr("PASSWORD CHANGED"),
+                                title = tr("Password Changed"),
                                 message = res.data
                             )
                         )
@@ -1862,8 +1872,8 @@ class MainViewModel @JvmOverloads constructor(
                                     mpinFailedAttempts = 0,
                                     mpinLockedOut = false,
                                     systemPopup = SystemPopup.Success(
-                                        badge = "PASSWORD / PIN UPDATED",
-                                        title = "Security PIN Updated",
+                                        badge = tr("PASSWORD / PIN UPDATED"),
+                                        title = tr("Security PIN Updated"),
                                         message = res.data
                                     )
                                 )
@@ -1881,9 +1891,9 @@ class MainViewModel @JvmOverloads constructor(
                                     mpinFailedAttempts = 0,
                                     mpinLockedOut = false,
                                     systemPopup = SystemPopup.Success(
-                                        badge = "PASSWORD / PIN UPDATED",
-                                        title = "Security PIN Updated",
-                                        message = "4-digit MPIN saved on this phone."
+                                        badge = tr("PASSWORD / PIN UPDATED"),
+                                        title = tr("Security PIN Updated"),
+                                        message = tr("4-digit MPIN saved on this phone.")
                                     )
                                 )
                             }
@@ -1900,16 +1910,16 @@ class MainViewModel @JvmOverloads constructor(
                             mpinFailedAttempts = 0,
                             mpinLockedOut = false,
                             systemPopup = SystemPopup.Success(
-                                badge = "PASSWORD / PIN UPDATED",
-                                title = "Security PIN Updated",
-                                message = "4-digit MPIN encrypted & bound to your account."
+                                badge = tr("PASSWORD / PIN UPDATED"),
+                                title = tr("Security PIN Updated"),
+                                message = tr("4-digit MPIN encrypted & bound to your account.")
                             )
                         )
                     }
                     onSuccess()
                 } else {
                     val err = ApiError.BackendNotConfigured(
-                        "Live backend URL is required to update MPIN for backend accounts."
+                        tr("Live backend URL is required to update MPIN for backend accounts.")
                     )
                     _state.update {
                         it.copy(
@@ -1927,7 +1937,7 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             mpinLockedOut = true,
                             activeError = ApiError.Unauthorized(
-                                "MPIN is locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Sign in with Password or Phone OTP."
+                                tr("MPIN is locked after {0} failed attempts. Sign in with Password or Phone OTP.", MpinSecurityHasher.MAX_FAILED_ATTEMPTS)
                             )
                         )
                     }
@@ -1941,7 +1951,7 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             hasPersistedUnlockSession = false,
                             activeError = ApiError.Unauthorized(
-                                "No active session is linked on this device. Please sign in first."
+                                tr("No active session is linked on this device. Please sign in first.")
                             )
                         )
                     }
@@ -2036,7 +2046,7 @@ class MainViewModel @JvmOverloads constructor(
                             onSuccess()
                         }
                         MpinVerifyOutcome.NotConfigured -> {
-                            val msg = "MPIN is not set for this account yet. Sign in and configure MPIN in Settings."
+                            val msg = tr("MPIN is not set for this account yet. Sign in and configure MPIN in Settings.")
                             _state.update {
                                 it.copy(
                                     isLoading = false,
@@ -2047,13 +2057,13 @@ class MainViewModel @JvmOverloads constructor(
                         }
                         is MpinVerifyOutcome.Invalid -> {
                             val used = MpinSecurityHasher.MAX_FAILED_ATTEMPTS - outcome.remainingAttempts
-                            val msg = "Incorrect MPIN. ${outcome.remainingAttempts} attempt(s) remaining before lock."
+                            val msg = tr("Incorrect MPIN. {0} attempt(s) remaining before lock.", outcome.remainingAttempts)
                             _state.update {
                                 it.copy(
                                     isLoading = false,
                                     mpinFailedAttempts = used,
                                     activeError = ApiError.Unauthorized(msg),
-                                    systemPopup = SystemPopup.ValidationError("Incorrect MPIN", msg, badge = "AUTH ERROR")
+                                    systemPopup = SystemPopup.ValidationError("Incorrect MPIN", msg, badge = tr("AUTH ERROR"))
                                 )
                             }
                         }
@@ -2081,7 +2091,7 @@ class MainViewModel @JvmOverloads constructor(
                         isLoading = false,
                         mpinFailedAttempts = used,
                         activeError = ApiError.Unauthorized(fullMsg),
-                        systemPopup = SystemPopup.ValidationError("Incorrect MPIN", fullMsg, badge = "AUTH ERROR")
+                        systemPopup = SystemPopup.ValidationError("Incorrect MPIN", fullMsg, badge = tr("AUTH ERROR"))
                     )
                 }
             }
@@ -2097,7 +2107,7 @@ class MainViewModel @JvmOverloads constructor(
         NetworkClientFactory.clearAuthToken()
         sessionVault.clearMemberSessionOnly()
         preferencesStore.clearSession()
-        val msg = "MPIN locked after ${MpinSecurityHasher.MAX_FAILED_ATTEMPTS} failed attempts. Please sign in with Password or Phone OTP."
+        val msg = tr("MPIN locked after {0} failed attempts. Please sign in with Password or Phone OTP.", MpinSecurityHasher.MAX_FAILED_ATTEMPTS)
         _state.update {
             RoyalClubUiState(
                 isSessionChecking = false,
@@ -2106,7 +2116,7 @@ class MainViewModel @JvmOverloads constructor(
                 mpinFailedAttempts = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
                 mpinLockedOut = true,
                 activeError = ApiError.Unauthorized(msg),
-                systemPopup = SystemPopup.ValidationError("MPIN Locked", msg, badge = "SECURITY LOCK")
+                systemPopup = SystemPopup.ValidationError("MPIN Locked", msg, badge = tr("SECURITY LOCK"))
             )
         }
     }
@@ -2122,7 +2132,7 @@ class MainViewModel @JvmOverloads constructor(
                     it.copy(
                         isLoading = false,
                         activeError = ApiError.Unauthorized(msg),
-                        systemPopup = SystemPopup.ValidationError("Quick Unlock Locked", msg, badge = "SECURITY LOCK")
+                        systemPopup = SystemPopup.ValidationError("Quick Unlock Locked", msg, badge = tr("SECURITY LOCK"))
                     )
                 }
                 return@launch
@@ -2139,7 +2149,7 @@ class MainViewModel @JvmOverloads constructor(
                                 hasPersistedUnlockSession = true,
                                 pendingQuickUnlock = false,
                                 memberProfile = profileRes.data,
-                                transientMessage = "Biometric identity verified."
+                                transientMessage = tr("Biometric identity verified.")
                             )
                         }
                         refreshDashboardData()
@@ -2170,7 +2180,7 @@ class MainViewModel @JvmOverloads constructor(
                         isLoading = false,
                         hasPersistedUnlockSession = false,
                         activeError = ApiError.Unauthorized(msg),
-                        systemPopup = SystemPopup.ValidationError("No Active Session", msg, badge = "AUTH ERROR")
+                        systemPopup = SystemPopup.ValidationError("No Active Session", msg, badge = tr("AUTH ERROR"))
                     )
                 }
             }
@@ -2339,7 +2349,7 @@ class MainViewModel @JvmOverloads constructor(
                             } else {
                                 "Market Schedule • $nowTime"
                             },
-                            transientMessage = "Latest market schedule synced."
+                            transientMessage = tr("Latest market schedule synced.")
                         )
                     }
                     return@launch
@@ -2414,7 +2424,7 @@ class MainViewModel @JvmOverloads constructor(
                         is ApiResult.Loading -> current.announcements
                     }
                     val nextNotifs = when (notifRes) {
-                        is ApiResult.Success -> notifRes.data
+                        is ApiResult.Success -> notifRes.data.also { registerNotificationTranslations(it) }
                         is ApiResult.Error -> {
                             if (error == null && (notifRes.error as? ApiError.ServerError)?.code != 404) {
                                 error = notifRes.error
@@ -2809,9 +2819,9 @@ class MainViewModel @JvmOverloads constructor(
                         phone = phone.trim()
                     ),
                     systemPopup = SystemPopup.Success(
-                        badge = "PROFILE SAVED",
-                        title = "Profile Updated",
-                        message = "Your personal profile details have been updated."
+                        badge = tr("PROFILE SAVED"),
+                        title = tr("Profile Updated"),
+                        message = tr("Your personal profile details have been updated.")
                     )
                 )
             }
@@ -2841,9 +2851,9 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             memberProfile = res.data,
                             systemPopup = SystemPopup.Success(
-                                badge = "PROFILE SAVED",
-                                title = "Profile Updated",
-                                message = "Your personal profile details have been saved."
+                                badge = tr("PROFILE SAVED"),
+                                title = tr("Profile Updated"),
+                                message = tr("Your personal profile details have been saved.")
                             )
                         )
                     }
@@ -2867,7 +2877,7 @@ class MainViewModel @JvmOverloads constructor(
     fun updateLocalAvatar(uriString: String?) {
         viewModelScope.launch {
             preferencesStore.updateAvatarUri(uriString)
-            _state.update { it.copy(transientMessage = "Profile photo updated.") }
+            _state.update { it.copy(transientMessage = tr("Profile photo updated.")) }
         }
     }
 
@@ -2897,7 +2907,7 @@ class MainViewModel @JvmOverloads constructor(
         _state.update { current ->
             current.copy(
                 notifications = current.notifications.map { it.copy(isRead = true) },
-                transientMessage = "All notifications marked as read."
+                transientMessage = tr("All notifications marked as read.")
             )
         }
         val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
@@ -2946,9 +2956,9 @@ class MainViewModel @JvmOverloads constructor(
                 current.copy(
                     supportTickets = listOf(ticket) + current.supportTickets,
                     systemPopup = SystemPopup.Success(
-                        badge = "TICKET CREATED",
-                        title = "Support Request Submitted",
-                        message = "Ticket ${ticket.id} has been logged with our support desk."
+                        badge = tr("TICKET CREATED"),
+                        title = tr("Support Request Submitted"),
+                        message = tr("Ticket {0} has been logged with our support desk.", ticket.id)
                     )
                 )
             }
@@ -2986,9 +2996,9 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             supportTickets = listOf(res.data) + current.supportTickets,
                             systemPopup = SystemPopup.Success(
-                                badge = "TICKET CREATED",
-                                title = "Support Request Submitted",
-                                message = "Ticket ${res.data.id} submitted successfully."
+                                badge = tr("TICKET CREATED"),
+                                title = tr("Support Request Submitted"),
+                                message = tr("Ticket {0} submitted successfully.", res.data.id)
                             )
                         )
                     }
@@ -3074,9 +3084,9 @@ class MainViewModel @JvmOverloads constructor(
                         it.copy(
                             isSupportChatLoading = false,
                             systemPopup = SystemPopup.ValidationError(
-                                title = "Live Chat Unavailable",
-                                message = "Live chat is not open right now. Send a support ticket or use WhatsApp.",
-                                badge = "CHAT CLOSED"
+                                title = tr("Live Chat Unavailable"),
+                                message = tr("Live chat is not open right now. Send a support ticket or use WhatsApp."),
+                                badge = tr("CHAT CLOSED")
                             )
                         )
                     } else {
@@ -3167,7 +3177,7 @@ class MainViewModel @JvmOverloads constructor(
                             markets = MarketDataSanitizer.sanitizeList(
                                 current.markets.map { if (it.id == marketId) sanitizedUpdated else it }
                             ),
-                            transientMessage = "Market display updated on server."
+                            transientMessage = tr("Market display updated on server.")
                         )
                     }
                     refreshAdminConsoleData()
@@ -3202,7 +3212,7 @@ class MainViewModel @JvmOverloads constructor(
                     _state.update { current ->
                         current.copy(
                             adminUsers = current.adminUsers.map { if (it.id == userId) res.data else it },
-                            transientMessage = "Member status updated to $nextStatus."
+                            transientMessage = tr("Member status updated to {0}.", nextStatus)
                         )
                     }
                     refreshAdminConsoleData()
@@ -3244,7 +3254,7 @@ class MainViewModel @JvmOverloads constructor(
                     _state.update { current ->
                         current.copy(
                             announcements = listOf(res.data) + current.announcements,
-                            transientMessage = "Announcement published on server."
+                            transientMessage = tr("Announcement published on server.")
                         )
                     }
                 }
@@ -3318,7 +3328,7 @@ class MainViewModel @JvmOverloads constructor(
                         t.copy(status = next)
                     } else t
                 },
-                transientMessage = "Ticket status updated."
+                transientMessage = tr("Ticket status updated.")
             )
         }
     }
@@ -3359,7 +3369,7 @@ class MainViewModel @JvmOverloads constructor(
                         timestamp = "Just now"
                     )
                 ) + current.adminAuditLogs,
-                transientMessage = "Reply saved to ticket $ticketId."
+                transientMessage = tr("Reply saved to ticket {0}.", ticketId)
             )
         }
     }
@@ -3431,7 +3441,7 @@ class MainViewModel @JvmOverloads constructor(
             if (activeFirebaseUid != null) {
                 firestoreRepo.updateAppLanguage(activeFirebaseUid, language)
             }
-            _state.update { it.copy(transientMessage = "Language updated to $language.") }
+            _state.update { it.copy(transientMessage = tr("Language updated to {0}.", language)) }
         }
     }
 
@@ -3507,8 +3517,8 @@ class MainViewModel @JvmOverloads constructor(
                 it.copy(
                     activeError = ApiError.ValidationError("New MPIN must be different from the old MPIN."),
                     systemPopup = SystemPopup.ValidationError(
-                        "Same MPIN",
-                        "New MPIN must be different from the old MPIN."
+                        tr("Same MPIN"),
+                        tr("New MPIN must be different from the old MPIN.")
                     )
                 )
             }
@@ -3542,9 +3552,9 @@ class MainViewModel @JvmOverloads constructor(
                             mpinFailedAttempts = 0,
                             mpinLockedOut = false,
                             systemPopup = SystemPopup.Success(
-                                badge = "MPIN UPDATED",
-                                title = "MPIN Changed",
-                                message = "Your new 4-digit MPIN is active for this account."
+                                badge = tr("MPIN UPDATED"),
+                                title = tr("MPIN Changed"),
+                                message = tr("Your new 4-digit MPIN is active for this account.")
                             )
                         )
                     }
@@ -3556,9 +3566,9 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             mpinFailedAttempts = outcome.remainingAttempts,
                             systemPopup = SystemPopup.ValidationError(
-                                title = "Old MPIN Is Wrong",
-                                message = "${outcome.remainingAttempts} attempt(s) left before the MPIN locks.",
-                                badge = "WRONG MPIN"
+                                title = tr("Old MPIN Is Wrong"),
+                                message = tr("{0} attempt(s) left before the MPIN locks.", outcome.remainingAttempts),
+                                badge = tr("WRONG MPIN")
                             )
                         )
                     }
@@ -3569,9 +3579,9 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             mpinLockedOut = true,
                             systemPopup = SystemPopup.ValidationError(
-                                title = "MPIN Locked",
-                                message = "Too many wrong attempts. Sign in again with phone OTP.",
-                                badge = "LOCKED"
+                                title = tr("MPIN Locked"),
+                                message = tr("Too many wrong attempts. Sign in again with phone OTP."),
+                                badge = tr("LOCKED")
                             )
                         )
                     }
@@ -3653,9 +3663,9 @@ class MainViewModel @JvmOverloads constructor(
         _state.update {
             it.copy(
                 systemPopup = SystemPopup.ValidationError(
-                    title = "Bid In Progress",
-                    message = "Your last bid is still being sent. Wait a moment, then try again.",
-                    badge = "PLEASE WAIT"
+                    title = tr("Bid In Progress"),
+                    message = tr("Your last bid is still being sent. Wait a moment, then try again."),
+                    badge = tr("PLEASE WAIT")
                 )
             )
         }
@@ -3679,7 +3689,7 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     activeError = ApiError.Unauthorized("Sign in to place bids."),
-                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to place bids.", badge = "AUTH ERROR")
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to place bids.", badge = tr("AUTH ERROR"))
                 )
             }
             return
@@ -3725,12 +3735,12 @@ class MainViewModel @JvmOverloads constructor(
                         bundle = result.data,
                         popupFor = { balance ->
                             SystemPopup.Success(
-                                badge = "BID PLACED",
-                                title = "Bid Placed Successfully",
-                                message = "${bids.size} bid(s) placed on ${market.marketName}.",
+                                badge = tr("BID PLACED"),
+                                title = tr("Bid Placed Successfully"),
+                                message = tr("{0} bid(s) placed on {1}.", bids.size, market.marketName),
                                 detailLines = listOf(
                                     "Market" to market.marketName,
-                                    "Mode / Session" to "${mode.name} ($session)",
+                                    "Mode / Session" to "${tr(mode.name)} ($session)",
                                     "Total Stake" to "₹$totalCost",
                                     "Remaining Balance" to "₹$balance"
                                 )
@@ -3804,10 +3814,12 @@ class MainViewModel @JvmOverloads constructor(
                 current.copy(
                     activeError = error,
                     systemPopup = SystemPopup.InsufficientBalance(
-                        title = "Insufficient Balance",
-                        message = "Your wallet balance (${current.walletDisplay}) is lower than the bid stake" +
-                            (if (requiredAmount > 0.0) " of ₹${requiredAmount.toInt()}." else ".") +
-                            " Add funds to continue.",
+                        title = tr("Insufficient Balance"),
+                        message = if (requiredAmount > 0.0) {
+                            tr("Your wallet balance ({0}) is lower than the bid stake of ₹{1}. Add funds to continue.", current.walletDisplay, requiredAmount.toInt())
+                        } else {
+                            tr("Your wallet balance ({0}) is lower than the bid stake. Add funds to continue.", current.walletDisplay)
+                        },
                         requiredAmount = requiredAmount,
                         currentBalance = current.walletBalance
                     )
@@ -3826,7 +3838,7 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     activeError = ApiError.Unauthorized("Sign in to manage funds."),
-                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to manage funds.", badge = "AUTH ERROR")
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to manage funds.", badge = tr("AUTH ERROR"))
                 )
             }
             return
@@ -3849,9 +3861,9 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     systemPopup = SystemPopup.ValidationError(
-                        title = "Request Already Sent",
-                        message = "Your ₹${amount.toInt()} deposit request is still waiting for admin approval.",
-                        badge = "PLEASE WAIT"
+                        title = tr("Request Already Sent"),
+                        message = tr("Your ₹{0} deposit request is still waiting for admin approval.", amount.toInt()),
+                        badge = tr("PLEASE WAIT")
                     )
                 )
             }
@@ -3863,9 +3875,9 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     systemPopup = SystemPopup.ValidationError(
-                        title = "Deposit In Progress",
-                        message = "Your deposit request is still being sent. Wait a moment, then check your deposits.",
-                        badge = "PLEASE WAIT"
+                        title = tr("Deposit In Progress"),
+                        message = tr("Your deposit request is still being sent. Wait a moment, then check your deposits."),
+                        badge = tr("PLEASE WAIT")
                     )
                 )
             }
@@ -3885,15 +3897,14 @@ class MainViewModel @JvmOverloads constructor(
                             isPaymentProcessing = false,
                             deposits = listOf(dep) + current.deposits,
                             systemPopup = SystemPopup.Success(
-                                badge = "DEPOSIT REQUEST",
-                                title = "Deposit Request Sent",
-                                message = "Your ₹${amount.toInt()} deposit request is with the admin. " +
-                                    "The wallet updates after the admin approves the payment.",
+                                badge = tr("DEPOSIT REQUEST"),
+                                title = tr("Deposit Request Sent"),
+                                message = tr("Your ₹{0} deposit request is with the admin. The wallet updates after the admin approves the payment.", amount.toInt()),
                                 detailLines = listOf(
                                     "Deposit ID" to dep.id,
                                     "Payment Mode" to method,
                                     "Amount" to "₹${amount.toInt()}",
-                                    "Status" to "Waiting for approval"
+                                    "Status" to tr("Waiting for approval")
                                 )
                             )
                         )
@@ -3938,7 +3949,7 @@ class MainViewModel @JvmOverloads constructor(
                     systemPopup = SystemPopup.ValidationError(
                         "Sign In Required",
                         "Sign in to manage funds.",
-                        badge = "AUTH ERROR"
+                        badge = tr("AUTH ERROR")
                     )
                 )
             }
@@ -4008,9 +4019,9 @@ class MainViewModel @JvmOverloads constructor(
                                     referenceBadgeValue = formatBalanceRaw(balance)
                                 ),
                                 systemPopup = SystemPopup.Success(
-                                    badge = "PAYMENT RECEIVED",
-                                    title = "Wallet Credited",
-                                    message = "₹${result.order.amount.toInt()} was added to your wallet.",
+                                    badge = tr("PAYMENT RECEIVED"),
+                                    title = tr("Wallet Credited"),
+                                    message = tr("₹{0} was added to your wallet.", result.order.amount.toInt()),
                                     detailLines = listOf(
                                         "Payment ID" to result.order.id,
                                         "Merchant" to result.order.gatewayLabel.ifBlank { result.order.provider },
@@ -4027,11 +4038,11 @@ class MainViewModel @JvmOverloads constructor(
                                 isPaymentProcessing = false,
                                 activePaymentOrder = result.order,
                                 systemPopup = if (silent) it.systemPopup else SystemPopup.ValidationError(
-                                    title = "Payment Pending",
+                                    title = tr("Payment Pending"),
                                     message = result.message.ifBlank {
-                                        "The merchant account has not confirmed this payment yet. Try again in a minute."
+                                        tr("The merchant account has not confirmed this payment yet. Try again in a minute.")
                                     },
-                                    badge = "PENDING"
+                                    badge = tr("PENDING")
                                 )
                             )
                         }
@@ -4082,7 +4093,7 @@ class MainViewModel @JvmOverloads constructor(
                     systemPopup = SystemPopup.ValidationError(
                         "Admin Login Required",
                         "Sign in as an administrator to connect a merchant account.",
-                        badge = "AUTH ERROR"
+                        badge = tr("AUTH ERROR")
                     )
                 )
             }
@@ -4096,9 +4107,9 @@ class MainViewModel @JvmOverloads constructor(
                         isLoading = false,
                         adminPaymentGateways = current.adminPaymentGateways + res.data,
                         systemPopup = SystemPopup.Success(
-                            badge = "GATEWAY CONNECTED",
-                            title = "Merchant Account Connected",
-                            message = "${res.data.label} is now available for UPI deposits.",
+                            badge = tr("GATEWAY CONNECTED"),
+                            title = tr("Merchant Account Connected"),
+                            message = tr("{0} is now available for UPI deposits.", res.data.label),
                             detailLines = listOf(
                                 "Provider" to res.data.provider,
                                 "UPI ID" to res.data.upiId
@@ -4126,7 +4137,7 @@ class MainViewModel @JvmOverloads constructor(
                         adminPaymentGateways = current.adminPaymentGateways.map {
                             if (it.id == res.data.id) res.data else it
                         },
-                        transientMessage = if (isActive) "Gateway enabled." else "Gateway disabled."
+                        transientMessage = if (isActive) tr("Gateway enabled.") else tr("Gateway disabled.")
                     )
                 }
                 is ApiResult.Error -> _state.update {
@@ -4143,7 +4154,7 @@ class MainViewModel @JvmOverloads constructor(
                 is ApiResult.Success -> _state.update { current ->
                     current.copy(
                         adminPaymentGateways = current.adminPaymentGateways.filterNot { it.id == gatewayId },
-                        transientMessage = "Merchant account removed."
+                        transientMessage = tr("Merchant account removed.")
                     )
                 }
                 is ApiResult.Error -> _state.update {
@@ -4165,7 +4176,7 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     activeError = ApiError.Unauthorized("Sign in to update bank details."),
-                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to update bank details.", badge = "AUTH ERROR")
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to update bank details.", badge = tr("AUTH ERROR"))
                 )
             }
             return
@@ -4196,9 +4207,9 @@ class MainViewModel @JvmOverloads constructor(
                 payoutDetails = updated,
                 activeError = null,
                 systemPopup = SystemPopup.Success(
-                    badge = "BANK UPDATED",
-                    title = "Bank Details Updated",
-                    message = "Your withdrawal bank account details have been saved securely.",
+                    badge = tr("BANK UPDATED"),
+                    title = tr("Bank Details Updated"),
+                    message = tr("Your withdrawal bank account details have been saved securely."),
                     detailLines = listOf(
                         "Bank Name" to cleanBank,
                         "Account" to "••••${cleanAcc.takeLast(4)}",
@@ -4261,7 +4272,7 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     activeError = ApiError.Unauthorized("Sign in to update UPI details."),
-                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to update UPI details.", badge = "AUTH ERROR")
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to update UPI details.", badge = tr("AUTH ERROR"))
                 )
             }
             return
@@ -4288,9 +4299,9 @@ class MainViewModel @JvmOverloads constructor(
                 payoutDetails = updated,
                 activeError = null,
                 systemPopup = SystemPopup.Success(
-                    badge = "UPI UPDATED",
-                    title = "UPI Details Updated",
-                    message = "Your UPI ID has been saved for instant payouts.",
+                    badge = tr("UPI UPDATED"),
+                    title = tr("UPI Details Updated"),
+                    message = tr("Your UPI ID has been saved for instant payouts."),
                     detailLines = listOf(
                         "Account Holder" to cleanHolder,
                         "UPI ID" to cleanUpi
@@ -4337,9 +4348,9 @@ class MainViewModel @JvmOverloads constructor(
             current.copy(
                 payoutDetails = details,
                 systemPopup = SystemPopup.Success(
-                    badge = "PAYOUT SAVED",
-                    title = "Payout Details Updated",
-                    message = "Payout details saved securely."
+                    badge = tr("PAYOUT SAVED"),
+                    title = tr("Payout Details Updated"),
+                    message = tr("Payout details saved securely.")
                 )
             )
         }
@@ -4357,7 +4368,7 @@ class MainViewModel @JvmOverloads constructor(
     /** Message when withdrawals are paused or outside the admin-set hours. */
     private fun withdrawalTimingError(): String? {
         val state = _state.value
-        if (!state.withdrawEnabled) return "Withdrawals are paused right now. Please try again later."
+        if (!state.withdrawEnabled) return tr("Withdrawals are paused right now. Please try again later.")
         if (!AuthInputValidator.isWithinWithdrawalWindow(
                 currentIstMinuteOfDay(),
                 state.withdrawalStart,
@@ -4366,7 +4377,7 @@ class MainViewModel @JvmOverloads constructor(
         ) {
             val start = AuthInputValidator.formatTimeLabel(state.withdrawalStart)
             val end = AuthInputValidator.formatTimeLabel(state.withdrawalEnd)
-            return "Withdrawal requests are accepted between $start and $end. Please try again during active hours."
+            return tr("Withdrawal requests are accepted between {0} and {1}. Please try again during active hours.", start, end)
         }
         return null
     }
@@ -4390,7 +4401,7 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     activeError = ApiError.Unauthorized("Sign in to request withdrawals."),
-                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to request withdrawals.", badge = "AUTH ERROR")
+                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to request withdrawals.", badge = tr("AUTH ERROR"))
                 )
             }
             return
@@ -4440,7 +4451,7 @@ class MainViewModel @JvmOverloads constructor(
         }
         if (dest.isBlank() || dest.equals("UPI", ignoreCase = true) || dest.equals("Bank", ignoreCase = true)) {
             val targetLabel = method.ifBlank { "Bank or UPI" }
-            val msg = "Please add your $targetLabel details in Funds before requesting a withdrawal."
+            val msg = tr("Please add your {0} details in Funds before requesting a withdrawal.", targetLabel)
             _state.update {
                 it.copy(
                     activeError = ApiError.ValidationError(msg),
@@ -4456,8 +4467,8 @@ class MainViewModel @JvmOverloads constructor(
                 it.copy(
                     activeError = ApiError.ValidationError("Withdrawal amount exceeds current balance."),
                     systemPopup = SystemPopup.InsufficientBalance(
-                        title = "Insufficient Balance",
-                        message = "Your current wallet balance (${it.walletDisplay}) is lower than ₹${amount.toInt()}. Add funds or enter a smaller amount.",
+                        title = tr("Insufficient Balance"),
+                        message = tr("Your current wallet balance ({0}) is lower than ₹{1}. Add funds or enter a smaller amount.", it.walletDisplay, amount.toInt()),
                         requiredAmount = amount,
                         currentBalance = before
                     )
@@ -4479,7 +4490,7 @@ class MainViewModel @JvmOverloads constructor(
         )
         val ledger = PassbookReferenceItem(
             id = txnId,
-            title = "Withdrawal Request",
+            title = tr("Withdrawal Request"),
             referenceCode = wdrId,
             dateTimeLabel = stamp,
             categoryLabel = "WITHDRAWAL",
@@ -4492,7 +4503,7 @@ class MainViewModel @JvmOverloads constructor(
             balanceBefore = before,
             balanceAfter = after,
             details = listOf(
-                "Withdrawal pending review",
+                tr("Withdrawal pending review"),
                 method.ifBlank { "UPI" },
                 dest
             ).filter { it.isNotBlank() }.joinToString("\n")
@@ -4505,9 +4516,9 @@ class MainViewModel @JvmOverloads constructor(
                 withdrawals = listOf(record) + current.withdrawals,
                 passbookReference = listOf(ledger) + current.passbookReference,
                 systemPopup = SystemPopup.Success(
-                    badge = "WITHDRAWAL SUBMITTED",
-                    title = "Withdrawal Request Submitted",
-                    message = "Your withdrawal request $wdrId for ₹${amount.toInt()} has been submitted.",
+                    badge = tr("WITHDRAWAL SUBMITTED"),
+                    title = tr("Withdrawal Request Submitted"),
+                    message = tr("Your withdrawal request {0} for ₹{1} has been submitted.", wdrId, amount.toInt()),
                     detailLines = listOf(
                         "Request ID" to wdrId,
                         "Destination" to dest,
@@ -4543,7 +4554,7 @@ class MainViewModel @JvmOverloads constructor(
                     systemPopup = SystemPopup.ValidationError(
                         "Sign In Required",
                         "Sign in to request withdrawals.",
-                        badge = "AUTH ERROR"
+                        badge = tr("AUTH ERROR")
                     )
                 )
             }
@@ -4589,8 +4600,8 @@ class MainViewModel @JvmOverloads constructor(
                     val text = res.data.message.ifBlank { "OTP sent to ${res.data.email}" }
                     _state.update {
                         it.copy(systemPopup = SystemPopup.Success(
-                            badge = "OTP SENT",
-                            title = "Check your email",
+                            badge = tr("OTP SENT"),
+                            title = tr("Check your email"),
                             message = text,
                             detailLines = listOf("OTP valid for" to "10 minutes")
                         ))
@@ -4625,7 +4636,7 @@ class MainViewModel @JvmOverloads constructor(
                     systemPopup = SystemPopup.ValidationError(
                         "Sign In Required",
                         "Sign in to request withdrawals.",
-                        badge = "AUTH ERROR"
+                        badge = tr("AUTH ERROR")
                     )
                 )
             }
@@ -4680,9 +4691,9 @@ class MainViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(
                     systemPopup = SystemPopup.ValidationError(
-                        title = "Withdrawal In Progress",
-                        message = "Your withdrawal request is still being sent. Wait a moment, then check your requests.",
-                        badge = "PLEASE WAIT"
+                        title = tr("Withdrawal In Progress"),
+                        message = tr("Your withdrawal request is still being sent. Wait a moment, then check your requests."),
+                        badge = tr("PLEASE WAIT")
                     )
                 )
             }
@@ -4703,9 +4714,9 @@ class MainViewModel @JvmOverloads constructor(
                                 withdrawals = listOf(bundle.withdrawal) + current.withdrawals,
                                 passbookReference = listOf(bundle.passbookEntry) + current.passbookReference,
                                 systemPopup = SystemPopup.Success(
-                                    badge = "WITHDRAWAL SUBMITTED",
-                                    title = "Withdrawal Request Submitted",
-                                    message = "Your withdrawal request for ₹${amount.toInt()} has been submitted.",
+                                    badge = tr("WITHDRAWAL SUBMITTED"),
+                                    title = tr("Withdrawal Request Submitted"),
+                                    message = tr("Your withdrawal request for ₹{0} has been submitted.", amount.toInt()),
                                     detailLines = listOf(
                                         "Request ID" to bundle.withdrawal.id,
                                         "Destination" to bundle.withdrawal.destination,
@@ -4852,9 +4863,9 @@ class MainViewModel @JvmOverloads constructor(
                 isOnline = networkMonitor.isOnline.value,
                 backendConfigured = RoyalClubApiConfig.isConfigured,
                 systemPopup = SystemPopup.Success(
-                    badge = "LOGGED OUT",
-                    title = "Logged Out",
-                    message = "You have been logged out securely."
+                    badge = tr("LOGGED OUT"),
+                    title = tr("Logged Out"),
+                    message = tr("You have been logged out securely.")
                 )
             )
         }

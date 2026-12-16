@@ -128,7 +128,7 @@ fun ChartsSelectionModal(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "CHARTS",
+                            text = tr("CHARTS"),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 11.sp,
@@ -344,7 +344,7 @@ fun MarketChartsScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = MainText
                         )
-                        RoyalPrimaryButton(text = "Back", onClick = onBack)
+                        RoyalPrimaryButton(text = tr("Back"), onClick = onBack)
                     }
                 }
             }

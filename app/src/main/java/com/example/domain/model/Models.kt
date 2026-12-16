@@ -422,7 +422,9 @@ data class NotificationItem(
     val category: NotificationCategory,
     val dateLabel: String,
     val timeLabel: String,
-    val isRead: Boolean
+    val isRead: Boolean,
+    val titleTranslations: Map<String, String> = emptyMap(),
+    val descriptionTranslations: Map<String, String> = emptyMap()
 )
 
 data class SupportTicket(

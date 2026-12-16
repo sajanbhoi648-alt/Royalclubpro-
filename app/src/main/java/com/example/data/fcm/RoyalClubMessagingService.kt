@@ -17,6 +17,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import com.example.ui.i18n.tr
 
 /** In-process bridge that lets the UI layer observe incoming FCM tokens and foreground messages. */
 object FcmSyncBridge {
@@ -206,8 +207,8 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             LiveAlert(
                 id = eventId,
                 kind = LiveAlertKind.WIN,
-                badge = "CONGRATULATIONS",
-                title = "You Won ${celebration.amountDisplay}",
+                badge = tr("CONGRATULATIONS"),
+                title = tr("You Won {0}", celebration.amountDisplay),
                 message = "$marketName • ${celebration.numbers}".trim().trimEnd('•', ' ')
             )
         )

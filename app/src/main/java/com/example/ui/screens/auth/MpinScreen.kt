@@ -232,7 +232,7 @@ fun MpinScreen(
                 Spacer(Modifier.height(24.dp))
 
                 AuthRedButton(
-                    text = "SAVE",
+                    text = tr("SAVE"),
                     isLoading = isLoading,
                     enabled = canSubmit,
                     onClick = {

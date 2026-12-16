@@ -425,7 +425,7 @@ fun BidHistoryScreen(
                 }
                 pdfBusy = false
                 if (saved != null) {
-                    Toast.makeText(context, "PDF saved: $saved", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, tr("PDF saved: {0}", saved), Toast.LENGTH_LONG).show()
                 } else {
                     pdfError = "Could not save the PDF. Please try again."
                 }
@@ -541,11 +541,11 @@ fun BidHistoryScreen(
                         val dateFilterOn = selectedDate != null
                         Text(
                             text = if (dateFilterOn) {
-                                "No Bids On ${prettyHistoryDate(selectedDate.orEmpty())}"
+                                tr("No Bids On {0}", prettyHistoryDate(selectedDate.orEmpty()))
                             } else if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
-                                "Loading Your Bids"
+                                tr("Loading Your Bids")
                             } else {
-                                "No Bids Placed Yet"
+                                tr("No Bids Placed Yet")
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = MainText
@@ -553,11 +553,11 @@ fun BidHistoryScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (dateFilterOn) {
-                                "Pick another date or tap All to see every bid."
+                                tr("Pick another date or tap All to see every bid.")
                             } else if (uiState.bidsReference.isEmpty() && uiState.isRefreshing) {
-                                "Please wait while your bid records load."
+                                tr("Please wait while your bid records load.")
                             } else {
-                                "Select a market from the Home screen to place your first bid."
+                                tr("Select a market from the Home screen to place your first bid.")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText
@@ -694,7 +694,7 @@ private fun BidHistoryCard(
                 HorizontalDivider(color = PeachRowDivider)
 
                 Text(
-                    text = "Transaction Time : $dateTime",
+                    text = tr("Transaction Time : {0}", dateTime),
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -722,9 +722,9 @@ private fun BidHistoryCard(
                         isWon -> {
                             Text(
                                 text = if (bid.payoutAmount > 0.0) {
-                                    "Congratulations! You Won ₹${passbookMoney(bid.payoutAmount)}"
+                                    tr("Congratulations! You Won ₹{0}", passbookMoney(bid.payoutAmount))
                                 } else {
-                                    "Congratulations! You Won"
+                                    tr("Congratulations! You Won")
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = InterFontFamily,
@@ -997,7 +997,7 @@ fun PassbookScreen(
                 }
                 pdfBusy = false
                 if (saved != null) {
-                    Toast.makeText(context, "PDF saved: $saved", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, tr("PDF saved: {0}", saved), Toast.LENGTH_LONG).show()
                 } else {
                     pdfError = "Could not save the PDF. Please try again."
                 }
@@ -1065,7 +1065,7 @@ fun PassbookScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (selectedDate != null) "No Entries On ${prettyHistoryDate(selectedDate.orEmpty())}" else "No Passbook Entries Yet",
+                    text = if (selectedDate != null) tr("No Entries On {0}", prettyHistoryDate(selectedDate.orEmpty())) else tr("No Passbook Entries Yet"),
                     style = TextStyle(
                         fontFamily = RobotoFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -1112,7 +1112,7 @@ fun PassbookScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${entries.size} ${if (entries.size == 1) "entry" else "entries"}  •  newest first",
+                            text = if (entries.size == 1) tr("1 entry  •  newest first") else tr("{0} entries  •  newest first", entries.size),
                             style = PassbookLabelStyle.copy(fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.3.sp),
                             color = PeachMutedInk
                         )
@@ -1288,14 +1288,14 @@ private fun PassbookEntryCard(entry: PassbookReferenceItem) {
     val amountText = "${if (isDebit) "−" else "+"} ₹${passbookMoney(entry.amount)}"
     val details = remember(entry) {
         listOf(
-            "Date and time" to passbookStamp(entry.dateTimeLabel),
-            "Details" to entry.details.trim(),
-            "Transaction type" to passbookTypeLabel(entry.transactionType),
-            "Category" to passbookWords(entry.categoryLabel),
-            "Game" to passbookWords(entry.gameType),
-            "Session" to passbookWords(entry.session),
-            "Number / Digit" to entry.numberValue.trim(),
-            "Reference no." to entry.referenceCode.trim()
+            tr("Date and time") to passbookStamp(entry.dateTimeLabel),
+            tr("Details") to entry.details.trim(),
+            tr("Transaction type") to passbookTypeLabel(entry.transactionType),
+            tr("Category") to passbookWords(entry.categoryLabel),
+            tr("Game") to passbookWords(entry.gameType),
+            tr("Session") to passbookWords(entry.session),
+            tr("Number / Digit") to entry.numberValue.trim(),
+            tr("Reference no.") to entry.referenceCode.trim()
         ).filter { (_, value) -> value.isNotBlank() && value != "-" }
     }
 

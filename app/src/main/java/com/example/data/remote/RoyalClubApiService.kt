@@ -103,6 +103,8 @@ data class NotificationDto(
     val id: String,
     val title: String,
     val description: String,
+    @Json(name = "titleTranslations") val titleTranslations: Map<String, String>? = null,
+    @Json(name = "descriptionTranslations") val descriptionTranslations: Map<String, String>? = null,
     val category: String,
     val dateLabel: String,
     val timeLabel: String,

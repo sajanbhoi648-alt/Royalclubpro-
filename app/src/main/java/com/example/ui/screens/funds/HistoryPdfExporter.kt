@@ -48,8 +48,8 @@ internal fun exportBidHistoryPdf(
     val totalPoints = bids.sumOf { it.amount }
     val scopeText = if (selectedDate == null) "All dates" else prettyPdfDate(selectedDate)
     val pdf = StatementPdf(
-        title = "Bid History",
-        subtitle = "Period: $scopeText  |  Total bids: ${bids.size}  |  Total points: Rs. ${pdfMoney(totalPoints)}",
+        title = tr("Bid History"),
+        subtitle = tr("Period: {0}  |  Total bids: {1}  |  Total points: Rs. {2}", scopeText, bids.size, pdfMoney(totalPoints)),
         meta = "Generated: ${pdfNow()}",
         columns = listOf(
             PdfColumn("Date & Time", 1.5f),
@@ -95,8 +95,8 @@ internal fun exportPassbookPdf(
     val totalDebit = entries.filter { it.isDebit }.sumOf { it.amount }
     val scopeText = if (selectedDate == null) "All dates" else prettyPdfDate(selectedDate)
     val pdf = StatementPdf(
-        title = "Passbook Statement",
-        subtitle = "Period: $scopeText  |  Entries: ${entries.size}  |  Credit: Rs. ${pdfMoney(totalCredit)}  |  Debit: Rs. ${pdfMoney(totalDebit)}",
+        title = tr("Passbook Statement"),
+        subtitle = tr("Period: {0}  |  Entries: {1}  |  Credit: Rs. {2}  |  Debit: Rs. {3}", scopeText, entries.size, pdfMoney(totalCredit), pdfMoney(totalDebit)),
         meta = "Generated: ${pdfNow()}",
         columns = listOf(
             PdfColumn("Date & Time", 1.35f),

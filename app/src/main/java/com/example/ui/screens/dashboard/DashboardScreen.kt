@@ -599,7 +599,7 @@ fun DashboardScreen(
                     type = "text/plain"
                     putExtra(
                         Intent.EXTRA_TEXT,
-                        "Join ROYAL CLUB PRO with my referral code ${member?.memberId?.ifBlank { "ROYALCLUBPRO" } ?: "ROYALCLUBPRO"}!"
+                        tr("Join ROYAL CLUB PRO with my referral code {0}!", member?.memberId?.ifBlank { "ROYALCLUBPRO" } ?: "ROYALCLUBPRO")
                     )
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

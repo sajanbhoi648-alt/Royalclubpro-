@@ -2,6 +2,7 @@ package com.example.domain.model
 
 import java.util.Calendar
 import java.util.Locale
+import com.example.ui.i18n.tr
 
 enum class MarketLivePhase { UPCOMING, RUNNING, CLOSED }
 
@@ -92,10 +93,10 @@ object MarketLiveClock {
     /** 125 -> "2h 5m", 60 -> "1h", 7 -> "7 min". */
     fun durationLabel(minutes: Int): String {
         val safe = minutes.coerceAtLeast(0)
-        if (safe < 60) return if (safe == 1) "1 min" else "$safe min"
+        if (safe < 60) return if (safe == 1) tr("1 min") else tr("{0} min", safe)
         val hours = safe / 60
         val rest = safe % 60
-        return if (rest == 0) "${hours}h" else "${hours}h ${rest}m"
+        return if (rest == 0) tr("{0}h", hours) else tr("{0}h {1}m", hours, rest)
     }
 
     fun status(
@@ -106,7 +107,7 @@ object MarketLiveClock {
         val open = minutesOfDay(openTime)
         val close = minutesOfDay(closeTime)
         if (open == null || close == null) {
-            return MarketLiveStatus(MarketLivePhase.CLOSED, "Timing not set")
+            return MarketLiveStatus(MarketLivePhase.CLOSED, tr("Timing not set"))
         }
 
         val calendar = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -120,9 +121,9 @@ object MarketLiveClock {
         if (inOpenSession) {
             val left = ((open - now) % 1440 + 1440) % 1440
             val label = when (left) {
-                0 -> "Open bids • closing now"
-                1 -> "Open bids • 1 min left"
-                else -> "Open bids • ${durationLabel(left)} left"
+                0 -> tr("Open bids • closing now")
+                1 -> tr("Open bids • 1 min left")
+                else -> tr("Open bids • {0} left", durationLabel(left))
             }
             return MarketLiveStatus(MarketLivePhase.RUNNING, label, left, MarketBidSession.OPEN)
         }
@@ -130,16 +131,16 @@ object MarketLiveClock {
         if (inCloseSession) {
             val left = ((close - now) % 1440 + 1440) % 1440
             val label = when (left) {
-                0 -> "Close bids • closing now"
-                1 -> "Close bids • 1 min left"
-                else -> "Close bids • ${durationLabel(left)} left"
+                0 -> tr("Close bids • closing now")
+                1 -> tr("Close bids • 1 min left")
+                else -> tr("Close bids • {0} left", durationLabel(left))
             }
             return MarketLiveStatus(MarketLivePhase.RUNNING, label, left, MarketBidSession.CLOSE)
         }
 
         return MarketLiveStatus(
             MarketLivePhase.CLOSED,
-            "Closed • opens ${clockLabel(open)}",
+            tr("Closed • opens {0}", clockLabel(open)),
             session = MarketBidSession.NONE
         )
     }

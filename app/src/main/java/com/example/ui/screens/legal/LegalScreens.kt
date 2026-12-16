@@ -36,6 +36,7 @@ import com.example.ui.theme.OnGoldContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.SecondaryText
+import com.example.ui.i18n.tr
 
 @Composable
 fun PrivacyPolicyScreen(
@@ -102,8 +103,8 @@ private fun LegalDocumentScreen(
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.LEGAL,
-                title = topBarTitle,
-                subtitle = "Legal & Compliance",
+                title = tr(topBarTitle),
+                subtitle = tr("Legal & Compliance"),
                 onBack = onBack
             )
         }
@@ -128,7 +129,7 @@ private fun LegalDocumentScreen(
                         color = GoldContainer
                     ) {
                         Text(
-                            text = lastUpdated,
+                            text = tr(lastUpdated),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = OnGoldContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -136,7 +137,7 @@ private fun LegalDocumentScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = documentTitle,
+                        text = tr(documentTitle),
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Bold
@@ -151,13 +152,13 @@ private fun LegalDocumentScreen(
                         contentPadding = PaddingValues(18.dp)
                     ) {
                         Text(
-                            text = heading,
+                            text = tr(heading),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MainText
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = body,
+                            text = tr(body),
                             style = MaterialTheme.typography.bodyMedium,
                             color = SecondaryText
                         )
@@ -166,7 +167,7 @@ private fun LegalDocumentScreen(
 
                 Spacer(Modifier.height(6.dp))
                 RoyalPrimaryButton(
-                    text = "Back",
+                    text = tr("Back"),
                     onClick = onBack
                 )
                 Spacer(Modifier.height(18.dp))

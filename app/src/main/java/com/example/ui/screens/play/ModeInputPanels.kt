@@ -944,7 +944,7 @@ private fun AmountInputWithPresets(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "AMOUNT",
+            text = tr("AMOUNT"),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,

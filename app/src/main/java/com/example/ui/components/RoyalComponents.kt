@@ -1585,7 +1585,7 @@ fun MaintenanceScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = message.ifBlank { "Scheduled maintenance in progress. Please try again shortly." },
+                    text = message.ifBlank { tr("Scheduled maintenance in progress. Please try again shortly.") }.let { tr(it) },
                     style = MaterialTheme.typography.bodyMedium,
                     color = SecondaryText,
                     textAlign = TextAlign.Center
@@ -2142,9 +2142,9 @@ fun RoyalSystemPopupDialog(
 
     val style = when (popup) {
         is SystemPopup.ValidationError -> PopupVisualStyle(
-            badge = popup.badge,
-            title = popup.title,
-            message = popup.message,
+            badge = tr(popup.badge),
+            title = tr(popup.title),
+            message = tr(popup.message),
             icon = Icons.Rounded.WarningAmber,
             badgeBg = RoseContainer,
             badgeFg = RoseError,
@@ -2157,8 +2157,8 @@ fun RoyalSystemPopupDialog(
         )
         is SystemPopup.InsufficientBalance -> PopupVisualStyle(
             badge = tr("INSUFFICIENT BALANCE"),
-            title = popup.title,
-            message = popup.message,
+            title = tr(popup.title),
+            message = tr(popup.message),
             icon = Icons.Outlined.AccountBalanceWallet,
             badgeBg = AmberContainer,
             badgeFg = AmberWarning,
@@ -2167,17 +2167,17 @@ fun RoyalSystemPopupDialog(
             iconTint = AmberWarning,
             details = buildList {
                 if (popup.requiredAmount > 0.0) {
-                    add("Required Amount" to "₹${popup.requiredAmount.toInt()}")
+                    add(tr("Required Amount") to "₹${popup.requiredAmount.toInt()}")
                 }
-                add("Wallet Balance" to "₹${popup.currentBalance.toInt()}")
+                add(tr("Wallet Balance") to "₹${popup.currentBalance.toInt()}")
             },
             primaryText = tr("Add Funds"),
             secondaryText = tr("Close")
         )
         is SystemPopup.MarketClosed -> PopupVisualStyle(
-            badge = popup.badge,
-            title = popup.title,
-            message = popup.message,
+            badge = tr(popup.badge),
+            title = tr(popup.title),
+            message = tr(popup.message),
             icon = Icons.Rounded.Lock,
             badgeBg = PurpleContainer,
             badgeFg = PrimaryPurple,
@@ -2189,9 +2189,9 @@ fun RoyalSystemPopupDialog(
             secondaryText = null
         )
         is SystemPopup.ConfirmAction -> PopupVisualStyle(
-            badge = popup.badge,
-            title = popup.title,
-            message = popup.message,
+            badge = tr(popup.badge),
+            title = tr(popup.title),
+            message = tr(popup.message),
             icon = Icons.Rounded.Verified,
             badgeBg = GoldContainer,
             badgeFg = DarkPurple,
@@ -2199,13 +2199,13 @@ fun RoyalSystemPopupDialog(
             iconContainerBg = GoldContainer,
             iconTint = RoyalGold,
             details = popup.summaryLines,
-            primaryText = popup.confirmText,
-            secondaryText = popup.cancelText
+            primaryText = tr(popup.confirmText),
+            secondaryText = tr(popup.cancelText)
         )
         is SystemPopup.Success -> PopupVisualStyle(
-            badge = popup.badge,
-            title = popup.title,
-            message = popup.message,
+            badge = tr(popup.badge),
+            title = tr(popup.title),
+            message = tr(popup.message),
             icon = Icons.Rounded.CheckCircle,
             badgeBg = EmeraldContainer,
             badgeFg = EmeraldSuccess,
@@ -2217,18 +2217,18 @@ fun RoyalSystemPopupDialog(
             secondaryText = null
         )
         is SystemPopup.NetworkError -> PopupVisualStyle(
-            badge = popup.badge,
-            title = popup.title,
-            message = popup.message,
-            icon = if (popup.badge == "OFFLINE") Icons.Outlined.WifiOff else Icons.Outlined.ErrorOutline,
+            badge = tr(popup.badge),
+            title = tr(popup.title),
+            message = tr(popup.message),
+            icon = if (tr(popup.badge) == "OFFLINE") Icons.Outlined.WifiOff else Icons.Outlined.ErrorOutline,
             badgeBg = RoseContainer,
             badgeFg = RoseError,
             badgeBorder = RoseError.copy(alpha = 0.35f),
             iconContainerBg = RoseContainer,
             iconTint = RoseError,
             details = emptyList(),
-            primaryText = if (popup.canRetry) "Retry" else "OK",
-            secondaryText = if (popup.canRetry) "Close" else null
+            primaryText = if (popup.canRetry) tr("Retry") else tr("OK"),
+            secondaryText = if (popup.canRetry) tr("Close") else null
         )
     }
 
@@ -2367,12 +2367,12 @@ fun RoyalSystemPopupDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = label,
+                                            text = tr(label),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = SecondaryText
                                         )
                                         Text(
-                                            text = value,
+                                            text = tr(value),
                                             style = RoyalNumericStyle.copy(
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold

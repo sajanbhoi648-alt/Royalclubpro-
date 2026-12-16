@@ -259,7 +259,7 @@ fun buildMarketPlayPage(
                             when {
                                 !marketPlayable -> onMarketClosed(selectedMarket)
                                 modeBlocked -> onModeBlocked(
-                                    tr("{0} is available only during open bidding. Close bids are running now.", mode.name)
+                                    tr("{0} is available only during open bidding. Close bids are running now.", tr(mode.name))
                                 )
                                 else -> onOpenModeDetail(selectedMarket.id, mode.index)
                             }
@@ -310,14 +310,14 @@ private fun PeachModeCard(
         ) {
             Icon(
                 imageVector = modeIcon(mode.index, mode.category),
-                contentDescription = mode.name,
+                contentDescription = tr(mode.name),
                 tint = Color.White,
                 modifier = Modifier.size(28.dp)
             )
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = mode.name,
+            text = tr(mode.name),
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,

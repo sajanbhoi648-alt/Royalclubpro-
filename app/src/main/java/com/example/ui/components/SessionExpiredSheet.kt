@@ -52,6 +52,7 @@ import com.example.ui.theme.HomeOutline
 import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
+import com.example.ui.i18n.tr
 
 private val SessionSand = HomeBrandMid
 private val SessionGlass = HomeOutline
@@ -115,7 +116,7 @@ fun SessionExpiredSheet(
 
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Session expired",
+                text = tr("Session expired"),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -126,7 +127,7 @@ fun SessionExpiredSheet(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Please Login Again",
+                text = tr("Please Login Again"),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -148,7 +149,7 @@ fun SessionExpiredSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "LOGIN",
+                    text = tr("LOGIN"),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = MontserratFontFamily,
                         fontWeight = FontWeight.Bold,

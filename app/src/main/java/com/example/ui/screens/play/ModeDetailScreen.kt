@@ -300,7 +300,7 @@ fun buildDedicatedModeDetailScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = mode.name.uppercase(),
+                            text = tr(mode.name).uppercase(),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
@@ -313,7 +313,7 @@ fun buildDedicatedModeDetailScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${selectedMarket?.marketName ?: "MARKET"} • PLACE BET",
+                            text = "${selectedMarket?.marketName ?: tr("MARKET")} • ${tr("PLACE BET")}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -371,7 +371,7 @@ fun buildDedicatedModeDetailScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (isFullOnly) {
                                 SessionChip(
-                                    label = if (BidCalculators.needsOpenWindow(mode.index)) tr("OPEN ONLY") else "FULL",
+                                    label = if (BidCalculators.needsOpenWindow(mode.index)) tr("OPEN ONLY") else tr("FULL"),
                                     selected = true,
                                     enabled = openSessionAllowed || closeSessionAllowed,
                                     onClick = {}
@@ -715,7 +715,7 @@ fun buildDedicatedModeDetailScreen(
                         }
                         Column {
                             Text(
-                                text = "Points",
+                                text = tr("Points"),
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                 color = SecondaryText
                             )
@@ -762,7 +762,7 @@ fun buildDedicatedModeDetailScreen(
                                 .testTag("place_bid_submit_button")
                         ) {
                             Text(
-                                text = "SUBMIT",
+                                text = tr("SUBMIT"),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 16.sp,
@@ -820,8 +820,8 @@ private fun BidSlipDialog(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(tr("Number"), style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                        Text("Points", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                        Text("Session / Type", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text(tr("Points"), style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text(tr("Session / Type"), style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -855,7 +855,7 @@ private fun BidSlipDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "${bid.session.lowercase()} • ${trGameLabel(bid.typeLabel)}",
+                                    text = "${tr(bid.session)} • ${trGameLabel(bid.typeLabel)}",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                                     color = MainText,
                                     textAlign = TextAlign.Center,
@@ -910,7 +910,7 @@ private fun BidSlipDialog(
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                             modifier = Modifier.weight(1f).height(48.dp)
                         ) {
-                            Text("SUBMIT", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(tr("SUBMIT"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                         Button(
                             onClick = onCancel,
@@ -919,7 +919,7 @@ private fun BidSlipDialog(
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                             modifier = Modifier.weight(1f).height(48.dp)
                         ) {
-                            Text("CANCEL", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                     }
                 }

@@ -103,7 +103,7 @@ fun AnnouncementCenterScreen(
             .testTag("announcement_center_screen")
     ) {
         PeachScreenHeader(
-            title = "Notice Board/ Rules & Regulations",
+            title = tr("Notice Board/ Rules & Regulations"),
             onBack = onBack,
             trailing = {
                 Box(
@@ -160,7 +160,7 @@ fun AnnouncementCenterScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Daily Market Results",
+                                text = tr("Daily Market Results"),
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
@@ -236,7 +236,7 @@ fun AnnouncementCenterScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Data Not Found",
+                            text = tr("Data Not Found"),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontSize = 15.sp
@@ -266,7 +266,7 @@ fun AnnouncementCenterScreen(
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "Notice Board / Rules & Regulations",
+                                            text = tr("Notice Board / Rules & Regulations"),
                                             style = MaterialTheme.typography.titleSmall.copy(
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 15.sp
@@ -358,7 +358,7 @@ fun AnnouncementCenterScreen(
             badge = ann.badge,
             title = tr(ann.title),
             description = ann.timestamp,
-            confirmText = "Done",
+            confirmText = tr("Done"),
             showCancel = false,
             onDismiss = { selectedAnnouncement = null },
             onConfirm = { selectedAnnouncement = null }
@@ -411,7 +411,7 @@ private fun PeachSearchField(
                 Box {
                     if (value.isEmpty()) {
                         Text(
-                            text = "Search announcements",
+                            text = tr("Search announcements"),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontSize = 14.sp

@@ -308,6 +308,9 @@ addColumn("users", "last_login_device", "TEXT");
 addColumn("faqs", "translations", "TEXT");
 // Banner title translations for the five app languages.
 addColumn("banners", "translations", "TEXT");
+// Notification title and body translations for the five app languages.
+addColumn("notifications", "title_translations", "TEXT");
+addColumn("notifications", "body_translations", "TEXT");
 
 export function getSettings() {
   const row = db.prepare("SELECT json FROM settings WHERE id = 1").get();

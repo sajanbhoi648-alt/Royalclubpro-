@@ -103,6 +103,7 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.IOException
 import java.net.SocketTimeoutException
+import com.example.ui.i18n.tr
 
 interface RoyalClubRepository {
     suspend fun loginWithEmail(identifier: String, password: String): ApiResult<AuthSession>
@@ -615,10 +616,10 @@ override suspend fun signup(
             is ApiResult.Success -> {
                 val outcome = RenflairResponseParser.parseMessageOutcome(
                     res.data,
-                    "OTP Sent to : $fullContact"
+                    tr("OTP Sent to : {0}", fullContact)
                 )
                 if (outcome.isSuccess) {
-                    ApiResult.Success(outcome.message ?: "OTP Sent to : $fullContact")
+                    ApiResult.Success(outcome.message ?: tr("OTP Sent to : {0}", fullContact))
                 } else {
                     ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Failed to request OTP."))
                 }
@@ -681,10 +682,10 @@ override suspend fun signup(
             is ApiResult.Success -> {
                 val outcome = RenflairResponseParser.parseMessageOutcome(
                     res.data,
-                    "Reset verification code sent to $cleanContact."
+                    tr("Reset verification code sent to {0}.", cleanContact)
                 )
                 if (outcome.isSuccess) {
-                    ApiResult.Success(outcome.message ?: "Reset verification code sent.")
+                    ApiResult.Success(outcome.message ?: tr("Reset verification code sent."))
                 } else {
                     ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Unable to send reset code."))
                 }
@@ -716,10 +717,10 @@ override suspend fun signup(
             is ApiResult.Success -> {
                 val outcome = RenflairResponseParser.parseMessageOutcome(
                     res.data,
-                    "Password reset complete. Sign in with your new password."
+                    tr("Password reset complete. Sign in with your new password.")
                 )
                 if (outcome.isSuccess) {
-                    ApiResult.Success(outcome.message ?: "Password updated.")
+                    ApiResult.Success(outcome.message ?: tr("Password updated."))
                 } else {
                     ApiResult.Error(ApiError.Unauthorized(outcome.message ?: "Password reset failed."))
                 }
@@ -989,7 +990,9 @@ override suspend fun signup(
                             },
                             dateLabel = dto.dateLabel,
                             timeLabel = dto.timeLabel,
-                            isRead = dto.isRead
+                            isRead = dto.isRead,
+                            titleTranslations = dto.titleTranslations.orEmpty(),
+                            descriptionTranslations = dto.descriptionTranslations.orEmpty()
                         )
                     }
                 }

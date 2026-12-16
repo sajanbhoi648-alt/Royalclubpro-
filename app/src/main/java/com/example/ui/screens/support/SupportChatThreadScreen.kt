@@ -841,7 +841,7 @@ private fun ChatBubble(
                     if (!fromAdmin) {
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "✓✓",
+                            text = tr("✓✓"),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                             color = BrightGold
                         )

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.ui.i18n.tr
 
 private val QuitRed = Color(0xFFD40000)
 
@@ -58,7 +59,7 @@ fun QuitConfirmDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Quit",
+                        text = tr("Quit"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1B2A4A)
@@ -81,7 +82,7 @@ fun QuitConfirmDialog(
                     Spacer(Modifier.height(14.dp))
 
                     Text(
-                        text = "Are you sure you want to quit?",
+                        text = tr("Are you sure you want to quit?"),
                         fontSize = 16.sp,
                         color = com.example.ui.theme.MainText,
                         textAlign = TextAlign.Center,
@@ -95,12 +96,12 @@ fun QuitConfirmDialog(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         QuitChoiceButton(
-                            text = "NO",
+                            text = tr("NO"),
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f).testTag("quit_no_button")
                         )
                         QuitChoiceButton(
-                            text = "YES",
+                            text = tr("YES"),
                             onClick = onConfirm,
                             modifier = Modifier.weight(1f).testTag("quit_yes_button")
                         )

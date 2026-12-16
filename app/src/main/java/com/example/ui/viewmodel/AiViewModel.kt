@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.example.ui.i18n.tr
 
 private const val TAG = "AiViewModel"
 
@@ -42,7 +43,7 @@ class AiViewModel(
         messagesList.add(
             ChatMessage(
                 role = "model",
-                text = "Welcome to Royal Club Pro AI Assistant! Ask me anything about market rules, Jodi/Panna calculations, wallet deposits, withdrawals, or game timings."
+                text = tr("Welcome to Royal Club Pro AI Assistant! Ask me anything about market rules, Jodi/Panna calculations, wallet deposits, withdrawals, or game timings.")
             )
         )
         _uiState.value = AiUiState.Success(messagesList.toList())
@@ -78,7 +79,7 @@ class AiViewModel(
                 }
 
                 if (modelReply.isBlank()) {
-                    modelReply = "I am sorry, I could not generate a response. Please try again."
+                    modelReply = tr("I am sorry, I could not generate a response. Please try again.")
                 }
 
                 // Ensure final message is recorded properly in messagesList
@@ -91,12 +92,12 @@ class AiViewModel(
                 _uiState.value = AiUiState.Success(messagesList.toList())
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI chat timed out", e)
-                _uiState.value = AiUiState.Error("Generation timed out. Please try again.", messagesList.toList())
+                _uiState.value = AiUiState.Error(tr("Generation timed out. Please try again."), messagesList.toList())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI chat failed", e)
-                _uiState.value = AiUiState.Error(e.localizedMessage ?: "AI request failed.", messagesList.toList())
+                _uiState.value = AiUiState.Error(e.localizedMessage ?: tr("AI request failed."), messagesList.toList())
             }
         }
     }
@@ -106,7 +107,7 @@ class AiViewModel(
         messagesList.add(
             ChatMessage(
                 role = "model",
-                text = "Chat history cleared. How can I assist you with Royal Club Pro today?"
+                text = tr("Chat history cleared. How can I assist you with Royal Club Pro today?")
             )
         )
         _uiState.value = AiUiState.Success(messagesList.toList())

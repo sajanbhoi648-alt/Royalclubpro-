@@ -65,6 +65,7 @@ import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.TickerPeach
+import com.example.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +118,7 @@ fun AiAssistantScreen(
                         }
                         Column {
                             Text(
-                                text = "Royal Club AI Assistant",
+                                text = tr("Royal Club AI Assistant"),
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.Bold
@@ -125,7 +126,7 @@ fun AiAssistantScreen(
                                 color = MainText
                             )
                             Text(
-                                text = "Powered by Firebase Gemini",
+                                text = tr("Powered by Firebase Gemini"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = SecondaryText
                             )
@@ -207,7 +208,7 @@ fun AiAssistantScreen(
                     OutlinedTextField(
                         value = inputQuery,
                         onValueChange = { inputQuery = it },
-                        placeholder = { Text("Ask about games, rules, wallet...") },
+                        placeholder = { Text(tr("Ask about games, rules, wallet...")) },
                         maxLines = 3,
                         shape = RoundedCornerShape(24.dp),
                         colors = OutlinedTextFieldDefaults.colors(

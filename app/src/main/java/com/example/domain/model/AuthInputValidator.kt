@@ -1,5 +1,7 @@
 package com.example.domain.model
 
+import com.example.ui.i18n.tr
+
 import java.util.Locale
 
 object AuthInputValidator {
@@ -33,8 +35,8 @@ object AuthInputValidator {
     fun validateLogin(identifier: String, password: String): String? {
         val cleanId = identifier.trim()
         return when {
-            cleanId.length < 3 -> "Enter a valid phone number, email address, or username."
-            password.length < 6 -> "Password must be at least 6 characters."
+            cleanId.length < 3 -> tr("Enter a valid phone number, email address, or username.")
+            password.length < 6 -> tr("Password must be at least 6 characters.")
             else -> null
         }
     }
@@ -53,28 +55,28 @@ object AuthInputValidator {
         val cleanEmail = normalizeOptionalEmail(email).orEmpty()
         val cleanUsername = normalizeOptionalUsername(username).orEmpty()
         return when {
-            normalizedName.length < 2 -> "Please enter your full name."
-            digits.length !in 8..15 -> "Please enter a valid mobile number (8 to 15 digits)."
+            normalizedName.length < 2 -> tr("Please enter your full name.")
+            digits.length !in 8..15 -> tr("Please enter a valid mobile number (8 to 15 digits).")
             cleanUsername.isNotEmpty() && (cleanUsername.length < 3 || cleanUsername.any(Char::isWhitespace)) ->
-                "Username must be at least 3 characters with no spaces."
+                tr("Username must be at least 3 characters with no spaces.")
             cleanEmail.isNotEmpty() && !EMAIL_REGEX.matches(cleanEmail) ->
-                "Please enter a valid email address or leave email blank."
-            password.length < 6 -> "Password must be at least 6 characters."
-            password != confirmPassword -> "Passwords do not match."
-            !acceptedTerms -> "Please accept the Terms & Conditions and Privacy Policy."
+                tr("Please enter a valid email address or leave email blank.")
+            password.length < 6 -> tr("Password must be at least 6 characters.")
+            password != confirmPassword -> tr("Passwords do not match.")
+            !acceptedTerms -> tr("Please accept the Terms & Conditions and Privacy Policy.")
             else -> null
         }
     }
 
     fun validatePhone(phone: String): String? {
         val digits = phone.filter(Char::isDigit)
-        return if (digits.length !in 7..15) "Enter a valid mobile number." else null
+        return if (digits.length !in 7..15) tr("Enter a valid mobile number.") else null
     }
 
     fun validateOtp(otpCode: String): String? {
         val clean = otpCode.trim()
         return if (clean.length != 6 || clean.any { !it.isDigit() }) {
-            "Enter the 6-digit verification code."
+            tr("Enter the 6-digit verification code.")
         } else {
             null
         }
@@ -88,20 +90,20 @@ object AuthInputValidator {
     ): String? {
         return when {
             validatePhone(contact) != null && !EMAIL_REGEX.matches(contact.trim()) ->
-                "Enter a valid registered phone number or email address."
+                tr("Enter a valid registered phone number or email address.")
             otpCode.trim().length != 6 || otpCode.trim().any { !it.isDigit() } ->
-                "Enter the 6-digit reset verification code."
+                tr("Enter the 6-digit reset verification code.")
             newPassword.length < 6 ->
-                "New password must be at least 6 characters."
+                tr("New password must be at least 6 characters.")
             newPassword != confirmPassword ->
-                "New password and confirmation do not match."
+                tr("New password and confirmation do not match.")
             else -> null
         }
     }
 
     fun validateMpin(mpin: String): String? {
         return if (mpin.length != 4 || mpin.any { !it.isDigit() }) {
-            "Enter a 4-digit numeric MPIN."
+            tr("Enter a 4-digit numeric MPIN.")
         } else {
             null
         }
@@ -120,9 +122,9 @@ object AuthInputValidator {
         maxAmount: Double = 500_000.0
     ): String? {
         return when {
-            amount <= 0.0 -> "Please enter a deposit amount."
-            amount < minAmount -> "Minimum deposit amount is ₹${formatRupees(minAmount)}."
-            amount > maxAmount -> "Maximum single deposit is ₹${formatRupees(maxAmount)}."
+            amount <= 0.0 -> tr("Please enter a deposit amount.")
+            amount < minAmount -> tr("Minimum deposit amount is ₹{0}.", formatRupees(minAmount))
+            amount > maxAmount -> tr("Maximum single deposit is ₹{0}.", formatRupees(maxAmount))
             else -> null
         }
     }
@@ -133,9 +135,9 @@ object AuthInputValidator {
         maxAmount: Double = 50_000.0
     ): String? {
         return when {
-            amount <= 0.0 -> "Please enter a withdrawal amount."
-            amount < minAmount -> "Minimum withdrawal amount is ₹${formatRupees(minAmount)}."
-            amount > maxAmount -> "Maximum withdrawal is ₹${formatRupees(maxAmount)}. For higher amounts, contact WhatsApp support."
+            amount <= 0.0 -> tr("Please enter a withdrawal amount.")
+            amount < minAmount -> tr("Minimum withdrawal amount is ₹{0}.", formatRupees(minAmount))
+            amount > maxAmount -> tr("Maximum withdrawal is ₹{0}. For higher amounts, contact WhatsApp support.", formatRupees(maxAmount))
             else -> null
         }
     }
@@ -190,14 +192,14 @@ object AuthInputValidator {
         val cleanBank = normalizeFullName(bankName)
         val cleanIfsc = ifscCode.trim().uppercase(Locale.US)
         return when {
-            cleanAcc.isEmpty() -> "Please enter your bank account number."
+            cleanAcc.isEmpty() -> tr("Please enter your bank account number.")
             cleanAcc.any { !it.isDigit() } || cleanAcc.length !in 9..18 ->
-                "Enter a valid bank account number (9 to 18 digits)."
-            cleanHolder.length < 2 -> "Please enter the account holder name."
-            cleanBank.length < 2 -> "Please enter the bank name."
-            cleanIfsc.isEmpty() -> "Please enter your bank IFSC code."
+                tr("Enter a valid bank account number (9 to 18 digits).")
+            cleanHolder.length < 2 -> tr("Please enter the account holder name.")
+            cleanBank.length < 2 -> tr("Please enter the bank name.")
+            cleanIfsc.isEmpty() -> tr("Please enter your bank IFSC code.")
             !IFSC_REGEX.matches(cleanIfsc) ->
-                "Enter a valid 11-character IFSC code (e.g. SBIN0001234)."
+                tr("Enter a valid 11-character IFSC code (e.g. SBIN0001234).")
             else -> null
         }
     }
@@ -206,10 +208,10 @@ object AuthInputValidator {
         val cleanHolder = normalizeFullName(holderName)
         val cleanUpi = upiId.trim()
         return when {
-            cleanHolder.length < 2 -> "Please enter the UPI holder name."
-            cleanUpi.isEmpty() -> "Please enter your UPI ID."
+            cleanHolder.length < 2 -> tr("Please enter the UPI holder name.")
+            cleanUpi.isEmpty() -> tr("Please enter your UPI ID.")
             cleanUpi.any(Char::isWhitespace) || !UPI_REGEX.matches(cleanUpi) ->
-                "Enter a valid UPI ID (e.g. name@okaxis or 9876543210@paytm)."
+                tr("Enter a valid UPI ID (e.g. name@okaxis or 9876543210@paytm).")
             else -> null
         }
     }
@@ -220,10 +222,10 @@ object AuthInputValidator {
         confirmPassword: String
     ): String? {
         return when {
-            currentPassword.length < 6 -> "Enter your current password (at least 6 characters)."
-            newPassword.length < 6 -> "New password must be at least 6 characters."
-            newPassword == currentPassword -> "New password must be different from your current password."
-            newPassword != confirmPassword -> "New password and confirm password do not match."
+            currentPassword.length < 6 -> tr("Enter your current password (at least 6 characters).")
+            newPassword.length < 6 -> tr("New password must be at least 6 characters.")
+            newPassword == currentPassword -> tr("New password must be different from your current password.")
+            newPassword != confirmPassword -> tr("New password and confirm password do not match.")
             else -> null
         }
     }

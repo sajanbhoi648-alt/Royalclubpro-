@@ -330,6 +330,15 @@ function notifyWin(bid, winPaise) {
      ON CONFLICT(id) DO UPDATE SET user_id = excluded.user_id, title = excluded.title,
        body = excluded.body, read = 0, created_at = excluded.created_at`,
   ).run(`win-${bid.id}`, bid.user_id, title, body, now());
+  void Promise.all([translateAll(title), translateAll(body)])
+    .then(([titleTranslations, bodyTranslations]) => {
+      db.prepare("UPDATE notifications SET title_translations = ?, body_translations = ? WHERE id = ?").run(
+        Object.keys(titleTranslations).length > 0 ? JSON.stringify(titleTranslations) : null,
+        Object.keys(bodyTranslations).length > 0 ? JSON.stringify(bodyTranslations) : null,
+        `win-${bid.id}`,
+      );
+    })
+    .catch((error) => console.error(`win notification translation failed: ${error.message}`));
   if (pushConfigured()) {
     sendPush({
       userId: bid.user_id,
@@ -1564,15 +1573,26 @@ adminRouter.get("/admin/notifications/status", requireAdmin, (_req, res) => {
 });
 
 
-adminRouter.post("/admin/notifications", requireAdmin, requirePermission("notifications"), (req, res, next) => {
+adminRouter.post("/admin/notifications", requireAdmin, requirePermission("notifications"), async (req, res, next) => {
   const title = String(req.body?.title ?? "").trim();
   const description = String(req.body?.description ?? "").trim();
   if (!title || !description) return next(bad("Enter a title and a message."));
-  db.prepare("INSERT INTO notifications (id, user_id, title, body, read, created_at) VALUES (?, NULL, ?, ?, 0, ?)").run(
+  let titleTranslations = {};
+  let bodyTranslations = {};
+  try {
+    [titleTranslations, bodyTranslations] = await Promise.all([translateAll(title), translateAll(description)]);
+  } catch (error) {
+    console.error(`notification translation failed: ${error.message}`);
+  }
+  db.prepare(
+    "INSERT INTO notifications (id, user_id, title, body, read, created_at, title_translations, body_translations) VALUES (?, NULL, ?, ?, 0, ?, ?, ?)",
+  ).run(
     newId(),
     title,
     description,
     now(),
+    Object.keys(titleTranslations).length > 0 ? JSON.stringify(titleTranslations) : null,
+    Object.keys(bodyTranslations).length > 0 ? JSON.stringify(bodyTranslations) : null,
   );
   if (!pushConfigured()) {
     return res.status(201).json({ firebaseLive: false, sent: 0, failed: 0, error: "FIREBASE_SERVICE_ACCOUNT_KEY is not set." });

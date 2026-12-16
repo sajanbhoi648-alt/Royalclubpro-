@@ -278,7 +278,7 @@ fun WithdrawalScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Withdrawals are paused right now. Please try again later.",
+                            text = tr("Withdrawals are paused right now. Please try again later."),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -346,7 +346,7 @@ fun WithdrawalScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "10:00 AM - 10:00 PM",
+                                    text = tr("10:00 AM - 10:00 PM"),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Bold,
@@ -451,7 +451,7 @@ fun WithdrawalScreen(
                         )
                         Column {
                             Text(
-                                text = "UPI",
+                                text = tr("UPI"),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 14.sp
@@ -574,35 +574,35 @@ fun WithdrawalScreen(
                     if (adminTerms.isNotEmpty()) {
                         adminTerms.forEach { line ->
                             Text(
-                                text = if (line.startsWith("•")) line else "• $line",
+                                text = if (line.startsWith("•")) tr(line) else "• ${tr(line)}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                 color = MainText
                             )
                         }
                     } else {
                         Text(
-                            text = "• Minimum Withdrawal: ₹${rupeeLabel(uiState.minWithdrawalAmount)}/-",
+                            text = tr("• Minimum Withdrawal: ₹{0}/-", rupeeLabel(uiState.minWithdrawalAmount)),
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MainText
                         )
                         Text(
-                            text = "• Maximum Withdrawal: ₹${rupeeLabel(uiState.maxWithdrawalAmount)}/-",
+                            text = tr("• Maximum Withdrawal: ₹{0}/-", rupeeLabel(uiState.maxWithdrawalAmount)),
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MainText
                         )
                         Text(
-                            text = "• Withdrawal Timings: ${AuthInputValidator.formatTimeLabel(uiState.withdrawalStart)} – ${AuthInputValidator.formatTimeLabel(uiState.withdrawalEnd)}",
+                            text = tr("• Withdrawal Timings: {0} – {1}", AuthInputValidator.formatTimeLabel(uiState.withdrawalStart), AuthInputValidator.formatTimeLabel(uiState.withdrawalEnd)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MainText
                         )
                         Text(
-                            text = "• Processing Time: 12 – 24 Hours (except National Holidays)",
+                            text = tr("• Processing Time: 12 – 24 Hours (except National Holidays)"),
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText
                         )
                     }
                     Text(
-                        text = "Important Notice: Please verify your Bank / UPI details carefully before requesting withdrawal.",
+                        text = tr("Important Notice: Please verify your Bank / UPI details carefully before requesting withdrawal."),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = RoseError
                     )

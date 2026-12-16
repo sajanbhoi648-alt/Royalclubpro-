@@ -22,6 +22,7 @@ import {
 import { closeBidsOpen, istClock, marketState, minutesOf } from "../marketTime.js";
 import { bidJson, marketJson, passbookJson, transactionJson } from "../serialize.js";
 import { canonicalPanna, splitSangam } from "../panna.js";
+import { parseTranslations, translateAll } from "../translate.js";
 import {
   checkPay0Order,
   createPay0Order,
@@ -52,9 +53,20 @@ function warnAboutNewLogin(user, meta) {
   const device = meta.deviceName || "New device";
   const body = `${device} se login hua. Time: ${when}. Aap nahi the to password badlo.`;
   const id = newId();
+  const alertTitle = "New login on your account";
   db.prepare(
     "INSERT INTO notifications (id, user_id, title, body, read, created_at) VALUES (?, ?, ?, ?, 0, ?)",
-  ).run(id, user.id, "New login on your account", body, now());
+  ).run(id, user.id, alertTitle, body, now());
+  void Promise.all([translateAll(alertTitle), translateAll(body)])
+    .then(([titleTranslations, bodyTranslations]) => {
+      if (Object.keys(titleTranslations).length > 0) {
+        db.prepare("UPDATE notifications SET title_translations = ? WHERE id = ?").run(JSON.stringify(titleTranslations), id);
+      }
+      if (Object.keys(bodyTranslations).length > 0) {
+        db.prepare("UPDATE notifications SET body_translations = ? WHERE id = ?").run(JSON.stringify(bodyTranslations), id);
+      }
+    })
+    .catch((error) => console.error(`login alert translation failed: ${error.message}`));
   sendPush({
     userId: user.id,
     title: "New login on your account",
@@ -984,16 +996,43 @@ const dateLabel = (iso) => {
   return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 
+const notificationTranslationQueue = new Set();
+/** Fills missing title and body translations in the background, once per row. */
+function queueNotificationTranslations(row) {
+  if (!row || notificationTranslationQueue.has(row.id)) return;
+  const hasTitle = Object.keys(parseTranslations(row.title_translations)).length > 0;
+  const hasBody = Object.keys(parseTranslations(row.body_translations)).length > 0;
+  if (hasTitle && hasBody) return;
+  notificationTranslationQueue.add(row.id);
+  void Promise.all([
+    hasTitle ? Promise.resolve(null) : translateAll(row.title),
+    hasBody ? Promise.resolve(null) : translateAll(row.body),
+  ])
+    .then(([titleTranslations, bodyTranslations]) => {
+      if (titleTranslations && Object.keys(titleTranslations).length > 0) {
+        db.prepare("UPDATE notifications SET title_translations = ? WHERE id = ?").run(JSON.stringify(titleTranslations), row.id);
+      }
+      if (bodyTranslations && Object.keys(bodyTranslations).length > 0) {
+        db.prepare("UPDATE notifications SET body_translations = ? WHERE id = ?").run(JSON.stringify(bodyTranslations), row.id);
+      }
+    })
+    .catch((error) => console.error(`notification translation failed: ${error.message}`))
+    .finally(() => notificationTranslationQueue.delete(row.id));
+}
+
 appRouter.get("/notifications", requireUser, (req, res) => {
   const rows = db
     .prepare("SELECT * FROM notifications WHERE user_id IS NULL OR user_id = ? ORDER BY created_at DESC LIMIT 100")
     .all(req.user._id);
+  rows.slice(0, 8).forEach(queueNotificationTranslations);
   res.json(
     rows.map((row) => ({
       // Shapes used by the Android app (NotificationDto).
       id: row.id,
       title: row.title,
       description: row.body,
+      titleTranslations: parseTranslations(row.title_translations),
+      descriptionTranslations: parseTranslations(row.body_translations),
       category: "ANNOUNCEMENT",
       dateLabel: dateLabel(row.created_at),
       timeLabel: clockLabel(row.created_at),

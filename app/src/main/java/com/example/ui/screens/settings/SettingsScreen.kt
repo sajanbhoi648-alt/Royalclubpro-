@@ -84,6 +84,7 @@ import com.example.ui.theme.PeachSoftFill
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.dk
 import com.example.ui.viewmodel.RoyalClubUiState
+import com.example.ui.i18n.tr
 
 private val SettingsSwitchOn = Color(0xFFF2A94E)
 private val SettingsSwitchOff = Color(0xFFF3E2CE)
@@ -132,7 +133,7 @@ fun SettingsScreen(
             .testTag("screen_settings")
     ) {
         PeachScreenHeader(
-            title = "Setting",
+            title = tr("Setting"),
             onBack = onBack,
             walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFunds
@@ -150,7 +151,7 @@ fun SettingsScreen(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                PeachSectionTitle("Notification Settings")
+                PeachSectionTitle(tr("Notification Settings"))
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -159,28 +160,28 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         PeachToggleRow(
-                            title = "General Notification",
+                            title = tr("General Notification"),
                             checked = uiState.preferences.announcementsPushEnabled,
                             onCheckedChange = onToggleAnnouncementsPush,
                             testTag = "settings_announcements_switch"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachToggleRow(
-                            title = "Account & Security Alerts",
+                            title = tr("Account & Security Alerts"),
                             checked = uiState.preferences.securityAlertsPushEnabled,
                             onCheckedChange = onToggleSecurityAlertsPush,
                             testTag = "settings_security_alerts_switch"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachToggleRow(
-                            title = "Fingerprint Unlock",
+                            title = tr("Fingerprint Unlock"),
                             checked = uiState.preferences.biometricEnabled,
                             onCheckedChange = onToggleBiometric,
                             testTag = "settings_biometric_switch"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachToggleRow(
-                            title = "App Lock",
+                            title = tr("App Lock"),
                             checked = uiState.preferences.biometricEnabled,
                             onCheckedChange = onOpenMpinSetup.let { { _: Boolean -> it() } },
                             testTag = "settings_app_lock_switch"
@@ -188,7 +189,7 @@ fun SettingsScreen(
                     }
                 }
 
-                PeachSectionTitle("App Preferences")
+                PeachSectionTitle(tr("App Preferences"))
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -198,8 +199,8 @@ fun SettingsScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         PeachLinkRow(
                             icon = Icons.Outlined.Translate,
-                            title = "Language",
-                            subtitle = "App interface display language",
+                            title = tr("Language"),
+                            subtitle = tr("App interface display language"),
                             trailingBadge = uiState.preferences.appLanguage,
                             onClick = { showLanguageDialog = true },
                             testTag = "settings_language_row"
@@ -207,31 +208,31 @@ fun SettingsScreen(
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachLinkRow(
                             icon = Icons.Outlined.Notifications,
-                            title = "Notifications",
-                            subtitle = "Updates, alerts & announcements (${uiState.unreadNotificationCount} unread)",
+                            title = tr("Notifications"),
+                            subtitle = tr("Updates, alerts & announcements ({0} unread)", uiState.unreadNotificationCount),
                             onClick = onOpenNotifications,
                             testTag = "settings_notifications_row"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachLinkRow(
                             icon = Icons.Outlined.Person,
-                            title = "User Profile",
-                            subtitle = "Manage name, mobile & member card",
+                            title = tr("User Profile"),
+                            subtitle = tr("Manage name, mobile & member card"),
                             onClick = onOpenProfile,
                             testTag = "settings_user_profile_row"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachLinkRow(
                             icon = Icons.Outlined.Pin,
-                            title = "Change 4-Digit MPIN",
-                            subtitle = "Update your quick-unlock security PIN",
+                            title = tr("Change 4-Digit MPIN"),
+                            subtitle = tr("Update your quick-unlock security PIN"),
                             onClick = onOpenMpinSetup,
                             testTag = "settings_change_mpin_row"
                         )
                     }
                 }
 
-                PeachSectionTitle("Display & Diagnostics")
+                PeachSectionTitle(tr("Display & Diagnostics"))
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -240,14 +241,14 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         PeachToggleRow(
-                            title = "Compact Dashboard Spacing",
+                            title = tr("Compact Dashboard Spacing"),
                             checked = uiState.preferences.compactDashboardMode,
                             onCheckedChange = onToggleCompactDashboard,
                             testTag = "settings_compact_switch"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachToggleRow(
-                            title = "Simulate Offline Error Screen",
+                            title = tr("Simulate Offline Error Screen"),
                             checked = uiState.simulatedOfflineMode,
                             onCheckedChange = onToggleSimulatedOffline,
                             testTag = "settings_simulate_offline_switch"
@@ -267,7 +268,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = if (uiState.isOnline) "Network: Online" else "Network: Offline",
+                                text = if (uiState.isOnline) tr("Network: Online") else tr("Network: Offline"),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold
@@ -278,7 +279,7 @@ fun SettingsScreen(
                     }
                 }
 
-                PeachSectionTitle("Push Permission")
+                PeachSectionTitle(tr("Push Permission"))
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -302,14 +303,14 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (notifPermissionGranted) "System Push Permission Granted" else "Push Permission Required",
+                                text = if (notifPermissionGranted) tr("System Push Permission Granted") else tr("Push Permission Required"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = PeachInk,
                                 modifier = Modifier.weight(1f)
                             )
                             if (!notifPermissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 TextButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                                    Text("Allow", color = PeachGold, fontWeight = FontWeight.Bold)
+                                    Text(tr("Allow"), color = PeachGold, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -323,7 +324,7 @@ fun SettingsScreen(
                             modifier = Modifier.padding(0.dp)
                         ) {
                             Text(
-                                "Open phone notification settings",
+                                tr("Open phone notification settings"),
                                 color = PeachInk,
                                 fontWeight = FontWeight.Bold
                             )
@@ -349,7 +350,7 @@ fun SettingsScreen(
                             modifier = Modifier.padding(0.dp)
                         ) {
                             Text(
-                                "Allow notifications when app is closed",
+                                tr("Allow notifications when app is closed"),
                                 color = PeachInk,
                                 fontWeight = FontWeight.Bold
                             )
@@ -366,7 +367,7 @@ fun SettingsScreen(
                     }
                 }
 
-                PeachSectionTitle("Support & Legal")
+                PeachSectionTitle(tr("Support & Legal"))
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -376,32 +377,32 @@ fun SettingsScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         PeachLinkRow(
                             icon = Icons.Outlined.SupportAgent,
-                            title = "Customer Support",
-                            subtitle = "Concierge desk, WhatsApp & Telegram",
+                            title = tr("Customer Support"),
+                            subtitle = tr("Concierge desk, WhatsApp & Telegram"),
                             onClick = onOpenSupport,
                             testTag = "settings_support_row"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachLinkRow(
                             icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                            title = "Help & FAQ",
-                            subtitle = "Answers on login, MPIN & notifications",
+                            title = tr("Help & FAQ"),
+                            subtitle = tr("Answers on login, MPIN & notifications"),
                             onClick = onOpenFaq,
                             testTag = "settings_faq_row"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachLinkRow(
                             icon = Icons.Outlined.PrivacyTip,
-                            title = "Privacy Policy",
-                            subtitle = "How member data and FCM tokens are handled",
+                            title = tr("Privacy Policy"),
+                            subtitle = tr("How member data and FCM tokens are handled"),
                             onClick = onOpenPrivacyPolicy,
                             testTag = "settings_privacy_row"
                         )
                         HorizontalDivider(color = PeachHairline, thickness = 1.dp)
                         PeachLinkRow(
                             icon = Icons.Outlined.Description,
-                            title = "Terms & Conditions",
-                            subtitle = "Membership terms & acceptable usage",
+                            title = tr("Terms & Conditions"),
+                            subtitle = tr("Membership terms & acceptable usage"),
                             onClick = onOpenTerms,
                             testTag = "settings_terms_row"
                         )
@@ -409,7 +410,7 @@ fun SettingsScreen(
                 }
 
                 RoyalOutlinedButton(
-                    text = "Sign Out",
+                    text = tr("Sign Out"),
                     icon = Icons.AutoMirrored.Rounded.Logout,
                     borderColor = RoseError,
                     contentColor = RoseError,
@@ -422,12 +423,12 @@ fun SettingsScreen(
     }
 
     if (showLanguageDialog) {
-        val languages = listOf("हिन्दी", "English", "मराठी", "ગુજરાતી")
+        val languages = listOf("English", "हिन्दी", "ಕನ್ನಡ", "తెలుగు", "मराठी", "ગુજરાતી")
         ProModalDialog(
-            badge = "LANGUAGE",
-            title = "Select App Language",
-            description = "Choose your preferred display language label.",
-            confirmText = "Done",
+            badge = tr("LANGUAGE"),
+            title = tr("Select App Language"),
+            description = tr("Choose your preferred display language label."),
+            confirmText = tr("Done"),
             showCancel = false,
             onDismiss = { showLanguageDialog = false },
             onConfirm = { showLanguageDialog = false }
