@@ -62,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -164,7 +165,7 @@ fun MyBidsScreen(
             .testTag("screen_my_bids")
     ) {
         PeachScreenHeader(
-            title = "My Bids",
+            title = tr("My Bids"),
             onBack = onBack,
             onOpenMenu = null,
             walletDisplay = uiState.walletDisplay,
@@ -184,15 +185,15 @@ fun MyBidsScreen(
             ) {
                 HubOptionCard(
                     icon = Icons.Outlined.History,
-                    title = "Bid History",
-                    subtitle = "You can view your market bid history",
+                    title = tr("Bid History"),
+                    subtitle = tr("You can view your market bid history"),
                     onClick = onOpenBidHistory,
                     testTag = "my_bids_bid_history_card"
                 )
                 HubOptionCard(
                     icon = Icons.Outlined.EmojiEvents,
-                    title = "Game Results",
-                    subtitle = "You can view your market result history",
+                    title = tr("Game Results"),
+                    subtitle = tr("You can view your market result history"),
                     onClick = onOpenGameResults,
                     testTag = "my_bids_game_results_card"
                 )
@@ -341,7 +342,7 @@ private fun ColumnScope.HistoryDateFilterBar(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "All",
+                        text = tr("All"),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -438,7 +439,7 @@ fun BidHistoryScreen(
             .testTag("screen_bid_history")
     ) {
         PeachScreenHeader(
-            title = "BID HISTORY",
+            title = tr("BID HISTORY"),
             onBack = onBack,
             trailing = {
                 Box {
@@ -497,7 +498,7 @@ fun BidHistoryScreen(
         )
 
         HistoryPdfDownloadRow(
-            label = "DOWNLOAD BID HISTORY PDF",
+            label = tr("DOWNLOAD BID HISTORY PDF"),
             enabled = filteredBids.isNotEmpty(),
             busy = pdfBusy,
             testTag = "bid_history_pdf_button",
@@ -650,18 +651,18 @@ private fun BidHistoryCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     BidMetricCell(
-                        label = "Game Type",
+                        label = tr("Game Type"),
                         value = gameLabel,
                         modifier = Modifier.weight(1.25f)
                     )
                     BidMetricCell(
-                        label = "Digits",
+                        label = tr("Digits"),
                         value = bid.numberValue.trim(),
                         modifier = Modifier.weight(0.85f),
                         alignment = Alignment.CenterHorizontally
                     )
                     BidMetricCell(
-                        label = "Points",
+                        label = tr("Points"),
                         value = formatMoney(bid.amount),
                         modifier = Modifier.weight(0.85f),
                         alignment = Alignment.End
@@ -677,12 +678,12 @@ private fun BidHistoryCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     BidMetricCell(
-                        label = "Bid Id",
+                        label = tr("Bid Id"),
                         value = bid.id,
                         modifier = Modifier.weight(1f)
                     )
                     BidMetricCell(
-                        label = "Bid Date",
+                        label = tr("Bid Date"),
                         value = bid.dateLabel.trim(),
                         modifier = Modifier.weight(1f),
                         alignment = Alignment.CenterHorizontally
@@ -734,7 +735,7 @@ private fun BidHistoryCard(
                         }
                         isLost -> {
                             Text(
-                                text = "Better luck next time",
+                                text = tr("Better luck next time"),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
@@ -752,7 +753,7 @@ private fun BidHistoryCard(
                         }
                         else -> {
                             Text(
-                                text = "Bid Placed • Result Awaited",
+                                text = tr("Bid Placed • Result Awaited"),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
@@ -1017,7 +1018,7 @@ fun PassbookScreen(
             .testTag("screen_passbook")
     ) {
         PeachScreenHeader(
-            title = "Passbook",
+            title = tr("Passbook"),
             onBack = onBack,
             onOpenMenu = null,
             walletDisplay = uiState.walletDisplay,
@@ -1038,7 +1039,7 @@ fun PassbookScreen(
         )
 
         HistoryPdfDownloadRow(
-            label = "DOWNLOAD PASSBOOK PDF",
+            label = tr("DOWNLOAD PASSBOOK PDF"),
             enabled = entries.isNotEmpty(),
             busy = pdfBusy,
             testTag = "passbook_pdf_button",
@@ -1104,7 +1105,7 @@ fun PassbookScreen(
                             .padding(start = 3.dp, end = 3.dp, bottom = 2.dp)
                     ) {
                         Text(
-                            text = "TRANSACTION STATEMENT",
+                            text = tr("TRANSACTION STATEMENT"),
                             style = PassbookLabelStyle.copy(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
                             color = PeachInk
                         )
@@ -1136,7 +1137,7 @@ private fun HistoryPdfErrorDialog(
         containerColor = PeachCardBg,
         title = {
             Text(
-                text = "PDF Not Downloaded",
+                text = tr("PDF Not Downloaded"),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold
@@ -1157,7 +1158,7 @@ private fun HistoryPdfErrorDialog(
                 modifier = Modifier.testTag("history_pdf_retry_button")
             ) {
                 Text(
-                    text = "TRY AGAIN",
+                    text = tr("TRY AGAIN"),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold
@@ -1172,7 +1173,7 @@ private fun HistoryPdfErrorDialog(
                 modifier = Modifier.testTag("history_pdf_cancel_button")
             ) {
                 Text(
-                    text = "CANCEL",
+                    text = tr("CANCEL"),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold
@@ -1405,12 +1406,12 @@ private fun PassbookEntryCard(entry: PassbookReferenceItem) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     PassbookBalanceCell(
-                        label = "Opening balance",
+                        label = tr("Opening balance"),
                         amount = entry.balanceBefore,
                         modifier = Modifier.weight(1f)
                     )
                     PassbookBalanceCell(
-                        label = "Closing balance",
+                        label = tr("Closing balance"),
                         amount = entry.balanceAfter,
                         modifier = Modifier.weight(1f)
                     )
@@ -1499,7 +1500,7 @@ private fun PeachPaginationBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         PeachNavPill(
-            text = "PREVIOUS",
+            text = tr("PREVIOUS"),
             enabled = safeCurrent > 1,
             onClick = onPrevious,
             modifier = Modifier
@@ -1537,7 +1538,7 @@ private fun PeachPaginationBar(
         }
 
         PeachNavPill(
-            text = "NEXT",
+            text = tr("NEXT"),
             enabled = safeCurrent < safeTotal,
             onClick = onNext,
             modifier = Modifier

@@ -49,6 +49,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -146,7 +147,7 @@ fun FundsHubScreen(
             .testTag("screen_funds_hub")
     ) {
         PeachScreenHeader(
-            title = "Funds",
+            title = tr("Funds"),
             onBack = onBack,
             onOpenMenu = null,
             walletDisplay = uiState.walletDisplay,
@@ -166,43 +167,43 @@ fun FundsHubScreen(
             ) {
                 HubOptionCard(
                     icon = Icons.Outlined.AccountBalanceWallet,
-                    title = "Add Fund",
-                    subtitle = "You can add fund to your wallet",
+                    title = tr("Add Fund"),
+                    subtitle = tr("You can add fund to your wallet"),
                     onClick = onOpenAddFund,
                     testTag = "funds_add_fund_card"
                 )
                 HubOptionCard(
                     icon = Icons.Outlined.Payments,
-                    title = "Withdraw Fund",
+                    title = tr("Withdraw Fund"),
                     subtitle = if (uiState.withdrawEnabled) "You can withdraw winnings" else "Withdrawals are paused right now",
                     onClick = if (uiState.withdrawEnabled) onOpenWithdrawFund else ({}),
                     testTag = "funds_withdraw_fund_card"
                 )
                 HubOptionCard(
                     icon = Icons.Outlined.AccountBalance,
-                    title = "Add Bank Details",
-                    subtitle = "You can add your bank details for withdrawals",
+                    title = tr("Add Bank Details"),
+                    subtitle = tr("You can add your bank details for withdrawals"),
                     onClick = onOpenAddBankDetails,
                     testTag = "funds_bank_details_card"
                 )
                 HubOptionCard(
                     icon = Icons.Outlined.AccountBalance,
-                    title = "Add UPI Details",
-                    subtitle = "You can add your UPI details for withdrawals",
+                    title = tr("Add UPI Details"),
+                    subtitle = tr("You can add your UPI details for withdrawals"),
                     onClick = onOpenAddUpiDetails,
                     testTag = "funds_upi_details_card"
                 )
                 HubOptionCard(
                     icon = Icons.Outlined.History,
-                    title = "Fund Deposit History",
-                    subtitle = "You can see history of your deposit",
+                    title = tr("Fund Deposit History"),
+                    subtitle = tr("You can see history of your deposit"),
                     onClick = onOpenDepositHistory,
                     testTag = "funds_deposit_history_card"
                 )
                 HubOptionCard(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                    title = "Fund Withdraw History",
-                    subtitle = "You can see history of your fund withdrawals",
+                    title = tr("Fund Withdraw History"),
+                    subtitle = tr("You can see history of your fund withdrawals"),
                     onClick = onOpenWithdrawHistory,
                     testTag = "funds_withdraw_history_card"
                 )
@@ -243,7 +244,7 @@ fun WithdrawalScreen(
             .testTag("screen_withdrawals")
     ) {
         PeachScreenHeader(
-            title = "Withdraw Fund",
+            title = tr("Withdraw Fund"),
             onBack = onBack
         )
 
@@ -260,7 +261,7 @@ fun WithdrawalScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 PeachWalletCard(
-                    userName = member?.fullName.orEmpty().ifBlank { "Member" },
+                    userName = member?.fullName.orEmpty().ifBlank { tr("Member") },
                     userPhone = member?.phone.orEmpty(),
                     walletDisplay = uiState.walletDisplay,
                     onWalletClick = onOpenAddFunds
@@ -311,7 +312,7 @@ fun WithdrawalScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Call or WhatsApp for Withdraw Related Queries",
+                            text = tr("Call or WhatsApp for Withdraw Related Queries"),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -351,7 +352,7 @@ fun WithdrawalScreen(
                                     color = PeachSuccessGreen
                                 )
                                 Text(
-                                    text = "WhatsApp Support",
+                                    text = tr("WhatsApp Support"),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Bold,
@@ -366,7 +367,7 @@ fun WithdrawalScreen(
                 }
 
                 Text(
-                    text = "Withdraw Fund",
+                    text = tr("Withdraw Fund"),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -381,7 +382,7 @@ fun WithdrawalScreen(
                 PeachInputRow(
                     value = amount,
                     onValueChange = { amount = it.filter(Char::isDigit).take(7) },
-                    placeholder = "Enter Amount",
+                    placeholder = tr("Enter Amount"),
                     icon = Icons.Outlined.Payments,
                     keyboardType = KeyboardType.Number,
                     testTag = "withdraw_amount_input"
@@ -411,7 +412,7 @@ fun WithdrawalScreen(
                         )
                         Column {
                             Text(
-                                text = "Bank",
+                                text = tr("Bank"),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 14.sp
@@ -420,7 +421,7 @@ fun WithdrawalScreen(
                             )
                             if (saved.bankAccountNumber.isNotBlank()) {
                                 Text(
-                                    text = "${saved.bankName.ifBlank { "Bank" }} • ${saved.bankAccountNumber}",
+                                    text = "${saved.bankName.ifBlank { tr("Bank") }} • ${saved.bankAccountNumber}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = PeachMutedInk,
                                     maxLines = 1,
@@ -472,7 +473,7 @@ fun WithdrawalScreen(
                 PeachInputRow(
                     value = otpEmail,
                     onValueChange = { otpEmail = it.trim() },
-                    placeholder = "Your email for OTP",
+                    placeholder = tr("Your email for OTP"),
                     icon = Icons.Outlined.Email,
                     keyboardType = KeyboardType.Email,
                     testTag = "withdraw_email_input"
@@ -481,7 +482,7 @@ fun WithdrawalScreen(
                 PeachInputRow(
                     value = otp,
                     onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-                    placeholder = "Email OTP",
+                    placeholder = tr("Email OTP"),
                     icon = Icons.Outlined.Payments,
                     keyboardType = KeyboardType.Number,
                     testTag = "withdraw_otp_input"
@@ -554,7 +555,7 @@ fun WithdrawalScreen(
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
                         Text(
-                            text = "WITHDRAWAL LIMITS & TIMINGS",
+                            text = tr("WITHDRAWAL LIMITS & TIMINGS"),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.6.sp
@@ -606,7 +607,7 @@ fun WithdrawalScreen(
                     Spacer(Modifier.height(4.dp))
 
                     RoyalPrimaryButton(
-                        text = "ACCEPT",
+                        text = tr("ACCEPT"),
                         onClick = { showTermsModal = false },
                         modifier = Modifier.testTag("withdrawal_terms_accept_button")
                     )
@@ -692,7 +693,7 @@ internal fun PeachWalletCard(
                         maxLines = 1
                     )
                     Text(
-                        text = "Current Balance",
+                        text = tr("Current Balance"),
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = InterFontFamily,
                             fontSize = 13.sp
@@ -743,7 +744,7 @@ fun AddBankDetailsScreen(
             .testTag("screen_add_bank_details")
     ) {
         PeachScreenHeader(
-            title = "Bank Details",
+            title = tr("Bank Details"),
             onBack = onBack
         )
 
@@ -777,14 +778,14 @@ fun AddBankDetailsScreen(
                 PeachInputRow(
                     value = holderName,
                     onValueChange = { holderName = it },
-                    placeholder = "Account Holder Name",
+                    placeholder = tr("Account Holder Name"),
                     icon = Icons.Outlined.Person,
                     testTag = "bank_holder_name_input"
                 )
                 PeachInputRow(
                     value = accountNumber,
                     onValueChange = { accountNumber = it.filter(Char::isDigit).take(24) },
-                    placeholder = "Account Number",
+                    placeholder = tr("Account Number"),
                     icon = Icons.Outlined.AccountBalance,
                     keyboardType = KeyboardType.Number,
                     testTag = "bank_account_number_input"
@@ -792,14 +793,14 @@ fun AddBankDetailsScreen(
                 PeachInputRow(
                     value = ifscCode,
                     onValueChange = { ifscCode = it.uppercase().take(15) },
-                    placeholder = "IFSC Code",
+                    placeholder = tr("IFSC Code"),
                     icon = Icons.Outlined.ConfirmationNumber,
                     testTag = "bank_ifsc_input"
                 )
                 PeachInputRow(
                     value = bankName,
                     onValueChange = { bankName = it },
-                    placeholder = "Bank Name",
+                    placeholder = tr("Bank Name"),
                     icon = Icons.Outlined.AccountBalanceWallet,
                     testTag = "bank_name_input"
                 )
@@ -807,7 +808,7 @@ fun AddBankDetailsScreen(
                 Spacer(Modifier.height(10.dp))
 
                 RoyalPrimaryButton(
-                    text = "SAVE",
+                    text = tr("SAVE"),
                     onClick = { onSaveBankDetails(accountNumber, holderName, bankName, ifscCode) },
                     modifier = Modifier
                         .height(52.dp)
@@ -839,7 +840,7 @@ fun AddUpiDetailsScreen(
             .testTag("screen_add_upi_details")
     ) {
         PeachScreenHeader(
-            title = "UPI Details",
+            title = tr("UPI Details"),
             onBack = onBack
         )
 
@@ -873,14 +874,14 @@ fun AddUpiDetailsScreen(
                 PeachInputRow(
                     value = holderName,
                     onValueChange = { holderName = it },
-                    placeholder = "Holder Name",
+                    placeholder = tr("Holder Name"),
                     icon = Icons.Outlined.Person,
                     testTag = "upi_holder_name_input"
                 )
                 PeachInputRow(
                     value = upiId,
                     onValueChange = { upiId = it.trim() },
-                    placeholder = "Enter UPI ID (e.g. name@upi)",
+                    placeholder = tr("Enter UPI ID (e.g. name@upi)"),
                     icon = Icons.Outlined.Smartphone,
                     testTag = "upi_id_input"
                 )
@@ -888,7 +889,7 @@ fun AddUpiDetailsScreen(
                 Spacer(Modifier.height(10.dp))
 
                 RoyalPrimaryButton(
-                    text = "SAVE",
+                    text = tr("SAVE"),
                     onClick = { onSaveUpiDetails(holderName, upiId) },
                     modifier = Modifier
                         .height(52.dp)
@@ -926,7 +927,7 @@ fun FundDepositHistoryScreen(
             .testTag("screen_deposit_history")
     ) {
         PeachScreenHeader(
-            title = "Fund Deposit History",
+            title = tr("Fund Deposit History"),
             onBack = onBack,
             walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFunds
@@ -947,7 +948,7 @@ fun FundDepositHistoryScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Data Not Found",
+                            text = tr("Data Not Found"),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -1016,7 +1017,7 @@ fun FundWithdrawHistoryScreen(
             .testTag("screen_withdraw_history")
     ) {
         PeachScreenHeader(
-            title = "Fund Withdraw History",
+            title = tr("Fund Withdraw History"),
             onBack = onBack,
             walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFunds
@@ -1037,7 +1038,7 @@ fun FundWithdrawHistoryScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Data Not Found",
+                            text = tr("Data Not Found"),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -1184,7 +1185,7 @@ private fun FundHistoryCard(
                 )
                 Column(modifier = Modifier.weight(1.4f)) {
                     Text(
-                        text = "Transaction ID",
+                        text = tr("Transaction ID"),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1217,7 +1218,7 @@ private fun FundHistoryCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Request Type",
+                        text = tr("Request Type"),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1237,7 +1238,7 @@ private fun FundHistoryCard(
                 }
                 Column(modifier = Modifier.weight(1.4f)) {
                     Text(
-                        text = "Deposit Mode",
+                        text = tr("Deposit Mode"),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1279,7 +1280,7 @@ private fun PeachTextPagination(
         verticalAlignment = Alignment.CenterVertically
     ) {
         PeachUnderlineAction(
-            text = "PREVIOUS",
+            text = tr("PREVIOUS"),
             enabled = safeCurrent > 1,
             onClick = onPrevious,
             modifier = Modifier
@@ -1301,7 +1302,7 @@ private fun PeachTextPagination(
                 .testTag("pagination_page_indicator")
         )
         PeachUnderlineAction(
-            text = "NEXT",
+            text = tr("NEXT"),
             enabled = safeCurrent < safeTotal,
             onClick = onNext,
             modifier = Modifier

@@ -45,6 +45,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -124,7 +125,7 @@ fun ProfileScreen(
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.PROFILE,
-                title = "MEMBER PROFILE",
+                title = tr("MEMBER PROFILE"),
                 subtitle = member?.memberId ?: "ROYAL CLUB PRO",
                 walletDisplay = uiState.walletDisplay,
                 unreadCount = uiState.unreadNotificationCount,
@@ -243,11 +244,11 @@ fun ProfileScreen(
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 VerificationChip(
-                                    label = "Email",
+                                    label = tr("Email"),
                                     verified = member?.isEmailVerified == true
                                 )
                                 VerificationChip(
-                                    label = "Mobile",
+                                    label = tr("Mobile"),
                                     verified = member?.isPhoneVerified == true
                                 )
                             }
@@ -257,13 +258,13 @@ fun ProfileScreen(
 
                 // Editable Member Information
                 RoyalCard(contentPadding = PaddingValues(20.dp)) {
-                    SectionHeader(title = "Personal Details")
+                    SectionHeader(title = tr("Personal Details"))
                     Spacer(Modifier.height(14.dp))
 
                     RoyalTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
-                        label = "Full Name",
+                        label = tr("Full Name"),
                         leadingIcon = Icons.Outlined.Person,
                         modifier = Modifier.testTag("profile_name_input")
                     )
@@ -271,7 +272,7 @@ fun ProfileScreen(
                     RoyalTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = "Email Address",
+                        label = tr("Email Address"),
                         leadingIcon = Icons.Outlined.Email,
                         modifier = Modifier.testTag("profile_email_input")
                     )
@@ -279,14 +280,14 @@ fun ProfileScreen(
                     RoyalTextField(
                         value = phone,
                         onValueChange = { phone = it },
-                        label = "Mobile Number",
+                        label = tr("Mobile Number"),
                         leadingIcon = Icons.Outlined.PhoneAndroid,
                         modifier = Modifier.testTag("profile_phone_input")
                     )
                     Spacer(Modifier.height(18.dp))
 
                     RoyalPrimaryButton(
-                        text = "Save Profile Changes",
+                        text = tr("Save Profile Changes"),
                         icon = Icons.Rounded.Save,
                         isLoading = uiState.isLoading,
                         onClick = { onUpdateProfile(fullName, email, phone) },
@@ -296,12 +297,12 @@ fun ProfileScreen(
 
                 // Security & Account Shortcuts
                 RoyalCard(contentPadding = PaddingValues(18.dp)) {
-                    SectionHeader(title = "Security & Access")
+                    SectionHeader(title = tr("Security & Access"))
                     Spacer(Modifier.height(12.dp))
                     if (member?.isPhoneVerified != true && phone.isNotBlank() && onVerifyPhone != null) {
                         ProfileActionRow(
                             icon = Icons.Outlined.PhoneAndroid,
-                            title = "Verify Mobile via OTP",
+                            title = tr("Verify Mobile via OTP"),
                             subtitle = "Send SMS code to $phone",
                             onClick = { onVerifyPhone(phone) },
                             modifier = Modifier.testTag("profile_verify_phone_button")
@@ -310,28 +311,28 @@ fun ProfileScreen(
                     }
                     ProfileActionRow(
                         icon = Icons.Outlined.Pin,
-                        title = "Configure 4-Digit MPIN",
+                        title = tr("Configure 4-Digit MPIN"),
                         subtitle = if (uiState.preferences.mpinConfigured) "MPIN configured" else "Not set",
                         onClick = onOpenMpinSetup
                     )
                     Spacer(Modifier.height(10.dp))
                     ProfileActionRow(
                         icon = Icons.Outlined.Fingerprint,
-                        title = "Fingerprint Authentication",
+                        title = tr("Fingerprint Authentication"),
                         subtitle = if (uiState.preferences.biometricEnabled) "Enabled" else "Tap to test & manage",
                         onClick = onOpenBiometric
                     )
                     Spacer(Modifier.height(10.dp))
                     ProfileActionRow(
                         icon = Icons.Outlined.Settings,
-                        title = "Account Settings",
-                        subtitle = "Notifications, connectivity & legal",
+                        title = tr("Account Settings"),
+                        subtitle = tr("Notifications, connectivity & legal"),
                         onClick = onOpenSettings
                     )
                 }
 
                 RoyalOutlinedButton(
-                    text = "Sign Out of ROYAL CLUB PRO",
+                    text = tr("Sign Out of ROYAL CLUB PRO"),
                     icon = Icons.AutoMirrored.Rounded.Logout,
                     borderColor = RoseError,
                     contentColor = RoseError,

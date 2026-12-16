@@ -166,6 +166,7 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.HomeNavyDeep
 import com.example.ui.theme.LocalDarkMode
+import com.example.ui.i18n.AppLocale
 import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
@@ -744,6 +745,7 @@ fun RoyalClubProApp(
             uiState.isAutoSyncing &&
             !uiState.sessionExpired
 
+        androidx.compose.runtime.SideEffect { AppLocale.language = uiState.preferences.appLanguage }
         CompositionLocalProvider(LocalDarkMode provides uiState.preferences.darkModeEnabled) {
         ModalNavigationDrawer(
             modifier = if (globalLoaderVisible) Modifier.blur(8.dp) else Modifier,

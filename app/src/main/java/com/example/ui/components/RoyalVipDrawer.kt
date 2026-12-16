@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -109,8 +110,8 @@ fun RoyalVipDrawerContent(
     onToggleDarkMode: (Boolean) -> Unit = {},
     onSignOut: () -> Unit
 ) {
-    val resolvedName = memberName.ifBlank { "Royal Member" }
-    val resolvedPhone = memberPhone.ifBlank { "Signed in" }
+    val resolvedName = memberName.ifBlank { tr("Royal Member") }
+    val resolvedPhone = memberPhone.ifBlank { tr("Signed in") }
     val initials = initialsOf(resolvedName)
     val dark = darkModeEnabled
     val sheetBg = if (dark) HomeNavyDeep else MenuSheetWhite
@@ -178,7 +179,7 @@ fun RoyalVipDrawerContent(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "MEMBER MENU",
+                            text = tr("MEMBER MENU"),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -302,7 +303,7 @@ fun RoyalVipDrawerContent(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Wallet Balance",
+                                    text = tr("Wallet Balance"),
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Bold,
@@ -337,12 +338,12 @@ fun RoyalVipDrawerContent(
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MenuSectionHeader("ACCOUNT", dark)
+                MenuSectionHeader(tr("ACCOUNT"), dark)
                 MenuGroup(dark) {
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.Person,
-                        label = "My Profile",
+                        label = tr("My Profile"),
                         selected = activeRoute == AppRoute.ProfileRoute,
                         onClick = { onNavigate(AppRoute.ProfileRoute) },
                         testTag = "drawer_my_profile"
@@ -350,19 +351,19 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.VpnKey,
-                        label = "Change MPIN",
+                        label = tr("Change MPIN"),
                         selected = activeRoute == AppRoute.ChangeMpinRoute,
                         onClick = { onNavigate(AppRoute.ChangeMpinRoute) },
                         testTag = "drawer_change_mpin"
                     )
                 }
 
-                MenuSectionHeader("FEATURES", dark)
+                MenuSectionHeader(tr("FEATURES"), dark)
                 MenuGroup(dark) {
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.BarChart,
-                        label = "Charts",
+                        label = tr("Charts"),
                         selected = activeRoute == AppRoute.MarketResultsRoute,
                         onClick = onOpenCharts,
                         testTag = "drawer_charts"
@@ -370,7 +371,7 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.NotificationsNone,
-                        label = "Notifications",
+                        label = tr("Notifications"),
                         selected = activeRoute == AppRoute.NotificationsRoute,
                         badgeCount = unreadCount,
                         onClick = { onNavigate(AppRoute.NotificationsRoute) },
@@ -379,7 +380,7 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.ErrorOutline,
-                        label = "How to Play",
+                        label = tr("How to Play"),
                         selected = activeRoute == AppRoute.HowToPlayRoute,
                         onClick = { onNavigate(AppRoute.HowToPlayRoute) },
                         testTag = "drawer_how_to_play"
@@ -387,7 +388,7 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.Lightbulb,
-                        label = "User's Idea",
+                        label = tr("User's Idea"),
                         selected = activeRoute == AppRoute.UserIdeaRoute,
                         onClick = { onNavigate(AppRoute.UserIdeaRoute) },
                         testTag = "drawer_user_idea"
@@ -395,19 +396,19 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.WorkspacePremium,
-                        label = "Games Rates",
+                        label = tr("Games Rates"),
                         selected = activeRoute == AppRoute.GamesRatesRoute,
                         onClick = { onNavigate(AppRoute.GamesRatesRoute) },
                         testTag = "drawer_games_rates"
                     )
                 }
 
-                MenuSectionHeader("MORE", dark)
+                MenuSectionHeader(tr("MORE"), dark)
                 MenuGroup(dark) {
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.Info,
-                        label = "Privacy Policy",
+                        label = tr("Privacy Policy"),
                         selected = activeRoute == AppRoute.PrivacyPolicyRoute,
                         onClick = { onNavigate(AppRoute.PrivacyPolicyRoute) },
                         testTag = "drawer_privacy_policy"
@@ -415,7 +416,7 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.WarningAmber,
-                        label = "Terms & Conditions",
+                        label = tr("Terms & Conditions"),
                         selected = activeRoute == AppRoute.TermsRoute,
                         onClick = { onNavigate(AppRoute.TermsRoute) },
                         testTag = "drawer_terms"
@@ -423,7 +424,7 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.Settings,
-                        label = "Setting",
+                        label = tr("Setting"),
                         selected = activeRoute == AppRoute.SettingsRoute,
                         onClick = { onNavigate(AppRoute.SettingsRoute) },
                         testTag = "drawer_settings"
@@ -431,19 +432,19 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.Share,
-                        label = "Share Application",
+                        label = tr("Share Application"),
                         selected = false,
                         onClick = onShareApp,
                         testTag = "drawer_share_application"
                     )
                 }
 
-                MenuSectionHeader("PREFERENCES", dark)
+                MenuSectionHeader(tr("PREFERENCES"), dark)
                 MenuGroup(dark) {
                     MenuRow(
                         dark = dark,
                         icon = Icons.Outlined.DarkMode,
-                        label = "Dark Mode",
+                        label = tr("Dark Mode"),
                         selected = false,
                         trailing = {
                             Switch(
@@ -470,7 +471,7 @@ fun RoyalVipDrawerContent(
                     MenuRow(
                         dark = dark,
                         icon = Icons.AutoMirrored.Rounded.Logout,
-                        label = "Logout",
+                        label = tr("Logout"),
                         selected = false,
                         destructive = true,
                         showChevron = false,
@@ -481,7 +482,7 @@ fun RoyalVipDrawerContent(
 
                 if (versionName.isNotBlank()) {
                     Text(
-                        text = "Version $versionName",
+                        text = tr("Version") + " $versionName",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,

@@ -61,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -316,13 +317,13 @@ fun SupportChatThreadScreen(
                         Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldSuccess, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "This chat is closed. Tap New to start a new chat.",
+                            text = tr("This chat is closed. Tap New to start a new chat."),
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = onNewChat) {
-                            Text("New chat", color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                            Text(tr("New chat"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
                         }
                     }
                 } else if (isRecording) {
@@ -358,7 +359,7 @@ fun SupportChatThreadScreen(
                             value = chatText,
                             onValueChange = onChatTextChange,
                             label = "",
-                            placeholder = "Message",
+                            placeholder = tr("Message"),
                             singleLine = false,
                             minLines = 1,
                             modifier = Modifier
@@ -444,7 +445,7 @@ private fun ChatHeader(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Royal Club Support",
+                            text = tr("Royal Club Support"),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.Bold
@@ -478,7 +479,7 @@ private fun ChatHeader(
                     }
                 }
                 TextButton(onClick = onNewChat, modifier = Modifier.testTag("support_new_chat_from_thread")) {
-                    Text("New", color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                    Text(tr("New"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
                 }
             }
             Row(
@@ -535,7 +536,7 @@ private fun ChatEmptyState() {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Chat is ready",
+            text = tr("Chat is ready"),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             color = MainText
         )
@@ -695,7 +696,7 @@ private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit)
                 color = MainText
             )
             Text(
-                text = "Tap the tick to send",
+                text = tr("Tap the tick to send"),
                 style = MaterialTheme.typography.labelSmall,
                 color = SecondaryText
             )
@@ -808,12 +809,12 @@ private fun ChatBubble(
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Video",
+                                    text = tr("Video"),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = if (fromAdmin) MainText else Color.White
                                 )
                                 Text(
-                                    text = "Tap to play",
+                                    text = tr("Tap to play"),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                     color = if (fromAdmin) SecondaryText else Color.White.copy(alpha = 0.75f)
                                 )

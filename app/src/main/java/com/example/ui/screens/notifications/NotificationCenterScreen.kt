@@ -54,6 +54,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -157,7 +158,7 @@ fun NotificationCenterScreen(
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
 
     val sections = remember(items) {
-        items.groupBy { it.dateLabel.trim().ifBlank { "Recent updates" } }
+        items.groupBy { it.dateLabel.trim().ifBlank { tr("Recent updates") } }
     }
 
     Scaffold(
@@ -165,7 +166,7 @@ fun NotificationCenterScreen(
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.NOTIFICATIONS,
-                title = "NOTIFICATIONS",
+                title = tr("NOTIFICATIONS"),
                 subtitle = "${uiState.unreadNotificationCount} unread • FCM Sync",
                 onBack = onBack,
                 actions = {
@@ -296,7 +297,7 @@ fun NotificationCenterScreen(
                                     .clickable(onClick = onMarkAllRead)
                             ) {
                                 Text(
-                                    text = "Mark All Read",
+                                    text = tr("Mark All Read"),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 10.sp,
@@ -406,8 +407,8 @@ fun NotificationCenterScreen(
         ProModalDialog(
             badge = n.category.label.uppercase(),
             title = n.title,
-            description = "Delivered via Royal Club notifications",
-            confirmText = "Close",
+            description = tr("Delivered via Royal Club notifications"),
+            confirmText = tr("Close"),
             showCancel = false,
             onDismiss = { selectedNotification = null },
             onConfirm = { selectedNotification = null }
@@ -857,10 +858,10 @@ private fun EmptyNotificationsView(
                 )
                 Spacer(Modifier.height(18.dp))
                 if (hasOtherItems) {
-                    RoyalPrimaryButton(text = "Show All Notifications", onClick = onShowAll)
+                    RoyalPrimaryButton(text = tr("Show All Notifications"), onClick = onShowAll)
                 } else {
                     RoyalPrimaryButton(
-                        text = "Sync Notifications",
+                        text = tr("Sync Notifications"),
                         icon = Icons.Rounded.Refresh,
                         onClick = onSyncNow
                     )

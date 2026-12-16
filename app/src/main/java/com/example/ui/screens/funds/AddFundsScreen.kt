@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,7 +138,7 @@ fun AddFundsScreen(
             .testTag("screen_add_funds")
     ) {
         PeachScreenHeader(
-            title = "Add Fund",
+            title = tr("Add Fund"),
             onBack = onBack,
             onOpenMenu = null
         )
@@ -162,7 +163,7 @@ fun AddFundsScreen(
                 Spacer(Modifier.height(20.dp))
 
                 PeachWalletCard(
-                    userName = member?.fullName.orEmpty().ifBlank { "Member" },
+                    userName = member?.fullName.orEmpty().ifBlank { tr("Member") },
                     userPhone = member?.phone.orEmpty(),
                     walletDisplay = uiState.walletDisplay,
                     onWalletClick = {}
@@ -194,7 +195,7 @@ fun AddFundsScreen(
                 }
 
                 Text(
-                    text = "Add Fund",
+                    text = tr("Add Fund"),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -209,7 +210,7 @@ fun AddFundsScreen(
                 PeachInputRow(
                     value = amountInput,
                     onValueChange = { amountInput = it.filter(Char::isDigit).take(7) },
-                    placeholder = "Enter Amount",
+                    placeholder = tr("Enter Amount"),
                     icon = Icons.Outlined.Payments,
                     keyboardType = KeyboardType.Number,
                     testTag = "add_funds_amount_input"
@@ -259,7 +260,7 @@ fun AddFundsScreen(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "PAYING TO",
+                                text = tr("PAYING TO"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = PeachGold
                             )
@@ -283,7 +284,7 @@ fun AddFundsScreen(
 
                 val paymentAvailable = uiState.paymentGateways.isNotEmpty()
                 RoyalPrimaryButton(
-                    text = "PAY WITH UPI",
+                    text = tr("PAY WITH UPI"),
                     enabled = paymentAvailable && !uiState.isPaymentProcessing,
                     onClick = {
                         val amt = amountInput.toDoubleOrNull() ?: 0.0
@@ -338,7 +339,7 @@ private fun UpiPaymentPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "COMPLETE UPI PAYMENT",
+                text = tr("COMPLETE UPI PAYMENT"),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = PeachGold
             )
@@ -366,14 +367,14 @@ private fun UpiPaymentPanel(
             )
 
             RoyalPrimaryButton(
-                text = "OPEN UPI APP",
+                text = tr("OPEN UPI APP"),
                 enabled = !isProcessing,
                 onClick = onOpenUpiApp,
                 modifier = Modifier.testTag("upi_open_app_button")
             )
             if (isProcessing) {
                 Text(
-                    text = "CHECKING PAYMENT...",
+                    text = tr("CHECKING PAYMENT..."),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = PeachMutedInk
                 )
@@ -388,7 +389,7 @@ private fun UpiPaymentPanel(
                     .clickable(enabled = !isProcessing, onClick = onCancel)
             ) {
                 Text(
-                    text = "Cancel payment",
+                    text = tr("Cancel payment"),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = PeachInk,
                     modifier = Modifier

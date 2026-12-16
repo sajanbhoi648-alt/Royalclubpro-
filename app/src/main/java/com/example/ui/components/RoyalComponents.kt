@@ -111,6 +111,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -818,7 +819,7 @@ fun RoyalPrimaryButton(
                 color = contentColor
             )
             Spacer(Modifier.width(10.dp))
-            Text(text = "Please wait...", style = MaterialTheme.typography.labelLarge)
+            Text(text = tr("Please wait..."), style = MaterialTheme.typography.labelLarge)
         } else {
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp))
@@ -944,7 +945,7 @@ fun RoyalPaginationBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         RoyalGradientPillButton(
-            text = "PREVIOUS",
+            text = tr("PREVIOUS"),
             enabled = safeCurrent > 1,
             onClick = onPrevious,
             customBrush = if (safeCurrent > 1) RoyalMutedButtonGradient else Brush.horizontalGradient(
@@ -972,7 +973,7 @@ fun RoyalPaginationBar(
         }
 
         RoyalGradientPillButton(
-            text = "NEXT",
+            text = tr("NEXT"),
             enabled = safeCurrent < safeTotal,
             onClick = onNext,
             modifier = Modifier.testTag("pagination_next_button")
@@ -1224,7 +1225,7 @@ fun RoyalWalletSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = userName.ifBlank { "Member" },
+                    text = userName.ifBlank { tr("Member") },
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.5.sp
@@ -1235,7 +1236,7 @@ fun RoyalWalletSummaryCard(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = userPhone.ifBlank { "Verified Member" },
+                    text = userPhone.ifBlank { tr("Verified Member") },
                     style = RoyalNumericStyle.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -1283,7 +1284,7 @@ fun RoyalWalletSummaryCard(
                             color = MainText
                         )
                         Text(
-                            text = "Current Balance",
+                            text = tr("Current Balance"),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp
@@ -1602,14 +1603,14 @@ fun MaintenanceScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "UNDER MAINTENANCE",
+                    text = tr("UNDER MAINTENANCE"),
                     style = MaterialTheme.typography.labelMedium,
                     color = RoseError,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "We will be back soon",
+                    text = tr("We will be back soon"),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MainText,
                     textAlign = TextAlign.Center
@@ -1623,7 +1624,7 @@ fun MaintenanceScreen(
                 )
                 Spacer(Modifier.height(24.dp))
                 RoyalPrimaryButton(
-                    text = "Retry",
+                    text = tr("Retry"),
                     onClick = onRetry,
                     icon = Icons.Rounded.Refresh,
                     modifier = Modifier.testTag("maintenance_retry_button")
@@ -1686,7 +1687,7 @@ fun OfflineErrorScreen(
                 )
                 Spacer(Modifier.height(24.dp))
                 RoyalPrimaryButton(
-                    text = "Retry Connection",
+                    text = tr("Retry Connection"),
                     onClick = onRetry,
                     icon = Icons.Rounded.Refresh,
                     modifier = Modifier.testTag("offline_retry_button")
@@ -1843,7 +1844,7 @@ fun RoyalBottomNavBar(
                         ) {
                             Icon(
                                 imageVector = if (selected) item.activeIcon else item.inactiveIcon,
-                                contentDescription = item.label,
+                                contentDescription = tr(item.label),
                                 tint = if (selected) navInk else navGray,
                                 modifier = Modifier
                                     .size(22.dp)
@@ -1854,7 +1855,7 @@ fun RoyalBottomNavBar(
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = item.label,
+                                text = tr(item.label),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 10.5.sp,
@@ -1934,13 +1935,13 @@ fun RoyalNavigationRail(
                 icon = {
                     Icon(
                         imageVector = if (selected) item.activeIcon else item.inactiveIcon,
-                        contentDescription = item.label,
+                        contentDescription = tr(item.label),
                         modifier = Modifier.size(22.dp)
                     )
                 },
                 label = {
                     Text(
-                        item.label,
+                        tr(item.label),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1
                     )
@@ -2113,7 +2114,7 @@ fun BannerLiveResultBox(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "LIVE RESULT (OPEN • JODI • CLOSE)",
+                    text = tr("LIVE RESULT (OPEN • JODI • CLOSE)"),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -2183,11 +2184,11 @@ fun RoyalSystemPopupDialog(
             iconContainerBg = RoseContainer,
             iconTint = RoseError,
             details = emptyList(),
-            primaryText = "OK",
+            primaryText = tr("OK"),
             secondaryText = null
         )
         is SystemPopup.InsufficientBalance -> PopupVisualStyle(
-            badge = "INSUFFICIENT BALANCE",
+            badge = tr("INSUFFICIENT BALANCE"),
             title = popup.title,
             message = popup.message,
             icon = Icons.Outlined.AccountBalanceWallet,
@@ -2202,8 +2203,8 @@ fun RoyalSystemPopupDialog(
                 }
                 add("Wallet Balance" to "₹${popup.currentBalance.toInt()}")
             },
-            primaryText = "Add Funds",
-            secondaryText = "Close"
+            primaryText = tr("Add Funds"),
+            secondaryText = tr("Close")
         )
         is SystemPopup.MarketClosed -> PopupVisualStyle(
             badge = popup.badge,
@@ -2216,7 +2217,7 @@ fun RoyalSystemPopupDialog(
             iconContainerBg = PurpleContainer,
             iconTint = PrimaryPurple,
             details = emptyList(),
-            primaryText = "OK",
+            primaryText = tr("OK"),
             secondaryText = null
         )
         is SystemPopup.ConfirmAction -> PopupVisualStyle(
@@ -2244,7 +2245,7 @@ fun RoyalSystemPopupDialog(
             iconContainerBg = EmeraldContainer,
             iconTint = EmeraldSuccess,
             details = popup.detailLines,
-            primaryText = "OK",
+            primaryText = tr("OK"),
             secondaryText = null
         )
         is SystemPopup.NetworkError -> PopupVisualStyle(

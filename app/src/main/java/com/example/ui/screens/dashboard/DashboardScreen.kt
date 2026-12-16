@@ -80,6 +80,7 @@ import android.app.Activity
 import android.content.ContextWrapper
 import android.view.Window
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -524,7 +525,7 @@ fun DashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "No Markets Available",
+                                text = tr("No Markets Available"),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (darkMode) Color.White else HomeInk
                             )
@@ -532,7 +533,7 @@ fun DashboardScreen(
                                 onClick = onRefresh,
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8E1C8C))
                             ) {
-                                Text("Refresh Markets", color = Color.White)
+                                Text(tr("Refresh Markets"), color = Color.White)
                             }
                         }
                     }
@@ -579,11 +580,11 @@ fun DashboardScreen(
 
     if (showInviteModal) {
         ProModalDialog(
-            badge = "INVITE FRIENDS",
-            title = "Share ROYAL CLUB PRO",
+            badge = tr("INVITE FRIENDS"),
+            title = tr("Share ROYAL CLUB PRO"),
             description = "Invite fellow members to install ROYAL CLUB PRO using your referral code.",
-            confirmText = "Share Link",
-            cancelText = "Close",
+            confirmText = tr("Share Link"),
+            cancelText = tr("Close"),
             onDismiss = { showInviteModal = false },
             onConfirm = {
                 showInviteModal = false
@@ -614,7 +615,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Referral Code", style = MaterialTheme.typography.bodySmall, color = HomeMutedInk)
+                    Text(tr("Referral Code"), style = MaterialTheme.typography.bodySmall, color = HomeMutedInk)
                     Text(
                         text = member?.memberId?.ifBlank { "Unassigned" } ?: "Unassigned",
                         style = RoyalNumericStyle.copy(
@@ -1119,7 +1120,7 @@ private fun HomeBrandBanner() {
                         .background(HomeGoldScript.copy(alpha = 0.45f))
                 )
                 Text(
-                    text = "~ Welcome to Matka ~",
+                    text = tr("~ Welcome to Matka ~"),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = PacificoFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -1255,20 +1256,20 @@ private fun HomeQuickCard(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 HomeActionButton(
-                    label = "Add Funds",
+                    label = tr("Add Funds"),
                     icon = Icons.Outlined.AccountBalance,
                     onClick = onOpenAddFunds,
                     modifier = Modifier.weight(1f).testTag("home_add_funds_button")
                 )
                 HomeActionButton(
-                    label = "Invite & Earn",
+                    label = tr("Invite & Earn"),
                     icon = Icons.Outlined.GroupAdd,
                     onClick = onOpenInvite,
                     modifier = Modifier.weight(1f).testTag("home_invite_button")
                 )
                 if (withdrawEnabled) {
                     HomeActionButton(
-                        label = "Withdrawal",
+                        label = tr("Withdrawal"),
                         icon = Icons.Outlined.AccountBalanceWallet,
                         onClick = onOpenWithdrawal,
                         modifier = Modifier.weight(1f).testTag("home_withdrawal_button")
@@ -1563,7 +1564,7 @@ private fun RoyalMarketCard(
                 ) {
                     Column {
                         Text(
-                            text = "Open Bids :",
+                            text = tr("Open Bids :"),
                             style = TextStyle(
                                 fontFamily = RobotoFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -1590,7 +1591,7 @@ private fun RoyalMarketCard(
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "Close Bids :",
+                            text = tr("Close Bids :"),
                             style = TextStyle(
                                 fontFamily = RobotoFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -1696,7 +1697,7 @@ private fun RoyalMarketCard(
                 Spacer(Modifier.height(1.dp))
 
                 Text(
-                    text = "Play Game",
+                    text = tr("Play Game"),
                     style = TextStyle(
                         fontFamily = RobotoFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -1762,7 +1763,7 @@ private fun BiddingClosedDialog(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = "Bidding is Closed For Today",
+                    text = tr("Bidding is Closed For Today"),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFE91E63),
@@ -1805,7 +1806,7 @@ private fun BiddingClosedDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "OK",
+                        text = tr("OK"),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

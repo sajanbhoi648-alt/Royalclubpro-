@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,7 +67,7 @@ fun MyProfileMenuScreen(
             .background(menuCanvas(dark))
             .testTag("screen_my_profile")
     ) {
-        MenuTopBar(title = "My Profile", onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("My Profile"), onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -96,7 +97,7 @@ fun MyProfileMenuScreen(
                 )
             }
             Text(
-                text = fullName.ifBlank { "Royal Member" },
+                text = fullName.ifBlank { tr("Royal Member") },
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -127,17 +128,17 @@ fun MyProfileMenuScreen(
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = "Personal Details", dark = dark)
-                MenuInfoRow(label = "First name", value = firstName, dark = dark)
-                MenuInfoRow(label = "Last name", value = lastName, dark = dark)
-                MenuInfoRow(label = "Language", value = language, dark = dark, divider = false)
+                MenuCardTitle(title = tr("Personal Details"), dark = dark)
+                MenuInfoRow(label = tr("First name"), value = firstName, dark = dark)
+                MenuInfoRow(label = tr("Last name"), value = lastName, dark = dark)
+                MenuInfoRow(label = tr("Language"), value = language, dark = dark, divider = false)
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = "Account & Address Details", dark = dark)
-                MenuInfoRow(label = "PIN Code", value = "", dark = dark)
-                MenuInfoRow(label = "State", value = "", dark = dark)
-                MenuInfoRow(label = "City", value = "", dark = dark, divider = false)
+                MenuCardTitle(title = tr("Account & Address Details"), dark = dark)
+                MenuInfoRow(label = tr("PIN Code"), value = "", dark = dark)
+                MenuInfoRow(label = tr("State"), value = "", dark = dark)
+                MenuInfoRow(label = tr("City"), value = "", dark = dark, divider = false)
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -161,7 +162,7 @@ fun ChangeMpinMenuScreen(
             .background(menuCanvas(dark))
             .testTag("screen_change_mpin")
     ) {
-        MenuTopBar(title = "Change MPIN", onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("Change MPIN"), onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -172,7 +173,7 @@ fun ChangeMpinMenuScreen(
                 .padding(horizontal = 16.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MenuFieldLabel(text = "Old MPIN", dark = dark)
+            MenuFieldLabel(text = tr("Old MPIN"), dark = dark)
             MenuPinBoxes(
                 value = oldMpin,
                 length = 4,
@@ -180,7 +181,7 @@ fun ChangeMpinMenuScreen(
                 onValueChange = { oldMpin = it }
             )
             Spacer(Modifier.height(10.dp))
-            MenuFieldLabel(text = "New MPIN", dark = dark)
+            MenuFieldLabel(text = tr("New MPIN"), dark = dark)
             MenuPinBoxes(
                 value = newMpin,
                 length = 4,
@@ -189,7 +190,7 @@ fun ChangeMpinMenuScreen(
             )
             Spacer(Modifier.height(18.dp))
             MenuPrimaryButton(
-                text = "SAVE",
+                text = tr("SAVE"),
                 enabled = canSave,
                 onClick = {
                     // Clear the boxes at once so a double tap cannot send twice.

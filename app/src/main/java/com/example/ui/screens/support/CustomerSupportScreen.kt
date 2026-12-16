@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.tr
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -285,7 +286,7 @@ fun CustomerSupportScreen(
             .testTag("screen_support_center")
     ) {
         PeachScreenHeader(
-            title = "Chat Support",
+            title = tr("Chat Support"),
             onBack = onBack,
             onOpenMenu = null
         )
@@ -343,7 +344,7 @@ fun CustomerSupportScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                     SectionHeader(
-                        title = "How can we help?",
+                        title = tr("How can we help?"),
                         actionLabel = "All FAQs",
                         onActionClick = onOpenFaq
                     )
@@ -429,7 +430,7 @@ private fun SupportChatStartSection(
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Chat with Support",
+                text = tr("Chat with Support"),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.Bold
@@ -447,7 +448,7 @@ private fun SupportChatStartSection(
 
     if (uiState.supportChatThreads.isNotEmpty() && !showNewChat) {
         Text(
-            text = "Your chats",
+            text = tr("Your chats"),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = MainText
         )
@@ -459,7 +460,7 @@ private fun SupportChatStartSection(
         }
         Spacer(Modifier.height(12.dp))
         RoyalPrimaryButton(
-            text = "Start New Chat",
+            text = tr("Start New Chat"),
             icon = Icons.AutoMirrored.Outlined.Chat,
             onClick = onToggleNewChat,
             modifier = Modifier.testTag("support_new_chat_button")
@@ -533,7 +534,7 @@ private fun SupportChatStartSection(
     RoyalTextField(
         value = problemText,
         onValueChange = onProblemTextChange,
-        label = "Message",
+        label = tr("Message"),
         placeholder = "Describe the problem. You can also share a photo, video or voice note in the chat.",
         singleLine = false,
         minLines = 3,
@@ -541,7 +542,7 @@ private fun SupportChatStartSection(
     )
     Spacer(Modifier.height(14.dp))
     RoyalPrimaryButton(
-        text = "Start Chat",
+        text = tr("Start Chat"),
         icon = Icons.AutoMirrored.Rounded.Send,
         isLoading = uiState.isSupportChatLoading,
         onClick = onStartChat,
@@ -550,7 +551,7 @@ private fun SupportChatStartSection(
     if (uiState.supportChatThreads.isNotEmpty()) {
         Spacer(Modifier.height(6.dp))
         TextButton(onClick = onToggleNewChat, modifier = Modifier.fillMaxWidth()) {
-            Text("Back to my chats", color = PrimaryPurple)
+            Text(tr("Back to my chats"), color = PrimaryPurple)
         }
     }
 }
