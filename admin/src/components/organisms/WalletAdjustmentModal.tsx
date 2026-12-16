@@ -1,5 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { api, rupees, type User } from "../../api";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { api, newRequestKey, rupees, type User } from "../../api";
 import { Button, Input, Select } from "../atoms";
 import { ModalDialog } from "../molecules";
 import { Spacer } from "../atoms/Spacer";
@@ -25,6 +25,7 @@ export function WalletAdjustmentModal({
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -40,10 +41,13 @@ export function WalletAdjustmentModal({
     }
     const signedPaise =
       action.mode === "add" ? rupeesAmount * 100 : -rupeesAmount * 100;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       await api(`/admin/users/${action.user._id}/wallet`, {
         method: "POST",
+        headers: { "Idempotency-Key": newRequestKey() },
         body: JSON.stringify({ amountPaise: signedPaise, referenceId }),
       });
       const verb = action.mode === "add" ? "added to" : "deducted from";
@@ -52,6 +56,7 @@ export function WalletAdjustmentModal({
     } catch (cause) {
       onError(cause);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }

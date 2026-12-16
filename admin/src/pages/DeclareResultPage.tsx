@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   api,
+  newRequestKey,
   rupees,
   type Market,
   type ResultDay,
@@ -68,6 +69,8 @@ export function DeclareResultPage({
   const [showingWinners, setShowingWinners] = useState(false);
   const [loadingWinners, setLoadingWinners] = useState(false);
   const previewRequestId = useRef(0);
+  // One result action at a time, so a double click cannot send it twice.
+  const actionBusyRef = useRef(false);
 
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -166,11 +169,14 @@ export function DeclareResultPage({
       onError(new Error("Enter exactly three digits."));
       return;
     }
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
     try {
       const result = await api<{ line: string; noop: boolean }>(
         "/admin/results/declare",
         {
           method: "POST",
+          headers: { "Idempotency-Key": newRequestKey() },
           body: JSON.stringify({ marketId: selectedMarketId, date, side, panna }),
         }
       );
@@ -184,6 +190,8 @@ export function DeclareResultPage({
       await Promise.all([loadDateStatus(), loadPreviousResults()]);
     } catch (cause) {
       onError(cause);
+    } finally {
+      actionBusyRef.current = false;
     }
   }
 
@@ -230,9 +238,12 @@ export function DeclareResultPage({
     ) {
       return;
     }
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
     try {
       await api("/admin/results/reverse", {
         method: "POST",
+        headers: { "Idempotency-Key": newRequestKey() },
         body: JSON.stringify({
           marketId: day.marketId,
           date: day.date,
@@ -244,6 +255,8 @@ export function DeclareResultPage({
       onChanged(side ? `${side === "open" ? "Open" : "Close"} result reverted.` : "Result reverted and deleted.");
     } catch (cause) {
       onError(cause);
+    } finally {
+      actionBusyRef.current = false;
     }
   }
 
@@ -251,9 +264,12 @@ export function DeclareResultPage({
     if (!window.confirm(`Cancel ${day.date}? Pending slips will be refunded.`)) {
       return;
     }
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
     try {
       await api("/admin/results/cancel", {
         method: "POST",
+        headers: { "Idempotency-Key": newRequestKey() },
         body: JSON.stringify({ marketId: day.marketId, date: day.date }),
       });
       clearWinnerPreview();
@@ -261,6 +277,8 @@ export function DeclareResultPage({
       onChanged("Market day cancelled.");
     } catch (cause) {
       onError(cause);
+    } finally {
+      actionBusyRef.current = false;
     }
   }
 

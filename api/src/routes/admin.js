@@ -424,7 +424,7 @@ adminRouter.get("/admin/results/history", requireAdmin, (req, res) => {
   res.json(rows.map(resultJson));
 });
 
-adminRouter.post("/admin/results/declare", requireAdmin, requirePermission("results"), (req, res) => {
+adminRouter.post("/admin/results/declare", requireAdmin, requirePermission("results"), idempotent("admin-result-declare", (req, res) => {
   const marketId = String(req.body?.marketId ?? "");
   const date = String(req.body?.date ?? today());
   const side = req.body?.side === "close" ? "close" : "open";
@@ -471,7 +471,7 @@ adminRouter.post("/admin/results/declare", requireAdmin, requirePermission("resu
     }).catch(() => {});
   }
   res.json({ line, noop: false });
-});
+}));
 
 adminRouter.get("/admin/results/winners-preview", requireAdmin, (req, res) => {
   const marketId = String(req.query.marketId ?? "");
@@ -518,7 +518,7 @@ adminRouter.get("/admin/results/winners-preview", requireAdmin, (req, res) => {
   });
 });
 
-adminRouter.post("/admin/results/reverse", requireAdmin, requirePermission("results"), (req, res) => {
+adminRouter.post("/admin/results/reverse", requireAdmin, requirePermission("results"), idempotent("admin-result-reverse", (req, res) => {
   const marketId = String(req.body?.marketId ?? "");
   const date = String(req.body?.date ?? today());
   const result = findResult(marketId, date);
@@ -542,16 +542,18 @@ adminRouter.post("/admin/results/reverse", requireAdmin, requirePermission("resu
   db.prepare("UPDATE results SET line = ? WHERE id = ?").run(line, updated.id);
   settle(marketId, date);
   res.json({ ok: true, deleted: false, side, line, marketId, date });
-});
+}));
 
-adminRouter.post("/admin/results/cancel", requireAdmin, requirePermission("results"), (req, res) => {
+adminRouter.post("/admin/results/cancel", requireAdmin, requirePermission("results"), idempotent("admin-result-cancel", (req, res) => {
   const marketId = String(req.body?.marketId ?? "");
   const date = String(req.body?.date ?? today());
   const result = findResult(marketId, date);
   if (!result) throw new HttpError(404, "Result not found.");
+  if (result.cancelled) throw bad("This market day is already cancelled.");
   revertMarketDay(marketId, date);
+  // Only bids that were not refunded yet, so a cancel can never pay twice.
   const bids = db
-    .prepare("SELECT * FROM bids WHERE market_id = ? AND date = ?")
+    .prepare("SELECT * FROM bids WHERE market_id = ? AND date = ? AND status != 'refunded'")
     .all(marketId, date);
   for (const bid of bids) {
     credit(bid.user_id, bid.amount_paise, "refund", `${bid.market_name} day cancelled`, bid.id);
@@ -560,8 +562,8 @@ adminRouter.post("/admin/results/cancel", requireAdmin, requirePermission("resul
   db.prepare("UPDATE results SET cancelled = 1, open_panna = NULL, close_panna = NULL, line = 'Cancelled' WHERE id = ?").run(
     result.id,
   );
-  res.status(204).end();
-});
+  res.json({ ok: true, cancelled: true, marketId, date });
+}));
 
 /* -------------------------------------------------------------- dashboard */
 
@@ -872,7 +874,7 @@ adminRouter.delete("/admin/users/:id", requireAdmin, requirePermission("users.ma
   res.status(204).end();
 });
 
-adminRouter.post("/admin/users/:id/wallet", requireAdmin, requirePermission("users.wallet"), (req, res) => {
+adminRouter.post("/admin/users/:id/wallet", requireAdmin, requirePermission("users.wallet"), idempotent("admin-wallet-adjust", (req, res) => {
   const row = db.prepare("SELECT * FROM users WHERE id = ?").get(req.params.id);
   if (!row) throw new HttpError(404, "Player not found.");
   const amount = asInt(req.body?.amountPaise ?? 0);
@@ -883,7 +885,7 @@ adminRouter.post("/admin/users/:id/wallet", requireAdmin, requirePermission("use
       ? credit(row.id, amount, "adjustment", referenceId || "Wallet adjustment", referenceId)
       : debit(row.id, Math.abs(amount), "adjustment", referenceId || "Wallet adjustment", referenceId);
   res.json({ balancePaise: balance });
-});
+}));
 
 adminRouter.post("/admin/users/:id/password", requireAdmin, requirePermission("users.manage"), (req, res) => {
   const password = String(req.body?.newPassword ?? "");
