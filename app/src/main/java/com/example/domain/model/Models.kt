@@ -1,5 +1,7 @@
 package com.example.domain.model
 
+import com.example.ui.i18n.tr
+
 enum class MembershipTier(val label: String) {
     ROYAL_PLATINUM("Royal Platinum"),
     ROYAL_GOLD("Royal Gold"),
@@ -206,10 +208,10 @@ data class MarketScheduleItem(
 
             val resolvedTimestamp = when {
                 !timestampOverride.isNullOrBlank() -> timestampOverride
-                status == ResultDeclarationStatus.PENDING -> "Awaiting declaration"
+                status == ResultDeclarationStatus.PENDING -> tr("Awaiting declaration")
                 safeDeclaredAt.isNotBlank() -> safeDeclaredAt
-                status == ResultDeclarationStatus.OPEN_DECLARED -> "Open declared • $safeOpenTime"
-                else -> "Declared • $safeCloseTime"
+                status == ResultDeclarationStatus.OPEN_DECLARED -> tr("Open declared • {0}", safeOpenTime)
+                else -> tr("Declared • {0}", safeCloseTime)
             }
 
             LiveMarketResultSummary(

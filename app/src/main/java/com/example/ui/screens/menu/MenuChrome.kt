@@ -106,7 +106,7 @@ fun MenuTopBar(
     ) {
         com.example.ui.components.RoyalBackButton(onClick = onBack)
         Text(
-            text = title,
+            text = com.example.ui.i18n.tr(title),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -147,7 +147,7 @@ fun MenuCard(
 @Composable
 fun MenuCardTitle(title: String, dark: Boolean) {
     Text(
-        text = title,
+        text = com.example.ui.i18n.tr(title),
         style = MaterialTheme.typography.titleSmall.copy(
             fontFamily = MontserratFontFamily,
             fontWeight = FontWeight.Bold,
@@ -173,7 +173,7 @@ fun MenuInfoRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = label,
+            text = com.example.ui.i18n.tr(label),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -269,7 +269,7 @@ fun MenuPinBoxes(
 @Composable
 fun MenuFieldLabel(text: String, dark: Boolean) {
     Text(
-        text = text,
+        text = com.example.ui.i18n.tr(text),
         style = MaterialTheme.typography.bodyMedium.copy(
             fontFamily = InterFontFamily,
             fontWeight = FontWeight.Bold,
@@ -351,7 +351,7 @@ fun MenuActionRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = com.example.ui.i18n.tr(title),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -362,7 +362,7 @@ fun MenuActionRow(
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = subtitle,
+                    text = com.example.ui.i18n.tr(subtitle),
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 11.5.sp
@@ -378,7 +378,7 @@ fun MenuActionRow(
 @Composable
 fun MenuEmptyNote(text: String, dark: Boolean) {
     Text(
-        text = text,
+        text = com.example.ui.i18n.tr(text),
         style = MaterialTheme.typography.bodyMedium.copy(
             fontFamily = InterFontFamily,
             fontSize = 13.sp,

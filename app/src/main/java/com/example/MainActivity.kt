@@ -1882,7 +1882,7 @@ fun RoyalClubProApp(
                             viewModel.dismissSystemPopup()
                             if (url.isNotBlank()) {
                                 // Download inside the app, then hand the APK to the phone installer.
-                                viewModel.showTransientMessage("Downloading update...")
+                                viewModel.showTransientMessage(tr("Downloading update..."))
                                 coroutineScope.launch {
                                     AppUpdateInstaller
                                         .downloadAndInstall(popupContext.applicationContext, url)

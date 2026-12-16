@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -366,7 +367,7 @@ fun CustomerSupportScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = tr(faq.question),
+                                    text = trServer(faq.question),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MainText,
                                     modifier = Modifier.weight(1f)
@@ -380,7 +381,7 @@ fun CustomerSupportScreen(
                             if (expanded) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = tr(faq.answer),
+                                    text = trServer(faq.answer),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SecondaryText
                                 )
@@ -487,7 +488,7 @@ private fun SupportChatStartSection(
             FilterChip(
                 selected = selected,
                 onClick = { onSelectCategory(category) },
-                label = { Text(category.label, style = MaterialTheme.typography.labelSmall) },
+                label = { Text(tr(category.label), style = MaterialTheme.typography.labelSmall) },
                                                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = PeachGold,
                     selectedLabelColor = Color.White,

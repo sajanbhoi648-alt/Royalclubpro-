@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.NotificationItem
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import com.example.ui.components.RoyalEmptyState
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.HomeNavyLight
@@ -361,7 +362,7 @@ fun NotificationsMenuScreen(
                 notifications.forEach { item ->
                     MenuCard(dark = dark) {
                         Text(
-                            text = item.title,
+                            text = trServer(item.title),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -371,7 +372,7 @@ fun NotificationsMenuScreen(
                         )
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            text = item.description,
+                            text = trServer(item.description),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontSize = 13.sp,

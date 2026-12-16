@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.tr
 import com.example.ui.theme.HomeInk
 import com.example.ui.theme.HomeMutedInk
 import com.example.ui.theme.HomePeachTop
@@ -67,7 +68,7 @@ fun RoyalEmptyState(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = title,
+            text = tr(title),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -79,7 +80,7 @@ fun RoyalEmptyState(
         if (!message.isNullOrBlank()) {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = message,
+                text = tr(message),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = InterFontFamily,
                     fontSize = 13.sp,

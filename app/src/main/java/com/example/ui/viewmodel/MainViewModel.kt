@@ -65,6 +65,7 @@ import com.example.domain.model.TicketStatus
 import com.example.domain.model.UserRole
 import com.example.domain.model.WinCelebration
 import com.example.domain.model.WithdrawalRecord
+import com.example.ui.i18n.AppLocale
 import com.example.ui.i18n.setServerFaqTranslations
 import com.example.ui.i18n.setServerTextTranslations
 import com.example.BuildConfig
@@ -1068,9 +1069,8 @@ class MainViewModel @JvmOverloads constructor(
                                     userId = uid,
                                     member = profile
                                 )
-                                if (doc.appLanguage.isNotBlank() && doc.appLanguage != uiState.value.preferences.appLanguage) {
-                                    preferencesStore.setAppLanguage(doc.appLanguage)
-                                }
+                                // The language picked on this phone is the source of truth. Never
+                                // let an older server copy switch it back while the app is open.
                             }
                         } catch (ce: CancellationException) {
                             throw ce
@@ -3452,6 +3452,8 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun setAppLanguage(language: String) {
+        // Apply right away so every screen redraws in the new language without a wait.
+        AppLocale.language = language
         viewModelScope.launch {
             preferencesStore.setAppLanguage(language)
             val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
@@ -3654,10 +3656,10 @@ class MainViewModel @JvmOverloads constructor(
         val minBid = ((market?.minBidPaise ?: 1000L) / 100).toInt().coerceAtLeast(1)
         val maxBid = ((market?.maxBidPaise ?: 100000L) / 100).toInt().coerceAtLeast(minBid)
         if (bids.minOf { it.amount } < minBid) {
-            return BidCheck.Invalid("Minimum bid amount is ₹$minBid.")
+            return BidCheck.Invalid(tr("Minimum bid amount is ₹{0}.", minBid))
         }
         if (bids.maxOf { it.amount } > maxBid) {
-            return BidCheck.Invalid("Maximum bid amount per selection is ₹$maxBid.")
+            return BidCheck.Invalid(tr("Maximum bid amount per selection is ₹{0}.", maxBid))
         }
         // The wallet check stays on the server, so an old balance in the app
         // can never stop a bid that the server would accept.
@@ -4614,7 +4616,7 @@ class MainViewModel @JvmOverloads constructor(
                     _state.update { current ->
                         current.copy(memberProfile = current.memberProfile?.copy(email = target))
                     }
-                    val text = res.data.message.ifBlank { "OTP sent to ${res.data.email}" }
+                    val text = res.data.message.ifBlank { tr("OTP sent to {0}", res.data.email) }
                     _state.update {
                         it.copy(systemPopup = SystemPopup.Success(
                             badge = tr("OTP SENT"),

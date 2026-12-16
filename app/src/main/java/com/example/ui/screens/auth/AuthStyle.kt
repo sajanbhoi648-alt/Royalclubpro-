@@ -147,7 +147,7 @@ internal fun AuthBarTitle(title: String) {
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            text = title,
+            text = tr(title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 21.sp,
@@ -161,7 +161,7 @@ internal fun AuthBarTitle(title: String) {
 @Composable
 internal fun AuthFieldLabel(text: String) {
     Text(
-        text = text,
+        text = tr(text),
         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
         color = AuthLabelGrey,
         modifier = Modifier
@@ -209,7 +209,7 @@ internal fun AuthInput(
                 Box(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
-                            text = placeholder,
+                            text = tr(placeholder),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                             color = AuthLabelGrey,
                             maxLines = 1,
@@ -256,7 +256,7 @@ internal fun AuthRedButton(
             )
         } else {
             Text(
-                text = text,
+                text = tr(text),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
@@ -278,7 +278,7 @@ internal fun AuthTextLink(
     color: Color = AuthInkGrey
 ) {
     Text(
-        text = text,
+        text = tr(text),
         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
         color = color,
         textAlign = TextAlign.Center,

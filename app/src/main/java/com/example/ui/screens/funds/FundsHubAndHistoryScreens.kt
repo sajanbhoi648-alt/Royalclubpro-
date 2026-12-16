@@ -1252,7 +1252,7 @@ private fun FundHistoryCard(
                         color = PeachInk
                     )
                     Text(
-                        text = mode,
+                        text = tr(mode),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1332,7 +1332,7 @@ private fun PeachUnderlineAction(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = text,
+            text = tr(text),
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -1407,7 +1407,7 @@ internal fun PeachInputRow(
                 Box {
                     if (value.isEmpty()) {
                         Text(
-                            text = placeholder,
+                            text = tr(placeholder),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,

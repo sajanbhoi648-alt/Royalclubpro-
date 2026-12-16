@@ -359,7 +359,7 @@ fun buildDedicatedModeDetailScreen(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = dateTimeLabel,
+                                    text = tr(dateTimeLabel),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                                     color = OnPurpleContainer,
                                     maxLines = 1,
@@ -634,7 +634,7 @@ fun buildDedicatedModeDetailScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = bid.session,
+                                            text = tr(bid.session),
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
                                             color = OnGoldContainer.copy(alpha = 0.75f),
                                             textAlign = TextAlign.Center,
@@ -934,7 +934,7 @@ private fun BidSlipDialog(
 private fun SlipTotal(label: String, value: String, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = label,
+            text = tr(label),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
             color = SecondaryText,
             modifier = Modifier.weight(1f)
@@ -969,7 +969,7 @@ private fun SessionChip(
             .testTag("session_toggle_${label.lowercase()}")
     ) {
         Text(
-            text = label,
+            text = tr(label),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold
             ),
@@ -990,7 +990,7 @@ private fun SummaryStat(
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = label,
+            text = tr(label),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 13.sp),
             color = SecondaryText,
             maxLines = 1

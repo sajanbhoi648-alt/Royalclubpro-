@@ -261,7 +261,7 @@ fun GameTimingScreen(
                                             .background(if (isLive) EmeraldSuccess else RoseError)
                                     )
                                     Text(
-                                        text = if (isLive) "LIVE" else "CLOSED",
+                                        text = if (isLive) tr("LIVE") else tr("CLOSED"),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 10.sp

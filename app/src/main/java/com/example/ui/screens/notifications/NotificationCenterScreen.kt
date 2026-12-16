@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.translateDateNames
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -344,7 +345,7 @@ fun NotificationCenterScreen(
                             onClick = { onSelectFilter(filter) },
                             label = {
                                 Text(
-                                    text = filter.label,
+                                    text = tr(filter.label),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             },
@@ -422,8 +423,8 @@ fun NotificationCenterScreen(
     if (selectedNotification != null) {
         val n = selectedNotification!!
         ProModalDialog(
-            badge = n.category.label.uppercase(),
-            title = tr(n.title),
+            badge = tr(n.category.label).uppercase(),
+            title = trServer(n.title),
             description = tr("Delivered via Royal Club notifications"),
             confirmText = tr("Close"),
             showCancel = false,
@@ -437,7 +438,7 @@ fun NotificationCenterScreen(
                     border = BorderStroke(1.dp, WarmOutline)
                 ) {
                     Text(
-                        text = tr(n.description),
+                        text = trServer(n.description),
                         style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                         color = MainText,
                         modifier = Modifier.padding(14.dp)
@@ -505,7 +506,7 @@ private fun DateSectionHeader(
             )
             if (heading.dateText.isNotBlank()) {
                 Text(
-                    text = heading.dateText,
+                    text = tr(heading.dateText),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 10.sp,
@@ -518,7 +519,7 @@ private fun DateSectionHeader(
             }
         }
         Text(
-            text = if (unreadCount > 0) "$unreadCount new / $totalCount" else "$totalCount total",
+            text = if (unreadCount > 0) tr("{0} new / {1}", unreadCount, totalCount) else tr("{0} total", totalCount),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold
@@ -657,7 +658,7 @@ private fun NotificationCard(
                     ) {
                         Icon(
                             imageVector = icon,
-                            contentDescription = item.category.label,
+                            contentDescription = tr(item.category.label),
                             tint = iconTint,
                             modifier = Modifier.size(22.dp)
                         )
@@ -682,7 +683,7 @@ private fun NotificationCard(
                                     .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = item.category.label.uppercase(),
+                                    text = tr(item.category.label).uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.7.sp,
@@ -743,7 +744,7 @@ private fun NotificationCard(
                         Spacer(Modifier.height(7.dp))
 
                         Text(
-                            text = tr(item.title),
+                            text = trServer(item.title),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = MontserratFontFamily,
                                 fontWeight = if (item.isRead) FontWeight.Bold else FontWeight.ExtraBold,
@@ -757,7 +758,7 @@ private fun NotificationCard(
                         Spacer(Modifier.height(4.dp))
 
                         Text(
-                            text = tr(item.description),
+                            text = trServer(item.description),
                             style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.5.sp),
                             color = SecondaryText,
                             maxLines = if (expanded) Int.MAX_VALUE else 2,
@@ -811,7 +812,7 @@ private fun NotificationCard(
                                     )
                                     Icon(
                                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = if (expanded) "Collapse" else "Expand",
+                                        contentDescription = tr(if (expanded) "Collapse" else "Expand"),
                                         tint = OnPurpleContainer,
                                         modifier = Modifier
                                             .size(14.dp)

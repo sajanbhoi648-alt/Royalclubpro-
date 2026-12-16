@@ -996,7 +996,7 @@ private fun CompactField(
     ) {
         if (prefix != null) {
             Text(
-                text = prefix,
+                text = tr(prefix),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -1009,7 +1009,7 @@ private fun CompactField(
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty() && placeholder.isNotEmpty()) {
                 Text(
-                    text = placeholder,
+                    text = tr(placeholder),
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 12.5.sp

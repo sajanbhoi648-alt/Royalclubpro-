@@ -83,6 +83,7 @@ import android.content.ContextWrapper
 import android.view.Window
 import androidx.compose.runtime.Composable
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -391,7 +392,7 @@ fun DashboardScreen(
     var closedMarketInfo by remember { mutableStateOf<MarketScheduleItem?>(null) }
 
     // Notice line from the admin panel Settings page runs right to left in the Home pill strip.
-    val tickerMessage = tr(uiState.noticeText)
+    val tickerMessage = trServer(uiState.noticeText)
     // An admin banner replaces the ROYAL CLUB wordmark strip, so the market list keeps its space.
     val hasAdminBanner = remember(uiState.announcements) {
         promoBanners(uiState.announcements).isNotEmpty()
@@ -861,7 +862,7 @@ private fun HomeTopBar(
                     }
                     Spacer(Modifier.width(7.dp))
                     Text(
-                        text = title,
+                        text = tr(title),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Black,
@@ -1219,7 +1220,7 @@ private fun HomeActionButton(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = label,
+                text = tr(label),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -1348,7 +1349,7 @@ private fun HomeContactRow(
         Spacer(Modifier.width(6.dp))
         // Only the name shows. The number and the link stay hidden.
         Text(
-            text = label,
+            text = tr(label),
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -1376,9 +1377,7 @@ private fun RoyalMarketCard(
     onOpenChart: () -> Unit,
     onOpenPlay: () -> Unit
 ) {
-    val safeName = remember(market.marketName) {
-        tr((market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" })
-    }
+    val safeName = tr((market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" })
     val safeOpenTime = remember(market.openTime) {
         (market.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
     }
@@ -1838,12 +1837,12 @@ private fun ClosedTimingRow(label: String, value: String) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = label,
+            text = tr(label),
             fontSize = 13.5.sp,
             color = SecondaryText
         )
         Text(
-            text = value,
+            text = tr(value),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = MainText

@@ -64,6 +64,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.AppLocale
 import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
 import androidx.compose.runtime.LaunchedEffect
@@ -457,7 +458,7 @@ fun BidHistoryScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
-                            text = if (selectedSessionFilter == "ALL") tr("Filter Type") else selectedSessionFilter,
+                            text = if (selectedSessionFilter == "ALL") tr("Filter Type") else tr(if (selectedSessionFilter == "OPEN") "Open Only" else "Close Only"),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -479,7 +480,7 @@ fun BidHistoryScreen(
                     ) {
                         listOf("ALL" to "All Bids", "OPEN" to "Open Only", "CLOSE" to "Close Only").forEach { (key, label) ->
                             DropdownMenuItem(
-                                text = { Text(label) },
+                                text = { Text(tr(label)) },
                                 onClick = {
                                     selectedSessionFilter = key
                                     filterMenuExpanded = false
@@ -1220,7 +1221,7 @@ private fun HistoryPdfErrorDialog(
         },
         text = {
             Text(
-                text = message,
+                text = tr(message),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = InterFontFamily),
                 color = PeachInk
             )
@@ -1358,7 +1359,7 @@ private fun PassbookEntryCard(entry: PassbookReferenceItem) {
     val amountColor = if (isDebit) PassbookDebitInk else PassbookCreditInk
     val amountSoft = if (isDebit) PassbookDebitSoft else PassbookCreditSoft
     val amountText = "${if (isDebit) "−" else "+"} ₹${passbookMoney(entry.amount)}"
-    val details = remember(entry) {
+    val details = remember(entry, AppLocale.language) {
         listOf(
             tr("Date and time") to passbookStamp(entry.dateTimeLabel),
             tr("Details") to translatePassbookDetails(entry.details),
@@ -1649,7 +1650,7 @@ private fun PeachNavPill(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = text,
+            text = tr(text),
             style = TextStyle(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -1704,7 +1705,7 @@ internal fun HubOptionCard(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
+                    text = tr(title),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
@@ -1715,7 +1716,7 @@ internal fun HubOptionCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = subtitle,
+                    text = tr(subtitle),
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 12.5.sp,

@@ -186,7 +186,7 @@ private fun HowToPlayStep(number: String, title: String, body: String, dark: Boo
                 )
             }
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -395,7 +395,7 @@ private fun RateSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -427,7 +427,7 @@ private fun RateRow(label: String, value: String, dark: Boolean) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = label,
+            text = tr(label),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
                 fontSize = 13.sp
@@ -436,7 +436,7 @@ private fun RateRow(label: String, value: String, dark: Boolean) {
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = value,
+            text = tr(value),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,

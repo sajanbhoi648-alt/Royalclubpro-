@@ -112,6 +112,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -427,7 +428,7 @@ fun RoyalVipStickyBar(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = title.uppercase(),
+                        text = tr(title).uppercase(),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.ExtraBold,
@@ -440,7 +441,7 @@ fun RoyalVipStickyBar(
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
-                            text = subtitle.uppercase(),
+                            text = tr(subtitle).uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontSize = 9.5.sp,
@@ -1085,11 +1086,11 @@ fun RoyalTextField(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         label = if (label.isNotBlank()) {
-            { Text(label, style = MaterialTheme.typography.bodySmall) }
+            { Text(tr(label), style = MaterialTheme.typography.bodySmall) }
         } else null,
         placeholder = {
             if (placeholder.isNotBlank()) {
-                Text(placeholder, color = SecondaryText.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr(placeholder), color = SecondaryText.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         leadingIcon = leadingIcon?.let {
@@ -1155,7 +1156,7 @@ fun RoyalAuthTextField(
         modifier = modifier.fillMaxWidth(),
         placeholder = {
             Text(
-                text = placeholder,
+                text = tr(placeholder),
                 color = SecondaryText.copy(alpha = 0.78f),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
@@ -1371,7 +1372,7 @@ fun ProModalDialog(
                             border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.6f))
                         ) {
                             Text(
-                                text = badge.uppercase(),
+                                text = tr(badge).uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.8.sp
@@ -1403,7 +1404,7 @@ fun ProModalDialog(
                     Spacer(Modifier.height(12.dp))
 
                     Text(
-                        text = title,
+                        text = tr(title),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1415,7 +1416,7 @@ fun ProModalDialog(
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        text = description,
+                        text = tr(description),
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = SecondaryText
                     )
@@ -1443,7 +1444,7 @@ fun ProModalDialog(
                                 )
                             ) {
                                 Text(
-                                    text = cancelText,
+                                    text = tr(cancelText),
                                     color = SecondaryText,
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
@@ -1467,7 +1468,7 @@ fun ProModalDialog(
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                         ) {
                             Text(
-                                text = confirmText.uppercase(),
+                                text = tr(confirmText).uppercase(),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.6.sp
@@ -1542,7 +1543,7 @@ fun RoyalAnimatedSnackbarHost(
                         )
                     }
                     Text(
-                        text = data.visuals.message,
+                        text = trServer(data.visuals.message),
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = MainText,
                         modifier = Modifier.weight(1f)
@@ -1671,8 +1672,8 @@ fun OfflineErrorScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = errorMessage
-                        ?: "ROYAL CLUB PRO cannot sync with the server right now. Check Wi-Fi or mobile data and try again.",
+                    text = trServer(errorMessage
+                        ?: "ROYAL CLUB PRO cannot sync with the server right now. Check Wi-Fi or mobile data and try again."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = SecondaryText,
                     textAlign = TextAlign.Center
@@ -1714,7 +1715,7 @@ fun SectionHeader(
             )
             Spacer(Modifier.width(9.dp))
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -1729,7 +1730,7 @@ fun SectionHeader(
         if (actionLabel != null && onActionClick != null) {
             TextButton(onClick = onActionClick) {
                 Text(
-                    text = actionLabel,
+                    text = tr(actionLabel),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = PurpleInk,
                     maxLines = 1,
@@ -1982,7 +1983,7 @@ fun ResultStatusBadge(
                     .background(fg)
             )
             Text(
-                text = status.label,
+                text = tr(status.label),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.5.sp,
                     lineHeight = 12.sp,
@@ -2199,9 +2200,9 @@ fun RoyalSystemPopupDialog(
             secondaryText = tr("Close")
         )
         is SystemPopup.MarketClosed -> PopupVisualStyle(
-            badge = tr(popup.badge),
-            title = tr(popup.title),
-            message = tr(popup.message),
+            badge = trServer(popup.badge),
+            title = trServer(popup.title),
+            message = trServer(popup.message),
             icon = Icons.Rounded.Lock,
             badgeBg = PurpleContainer,
             badgeFg = PrimaryPurple,
@@ -2213,9 +2214,9 @@ fun RoyalSystemPopupDialog(
             secondaryText = null
         )
         is SystemPopup.ConfirmAction -> PopupVisualStyle(
-            badge = tr(popup.badge),
-            title = tr(popup.title),
-            message = tr(popup.message),
+            badge = trServer(popup.badge),
+            title = trServer(popup.title),
+            message = trServer(popup.message),
             icon = Icons.Rounded.Verified,
             badgeBg = GoldContainer,
             badgeFg = DarkPurple,
@@ -2227,9 +2228,9 @@ fun RoyalSystemPopupDialog(
             secondaryText = tr(popup.cancelText)
         )
         is SystemPopup.Success -> PopupVisualStyle(
-            badge = tr(popup.badge),
-            title = tr(popup.title),
-            message = tr(popup.message),
+            badge = trServer(popup.badge),
+            title = trServer(popup.title),
+            message = trServer(popup.message),
             icon = Icons.Rounded.CheckCircle,
             badgeBg = EmeraldContainer,
             badgeFg = EmeraldSuccess,
@@ -2241,9 +2242,9 @@ fun RoyalSystemPopupDialog(
             secondaryText = null
         )
         is SystemPopup.NetworkError -> PopupVisualStyle(
-            badge = tr(popup.badge),
-            title = tr(popup.title),
-            message = tr(popup.message),
+            badge = trServer(popup.badge),
+            title = trServer(popup.title),
+            message = trServer(popup.message),
             icon = if (tr(popup.badge) == "OFFLINE") Icons.Outlined.WifiOff else Icons.Outlined.ErrorOutline,
             badgeBg = RoseContainer,
             badgeFg = RoseError,
@@ -2658,7 +2659,7 @@ fun PeachScreenHeader(
             )
         }
         Text(
-            text = title,
+            text = tr(title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.Bold,

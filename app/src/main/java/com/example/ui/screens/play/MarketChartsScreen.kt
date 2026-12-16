@@ -79,6 +79,7 @@ import com.example.ui.viewmodel.RoyalClubUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
 
 
@@ -252,7 +253,7 @@ private fun ChartTileOptionCard(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 16.sp,
@@ -264,7 +265,7 @@ private fun ChartTileOptionCard(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = subtitle,
+                text = tr(subtitle),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
@@ -379,7 +380,7 @@ fun MarketChartsScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = label,
+                                    text = tr(label),
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 13.sp
@@ -425,7 +426,7 @@ fun MarketChartsScreen(
                                     modifier = Modifier.fillMaxHeight()
                                 )
                                 ChartHeaderCell(
-                                    text = day,
+                                    text = tr(day),
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -736,8 +737,8 @@ internal fun buildWeeklyChartRows(market: MarketScheduleItem): List<WeeklyChartR
             val startCal = Calendar.getInstance().apply { timeInMillis = weekStartMillis }
             val endCal = (startCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 6) }
             WeeklyChartRow(
-                startDate = isoFmt.format(startCal.time),
-                endDate = isoFmt.format(endCal.time),
+                startDate = formatDateInAppLanguage(startCal.time, "dd MMM"),
+                endDate = formatDateInAppLanguage(endCal.time, "dd MMM"),
                 days = (0..6).map { weekCells[it] ?: pendingCell }
             )
         }

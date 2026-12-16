@@ -13,6 +13,8 @@ object AppLocale {
     var language: String by mutableStateOf("English")
     // FAQ text from the server with its five translations, keyed by the English text.
     var serverTranslations: Map<String, List<String>> by mutableStateOf(emptyMap())
+    // Translations fetched at runtime for server text that came without translations.
+    var autoTranslations: Map<String, String> by mutableStateOf(emptyMap())
 }
 
 private val SERVER_LANGUAGE_CODES = listOf("hi", "kn", "te", "mr", "gu")
@@ -61,6 +63,34 @@ fun tr(text: String): String {
     return translations[text]?.getOrNull(index)
         ?: AppLocale.serverTranslations[text]?.getOrNull(index)
         ?: text
+}
+
+/**
+ * Translates server text (notices, banners, announcements, server messages).
+ * Uses the built-in table first, then translations sent by the server, then an
+ * automatic translation that is fetched in the background and cached.
+ */
+fun trServer(text: String): String {
+    if (text.isBlank()) return text
+    val index = languageIndex(AppLocale.language)
+    if (index < 0) return text
+    translations[text]?.getOrNull(index)?.let { return it }
+    AppLocale.serverTranslations[text]?.getOrNull(index)?.let { return it }
+    val key = "$index|$text"
+    AppLocale.autoTranslations[key]?.let { return it }
+    if (isTranslatableText(text)) AutoTranslator.request(text, index)
+    return text
+}
+
+/** True for plain English text that needs a machine translation. */
+private fun isTranslatableText(text: String): Boolean {
+    val t = text.trim()
+    if (t.length < 2) return false
+    if (t.startsWith("http://") || t.startsWith("https://")) return false
+    // Already in an Indic script: nothing to do.
+    if (t.any { it.code in 0x0900..0x0DFF }) return false
+    val latin = t.count { it in 'A'..'Z' || it in 'a'..'z' }
+    return latin >= 3
 }
 
 /** Same as [tr], and fills {0}, {1}, ... with the given values. */
@@ -1386,19 +1416,12 @@ private val translations: Map<String, List<String>> = mapOf(
     "Double Panna Bulk" to listOf("डबल पन्ना थोक", "ಡಬಲ್ ಪನ್ನಾ ಬಲ್ಕ್", "డబుల్ పన్నా బల్క్", "डबल पन्ना बल्क", "ડબલ પન્ના બલ્ક"),
     "Jodi Bulk" to listOf("जोड़ी थोक", "ಜೋಡಿ ಬಲ್ಕ್", "జోడి బల్క్", "जोडी बल्क", "જોડી બલ્ક"),
     "Jodi Family" to listOf("जोड़ी परिवार", "ಜೋಡಿ ಕುಟುಂಬ", "జోడి ఫ్యామిలీ", "जोडी कुटुंब", "જોડી પરિવાર"),
-    "Kalyan" to listOf("कल्याण", "ಕಲ್ಯಾಣ್", "కళ్యాణ్", "कल्याण", "કલ્યાણ"),
-    "Madhur Day" to listOf("मधुर दिवस", "ಮಧುರ್ ದಿನ", "మధుర్ డే", "मधुर डे", "મધુર ડે"),
-    "Main Bazar" to listOf("मुख्य बाजार", "ಮುಖ್ಯ ಬಜಾರ್", "ప్రధాన బజార్", "मुख्य बाजार", "મુખ્ય બજાર"),
-    "Milan Day" to listOf("मिलन दिवस", "ಮಿಲನ್ ದಿನ", "మిలన్ డే", "मिलन दिवस", "મિલન દિવસ"),
-    "Milan Night" to listOf("मिलन रात", "ಮಿಲನ್ ರಾತ್ರಿ", "మిలన్ రాత్రి", "मिलन रात्र", "મિલન નાઇટ"),
     "Note: {0}" to listOf("नोट: {0}", "ಗಮನಿಸಿ: {0}", "గమనిక: {0}", "टीप: {0}", "નોંધ: {0}"),
     "Order ID: {0}" to listOf("ऑर्डर आईडी: {0}", "ಆರ್ಡರ್ ಐಡಿ: {0}", "ఆర్డర్ ID: {0}", "ऑर्डर आयडी: {0}", "ઓર્ડર ID: {0}"),
     "Panna Family" to listOf("पन्ना परिवार", "ಪನ್ನಾ ಕುಟುಂಬ", "పన్నా కుటుంబం", "पन्ना कुटुंब", "પન્ના પરિવાર"),
     "Pending" to listOf("लंबित", "ಬಾಕಿಯಿದೆ", "పెండింగ్‌లో ఉంది", "प्रलंबित", "બાકી છે"),
     "Pending review" to listOf("समीक्षा लंबित है", "ಬಾಕಿ ಉಳಿದಿರುವ ಪರಿಶೀಲನೆ", "పెండింగ్‌లో ఉన్న సమీక్ష", "प्रलंबित पुनरावलोकन", "બાકી સમીક્ષા"),
     "Pick another date or tap All to see every entry." to listOf("प्रत्येक प्रविष्टि देखने के लिए कोई अन्य तिथि चुनें या सभी पर टैप करें।", "ಪ್ರತಿ ನಮೂದನ್ನು ನೋಡಲು ಮತ್ತೊಂದು ದಿನಾಂಕವನ್ನು ಆರಿಸಿ ಅಥವಾ ಎಲ್ಲವನ್ನೂ ಟ್ಯಾಪ್ ಮಾಡಿ.", "ప్రతి ఎంట్రీని చూడటానికి మరొక తేదీని ఎంచుకోండి లేదా అన్నీ నొక్కండి.", "दुसरी तारीख निवडा किंवा प्रत्येक एंट्री पाहण्यासाठी सर्व वर टॅप करा.", "બીજી તારીખ પસંદ કરો અથવા દરેક એન્ટ્રી જોવા માટે બધાને ટેપ કરો."),
-    "Rajdhani Day" to listOf("राजधानी दिवस", "ರಾಜಧಾನಿ ದಿನ", "రాజధాని దినం", "राजधानी दिवस", "રાજધાની દિવસ"),
-    "Rajdhani Night" to listOf("राजधानी रात", "ರಾಜಧಾನಿ ರಾತ್ರಿ", "రాజధాని రాత్రి", "राजधानी रात्र", "રાજધાની નાઇટ"),
     "Red Jodi" to listOf("लाल जोड़ी", "ಕೆಂಪು ಜೋಡಿ", "ఎరుపు జోడి", "लाल जोडी", "લાલ જોડી"),
     "Refund" to listOf("धनवापसी", "ಮರುಪಾವತಿ", "వాపసు", "परतावा", "રિફંડ"),
     "Reversal" to listOf("उलटा", "ರಿವರ್ಸಲ್", "రివర్సల్", "उलटा", "રિવર્સલ"),
@@ -1410,7 +1433,6 @@ private val translations: Map<String, List<String>> = mapOf(
     "Single Digit Bulk" to listOf("एकल अंक थोक", "ಏಕ ಅಂಕಿ ಬೃಹತ್", "సింగిల్ డిజిట్ బల్క్", "सिंगल डिजिट मोठ्या प्रमाणात", "સિંગલ ડિજિટ બલ્ક"),
     "Single Panna Bulk" to listOf("एकल पन्ना थोक", "ಏಕ ಪನ್ನಾ ಬಲ್ಕ್", "సింగిల్ పన్నా బల్క్", "सिंगल पन्ना बल्क", "સિંગલ પન્ના બલ્ક"),
     "Success" to listOf("सफलता", "ಯಶಸ್ಸು", "విజయం", "यश", "સફળતા"),
-    "Time Bazar" to listOf("समय बाज़ार", "ಟೈಮ್ ಬಜಾರ್", "టైమ్ బజార్", "टाईम बाजार", "ટાઈમ બજાર"),
     "Total bids: {0} • Total {1}" to listOf("कुल बोलियाँ: {0} • कुल {1}", "ಒಟ್ಟು ಬಿಡ್‌ಗಳು: {0} • ಒಟ್ಟು {1}", "మొత్తం బిడ్‌లు: {0} • మొత్తం {1}", "एकूण बोली: {0} • एकूण {1}", "કુલ બિડ: {0} • કુલ {1}"),
     "Transaction" to listOf("लेन-देन", "ವಹಿವಾಟು", "లావాదేవీ", "व्यवहार", "વ્યવહાર"),
     "Upi" to listOf("है मैं", "ಯುಪಿ", "Upi", "उपि", "ઉપિ"),
@@ -1444,5 +1466,49 @@ private val translations: Map<String, List<String>> = mapOf(
     "PENDING" to listOf("लंबित", "ಬಾಕಿ ಉಳಿದಿದೆ", "పెండింగ్‌లో ఉంది", "प्रलंबित", "બાકી"),
     "WON" to listOf("जीत", "ಗೆದ್ದಿದೆ", "గెలిచింది", "जिंकले", "જીત્યા"),
     "LOST" to listOf("हार", "ಸೋತಿದೆ", "ఓడిపోయింది", "हरले", "હાર્યા"),
+
+    // ---- Remaining labels ----
+    "No Records Found" to listOf("कोई रिकॉर्ड नहीं मिला", "ಯಾವುದೇ ದಾಖಲೆ ಸಿಗಲಿಲ್ಲ", "రికార్డులు కనుగొనబడలేదు", "कोणतीही नोंद सापडली नाही", "કોઈ રેકોર્ડ મળ્યો નથી"),
+    "Thinking..." to listOf("सोच रहे हैं...", "ಯೋಚಿಸುತ್ತಿದೆ...", "ఆలోచిస్తోంది...", "विचार करत आहे...", "વિચારી રહ્યું છે..."),
+    "AI request failed." to listOf("AI अनुरोध विफल रहा", "AI ವಿನಂತಿ ವಿಫಲವಾಗಿದೆ", "AI అభ్యర్థన విఫలమైంది", "AI विनंती अयशस्वी", "AI વિનંતી નિષ્ફળ ગઈ"),
+    "ALL" to listOf("सभी", "ಎಲ್ಲಾ", "అన్నీ", "सर्व", "બધા"),
+    "Read More" to listOf("और पढ़ें", "ಇನ್ನಷ್ಟು ಓದಿ", "ఇంకా చదవండి", "अधिक वाचा", "વધુ વાંચો"),
+    "Show Less" to listOf("कम दिखाएँ", "ಕಡಿಮೆ ತೋರಿಸಿ", "తక్కువ చూపండి", "कमी दाखवा", "ઓછું બતાવો"),
+    "All Bids" to listOf("सभी बिड", "ಎಲ್ಲಾ ಬಿಡ್‌ಗಳು", "అన్ని బిడ్స్", "सर्व बिड्स", "બધી બિડ્સ"),
+    "Open Only" to listOf("केवल ओपन", "ಓಪನ್ ಮಾತ್ರ", "ఓపెన్ మాత్రమే", "फक्त ओपन", "ફક્ત ઓપન"),
+    "Close Only" to listOf("केवल क्लोज", "ಕ್ಲೋಸ್ ಮಾತ್ರ", "క్లోజ్ మాత్రమే", "फक्त क्लोज", "ફક્ત ક્લોઝ"),
+    "Rejected" to listOf("अस्वीकृत", "ತಿರಸ್ಕೃತ", "తిరస్కరించబడింది", "नाकारले", "નકારાયેલ"),
+    "MON" to listOf("सोम", "ಸೋಮ", "సోమ", "सोम", "સોમ"),
+    "TUE" to listOf("मंगल", "ಮಂಗಳ", "మంగళ", "मंगळ", "મંગળ"),
+    "WED" to listOf("बुध", "ಬುಧ", "బుధ", "बुध", "બુધ"),
+    "THU" to listOf("गुरु", "ಗುರು", "గురు", "गुरु", "ગુરુ"),
+    "FRI" to listOf("शुक्र", "ಶುಕ್ರ", "శుక్ర", "शुक्र", "શુક્ર"),
+    "SAT" to listOf("शनि", "ಶನಿ", "శని", "शनि", "શનિ"),
+    "SUN" to listOf("रवि", "ರವಿ", "ఆది", "रवि", "રવિ"),
+    "LIVE" to listOf("लाइव", "ಲೈವ್", "లైవ్", "लाइव्ह", "લાઇવ"),
+    "CLOSED" to listOf("बंद", "ಮುಚ್ಚಲಾಗಿದೆ", "మూసి ఉంది", "बंद", "બંધ"),
+    "BANNER" to listOf("बैनर", "ಬ್ಯಾನರ್", "బ్యానర్", "बॅनर", "બેનર"),
+    "RESULT DECLARED" to listOf("परिणाम घोषित", "ಫಲಿತಾಂಶ ಘೋಷಿಸಲಾಗಿದೆ", "ఫలితం ప్రకటించబడింది", "निकाल जाहीर", "પરિણામ જાહેર થયું"),
+    "DECLARED" to listOf("घोषित", "ಘೋಷಿಸಲಾಗಿದೆ", "ప్రకటించబడింది", "जाहीर", "જાહેર"),
+    "OPEN" to listOf("ओपन", "ಓಪನ್", "ఓపెన్", "ओपन", "ઓપન"),
+    "CLOSE" to listOf("क्लोज", "ಕ್ಲೋಸ್", "క్లోజ్", "क्लोज", "ક્લોઝ"),
+    "Open declared • {0}" to listOf("ओपन घोषित • {0}", "ಓಪನ್ ಘೋಷಿತ • {0}", "ఓపెన్ ప్రకటించబడింది • {0}", "ओपन जाहीर • {0}", "ઓપન જાહેર • {0}"),
+    "Declared • {0}" to listOf("घोषित • {0}", "ಘೋಷಿಸಲಾಗಿದೆ • {0}", "ప్రకటించబడింది • {0}", "जाहीर • {0}", "જાહેર • {0}"),
+    "{0} new / {1}" to listOf("{0} नए / {1}", "{0} ಹೊಸ / {1}", "{0} కొత్త / {1}", "{0} नवीन / {1}", "{0} નવા / {1}"),
+    "{0} total" to listOf("कुल {0}", "ಒಟ್ಟು {0}", "మొత్తం {0}", "एकूण {0}", "કુલ {0}"),
+    "Normal" to listOf("सामान्य", "ಸಾಮಾನ್ಯ", "సాధారణ", "सामान्य", "સામાન્ય"),
+    "Urgent" to listOf("अत्यावश्यक", "ತುರ್ತು", "అత్యవసరం", "तातडीचे", "તાત્કાલિક"),
+    "Announcement" to listOf("घोषणा", "ಪ್ರಕಟಣೆ", "ప్రకటన", "घोषणा", "જાહેરાત"),
+    "MORNING" to listOf("सुबह", "ಬೆಳಗ್ಗೆ", "ఉదయం", "सकाळ", "સવાર"),
+    "DAY" to listOf("दिन", "ದಿನ", "రోజు", "दिवस", "દિવસ"),
+    "NIGHT" to listOf("रात", "ರಾತ್ರಿ", "రాత్రి", "रात्र", "રાત"),
+    "Downloading update..." to listOf("अपडेट डाउनलोड हो रहा है...", "ಅಪ್‌ಡೇಟ್ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...", "అప్‌డేట్ డౌన్‌లోడ్ అవుతోంది...", "अपडेट डाउनलोड होत आहे...", "અપડેટ ડાઉનલોડ થઈ રહ્યું છે..."),
+    "Not Available Now" to listOf("अभी उपलब्ध नहीं", "ಈಗ ಲಭ್ಯವಿಲ್ಲ", "ఇప్పుడు అందుబాటులో లేదు", "आता उपलब्ध नाही", "હાલ ઉપલબ્ધ નથી"),
+    "Check Bid Input" to listOf("बिड इनपुट जाँचें", "ಬಿಡ್ ಇನ್‌ಪುಟ್ ಪರಿಶೀಲಿಸಿ", "బిడ్ ఇన్‌పుట్ తనిఖీ చేయండి", "बिड इनपुट तपासा", "બિડ ઇનપુટ તપાસો"),
+    "Update" to listOf("अपडेट", "ಅಪ್‌ಡೇಟ್", "అప్‌డేట్", "अपडेट", "અપડેટ"),
+    "Minimum bid amount is ₹{0}." to listOf("न्यूनतम बिड राशि ₹{0} है।", "ಕನಿಷ್ಠ ಬಿಡ್ ಮೊತ್ತ ₹{0} ಆಗಿದೆ.", "కనీస బిడ్ మొత్తం ₹{0}.", "किमान बिड रक्कम ₹{0} आहे.", "લઘુત્તમ બિડ રકમ ₹{0} છે."),
+    "Maximum bid amount per selection is ₹{0}." to listOf("अधिकतम बिड राशि ₹{0} है।", "ಗರಿಷ್ಠ ಬಿಡ್ ಮೊತ್ತ ₹{0} ಆಗಿದೆ.", "గరిష్ఠ బిడ్ మొత్తం ₹{0}.", "कमाल बिड रक्कम ₹{0} आहे.", "મહત્તમ બિડ રકમ ₹{0} છે."),
+    "OTP sent to {0}" to listOf("OTP {0} पर भेजा गया", "OTP {0} ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ", "OTP {0} కు పంపబడింది", "OTP {0} वर पाठवला आहे", "OTP {0} પર મોકલાયો છે"),
+    "10 minutes" to listOf("10 मिनट", "10 ನಿಮಿಷ", "10 నిమిషాలు", "10 मिनिटे", "10 મિનિટ"),
 
 )

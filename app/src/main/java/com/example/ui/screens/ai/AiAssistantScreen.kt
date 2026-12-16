@@ -83,7 +83,7 @@ fun AiAssistantScreen(
 
     val messages = when (val state = uiState) {
         is AiUiState.Idle -> emptyList()
-        is AiUiState.Loading -> listOf(ChatMessage("model", "Thinking..."))
+        is AiUiState.Loading -> listOf(ChatMessage("model", tr("Thinking...")))
         is AiUiState.Streaming -> state.messages
         is AiUiState.Success -> state.messages
         is AiUiState.Error -> state.messages
@@ -186,7 +186,7 @@ fun AiAssistantScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = (uiState as AiUiState.Error).message,
+                                text = tr((uiState as AiUiState.Error).message),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = RoseError,
                                 modifier = Modifier.padding(14.dp)

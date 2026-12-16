@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.AnnouncementItem
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.ProModalDialog
@@ -200,7 +201,7 @@ fun AnnouncementCenterScreen(
                             onClick = { selectedBadge = badge },
                             label = {
                                 Text(
-                                    text = badge,
+                                    text = tr(badge),
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = InterFontFamily
                                     )
@@ -276,7 +277,7 @@ fun AnnouncementCenterScreen(
                                             color = PeachGold
                                         )
                                         Text(
-                                            text = noticeBoardText,
+                                            text = trServer(noticeBoardText),
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontFamily = InterFontFamily,
                                                 fontSize = 14.sp,
@@ -302,7 +303,7 @@ fun AnnouncementCenterScreen(
                                     .testTag("announcement_card_${ann.id}")
                             ) {
                                 Text(
-                                    text = tr(ann.title),
+                                    text = trServer(ann.title),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
@@ -312,7 +313,7 @@ fun AnnouncementCenterScreen(
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    text = ann.badge.uppercase() + "  •  " + ann.timestamp,
+                                    text = trServer(ann.badge).uppercase() + "  •  " + ann.timestamp,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = InterFontFamily,
                                         fontSize = 11.sp
@@ -321,7 +322,7 @@ fun AnnouncementCenterScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = if (expanded && ann.fullContent.isNotBlank()) ann.fullContent else ann.summary,
+                                    text = trServer(if (expanded && ann.fullContent.isNotBlank()) ann.fullContent else ann.summary),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontFamily = InterFontFamily,
                                         fontSize = 14.sp,
@@ -332,7 +333,7 @@ fun AnnouncementCenterScreen(
                                 if (ann.fullContent.isNotBlank() && ann.fullContent != ann.summary) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = if (expanded) "Show Less" else "Read More",
+                                        text = if (expanded) tr("Show Less") else tr("Read More"),
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.Bold
                                         ),
@@ -357,8 +358,8 @@ fun AnnouncementCenterScreen(
     if (selectedAnnouncement != null) {
         val ann = selectedAnnouncement!!
         ProModalDialog(
-            badge = ann.badge,
-            title = tr(ann.title),
+            badge = trServer(ann.badge),
+            title = trServer(ann.title),
             description = ann.timestamp,
             confirmText = tr("Done"),
             showCancel = false,
@@ -371,7 +372,7 @@ fun AnnouncementCenterScreen(
                 border = BorderStroke(1.dp, PeachHairline)
             ) {
                 Text(
-                    text = ann.fullContent.ifBlank { ann.summary },
+                    text = trServer(ann.fullContent.ifBlank { ann.summary }),
                     style = MaterialTheme.typography.bodyMedium,
                     color = SecondaryText,
                     textAlign = TextAlign.Start,

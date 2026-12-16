@@ -564,7 +564,7 @@ private fun DayChip(day: String) {
     ) {
         Surface(shape = RoundedCornerShape(8.dp), color = if (LocalDarkMode.current) DarkCardAlt else Color.White.copy(alpha = 0.92f), border = BorderStroke(1.dp, WarmOutline)) {
             Text(
-                text = day,
+                text = tr(day),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = SecondaryText,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
@@ -668,7 +668,7 @@ private fun AttachOption(label: String, icon: androidx.compose.ui.graphics.vecto
             Icon(icon, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(21.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MainText)
+        Text(tr(label), style = MaterialTheme.typography.labelSmall, color = MainText)
     }
 }
 

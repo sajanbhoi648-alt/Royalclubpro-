@@ -63,7 +63,7 @@ fun ForgotPasswordScreen(
 
         if (!successMessage.isNullOrBlank()) {
             Text(
-                text = successMessage,
+                text = tr(successMessage),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                 color = Color(0xFF1B7F3B),
                 modifier = Modifier.fillMaxWidth()
