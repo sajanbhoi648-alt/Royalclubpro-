@@ -64,8 +64,6 @@ import com.example.domain.model.TicketStatus
 import com.example.domain.model.UserRole
 import com.example.domain.model.WinCelebration
 import com.example.domain.model.WithdrawalRecord
-import com.example.domain.model.gameDisplayLabel
-import com.example.domain.model.serverGameKey
 import com.example.BuildConfig
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -3546,7 +3544,7 @@ class MainViewModel @JvmOverloads constructor(
         data class Invalid(val message: String) : BidCheck
     }
 
-    /** Shared rule set for a new bid and a repeated bid. */
+    /** Rule set for a new bid. */
     private fun bidCheck(bids: List<DraftBidItem>, market: MarketScheduleItem? = null): BidCheck? {
         if (bids.isEmpty()) {
             return BidCheck.Invalid("Add at least one number selection before placing a bid.")
@@ -3682,117 +3680,6 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
-    fun repeatLatestBid() {
-        if (!_state.value.isAuthenticated) {
-            _state.update {
-                it.copy(
-                    activeError = ApiError.Unauthorized("Sign in to repeat bids."),
-                    systemPopup = SystemPopup.ValidationError("Sign In Required", "Sign in to repeat bids.", badge = "AUTH ERROR")
-                )
-            }
-            return
-        }
-        val latest = _state.value.bidsReference.firstOrNull()
-        if (latest == null) {
-            _state.update {
-                it.copy(
-                    systemPopup = SystemPopup.ValidationError(
-                        title = "No Previous Bid",
-                        message = "No previous bid is available to repeat."
-                    )
-                )
-            }
-            return
-        }
-        if (bidsInFlight) {
-            showBidInProgress()
-            return
-        }
-        val repeatGameKey = serverGameKey(latest.gameType)
-        if (repeatGameKey.isBlank()) {
-            _state.update {
-                it.copy(
-                    systemPopup = SystemPopup.ValidationError(
-                        title = "Repeat Not Possible",
-                        message = "This bid cannot be repeated. Place a new bid from the game screen."
-                    )
-                )
-            }
-            return
-        }
-        val repeatSession = if (latest.sessionLabel.uppercase().contains("CLOSE")) "CLOSE" else "OPEN"
-        val draft = DraftBidItem(
-            id = "REPEAT-${System.currentTimeMillis()}",
-            number = latest.numberValue,
-            amount = latest.amount.toInt(),
-            typeLabel = gameDisplayLabel(repeatGameKey),
-            multiplier = latest.multiplier,
-            gameKey = repeatGameKey,
-            session = repeatSession
-        )
-        val repeatMarket = _state.value.markets.firstOrNull {
-            it.marketName.equals(latest.marketName, ignoreCase = true)
-        }
-        bidCheck(listOf(draft), repeatMarket)?.let { issue ->
-            showBidCheck(issue)
-            return
-        }
-        repeatBidOnBackend(latest, draft)
-    }
-
-    /** Places the last bid again through the backend. */
-    private fun repeatBidOnBackend(latest: BidReferenceItem, draft: DraftBidItem) {
-        val market = _state.value.markets.firstOrNull {
-            it.marketName.equals(latest.marketName, ignoreCase = true)
-        }
-        if (market != null && !bettingWindowOpen(market, draft.session)) {
-            showBidWindowClosedPopup(market, draft.session)
-            return
-        }
-        bidsInFlight = true
-        viewModelScope.launch {
-            try {
-                when (
-                    val result = repository.placeMemberBids(
-                        marketId = market?.id ?: "",
-                        marketName = latest.marketName,
-                        sessionLabel = draft.session,
-                        bids = listOf(draft)
-                    )
-                ) {
-                    is ApiResult.Success -> applyPlacedBids(
-                        bundle = result.data,
-                        popupFor = { balance ->
-                            SystemPopup.Success(
-                                badge = "BID PLACED",
-                                title = "Bid Repeated",
-                                message = "Repeated ${latest.marketName} (${latest.numberValue}) successfully.",
-                                detailLines = listOf(
-                                    "Market" to latest.marketName,
-                                    "Number" to latest.numberValue,
-                                    "Stake" to "₹${latest.amount.toInt()}",
-                                    "Remaining Balance" to "₹$balance"
-                                )
-                            )
-                        },
-                        onDone = {}
-                    )
-
-                    is ApiResult.Error -> reportBidFailure(
-                        error = result.error,
-                        requiredAmount = latest.amount
-                    ) {
-                        repeatBidOnBackend(latest, draft)
-                    }
-
-                    ApiResult.Loading -> Unit
-                }
-            } finally {
-                bidsInFlight = false
-            }
-        }
-    }
-
     /** Mirrors a backend bid reply into the app state and Firestore. */
     private suspend fun applyPlacedBids(
         bundle: MemberBidPlacementBundle,
@@ -3830,7 +3717,7 @@ class MainViewModel @JvmOverloads constructor(
         onDone()
     }
 
-    /** One error popup for both bid paths, with the same retry action. */
+    /** One error popup for a failed bid, with a retry action. */
     private fun reportBidFailure(
         error: ApiError,
         requiredAmount: Double = 0.0,
