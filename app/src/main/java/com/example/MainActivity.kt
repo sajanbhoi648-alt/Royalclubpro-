@@ -688,7 +688,9 @@ fun RoyalClubProApp(
     val isHomeDestination = currentDestination?.hasRoute<AppRoute.DashboardRoute>() == true
 
     BackHandler {
-        if (supportChatOpen) {
+        if (drawerState.isOpen || drawerState.targetValue == DrawerValue.Open) {
+            coroutineScope.launch { drawerState.close() }
+        } else if (supportChatOpen) {
             viewModel.leaveSupportChat()
         } else if (isHomeDestination || !uiState.isAuthenticated) {
             // Home screen (or login): the next back press asks to quit.
@@ -790,8 +792,8 @@ fun RoyalClubProApp(
         ModalNavigationDrawer(
             modifier = if (globalLoaderVisible) Modifier.blur(8.dp) else Modifier,
             drawerState = drawerState,
-            // Swiping the page must never open the menu. Only the menu button opens it.
-            gesturesEnabled = false,
+            // Swiping the page must never open the menu. When the menu is open, swipe left to close it.
+            gesturesEnabled = drawerState.isOpen,
             drawerContent = {
                 RoyalVipDrawerContent(
                     walletDisplay = uiState.walletDisplay,
