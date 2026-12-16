@@ -1091,6 +1091,8 @@ appRouter.get("/referrals/stats", requireUser, (req, res) => {
 
 export function credit(userId, amountPaise, kind, particulars, referenceId = "") {
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
+  // A deleted member can still have old bids; skip the wallet write safely.
+  if (!user) return null;
   const before = user.balance_paise;
   const after = before + amountPaise;
   db.prepare("UPDATE users SET balance_paise = ? WHERE id = ?").run(after, userId);
@@ -1103,6 +1105,8 @@ export function credit(userId, amountPaise, kind, particulars, referenceId = "")
 
 export function debit(userId, amountPaise, kind, particulars, referenceId = "") {
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
+  // A deleted member can still have old bids; skip the wallet write safely.
+  if (!user) return null;
   const before = user.balance_paise;
   const after = before - amountPaise;
   if (after < 0) throw bad("Wallet balance is too low.");
