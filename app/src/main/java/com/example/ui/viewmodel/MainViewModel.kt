@@ -66,6 +66,7 @@ import com.example.domain.model.UserRole
 import com.example.domain.model.WinCelebration
 import com.example.domain.model.WithdrawalRecord
 import com.example.ui.i18n.setServerFaqTranslations
+import com.example.ui.i18n.setServerTextTranslations
 import com.example.BuildConfig
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -2439,11 +2440,17 @@ class MainViewModel @JvmOverloads constructor(
                         ?.takeIf { it.isNotEmpty() }
                         ?: current.faqs
                     setServerFaqTranslations(nextFaqs)
+                    for (ann in nextAnns) {
+                        setServerTextTranslations(ann.title, ann.translations)
+                    }
                     val remoteConfig = (configRes as? ApiResult.Success)?.data
                     val nextNotice = remoteConfig
                         ?.takeIf { it.marqueeActive && it.marqueeText.isNotBlank() }
                         ?.marqueeText
                         ?: current.noticeText
+                    if (remoteConfig != null && remoteConfig.marqueeActive && remoteConfig.marqueeText.isNotBlank()) {
+                        setServerTextTranslations(remoteConfig.marqueeText, remoteConfig.noticeTickerTranslations)
+                    }
                     // Admin panel App Update page feeds the update prompt.
                     val whatsappDigits = remoteConfig?.supportWhatsapp
                         ?.filter { it.isDigit() }

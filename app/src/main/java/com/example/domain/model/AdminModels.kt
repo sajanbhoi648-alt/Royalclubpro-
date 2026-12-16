@@ -44,7 +44,8 @@ data class AppRemoteConfig(
     val upiWithdrawEnabled: Boolean = true,
     val whatsappEnabled: Boolean = true,
     val telegramEnabled: Boolean = true,
-    val updatedAt: String = ""
+    val updatedAt: String = "",
+    val noticeTickerTranslations: Map<String, String> = emptyMap()
 )
 
 data class AdminDashboardSummary(

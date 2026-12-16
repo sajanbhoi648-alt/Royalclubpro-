@@ -174,6 +174,7 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
 CREATE TABLE IF NOT EXISTS banners (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
+  translations TEXT,
   image_data TEXT,
   link_url TEXT,
   platform TEXT NOT NULL DEFAULT 'both',
@@ -305,6 +306,8 @@ addColumn("users", "last_login_ip", "TEXT");
 addColumn("users", "last_login_device", "TEXT");
 // FAQ translations for the five app languages (JSON keyed by language code).
 addColumn("faqs", "translations", "TEXT");
+// Banner title translations for the five app languages.
+addColumn("banners", "translations", "TEXT");
 
 export function getSettings() {
   const row = db.prepare("SELECT json FROM settings WHERE id = 1").get();

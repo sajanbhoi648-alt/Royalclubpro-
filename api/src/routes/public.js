@@ -1,9 +1,9 @@
 import { Router } from "express";
 import fs from "node:fs";
 import path from "node:path";
-import { db, getSettings, now } from "../db.js";
+import { db, getSettings, now, saveSettings } from "../db.js";
 import { appReleaseJson, bannerJson, faqJson, marketJson } from "../serialize.js";
-import { parseTranslations, translateFaq } from "../translate.js";
+import { parseTranslations, translateAll, translateFaq } from "../translate.js";
 
 export const publicRouter = Router();
 
@@ -38,14 +38,27 @@ publicRouter.get("/markets/:id/chart", (req, res) => {
   });
 });
 
-publicRouter.get("/banners", (req, res) => {
-  const platform = req.query.platform === "app" ? "app" : "website";
-  const rows = db
-    .prepare(
-      "SELECT * FROM banners WHERE active = 1 AND platform IN (?, 'both') ORDER BY sort_order, created_at",
-    )
-    .all(platform);
-  res.json(rows.map(bannerJson));
+publicRouter.get("/banners", async (req, res, next) => {
+  try {
+    const platform = req.query.platform === "app" ? "app" : "website";
+    const rows = db
+      .prepare(
+        "SELECT * FROM banners WHERE active = 1 AND platform IN (?, 'both') ORDER BY sort_order, created_at",
+      )
+      .all(platform);
+    // Older banners may not have title translations yet; fill them once and save them.
+    for (const row of rows) {
+      if (Object.keys(parseTranslations(row.translations)).length > 0) continue;
+      const translations = await translateAll(row.title);
+      if (Object.keys(translations).length === 0) continue;
+      const json = JSON.stringify(translations);
+      db.prepare("UPDATE banners SET translations = ? WHERE id = ?").run(json, row.id);
+      row.translations = json;
+    }
+    res.json(rows.map(bannerJson));
+  } catch (error) {
+    next(error);
+  }
 });
 
 publicRouter.get("/faqs", async (_req, res, next) => {
@@ -66,15 +79,25 @@ publicRouter.get("/faqs", async (_req, res, next) => {
   }
 });
 
-publicRouter.get("/app-config", (_req, res) => {
-  const settings = getSettings();
-  const release = db
-    .prepare("SELECT * FROM app_releases WHERE active = 1 ORDER BY version_code DESC LIMIT 1")
-    .get();
-  res.json({
-    maintenanceMode: settings.maintenanceMode,
-    noticeTickerText: settings.noticeTickerText,
-    noticeBoardHtml: settings.noticeBoardHtml,
+publicRouter.get("/app-config", async (_req, res, next) => {
+  try {
+    let settings = getSettings();
+    const ticker = String(settings.noticeTickerText ?? "");
+    if (ticker.trim() && Object.keys(parseTranslations(settings.noticeTickerTranslations)).length === 0) {
+      const translations = await translateAll(ticker);
+      if (Object.keys(translations).length > 0) {
+        saveSettings({ noticeTickerTranslations: translations });
+        settings = getSettings();
+      }
+    }
+    const release = db
+      .prepare("SELECT * FROM app_releases WHERE active = 1 ORDER BY version_code DESC LIMIT 1")
+      .get();
+    res.json({
+      maintenanceMode: settings.maintenanceMode,
+      noticeTickerText: settings.noticeTickerText,
+      noticeTickerTranslations: settings.noticeTickerTranslations || {},
+      noticeBoardHtml: settings.noticeBoardHtml,
     whatsappNumber: settings.whatsappNumber,
     telegramLink: settings.telegramLink,
     minDepositPaise: settings.minDepositPaise,
@@ -92,7 +115,10 @@ publicRouter.get("/app-config", (_req, res) => {
           fileSizeBytes: release.file_size_bytes,
         }
       : null,
-  });
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 publicRouter.get("/app-releases/latest", (_req, res) => {

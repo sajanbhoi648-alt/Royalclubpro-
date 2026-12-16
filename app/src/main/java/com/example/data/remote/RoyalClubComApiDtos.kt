@@ -70,6 +70,7 @@ data class ComMarketDto(
 data class ComBannerDto(
     @Json(name = "_id") val mongoId: String? = null,
     @Json(name = "title") val title: String? = null,
+    @Json(name = "translations") val translations: Map<String, String>? = null,
     @Json(name = "imageData") val imageData: String? = null,
     @Json(name = "linkUrl") val linkUrl: String? = null,
     @Json(name = "platform") val platform: String? = null,
@@ -106,6 +107,7 @@ data class ComSettingsDto(
     @Json(name = "telegramLink") val telegramLink: String? = null,
     @Json(name = "withdrawTerms") val withdrawTerms: String? = null,
     @Json(name = "noticeTickerText") val noticeTickerText: String? = null,
+    @Json(name = "noticeTickerTranslations") val noticeTickerTranslations: Map<String, String>? = null,
     @Json(name = "noticeBoardHtml") val noticeBoardHtml: String? = null,
     @Json(name = "withdrawEnabled") val withdrawEnabled: Boolean = true,
     @Json(name = "upiWithdrawEnabled") val upiWithdrawEnabled: Boolean = true,

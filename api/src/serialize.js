@@ -86,9 +86,17 @@ export function resultJson(row) {
 }
 
 export function bannerJson(row) {
+  let translations = {};
+  try {
+    const parsed = row.translations ? JSON.parse(row.translations) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) translations = parsed;
+  } catch {
+    translations = {};
+  }
   return {
     _id: row.id,
     title: row.title,
+    translations,
     imageData: row.image_data || "",
     linkUrl: row.link_url || "",
     platform: row.platform,

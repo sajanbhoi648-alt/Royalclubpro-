@@ -411,7 +411,8 @@ data class AnnouncementItem(
     val fullContent: String,
     val badge: String,
     val timestamp: String,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val translations: Map<String, String> = emptyMap()
 )
 
 data class NotificationItem(

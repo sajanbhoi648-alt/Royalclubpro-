@@ -37,21 +37,28 @@ export function parseTranslations(raw) {
   }
 }
 
-/** Returns { hi: { q, a }, kn: { q, a }, ... } for one FAQ. */
-export async function translateFaq(question, answer) {
+/** Returns { hi: "...", kn: "...", ... } for one text. */
+export async function translateAll(text) {
   const out = {};
   await Promise.all(
     FAQ_LANGUAGE_CODES.map(async (code) => {
       try {
-        const [q, a] = await Promise.all([
-          translateText(question, code),
-          translateText(answer, code),
-        ]);
-        if (q && a) out[code] = { q, a };
+        const value = await translateText(text, code);
+        if (value) out[code] = value;
       } catch (error) {
-        console.error(`FAQ translation failed for ${code}: ${error.message}`);
+        console.error(`Translation failed for ${code}: ${error.message}`);
       }
     }),
   );
+  return out;
+}
+
+/** Returns { hi: { q, a }, kn: { q, a }, ... } for one FAQ. */
+export async function translateFaq(question, answer) {
+  const [q, a] = await Promise.all([translateAll(question), translateAll(answer)]);
+  const out = {};
+  for (const code of FAQ_LANGUAGE_CODES) {
+    if (q[code] && a[code]) out[code] = { q: q[code], a: a[code] };
+  }
   return out;
 }

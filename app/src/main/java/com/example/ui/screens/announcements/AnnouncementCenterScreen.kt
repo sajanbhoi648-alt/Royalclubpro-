@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.AnnouncementItem
+import com.example.ui.i18n.tr
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.ProModalDialog
@@ -299,7 +300,7 @@ fun AnnouncementCenterScreen(
                                     .testTag("announcement_card_${ann.id}")
                             ) {
                                 Text(
-                                    text = ann.title,
+                                    text = tr(ann.title),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
@@ -355,7 +356,7 @@ fun AnnouncementCenterScreen(
         val ann = selectedAnnouncement!!
         ProModalDialog(
             badge = ann.badge,
-            title = ann.title,
+            title = tr(ann.title),
             description = ann.timestamp,
             confirmText = "Done",
             showCancel = false,

@@ -17,23 +17,33 @@ object AppLocale {
 
 private val SERVER_LANGUAGE_CODES = listOf("hi", "kn", "te", "mr", "gu")
 
+/** Stores one server text with its five translations so [tr] can use them. */
+fun setServerTextTranslations(text: String, byCode: Map<String, String>) {
+    if (text.isBlank() || byCode.isEmpty()) return
+    val values = SERVER_LANGUAGE_CODES.map { code ->
+        byCode[code]?.takeIf { it.isNotBlank() } ?: text
+    }
+    if (values.all { it == text }) return
+    AppLocale.serverTranslations = AppLocale.serverTranslations + (text to values)
+}
+
 /** Stores FAQ translations that come from the server so [tr] can use them. */
 fun setServerFaqTranslations(items: List<FaqItem>) {
-    val map = mutableMapOf<String, List<String>>()
     for (item in items) {
         if (item.translations.isEmpty()) continue
         if (item.question.isNotBlank()) {
-            map[item.question] = SERVER_LANGUAGE_CODES.map { code ->
-                item.translations[code]?.question?.takeIf { it.isNotBlank() } ?: item.question
-            }
+            setServerTextTranslations(
+                item.question,
+                item.translations.mapValues { (_, value) -> value.question }
+            )
         }
         if (item.answer.isNotBlank()) {
-            map[item.answer] = SERVER_LANGUAGE_CODES.map { code ->
-                item.translations[code]?.answer?.takeIf { it.isNotBlank() } ?: item.answer
-            }
+            setServerTextTranslations(
+                item.answer,
+                item.translations.mapValues { (_, value) -> value.answer }
+            )
         }
     }
-    AppLocale.serverTranslations = map
 }
 
 private fun languageIndex(language: String): Int = when (language.trim().lowercase()) {

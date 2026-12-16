@@ -902,7 +902,8 @@ override suspend fun signup(
                                 fullContent = dto.imageData.orEmpty(),
                                 badge = "BANNER",
                                 timestamp = "",
-                                isPinned = false
+                                isPinned = false,
+                                translations = dto.translations.orEmpty()
                             )
                         }
                 }
@@ -1202,7 +1203,8 @@ override suspend fun signup(
                         withdrawEnabled = dto.withdrawEnabled,
                         upiWithdrawEnabled = dto.upiWithdrawEnabled,
                         whatsappEnabled = dto.whatsappEnabled,
-                        telegramEnabled = dto.telegramEnabled
+                        telegramEnabled = dto.telegramEnabled,
+                        noticeTickerTranslations = dto.noticeTickerTranslations.orEmpty()
                     )
                 }
             )

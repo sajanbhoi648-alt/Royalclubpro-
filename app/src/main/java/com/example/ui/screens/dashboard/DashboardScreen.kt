@@ -389,7 +389,7 @@ fun DashboardScreen(
     var closedMarketInfo by remember { mutableStateOf<MarketScheduleItem?>(null) }
 
     // Notice line from the admin panel Settings page runs right to left in the Home pill strip.
-    val tickerMessage = uiState.noticeText
+    val tickerMessage = tr(uiState.noticeText)
     // An admin banner replaces the ROYAL CLUB wordmark strip, so the market list keeps its space.
     val hasAdminBanner = remember(uiState.announcements) {
         promoBanners(uiState.announcements).isNotEmpty()
@@ -1009,7 +1009,7 @@ private fun HomePromoBanner(
             Crossfade(targetState = current, label = "home_banner_fade") { banner ->
                 HomeBannerImage(
                     dataUrl = banner.fullContent,
-                    contentDescription = banner.title
+                    contentDescription = tr(banner.title)
                 )
             }
             if (banners.size > 1) {

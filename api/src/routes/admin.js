@@ -32,7 +32,7 @@ import {
 import { credit, debit } from "./app.js";
 import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
-import { translateFaq } from "../translate.js";
+import { parseTranslations, translateAll, translateFaq } from "../translate.js";
 
 export const adminRouter = Router();
 
@@ -1261,42 +1261,60 @@ adminRouter.get("/admin/banners", requireAdmin, requirePermission("banners"), (_
   res.json(db.prepare("SELECT * FROM banners ORDER BY sort_order, created_at").all().map(bannerJson));
 });
 
-adminRouter.post("/admin/banners", requireAdmin, requirePermission("banners"), (req, res) => {
-  const body = req.body ?? {};
-  const title = String(body.title ?? "").trim();
-  if (!title) throw bad("Enter a banner title.");
-  const id = newId();
-  db.prepare(
-    "INSERT INTO banners (id, title, image_data, link_url, platform, active, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(
-    id,
-    title,
-    String(body.imageData ?? ""),
-    String(body.linkUrl ?? ""),
-    ["app", "website", "both"].includes(body.platform) ? body.platform : "both",
-    body.active === false ? 0 : 1,
-    asInt(body.sortOrder, 0),
-    now(),
-  );
-  res.status(201).json(bannerJson(db.prepare("SELECT * FROM banners WHERE id = ?").get(id)));
+adminRouter.post("/admin/banners", requireAdmin, requirePermission("banners"), async (req, res, next) => {
+  try {
+    const body = req.body ?? {};
+    const title = String(body.title ?? "").trim();
+    if (!title) throw bad("Enter a banner title.");
+    const translations = await translateAll(title);
+    const id = newId();
+    db.prepare(
+      "INSERT INTO banners (id, title, translations, image_data, link_url, platform, active, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run(
+      id,
+      title,
+      JSON.stringify(translations),
+      String(body.imageData ?? ""),
+      String(body.linkUrl ?? ""),
+      ["app", "website", "both"].includes(body.platform) ? body.platform : "both",
+      body.active === false ? 0 : 1,
+      asInt(body.sortOrder, 0),
+      now(),
+    );
+    res.status(201).json(bannerJson(db.prepare("SELECT * FROM banners WHERE id = ?").get(id)));
+  } catch (error) {
+    next(error);
+  }
 });
 
-adminRouter.patch("/admin/banners/:id", requireAdmin, requirePermission("banners"), (req, res) => {
-  const row = db.prepare("SELECT * FROM banners WHERE id = ?").get(req.params.id);
-  if (!row) throw new HttpError(404, "Banner not found.");
-  const body = req.body ?? {};
-  db.prepare(
-    "UPDATE banners SET title = ?, image_data = ?, link_url = ?, platform = ?, active = ?, sort_order = ? WHERE id = ?",
-  ).run(
-    body.title !== undefined ? String(body.title) : row.title,
-    body.imageData !== undefined ? String(body.imageData) : row.image_data,
-    body.linkUrl !== undefined ? String(body.linkUrl) : row.link_url,
-    body.platform !== undefined ? String(body.platform) : row.platform,
-    body.active !== undefined ? (body.active ? 1 : 0) : row.active,
-    body.sortOrder !== undefined ? asInt(body.sortOrder) : row.sort_order,
-    row.id,
-  );
-  res.json(bannerJson(db.prepare("SELECT * FROM banners WHERE id = ?").get(row.id)));
+adminRouter.patch("/admin/banners/:id", requireAdmin, requirePermission("banners"), async (req, res, next) => {
+  try {
+    const row = db.prepare("SELECT * FROM banners WHERE id = ?").get(req.params.id);
+    if (!row) throw new HttpError(404, "Banner not found.");
+    const body = req.body ?? {};
+    const title = body.title !== undefined ? String(body.title) : row.title;
+    let translations = row.translations || "";
+    if (body.translations && typeof body.translations === "object") {
+      translations = JSON.stringify(body.translations);
+    } else if (title !== row.title || !translations) {
+      translations = JSON.stringify(await translateAll(title));
+    }
+    db.prepare(
+      "UPDATE banners SET title = ?, translations = ?, image_data = ?, link_url = ?, platform = ?, active = ?, sort_order = ? WHERE id = ?",
+    ).run(
+      title,
+      translations,
+      body.imageData !== undefined ? String(body.imageData) : row.image_data,
+      body.linkUrl !== undefined ? String(body.linkUrl) : row.link_url,
+      body.platform !== undefined ? String(body.platform) : row.platform,
+      body.active !== undefined ? (body.active ? 1 : 0) : row.active,
+      body.sortOrder !== undefined ? asInt(body.sortOrder) : row.sort_order,
+      row.id,
+    );
+    res.json(bannerJson(db.prepare("SELECT * FROM banners WHERE id = ?").get(row.id)));
+  } catch (error) {
+    next(error);
+  }
 });
 
 adminRouter.delete("/admin/banners/:id", requireAdmin, requirePermission("banners"), (req, res) => {
@@ -1375,13 +1393,27 @@ adminRouter.get("/admin/settings", requireAdmin, requirePermission("settings"), 
   res.json({ _id: "settings", ...getSettings() });
 });
 
-adminRouter.put("/admin/settings", requireAdmin, requirePermission("settings"), (req, res) => {
-  const body = req.body ?? {};
-  const allowed = {};
-  for (const key of Object.keys(getSettings())) {
-    if (body[key] !== undefined) allowed[key] = body[key];
+adminRouter.put("/admin/settings", requireAdmin, requirePermission("settings"), async (req, res, next) => {
+  try {
+    const body = req.body ?? {};
+    const current = getSettings();
+    const allowed = {};
+    for (const key of Object.keys(current)) {
+      if (key === "noticeTickerTranslations") continue;
+      if (body[key] !== undefined) allowed[key] = body[key];
+    }
+    if (allowed.noticeTickerText !== undefined) {
+      const nextText = String(allowed.noticeTickerText ?? "");
+      const prevText = String(current.noticeTickerText ?? "");
+      const hasTranslations = Object.keys(parseTranslations(current.noticeTickerTranslations)).length > 0;
+      if (nextText.trim() && (nextText !== prevText || !hasTranslations)) {
+        allowed.noticeTickerTranslations = await translateAll(nextText);
+      }
+    }
+    res.json({ _id: "settings", ...saveSettings(allowed) });
+  } catch (error) {
+    next(error);
   }
-  res.json({ _id: "settings", ...saveSettings(allowed) });
 });
 
 /* ----------------------------------------------------------------- staff */
