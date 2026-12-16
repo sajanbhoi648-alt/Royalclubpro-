@@ -89,7 +89,9 @@ fun CinematicBackdrop(
     animated: Boolean = true
 ) {
     val transition = rememberInfiniteTransition(label = "cinematic_backdrop")
-    val flow by transition.animateFloat(
+    // Keep the animations as State objects and read them only inside the draw
+    // lambda, so a frame redraws the canvas and never recomposes the screen.
+    val flowState = transition.animateFloat(
         initialValue = 0f,
         targetValue = if (animated) 1f else 0.001f,
         animationSpec = infiniteRepeatable(
@@ -98,7 +100,7 @@ fun CinematicBackdrop(
         ),
         label = "backdrop_flow"
     )
-    val breathe by transition.animateFloat(
+    val breatheState = transition.animateFloat(
         initialValue = 0.9f,
         targetValue = 1.1f,
         animationSpec = infiniteRepeatable(
@@ -111,6 +113,8 @@ fun CinematicBackdrop(
     val particles = backdropParticles(particleCount)
 
     Canvas(modifier = modifier) {
+        val flow = flowState.value
+        val breathe = breatheState.value
         val isDark = variant == CinematicVariant.DARK
         val focus = Offset(size.width / 2f, size.height * 0.3f)
 
@@ -208,7 +212,7 @@ fun CinematicBackdrop(
 @Composable
 fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LIGHT): Modifier {
     val transition = rememberInfiniteTransition(label = "cinematic_screen_canvas")
-    val flow by transition.animateFloat(
+    val flowState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -217,7 +221,7 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
         ),
         label = "screen_canvas_flow"
     )
-    val breathe by transition.animateFloat(
+    val breatheState = transition.animateFloat(
         initialValue = 0.88f,
         targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
@@ -231,6 +235,8 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
     val dust = backdropParticles(14)
 
     return this.drawBehind {
+        val flow = flowState.value
+        val breathe = breatheState.value
         drawRect(brush = if (isDark) darkBackdropBrush else lightBackdropBrush)
 
         val wave = sin(flow * 2f * PI.toFloat())

@@ -258,6 +258,20 @@ CREATE TABLE IF NOT EXISTS badge_seen (
   tab TEXT PRIMARY KEY,
   seen_at TEXT NOT NULL
 );
+
+-- Indexes for the queries the app runs on every sync and screen open.
+-- Without these, SQLite scans the whole table as the data grows.
+CREATE INDEX IF NOT EXISTS idx_bids_user_created ON bids(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_bids_user_date ON bids(user_id, date);
+CREATE INDEX IF NOT EXISTS idx_bids_market ON bids(market_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_created ON transactions(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_deposits_user_created ON deposits(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_withdrawals_user_created ON withdrawals(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications(created_at);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_fcm_tokens_user ON fcm_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_results_market_date ON results(market_id, date);
 `);
 
 export const defaultRateCard = {

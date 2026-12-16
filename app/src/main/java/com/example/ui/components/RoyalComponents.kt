@@ -676,7 +676,7 @@ fun RoyalPulseDot(
     modifier: Modifier = Modifier
 ) {
     val transition = rememberInfiniteTransition(label = "royal_pulse_dot")
-    val ringScale by transition.animateFloat(
+    val ringScale = transition.animateFloat(
         initialValue = 0.9f,
         targetValue = 1.85f,
         animationSpec = infiniteRepeatable(
@@ -685,7 +685,7 @@ fun RoyalPulseDot(
         ),
         label = "pulse_scale"
     )
-    val ringAlpha by transition.animateFloat(
+    val ringAlpha = transition.animateFloat(
         initialValue = 0.65f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
@@ -702,9 +702,9 @@ fun RoyalPulseDot(
             modifier = Modifier
                 .size(dotSize)
                 .graphicsLayer {
-                    scaleX = ringScale
-                    scaleY = ringScale
-                    alpha = ringAlpha
+                    scaleX = ringScale.value
+                    scaleY = ringScale.value
+                    alpha = ringAlpha.value
                 }
                 .clip(CircleShape)
                 .background(ringColor)

@@ -7,6 +7,18 @@ import { parseTranslations, translateAll, translateFaq } from "../translate.js";
 
 export const publicRouter = Router();
 
+// Missing translations are filled in the background. The app polls these routes
+// every 15 seconds, so a slow translation call must never hold the response.
+const pendingTranslationJobs = new Set();
+function fillTranslationsInBackground(key, work) {
+  if (pendingTranslationJobs.has(key)) return;
+  pendingTranslationJobs.add(key);
+  Promise.resolve()
+    .then(work)
+    .catch((error) => console.error(`background translation ${key} failed: ${error.message}`))
+    .finally(() => pendingTranslationJobs.delete(key));
+}
+
 publicRouter.get("/settings", (_req, res) => {
   res.json({ _id: "settings", ...getSettings() });
 });
@@ -38,7 +50,7 @@ publicRouter.get("/markets/:id/chart", (req, res) => {
   });
 });
 
-publicRouter.get("/banners", async (req, res, next) => {
+publicRouter.get("/banners", (req, res, next) => {
   try {
     const platform = req.query.platform === "app" ? "app" : "website";
     const rows = db
@@ -46,14 +58,18 @@ publicRouter.get("/banners", async (req, res, next) => {
         "SELECT * FROM banners WHERE active = 1 AND platform IN (?, 'both') ORDER BY sort_order, created_at",
       )
       .all(platform);
-    // Older banners may not have title translations yet; fill them once and save them.
+    // Older banners may not have title translations yet; fill them once in the
+    // background and save them. The response is sent right away.
     for (const row of rows) {
       if (Object.keys(parseTranslations(row.translations)).length > 0) continue;
-      const translations = await translateAll(row.title);
-      if (Object.keys(translations).length === 0) continue;
-      const json = JSON.stringify(translations);
-      db.prepare("UPDATE banners SET translations = ? WHERE id = ?").run(json, row.id);
-      row.translations = json;
+      fillTranslationsInBackground(`banner:${row.id}`, async () => {
+        const translations = await translateAll(row.title);
+        if (Object.keys(translations).length === 0) return;
+        db.prepare("UPDATE banners SET translations = ? WHERE id = ?").run(
+          JSON.stringify(translations),
+          row.id,
+        );
+      });
     }
     res.json(rows.map(bannerJson));
   } catch (error) {
@@ -61,17 +77,22 @@ publicRouter.get("/banners", async (req, res, next) => {
   }
 });
 
-publicRouter.get("/faqs", async (_req, res, next) => {
+publicRouter.get("/faqs", (_req, res, next) => {
   try {
     const rows = db.prepare("SELECT * FROM faqs WHERE active = 1 ORDER BY sort_order, created_at").all();
-    // Older FAQs may not have translations yet; fill them once and save them.
+    // Older FAQs may not have translations yet; fill them once in the background
+    // and save them. The response is sent right away.
     for (const row of rows) {
       if (Object.keys(parseTranslations(row.translations)).length > 0) continue;
-      const translations = await translateFaq(row.question, row.answer);
-      if (Object.keys(translations).length === 0) continue;
-      const json = JSON.stringify(translations);
-      db.prepare("UPDATE faqs SET translations = ?, updated_at = ? WHERE id = ?").run(json, now(), row.id);
-      row.translations = json;
+      fillTranslationsInBackground(`faq:${row.id}`, async () => {
+        const translations = await translateFaq(row.question, row.answer);
+        if (Object.keys(translations).length === 0) return;
+        db.prepare("UPDATE faqs SET translations = ?, updated_at = ? WHERE id = ?").run(
+          JSON.stringify(translations),
+          now(),
+          row.id,
+        );
+      });
     }
     res.json(rows.map(faqJson));
   } catch (error) {
@@ -79,16 +100,15 @@ publicRouter.get("/faqs", async (_req, res, next) => {
   }
 });
 
-publicRouter.get("/app-config", async (_req, res, next) => {
+publicRouter.get("/app-config", (_req, res, next) => {
   try {
-    let settings = getSettings();
+    const settings = getSettings();
     const ticker = String(settings.noticeTickerText ?? "");
     if (ticker.trim() && Object.keys(parseTranslations(settings.noticeTickerTranslations)).length === 0) {
-      const translations = await translateAll(ticker);
-      if (Object.keys(translations).length > 0) {
-        saveSettings({ noticeTickerTranslations: translations });
-        settings = getSettings();
-      }
+      fillTranslationsInBackground("ticker", async () => {
+        const translations = await translateAll(ticker);
+        if (Object.keys(translations).length > 0) saveSettings({ noticeTickerTranslations: translations });
+      });
     }
     const release = db
       .prepare("SELECT * FROM app_releases WHERE active = 1 ORDER BY version_code DESC LIMIT 1")

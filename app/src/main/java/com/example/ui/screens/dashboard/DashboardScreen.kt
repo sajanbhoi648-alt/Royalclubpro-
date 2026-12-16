@@ -310,7 +310,7 @@ private fun HomeAnnouncementMarquee(
                     ((cyclePx / 45.dp.toPx()) * 1000f).toInt().coerceIn(8000, 120000)
                 }
                 val transition = rememberInfiniteTransition(label = "home_ticker")
-                val progress by transition.animateFloat(
+                val progress = transition.animateFloat(
                     initialValue = 0f,
                     targetValue = 1f,
                     animationSpec = infiniteRepeatable(
@@ -327,7 +327,7 @@ private fun HomeAnnouncementMarquee(
                 Row(
                     modifier = Modifier
                         .wrapContentWidth(Alignment.Start, unbounded = true)
-                        .graphicsLayer { translationX = -progress * cyclePx },
+                        .graphicsLayer { translationX = -progress.value * cyclePx },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     repeat(copies) {
@@ -650,19 +650,19 @@ private fun ServerSyncOverlay(visible: Boolean, modifier: Modifier = Modifier) {
         modifier = modifier
     ) {
         val tech = rememberInfiniteTransition(label = "server_sync_tech")
-        val orbit by tech.animateFloat(
+        val orbit = tech.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
             label = "server_sync_orbit"
         )
-        val sweep by tech.animateFloat(
+        val sweep = tech.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(1350, easing = LinearEasing)),
             label = "server_sync_sweep"
         )
-        val breath by tech.animateFloat(
+        val breath = tech.animateFloat(
             initialValue = 0.35f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -692,10 +692,10 @@ private fun ServerSyncOverlay(visible: Boolean, modifier: Modifier = Modifier) {
                             style = Stroke(width = 1.4f)
                         )
                         drawCircle(
-                            color = HomeGold.copy(alpha = 0.25f + 0.65f * breath),
+                            color = HomeGold.copy(alpha = 0.25f + 0.65f * breath.value),
                             radius = radius * 0.42f
                         )
-                        rotate(orbit) {
+                        rotate(orbit.value) {
                             drawArc(
                                 color = HomeGold,
                                 startAngle = 0f,
@@ -726,7 +726,7 @@ private fun ServerSyncOverlay(visible: Boolean, modifier: Modifier = Modifier) {
                                         listOf(Color.Transparent, HomeGold, Color.Transparent)
                                     )
                                 )
-                                .offset(x = 36.dp * sweep)
+                                .graphicsLayer { translationX = 36.dp.toPx() * sweep.value }
                         )
                     }
                 }
@@ -743,7 +743,7 @@ private fun HomeTopBar(
     onWalletClick: () -> Unit
 ) {
     val sheen = rememberInfiniteTransition(label = "home_top_bar_sheen")
-    val sheenX by sheen.animateFloat(
+    val sheenX = sheen.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -791,7 +791,7 @@ private fun HomeTopBar(
                         .drawWithContent {
                             drawContent()
                             val band = size.width * 0.38f
-                            val startX = -band + (size.width + band * 2f) * sheenX
+                            val startX = -band + (size.width + band * 2f) * sheenX.value
                             drawRect(
                                 brush = Brush.linearGradient(
                                     colors = listOf(
@@ -1064,7 +1064,7 @@ private fun HomeBrandBanner() {
             ) {
                 Text(text = "★", fontSize = starSize, color = HomeGold)
                 val shine = rememberInfiniteTransition(label = "brand_shine")
-                val shineX by shine.animateFloat(
+                val shineX = shine.animateFloat(
                     initialValue = 0f,
                     targetValue = 1f,
                     animationSpec = infiniteRepeatable(
@@ -1078,7 +1078,7 @@ private fun HomeBrandBanner() {
                         drawContent()
                         // Slow gold sheen that crosses the wordmark, like real foil.
                         val band = size.width * 0.55f
-                        val startX = -band + (size.width + band * 2f) * shineX
+                        val startX = -band + (size.width + band * 2f) * shineX.value
                         drawRect(
                             brush = Brush.linearGradient(
                                 colors = listOf(
@@ -1420,15 +1420,6 @@ private fun RoyalMarketCard(
         }
     }
 
-    // Slow breathing pulse behind the play button of a live market.
-    val livePulse = rememberInfiniteTransition(label = "market_live_pulse")
-    val pulse by livePulse.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1700, easing = LinearEasing)),
-        label = "market_live_pulse_value"
-    )
-
     // Live clock: the card shows the real open/close state without a refresh.
     val nowTick by produceState(initialValue = System.currentTimeMillis(), safeOpenTime, safeCloseTime) {
         while (true) {
@@ -1652,11 +1643,22 @@ private fun RoyalMarketCard(
                 Box(contentAlignment = Alignment.Center) {
                 if (marketLive) {
                     // Soft ring that grows and fades: the market is running now.
+                    // The animation exists only for a live market and its value is
+                    // read in the draw phase, so closed cards and the screen tree
+                    // are not recomposed on every frame.
+                    val livePulse = rememberInfiniteTransition(label = "market_live_pulse")
+                    val pulse = livePulse.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(tween(1700, easing = LinearEasing)),
+                        label = "market_live_pulse_value"
+                    )
                     Canvas(modifier = Modifier.size(roundButton)) {
+                        val p = pulse.value
                         val radius = size.minDimension / 2f
                         drawCircle(
-                            color = HomeLiveGreen.copy(alpha = (1f - pulse) * 0.4f),
-                            radius = radius + radius * 0.55f * pulse,
+                            color = HomeLiveGreen.copy(alpha = (1f - p) * 0.4f),
+                            radius = radius + radius * 0.55f * p,
                             style = Stroke(width = 2f)
                         )
                     }

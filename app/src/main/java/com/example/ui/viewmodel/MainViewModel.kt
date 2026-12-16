@@ -283,6 +283,7 @@ class MainViewModel @JvmOverloads constructor(
     // the server sends new data (for example an admin change) or on first load.
     private var autoSyncDoneOnce = false
     private var autoSyncRingJob: Job? = null
+    private var lastStaticSyncAt = 0L
 
     /* Live alerts: admin notices, announcements and new results. */
     private val pendingLiveAlerts = ArrayDeque<LiveAlert>()
@@ -2328,7 +2329,13 @@ class MainViewModel @JvmOverloads constructor(
                 // after sign in. Manual refresh and other actions never show it.
                 val showRingNow = automatic && !autoSyncDoneOnce
                 _state.update {
-                    it.copy(isRefreshing = true, isAutoSyncing = showRingNow, activeError = null)
+                    // Quiet 15 second polls must not flip the global refreshing flag,
+                    // or every screen with a loading state redraws on each poll.
+                    it.copy(
+                        isRefreshing = !automatic || showRingNow,
+                        isAutoSyncing = showRingNow,
+                        activeError = null
+                    )
                 }
                 val online = networkMonitor.refreshConnectivity() && !_state.value.simulatedOfflineMode
                 if (!online) {
@@ -2356,6 +2363,11 @@ class MainViewModel @JvmOverloads constructor(
                 }
 
                 val hasToken = NetworkClientFactory.hasActiveToken()
+                // Static content (announcements, FAQs, app config, update check) is
+                // fetched at most once a minute during the quiet auto sync. A manual
+                // refresh always fetches everything. This cuts the poll traffic.
+                val nowMs = System.currentTimeMillis()
+                val fetchStatic = !automatic || nowMs - lastStaticSyncAt >= STATIC_SYNC_INTERVAL_MS
                 // Bids, passbook and fund history come from the server database.
                 // Firestore is only a mirror, so the app must read the server too.
                 val financeBundle = if (hasToken) coroutineScope {
@@ -2372,23 +2384,28 @@ class MainViewModel @JvmOverloads constructor(
                 } else null
                 val (profileRes, annRes, notifRes, marketsRes) = coroutineScope {
                     val profileDeferred = if (hasToken) async { repository.fetchProfile() } else null
-                    val annDeferred = async { repository.fetchAnnouncements() }
+                    val annDeferred = if (fetchStatic) async { repository.fetchAnnouncements() } else null
                     val notifDeferred = if (hasToken) async { repository.fetchNotifications() } else null
                     val marketsDeferred = async { repository.fetchMarkets() }
                     DashboardFetchBundle(
                         profile = profileDeferred?.await(),
-                        announcements = annDeferred.await(),
+                        announcements = annDeferred?.await() ?: ApiResult.Loading,
                         notifications = notifDeferred?.await(),
                         markets = marketsDeferred.await()
                     )
                 }
 
-                val (faqRes, configRes, updateRes) = coroutineScope {
-                    val faqDeferred = async { repository.fetchFaqs() }
-                    val configDeferred = async { repository.fetchAppConfig() }
-                    val updateDeferred = async { repository.fetchAppUpdate() }
-                    Triple(faqDeferred.await(), configDeferred.await(), updateDeferred.await())
+                val (faqRes, configRes, updateRes) = if (fetchStatic) {
+                    coroutineScope {
+                        val faqDeferred = async { repository.fetchFaqs() }
+                        val configDeferred = async { repository.fetchAppConfig() }
+                        val updateDeferred = async { repository.fetchAppUpdate() }
+                        Triple(faqDeferred.await(), configDeferred.await(), updateDeferred.await())
+                    }
+                } else {
+                    Triple(null, null, null)
                 }
+                if (fetchStatic) lastStaticSyncAt = nowMs
 
                 var updatedMarketsForCache: List<MarketScheduleItem> = emptyList()
                 var updatedAnnouncementsForCache: List<AnnouncementItem> = emptyList()
@@ -4878,6 +4895,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private companion object {
         const val VIEWMODEL_TAG = "MainViewModel"
+        const val STATIC_SYNC_INTERVAL_MS = 60_000L
         const val STARTUP_SESSION_PROBE_TIMEOUT_MS = 2_500L
         val shortTimeFormat = object : ThreadLocal<SimpleDateFormat>() {
             override fun initialValue(): SimpleDateFormat = SimpleDateFormat("hh:mm a", Locale.US)
