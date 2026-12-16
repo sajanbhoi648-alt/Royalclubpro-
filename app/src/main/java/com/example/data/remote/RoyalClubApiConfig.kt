@@ -36,4 +36,5 @@ object RoyalClubApiConfig {
 
     const val TOPIC_GENERAL_ANNOUNCEMENTS = "rcp_general_announcements"
     const val TOPIC_SECURITY_ALERTS = "rcp_security_alerts"
+    const val TOPIC_MARKET_UPDATES = "rcp_market_updates"
 }

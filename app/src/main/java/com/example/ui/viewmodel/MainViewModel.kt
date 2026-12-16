@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.fcm.FcmSyncBridge
 import com.example.data.fcm.NotificationChannelHelper
+import com.example.data.fcm.PushSettingsCache
 import com.example.data.fcm.WinCelebrationStore
 import com.example.data.firebase.FirebaseFirestoreRepository
 import com.example.data.firebase.safeFirebaseAuth
@@ -364,6 +365,17 @@ class MainViewModel @JvmOverloads constructor(
             restorePersistedSession()
         }
 
+        // Keeps the push switch copy used by the FCM service in sync.
+        viewModelScope.launch(safeCoroutineHandler) {
+            preferencesStore.preferencesFlow.collect { prefs ->
+                PushSettingsCache.sync(
+                    getApplication(),
+                    main = prefs.announcementsPushEnabled,
+                    market = prefs.marketPushEnabled
+                )
+            }
+        }
+
         viewModelScope.launch(safeCoroutineHandler) {
             FcmSyncBridge.latestToken.collect { token ->
                 try {
@@ -693,6 +705,7 @@ class MainViewModel @JvmOverloads constructor(
     private fun buildSelectedTopics(prefs: AccountPreferences): List<String> = buildList {
         if (prefs.announcementsPushEnabled) add(RoyalClubApiConfig.TOPIC_GENERAL_ANNOUNCEMENTS)
         if (prefs.securityAlertsPushEnabled) add(RoyalClubApiConfig.TOPIC_SECURITY_ALERTS)
+        if (prefs.marketPushEnabled) add(RoyalClubApiConfig.TOPIC_MARKET_UPDATES)
     }
 
     fun clearError() {
@@ -3349,30 +3362,56 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
+        if (enabled) {
+            val manager = androidx.biometric.BiometricManager.from(getApplication())
+            val canUseBiometric = manager.canAuthenticate(
+                androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+            ) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
+            if (!canUseBiometric) {
+                val msg = "Set up a fingerprint or screen lock in your phone settings first."
+                _state.update {
+                    it.copy(
+                        activeError = ApiError.ValidationError(msg),
+                        systemPopup = SystemPopup.ValidationError("Biometric Unavailable", msg)
+                    )
+                }
+                return
+            }
+        }
+        val nextPrefs = uiState.value.preferences.copy(biometricEnabled = enabled)
         viewModelScope.launch {
             preferencesStore.setBiometricEnabled(enabled)
-            syncSettingsIfConfigured()
+            syncSettingsIfConfigured(nextPrefs)
         }
     }
 
     fun setAnnouncementsPush(enabled: Boolean) {
+        val nextPrefs = uiState.value.preferences.copy(announcementsPushEnabled = enabled)
         viewModelScope.launch {
             preferencesStore.setAnnouncementsPush(enabled)
-            syncSettingsIfConfigured()
+            PushSettingsCache.update(getApplication(), main = enabled)
+            applyPushTopic(RoyalClubApiConfig.TOPIC_GENERAL_ANNOUNCEMENTS, enabled)
+            syncPushTokenTopics(nextPrefs)
+            syncSettingsIfConfigured(nextPrefs)
         }
     }
 
     fun setSecurityAlertsPush(enabled: Boolean) {
+        val nextPrefs = uiState.value.preferences.copy(securityAlertsPushEnabled = enabled)
         viewModelScope.launch {
             preferencesStore.setSecurityAlertsPush(enabled)
-            syncSettingsIfConfigured()
+            applyPushTopic(RoyalClubApiConfig.TOPIC_SECURITY_ALERTS, enabled)
+            syncPushTokenTopics(nextPrefs)
+            syncSettingsIfConfigured(nextPrefs)
         }
     }
 
     fun setCompactDashboard(enabled: Boolean) {
+        val nextPrefs = uiState.value.preferences.copy(compactDashboardMode = enabled)
         viewModelScope.launch {
             preferencesStore.setCompactDashboard(enabled)
-            syncSettingsIfConfigured()
+            syncSettingsIfConfigured(nextPrefs)
         }
     }
 
@@ -3388,15 +3427,41 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun setMarketPush(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setMarketPush(enabled) }
+        val nextPrefs = uiState.value.preferences.copy(marketPushEnabled = enabled)
+        viewModelScope.launch {
+            preferencesStore.setMarketPush(enabled)
+            PushSettingsCache.update(getApplication(), market = enabled)
+            applyPushTopic(RoyalClubApiConfig.TOPIC_MARKET_UPDATES, enabled)
+            syncPushTokenTopics(nextPrefs)
+            syncSettingsIfConfigured(nextPrefs)
+        }
     }
 
-    fun setStarlinePush(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setStarlinePush(enabled) }
+    /** Subscribes or unsubscribes one FCM topic right away, without a restart. */
+    private fun applyPushTopic(topic: String, enabled: Boolean) {
+        runCatching {
+            val messaging = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+            if (enabled) messaging.subscribeToTopic(topic) else messaging.unsubscribeFromTopic(topic)
+        }.onFailure { err ->
+            Log.w(VIEWMODEL_TAG, "FCM topic update error: ${err.message}")
+        }
     }
 
-    fun setJackpotPush(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setJackpotPush(enabled) }
+    /** Sends the current device token and selected topics to the server again. */
+    private fun syncPushTokenTopics(prefs: AccountPreferences) {
+        if (!RoyalClubApiConfig.isConfigured || !NetworkClientFactory.hasActiveToken()) return
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                .addOnCompleteListener { task ->
+                    val token = if (task.isSuccessful) task.result else null
+                    if (token.isNullOrBlank()) return@addOnCompleteListener
+                    viewModelScope.launch(safeCoroutineHandler) {
+                        runCatching { repository.syncFcmToken(token, buildSelectedTopics(prefs)) }
+                    }
+                }
+        }.onFailure { err ->
+            Log.w(VIEWMODEL_TAG, "FCM token sync error: ${err.message}")
+        }
     }
 
     fun setDarkMode(enabled: Boolean) {
@@ -4714,10 +4779,11 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun syncSettingsIfConfigured() {
+    private fun syncSettingsIfConfigured(prefsOverride: AccountPreferences? = null) {
         if (!RoyalClubApiConfig.isConfigured || !NetworkClientFactory.hasActiveToken()) return
+        val prefs = prefsOverride ?: uiState.value.preferences
         viewModelScope.launch {
-            repository.syncAccountSettings(uiState.value.preferences)
+            repository.syncAccountSettings(prefs)
         }
     }
 

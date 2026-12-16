@@ -494,8 +494,6 @@ data class AccountPreferences(
     val securityAlertsPushEnabled: Boolean = true,
     val compactDashboardMode: Boolean = false,
     val marketPushEnabled: Boolean = true,
-    val starlinePushEnabled: Boolean = true,
-    val jackpotPushEnabled: Boolean = true,
     val darkModeEnabled: Boolean = false,
     val notificationPermissionPrompted: Boolean = false,
     val appLanguage: String = "हिन्दी",

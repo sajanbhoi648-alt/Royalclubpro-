@@ -72,6 +72,18 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
         val type = message.data["type"]?.lowercase(Locale.US) ?: "notification"
         val isResult = type == "result"
         val isWin = type == "win"
+        val rawCategory = message.data["category"]?.uppercase(Locale.US)
+
+        // Respect the member's Setting switches. Win alerts always arrive;
+        // security and account alerts are not affected by the market switch.
+        if (!isWin) {
+            val isMarketPush = isResult || rawCategory == "MARKET"
+            if (isMarketPush) {
+                if (!PushSettingsCache.isMarketEnabled(this)) return
+            } else if (rawCategory != "SECURITY" && rawCategory != "ACCOUNT") {
+                if (!PushSettingsCache.isMainEnabled(this)) return
+            }
+        }
 
         // One event, one notification. A repeated delivery (token + topic, or a
         // retry) stops here, before a banner or a shade card is drawn.

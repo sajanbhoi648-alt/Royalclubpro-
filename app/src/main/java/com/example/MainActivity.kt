@@ -1544,14 +1544,10 @@ fun RoyalClubProApp(
                                     onBack = { navController.popBackStack() },
                                     mainNotification = uiState.preferences.announcementsPushEnabled,
                                     marketNotification = uiState.preferences.marketPushEnabled,
-                                    starlineNotification = uiState.preferences.starlinePushEnabled,
-                                    jackpotNotification = uiState.preferences.jackpotPushEnabled,
                                     biometricEnabled = uiState.preferences.biometricEnabled,
                                     language = uiState.preferences.appLanguage,
                                     onToggleMainNotification = viewModel::setAnnouncementsPush,
                                     onToggleMarketNotification = viewModel::setMarketPush,
-                                    onToggleStarlineNotification = viewModel::setStarlinePush,
-                                    onToggleJackpotNotification = viewModel::setJackpotPush,
                                     onToggleBiometric = viewModel::setBiometricEnabled,
                                     onSelectLanguage = viewModel::setAppLanguage
                                 )

@@ -42,7 +42,96 @@ import com.example.ui.theme.HomeOutline
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
 
-private val MenuLanguageOptions = listOf("English", "हिंदी", "ಕನ್ನಡ", "తెలుగు", "मराठी", "ગુજરાતી")
+private val MenuLanguageOptions = listOf("English", "हिन्दी", "ಕನ್ನಡ", "తెలుగు", "मराठी", "ગુજરાતી")
+
+private data class SettingLabels(
+    val title: String,
+    val notificationTitle: String,
+    val mainNotification: String,
+    val marketNotification: String,
+    val biometricTitle: String,
+    val biometricRow: String,
+    val biometricSubtitle: String,
+    val languageTitle: String
+)
+
+private fun settingLabels(language: String): SettingLabels = when (language.trim().lowercase()) {
+    "english" -> SettingLabels(
+        title = "Settings",
+        notificationTitle = "Notification Settings",
+        mainNotification = "Main Notification",
+        marketNotification = "Market Notification",
+        biometricTitle = "Biometric Setting",
+        biometricRow = "Biometric login / lock",
+        biometricSubtitle = "Use your fingerprint to open the app",
+        languageTitle = "Language Settings"
+    )
+    "हिन्दी", "हिंदी" -> SettingLabels(
+        title = "सेटिंग",
+        notificationTitle = "नोटिफिकेशन सेटिंग",
+        mainNotification = "मेन नोटिफिकेशन",
+        marketNotification = "मार्केट नोटिफिकेशन",
+        biometricTitle = "बायोमेट्रिक सेटिंग",
+        biometricRow = "बायोमेट्रिक लॉगिन / लॉक",
+        biometricSubtitle = "ऐप खोलने के लिए अपना फिंगरप्रिंट इस्तेमाल करें",
+        languageTitle = "भाषा सेटिंग"
+    )
+    "ಕನ್ನಡ" -> SettingLabels(
+        title = "ಸೆಟ್ಟಿಂಗ್",
+        notificationTitle = "ನೋಟಿಫಿಕೇಶನ್ ಸೆಟ್ಟಿಂಗ್",
+        mainNotification = "ಮುಖ್ಯ ನೋಟಿಫಿಕೇಶನ್",
+        marketNotification = "ಮಾರ್ಕೆಟ್ ನೋಟಿಫಿಕೇಶನ್",
+        biometricTitle = "ಬಯೋಮೆಟ್ರಿಕ್ ಸೆಟ್ಟಿಂಗ್",
+        biometricRow = "ಬಯೋಮೆಟ್ರಿಕ್ ಲಾಗಿನ್ / ಲಾಕ್",
+        biometricSubtitle = "ಆ್ಯಪ್ ತೆರೆಯಲು ನಿಮ್ಮ ಫಿಂಗರ್‌ಪ್ರಿಂಟ್ ಬಳಸಿ",
+        languageTitle = "ಭಾಷೆ ಸೆಟ್ಟಿಂಗ್"
+    )
+    "తెలుగు" -> SettingLabels(
+        title = "సెట్టింగ్",
+        notificationTitle = "నోటిఫికేషన్ సెట్టింగ్",
+        mainNotification = "ప్రధాన నోటిఫికేషన్",
+        marketNotification = "మార్కెట్ నోటిఫికేషన్",
+        biometricTitle = "బయోమెట్రిక్ సెట్టింగ్",
+        biometricRow = "బయోమెట్రిక్ లాగిన్ / లాక్",
+        biometricSubtitle = "యాప్ తెరవడానికి మీ వేలిముద్రను ఉపయోగించండి",
+        languageTitle = "భాష సెట్టింగ్"
+    )
+    "मराठी" -> SettingLabels(
+        title = "सेटिंग",
+        notificationTitle = "नोटिफिकेशन सेटिंग",
+        mainNotification = "मुख्य नोटिफिकेशन",
+        marketNotification = "मार्केट नोटिफिकेशन",
+        biometricTitle = "बायोमेट्रिक सेटिंग",
+        biometricRow = "बायोमेट्रिक लॉगिन / लॉक",
+        biometricSubtitle = "अॅप उघडण्यासाठी तुमचे फिंगरप्रिंट वापरा",
+        languageTitle = "भाषा सेटिंग"
+    )
+    "ગુજરાતી" -> SettingLabels(
+        title = "સેટિંગ",
+        notificationTitle = "નોટિફિકેશન સેટિંગ",
+        mainNotification = "મુખ્ય નોટિફિકેશન",
+        marketNotification = "માર્કેટ નોટિફિકેશન",
+        biometricTitle = "બાયોમેટ્રિક સેટિંગ",
+        biometricRow = "બાયોમેટ્રિક લોગિન / લૉક",
+        biometricSubtitle = "ઍપ ખોલવા માટે તમારી ફિંગરપ્રિન્ટ વાપરો",
+        languageTitle = "ભાષા સેટિંગ"
+    )
+    else -> SettingLabels(
+        title = "Setting",
+        notificationTitle = "Notification Setting",
+        mainNotification = "Main Notification",
+        marketNotification = "Market Notification",
+        biometricTitle = "Biometric Setting",
+        biometricRow = "Biometric login / lock",
+        biometricSubtitle = "Use your fingerprint to open the app",
+        languageTitle = "Language Settings"
+    )
+}
+
+private fun sameLanguage(a: String, b: String): Boolean {
+    fun norm(value: String) = value.trim().lowercase().replace("हिंदी", "हिन्दी")
+    return norm(a) == norm(b)
+}
 
 /** "Setting" screen from the side menu. */
 @Composable
@@ -51,24 +140,21 @@ fun MenuSettingScreen(
     onBack: () -> Unit,
     mainNotification: Boolean,
     marketNotification: Boolean,
-    starlineNotification: Boolean,
-    jackpotNotification: Boolean,
     biometricEnabled: Boolean,
     language: String,
     onToggleMainNotification: (Boolean) -> Unit,
     onToggleMarketNotification: (Boolean) -> Unit,
-    onToggleStarlineNotification: (Boolean) -> Unit,
-    onToggleJackpotNotification: (Boolean) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
     onSelectLanguage: (String) -> Unit
 ) {
+    val labels = settingLabels(language)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(menuCanvas(dark))
             .testTag("screen_settings")
     ) {
-        MenuTopBar(title = "Setting", onBack = onBack, dark = dark)
+        MenuTopBar(title = labels.title, onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -79,39 +165,27 @@ fun MenuSettingScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             MenuCard(dark = dark) {
-                MenuCardTitle(title = "Notification Setting", dark = dark)
+                MenuCardTitle(title = labels.notificationTitle, dark = dark)
                 MenuToggleRow(
-                    title = "Main Notification",
+                    title = labels.mainNotification,
                     checked = mainNotification,
                     dark = dark,
                     onCheckedChange = onToggleMainNotification
                 )
                 MenuToggleRow(
-                    title = "Market Notification",
+                    title = labels.marketNotification,
                     checked = marketNotification,
                     dark = dark,
-                    onCheckedChange = onToggleMarketNotification
-                )
-                MenuToggleRow(
-                    title = "Starline Notification",
-                    checked = starlineNotification,
-                    dark = dark,
-                    onCheckedChange = onToggleStarlineNotification
-                )
-                MenuToggleRow(
-                    title = "Jackpot Notification",
-                    checked = jackpotNotification,
-                    dark = dark,
-                    onCheckedChange = onToggleJackpotNotification,
+                    onCheckedChange = onToggleMarketNotification,
                     showDivider = false
                 )
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = "Biometric Setting", dark = dark)
+                MenuCardTitle(title = labels.biometricTitle, dark = dark)
                 MenuToggleRow(
-                    title = "Biometric login / lock",
-                    subtitle = "Use your fingerprint to open the app",
+                    title = labels.biometricRow,
+                    subtitle = labels.biometricSubtitle,
                     checked = biometricEnabled,
                     dark = dark,
                     onCheckedChange = onToggleBiometric,
@@ -120,9 +194,9 @@ fun MenuSettingScreen(
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = "Language Settings", dark = dark)
+                MenuCardTitle(title = labels.languageTitle, dark = dark)
                 MenuLanguageOptions.forEachIndexed { index, option ->
-                    val selected = option == language
+                    val selected = sameLanguage(option, language)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
