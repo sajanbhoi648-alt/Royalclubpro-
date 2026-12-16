@@ -16,6 +16,8 @@ const SMS_ENDPOINT = process.env.RENFLAIR_SMS_URL || "https://sms.renflair.in/V1
 
 /** phone -> { hash, phone, expiresAt, attempts, sentAt, flowType } */
 const challenges = new Map();
+// A phone with a send still on its way. Stops a double tap from sending two SMS.
+const sendInFlight = new Set();
 
 export const toRupees = (paise) => Math.round(Number(paise)) / 100;
 
@@ -144,8 +146,25 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       if (existing && Date.now() - existing.sentAt < RESEND_COOLDOWN_MS) {
         throw new HttpError(429, "Please wait a few seconds before asking for another OTP.");
       }
-      const otp = issueChallenge(phone, action === "forgot_password" ? "RESET_PASSWORD" : flowType);
-      await sendOtpSms(phone, otp);
+      if (sendInFlight.has(phone)) {
+        throw new HttpError(429, "An OTP request is already in progress. Please wait.");
+      }
+      sendInFlight.add(phone);
+      let otp;
+      try {
+        const previous = challenges.get(phone);
+        otp = issueChallenge(phone, action === "forgot_password" ? "RESET_PASSWORD" : flowType);
+        try {
+          await sendOtpSms(phone, otp);
+        } catch (error) {
+          // The SMS did not go out: keep the old code (if any) and let the member retry.
+          if (previous) challenges.set(phone, previous);
+          else challenges.delete(phone);
+          throw error;
+        }
+      } finally {
+        sendInFlight.delete(phone);
+      }
       res.json({
         success: true,
         requires_otp: true,

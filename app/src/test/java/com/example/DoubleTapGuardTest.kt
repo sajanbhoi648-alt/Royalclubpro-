@@ -20,6 +20,7 @@ import com.example.domain.model.PaymentOrder
 import com.example.domain.model.PaymentOrderResult
 import com.example.domain.model.UserRole
 import com.example.domain.model.WithdrawalRecord
+import com.example.data.remote.WithdrawalOtpResponseDto
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.RoyalClubUiState
 import com.example.ui.viewmodel.SystemPopup
@@ -339,5 +340,96 @@ class DoubleTapGuardTest {
         )
         assertEquals("only one payment order may reach the server", 1, orderCalls)
         assertFalse(state.value.isPaymentProcessing)
+    }
+
+    @Test
+    fun secondLoginOtpTapWhileSendingDoesNotReachTheServer() {
+        val server = FakeWalletServer(initialBalance = 0.0)
+        val gate = CompletableDeferred<Unit>()
+        val live = liveRepository(server)
+        var otpCalls = 0
+        val repository = object : RoyalClubRepository by live {
+            override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String> {
+                otpCalls++
+                gate.await()
+                return ApiResult.Success("OTP Sent to : 9876543210")
+            }
+        }
+        val viewModel = MainViewModel(app, repository)
+        val state = stateOf(viewModel)
+
+        var firstSent = false
+        var secondSent = false
+        viewModel.requestPhoneOtp("+91", "9876543210") { firstSent = true }
+        idleMain()
+        viewModel.requestPhoneOtp("+91", "9876543210") { secondSent = true }
+        idleMain()
+        assertEquals("second tap must not send another login OTP", 1, otpCalls)
+        assertTrue(state.value.isLoading)
+
+        gate.complete(Unit)
+        assertTrue("first OTP request did not finish", waitUntil { state.value.otpCooldownSeconds > 0 })
+        assertEquals("only one login OTP request may reach the server", 1, otpCalls)
+        assertTrue(firstSent)
+        assertFalse(secondSent)
+        assertFalse(state.value.isLoading)
+        assertTrue(state.value.systemPopup is SystemPopup.Success)
+    }
+
+    @Test
+    fun secondResetOtpTapWhileSendingDoesNotReachTheServer() {
+        val server = FakeWalletServer(initialBalance = 0.0)
+        val gate = CompletableDeferred<Unit>()
+        val live = liveRepository(server)
+        var resetCalls = 0
+        val repository = object : RoyalClubRepository by live {
+            override suspend fun requestPasswordReset(contact: String): ApiResult<String> {
+                resetCalls++
+                gate.await()
+                return ApiResult.Success("Reset OTP Sent")
+            }
+        }
+        val viewModel = MainViewModel(app, repository)
+        val state = stateOf(viewModel)
+
+        viewModel.requestPasswordResetOtp("9876543210")
+        idleMain()
+        viewModel.requestPasswordResetOtp("9876543210")
+        idleMain()
+        assertEquals("second tap must not send another reset OTP", 1, resetCalls)
+
+        gate.complete(Unit)
+        assertTrue("first reset request did not finish", waitUntil { state.value.resetOtpCooldownSeconds > 0 })
+        assertEquals("only one reset OTP request may reach the server", 1, resetCalls)
+        assertTrue(state.value.systemPopup is SystemPopup.Success)
+    }
+
+    @Test
+    fun secondWithdrawOtpTapWhileSendingDoesNotReachTheServer() {
+        val server = FakeWalletServer(initialBalance = 5000.0)
+        val gate = CompletableDeferred<Unit>()
+        val live = liveRepository(server)
+        var otpCalls = 0
+        val repository = object : RoyalClubRepository by live {
+            override suspend fun sendWithdrawalOtp(amount: Double, email: String): ApiResult<WithdrawalOtpResponseDto> {
+                otpCalls++
+                gate.await()
+                return ApiResult.Success(WithdrawalOtpResponseDto(sent = true, email = "tes****@example.com", message = "OTP sent to tes****@example.com"))
+            }
+        }
+        val viewModel = MainViewModel(app, repository)
+        val state = signIn(viewModel, balance = 5000.0)
+
+        viewModel.sendWithdrawOtp(500.0, "test@example.com")
+        idleMain()
+        assertTrue(state.value.isSendingWithdrawOtp)
+        viewModel.sendWithdrawOtp(500.0, "test@example.com")
+        idleMain()
+        assertEquals("second tap must not send another withdrawal OTP", 1, otpCalls)
+
+        gate.complete(Unit)
+        assertTrue("first withdrawal OTP request did not finish", waitUntil { !state.value.isSendingWithdrawOtp })
+        assertEquals("only one withdrawal OTP request may reach the server", 1, otpCalls)
+        assertTrue(state.value.systemPopup is SystemPopup.Success)
     }
 }

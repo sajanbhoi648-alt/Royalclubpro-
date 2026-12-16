@@ -462,19 +462,22 @@ fun WithdrawalScreen(
                     testTag = "withdraw_otp_input"
                 )
 
+                val sendingWithdrawOtp = uiState.isSendingWithdrawOtp
                 Text(
-                    text = "SEND OTP TO MY EMAIL",
+                    text = if (sendingWithdrawOtp) "SENDING OTP..." else "SEND OTP TO MY EMAIL",
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
                     ),
-                    color = PeachInk,
+                    color = if (sendingWithdrawOtp) PeachMutedInk else PeachInk,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, otpEmail) }
+                        .clickable(enabled = !sendingWithdrawOtp) {
+                            onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, otpEmail)
+                        }
                         .padding(vertical = 10.dp)
                         .testTag("withdraw_send_otp_button")
                 )

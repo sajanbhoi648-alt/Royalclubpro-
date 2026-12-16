@@ -166,9 +166,9 @@ fun ForgotPasswordScreen(
                     "Resend OTP"
                 },
                 onClick = {
-                    if (resetOtpCooldownSeconds == 0) onSendResetCode(phone)
+                    if (!isLoading && resetOtpCooldownSeconds == 0) onSendResetCode(phone)
                 },
-                color = if (resetOtpCooldownSeconds > 0) Color(0xFF9A9A9A) else AuthRed,
+                color = if (isLoading || resetOtpCooldownSeconds > 0) Color(0xFF9A9A9A) else AuthRed,
                 modifier = Modifier.testTag("forgot_resend_code_button")
             )
         } else {

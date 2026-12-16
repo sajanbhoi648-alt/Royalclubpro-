@@ -11,6 +11,8 @@ const MAX_ATTEMPTS = 5;
 
 /** userId -> { hash, expiresAt, sentAt, attempts, amountPaise } */
 const challenges = new Map();
+// A user with an email send still on its way. Stops a double tap from sending two mails.
+const sendInFlight = new Set();
 
 const hashCode = (code) => crypto.createHash("sha256").update(String(code)).digest("hex");
 const newCode = () => String(crypto.randomInt(100000, 1000000));
@@ -35,17 +37,25 @@ export async function issueWithdrawOtp({ userId, email, name, amountPaise }) {
     const wait = Math.ceil((RESEND_MS - (nowMs - existing.sentAt)) / 1000);
     throw new HttpError(429, `Please wait ${wait} seconds before asking for another OTP.`);
   }
-  const code = newCode();
-  if (process.env.OTP_DEBUG === "1") console.log(`[withdraw-otp] code for ${email} is ${code}`);
-  await sendWithdrawOtpEmail({ to: email, otp: code, name, amountRupees: (amountPaise / 100).toFixed(2) });
-  challenges.set(userId, {
-    hash: hashCode(code),
-    expiresAt: nowMs + TTL_MS,
-    sentAt: nowMs,
-    attempts: 0,
-    amountPaise,
-  });
-  return { email: maskEmail(email) };
+  if (sendInFlight.has(userId)) {
+    throw new HttpError(429, "An OTP request is already in progress. Please wait.");
+  }
+  sendInFlight.add(userId);
+  try {
+    const code = newCode();
+    if (process.env.OTP_DEBUG === "1") console.log(`[withdraw-otp] code for ${email} is ${code}`);
+    await sendWithdrawOtpEmail({ to: email, otp: code, name, amountRupees: (amountPaise / 100).toFixed(2) });
+    challenges.set(userId, {
+      hash: hashCode(code),
+      expiresAt: nowMs + TTL_MS,
+      sentAt: nowMs,
+      attempts: 0,
+      amountPaise,
+    });
+    return { email: maskEmail(email) };
+  } finally {
+    sendInFlight.delete(userId);
+  }
 }
 
 export function hasPendingOtp(userId) {

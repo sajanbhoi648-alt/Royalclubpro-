@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.util.Log
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.fcm.FcmSyncBridge
@@ -215,6 +216,7 @@ data class RoyalClubUiState(
     val otpSentContact: String? = null,
     val resetOtpCooldownSeconds: Int = 0,
     val resetOtpSentContact: String? = null,
+    val isSendingWithdrawOtp: Boolean = false,
     val mpinFailedAttempts: Int = 0,
     val mpinMaxAttempts: Int = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
     val mpinLockedOut: Boolean = false,
@@ -287,6 +289,9 @@ class MainViewModel @JvmOverloads constructor(
     private var adminRefreshJob: Job? = null
     private var otpCooldownJob: Job? = null
     private var resetOtpCooldownJob: Job? = null
+    // Guards so a fast double tap sends only one OTP request.
+    private val otpSendInFlight = AtomicBoolean(false)
+    private val withdrawOtpInFlight = AtomicBoolean(false)
 
     private var pendingRetryAction: (() -> Unit)? = null
 
@@ -1493,7 +1498,9 @@ class MainViewModel @JvmOverloads constructor(
         val digits = phone.filter(Char::isDigit)
         val fullContact = if (countryCode.isBlank()) phone.trim() else "${countryCode.trim()}$digits"
 
+        if (!otpSendInFlight.compareAndSet(false, true)) return
         viewModelScope.launch {
+            try {
             _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.requestPhoneOtp(countryCode, digits)) {
                 is ApiResult.Success -> {
@@ -1523,6 +1530,9 @@ class MainViewModel @JvmOverloads constructor(
                 }
                 is ApiResult.Loading -> Unit
             }
+            } finally {
+                otpSendInFlight.set(false)
+            }
         }
     }
 
@@ -1548,7 +1558,9 @@ class MainViewModel @JvmOverloads constructor(
             return
         }
         val cleanContact = AuthInputValidator.normalizePhoneForApi(phone)
+        if (!otpSendInFlight.compareAndSet(false, true)) return
         viewModelScope.launch {
+            try {
             _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.requestDirectRenflairOtp(cleanContact)) {
                 is ApiResult.Success -> {
@@ -1577,6 +1589,9 @@ class MainViewModel @JvmOverloads constructor(
                     }
                 }
                 is ApiResult.Loading -> Unit
+            }
+            } finally {
+                otpSendInFlight.set(false)
             }
         }
     }
@@ -1690,7 +1705,9 @@ class MainViewModel @JvmOverloads constructor(
             return
         }
 
+        if (!otpSendInFlight.compareAndSet(false, true)) return
         viewModelScope.launch {
+            try {
             _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
             when (val res = repository.requestPasswordReset(clean)) {
                 is ApiResult.Success -> {
@@ -1720,6 +1737,9 @@ class MainViewModel @JvmOverloads constructor(
                     }
                 }
                 is ApiResult.Loading -> Unit
+            }
+            } finally {
+                otpSendInFlight.set(false)
             }
         }
     }
@@ -4538,7 +4558,10 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
+        if (!withdrawOtpInFlight.compareAndSet(false, true)) return
+        _state.update { it.copy(isSendingWithdrawOtp = true) }
         viewModelScope.launch {
+            try {
             when (val res = repository.sendWithdrawalOtp(amount, target)) {
                 is ApiResult.Success -> {
                     // The server saves this address on the account for the next time.
@@ -4562,6 +4585,10 @@ class MainViewModel @JvmOverloads constructor(
                     )
                 }
                 is ApiResult.Loading -> Unit
+            }
+            } finally {
+                withdrawOtpInFlight.set(false)
+                _state.update { it.copy(isSendingWithdrawOtp = false) }
             }
         }
     }
