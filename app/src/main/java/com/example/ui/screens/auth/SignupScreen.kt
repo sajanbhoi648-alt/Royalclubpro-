@@ -117,7 +117,7 @@ fun SignupScreen(
                         } else {
                             Icons.Outlined.Visibility
                         },
-                        contentDescription = "Toggle password visibility",
+                        contentDescription = tr("Toggle password visibility"),
                         tint = AuthLabelGrey,
                         modifier = Modifier.size(20.dp)
                     )

@@ -76,6 +76,7 @@ import com.example.ui.theme.DarkCardAlt
 import com.example.ui.theme.DarkMutedInk
 import com.example.ui.theme.DarkBorderColor
 import com.example.ui.theme.LocalDarkMode
+import com.example.ui.i18n.tr
 
 internal val AuthRed = Color(0xFFD40000)
 internal val AuthPageWhite: Color get() = dk(Color(0xFFFFFFFF), DarkCardColor)
@@ -121,7 +122,7 @@ internal fun AuthPage(verticalPadding: Int = 18, content: @Composable ColumnScop
 internal fun AuthLogo(size: Int = 96) {
     Image(
         painter = painterResource(id = R.drawable.img_launcher_crest),
-        contentDescription = "App logo",
+        contentDescription = tr("App logo"),
         contentScale = ContentScale.Crop,
         modifier = Modifier
             .size(size.dp)

@@ -185,7 +185,7 @@ fun NotificationCenterScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DoneAll,
-                                contentDescription = "Mark all as read",
+                                contentDescription = tr("Mark all as read"),
                                 tint = PurpleInk
                             )
                         }
@@ -193,7 +193,7 @@ fun NotificationCenterScreen(
                     IconButton(onClick = onRefresh) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Sync notifications",
+                            contentDescription = tr("Sync notifications"),
                             tint = PurpleInk
                         )
                     }
@@ -846,7 +846,7 @@ private fun EmptyNotificationsView(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_empty_notifications),
-                    contentDescription = "No Notifications",
+                    contentDescription = tr("No Notifications"),
                     modifier = Modifier
                         .size(140.dp)
                         .clip(RoundedCornerShape(24.dp)),

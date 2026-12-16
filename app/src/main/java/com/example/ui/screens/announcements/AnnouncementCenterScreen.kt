@@ -115,7 +115,7 @@ fun AnnouncementCenterScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh announcements",
+                        contentDescription = tr("Refresh announcements"),
                         tint = PeachInk,
                         modifier = Modifier.size(22.dp)
                     )

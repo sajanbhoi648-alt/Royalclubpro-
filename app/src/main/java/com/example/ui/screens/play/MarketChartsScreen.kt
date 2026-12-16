@@ -160,7 +160,7 @@ fun ChartsSelectionModal(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close Charts Modal",
+                            contentDescription = tr("Close Charts Modal"),
                             tint = dk(MainText, Color.White),
                             modifier = Modifier.size(18.dp)
                         )

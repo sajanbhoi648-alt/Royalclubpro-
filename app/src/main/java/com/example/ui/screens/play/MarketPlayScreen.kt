@@ -181,7 +181,7 @@ fun buildMarketPlayPage(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.AccountBalanceWallet,
-                    contentDescription = "Wallet",
+                    contentDescription = tr("Wallet"),
                     tint = com.example.ui.theme.PeachInk,
                     modifier = Modifier.size(24.dp)
                 )

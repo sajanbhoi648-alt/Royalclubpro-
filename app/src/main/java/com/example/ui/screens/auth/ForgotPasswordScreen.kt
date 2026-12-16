@@ -117,7 +117,7 @@ fun ForgotPasswordScreen(
                         } else {
                             Icons.Outlined.Visibility
                         },
-                        contentDescription = "Toggle password",
+                        contentDescription = tr("Toggle password"),
                         tint = AuthLabelGrey,
                         modifier = Modifier.size(20.dp)
                     )

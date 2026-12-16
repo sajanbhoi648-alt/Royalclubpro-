@@ -255,7 +255,7 @@ fun RcpLogoBadge(
         // Real crest artwork, clipped to a perfect circle.
         Image(
             painter = painterResource(id = R.drawable.img_launcher_crest),
-            contentDescription = "Royal Club Pro logo",
+            contentDescription = tr("Royal Club Pro logo"),
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(size)
@@ -486,7 +486,7 @@ fun RoyalVipStickyBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AccountBalanceWallet,
-                                contentDescription = "Wallet Balance",
+                                contentDescription = tr("Wallet Balance"),
                                 tint = RoyalGold,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -526,7 +526,7 @@ fun RoyalVipStickyBar(
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Refresh",
+                                    contentDescription = tr("Refresh"),
                                     tint = MainText,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -570,7 +570,7 @@ fun RoyalVipStickyBar(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.Notifications,
-                                    contentDescription = "Notifications",
+                                    contentDescription = tr("Notifications"),
                                     tint = MainText,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1235,7 +1235,7 @@ fun RoyalWalletSummaryCard(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.AccountBalanceWallet,
-                            contentDescription = "Wallet",
+                            contentDescription = tr("Wallet"),
                             tint = RoyalGold,
                             modifier = Modifier.size(22.dp)
                         )
@@ -1368,7 +1368,7 @@ fun ProModalDialog(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Close Dialog",
+                                    contentDescription = tr("Close Dialog"),
                                     tint = MainText,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1869,7 +1869,7 @@ fun RoyalBottomNavBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Home,
-                    contentDescription = "Home",
+                    contentDescription = tr("Home"),
                     tint = Color.White,
                     modifier = Modifier.size(27.dp)
                 )
@@ -2292,7 +2292,7 @@ fun RoyalSystemPopupDialog(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Close Popup",
+                                    contentDescription = tr("Close Popup"),
                                     tint = MainText,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -2660,7 +2660,7 @@ fun PeachScreenHeader(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.AccountBalanceWallet,
-                    contentDescription = "Wallet Balance",
+                    contentDescription = tr("Wallet Balance"),
                     tint = if (dark) DarkInk else PeachInk,
                     modifier = Modifier.size(19.dp)
                 )

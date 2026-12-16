@@ -74,7 +74,7 @@ fun QuitConfirmDialog(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.DirectionsRun,
-                        contentDescription = "Quit app",
+                        contentDescription = tr("Quit app"),
                         tint = QuitRed,
                         modifier = Modifier.size(96.dp)
                     )

@@ -217,7 +217,7 @@ fun RoyalVipDrawerContent(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Close menu",
+                                    contentDescription = tr("Close menu"),
                                     tint = ink,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -293,7 +293,7 @@ fun RoyalVipDrawerContent(
                                 }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = "Open profile",
+                                    contentDescription = tr("Open profile"),
                                     tint = muted,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -314,7 +314,7 @@ fun RoyalVipDrawerContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.AccountBalanceWallet,
-                                        contentDescription = "Wallet balance",
+                                        contentDescription = tr("Wallet balance"),
                                         tint = if (dark) HomeGoldLight else HomeBrandMid,
                                         modifier = Modifier.size(16.dp)
                                     )

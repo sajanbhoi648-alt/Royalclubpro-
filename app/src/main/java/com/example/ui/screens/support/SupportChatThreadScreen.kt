@@ -379,7 +379,7 @@ fun SupportChatThreadScreen(
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.Send,
-                                    contentDescription = "Send",
+                                    contentDescription = tr("Send"),
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -457,7 +457,7 @@ private fun ChatHeader(
                         Spacer(Modifier.width(4.dp))
                         Icon(
                             Icons.Rounded.CheckCircle,
-                            contentDescription = "Verified support",
+                            contentDescription = tr("Verified support"),
                             tint = RoyalGold,
                             modifier = Modifier.size(14.dp)
                         )
@@ -620,7 +620,7 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
                 }
             }
             IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Remove attachment", tint = SecondaryText)
+                Icon(Icons.Rounded.Close, contentDescription = tr("Remove attachment"), tint = SecondaryText)
             }
         }
     }
@@ -1014,8 +1014,8 @@ private fun chatDayLabel(raw: String): String {
     val today = format.format(Date())
     val yesterday = format.format(Date(System.currentTimeMillis() - 24L * 60 * 60 * 1000))
     return when (format.format(parsed)) {
-        today -> "Today"
-        yesterday -> "Yesterday"
+        today -> tr("Today")
+        yesterday -> tr("Yesterday")
         else -> date
     }
 }

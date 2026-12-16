@@ -278,7 +278,7 @@ private fun HomeAnnouncementMarquee(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Campaign,
-                contentDescription = "Announcements",
+                contentDescription = tr("Announcements"),
                 tint = Color.White,
                 modifier = Modifier.size(16.dp)
             )
@@ -827,7 +827,7 @@ private fun HomeTopBar(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Menu,
-                            contentDescription = "Open Menu",
+                            contentDescription = tr("Open Menu"),
                             tint = Color.White,
                             modifier = Modifier.size(21.dp)
                         )
@@ -850,7 +850,7 @@ private fun HomeTopBar(
                         ) {
                             androidx.compose.foundation.Image(
                                 painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.img_launcher_crest),
-                                contentDescription = "Royal Club logo",
+                                contentDescription = tr("Royal Club logo"),
                                 modifier = Modifier
                                     .size(21.dp)
                                     .clip(CircleShape)
@@ -890,7 +890,7 @@ private fun HomeTopBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AccountBalanceWallet,
-                                contentDescription = "Wallet Balance",
+                                contentDescription = tr("Wallet Balance"),
                                 tint = HomeGoldLight,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -1487,7 +1487,7 @@ private fun RoyalMarketCard(
             // Round purple chart button from the supplied chart-button design.
             Image(
                 painter = painterResource(id = R.drawable.ic_button_chart),
-                contentDescription = "${safeName} chart",
+                contentDescription = tr("${safeName} chart"),
                 modifier = Modifier
                     .size(roundButton)
                     .shadow(

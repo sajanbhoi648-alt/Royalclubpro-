@@ -181,7 +181,7 @@ fun ProfileScreen(
                                 }
                                 AsyncImage(
                                     model = avatarRequest,
-                                    contentDescription = "Member Avatar",
+                                    contentDescription = tr("Member Avatar"),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(CircleShape)
@@ -191,7 +191,7 @@ fun ProfileScreen(
                             } else {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_member_avatar),
-                                    contentDescription = "Member Avatar",
+                                    contentDescription = tr("Member Avatar"),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(CircleShape)

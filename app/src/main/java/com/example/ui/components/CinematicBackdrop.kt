@@ -38,6 +38,7 @@ import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalThemeMode
 import kotlin.math.PI
 import kotlin.math.sin
+import com.example.ui.i18n.tr
 
 /**
  * Ambient cinematic backdrop shared by the whole app.
@@ -334,7 +335,7 @@ fun CinematicCrestMedallion(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_launcher_crest),
-                contentDescription = "Royal Club Pro crest",
+                contentDescription = tr("Royal Club Pro crest"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()

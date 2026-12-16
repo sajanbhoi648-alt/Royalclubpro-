@@ -339,7 +339,7 @@ fun WithdrawalScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                    contentDescription = "WhatsApp Support",
+                                    contentDescription = tr("WhatsApp Support"),
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -678,7 +678,7 @@ internal fun PeachWalletCard(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.AccountBalanceWallet,
-                    contentDescription = "Wallet",
+                    contentDescription = tr("Wallet"),
                     tint = PeachAmountTint,
                     modifier = Modifier.size(44.dp)
                 )

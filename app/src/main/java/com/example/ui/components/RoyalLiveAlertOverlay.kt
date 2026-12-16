@@ -394,7 +394,7 @@ private fun GlacierAlertCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close alert",
+                        contentDescription = tr("Close alert"),
                         tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(16.dp)
                     )

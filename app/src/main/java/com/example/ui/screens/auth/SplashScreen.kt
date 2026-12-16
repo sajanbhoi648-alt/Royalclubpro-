@@ -163,7 +163,7 @@ fun SplashScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_launcher_crest),
-                contentDescription = "ROYAL CLUB PRO logo",
+                contentDescription = tr("ROYAL CLUB PRO logo"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(112.dp)

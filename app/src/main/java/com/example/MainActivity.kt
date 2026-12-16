@@ -403,7 +403,7 @@ fun RoyalClubStartupFallbackScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.WarningAmber,
-                                    contentDescription = "Startup warning",
+                                    contentDescription = tr("Startup warning"),
                                     tint = RoseError
                                 )
                             }

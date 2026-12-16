@@ -110,7 +110,7 @@ fun AiAssistantScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = "AI Icon",
+                                    contentDescription = tr("AI Icon"),
                                     tint = RoyalGold,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -145,7 +145,7 @@ fun AiAssistantScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteSweep,
-                            contentDescription = "Clear Chat",
+                            contentDescription = tr("Clear Chat"),
                             tint = SecondaryText
                         )
                     }
@@ -255,7 +255,7 @@ fun AiAssistantScreen(
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Send,
-                                contentDescription = "Send",
+                                contentDescription = tr("Send"),
                                 tint = if (inputQuery.isNotBlank()) DarkPurple else SecondaryText
                             )
                         }

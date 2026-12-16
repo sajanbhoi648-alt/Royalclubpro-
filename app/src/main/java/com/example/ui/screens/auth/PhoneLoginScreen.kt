@@ -118,7 +118,7 @@ fun PhoneLoginScreen(
 
             Image(
                 painter = painterResource(id = R.drawable.img_launcher_crest),
-                contentDescription = "Phone login illustration",
+                contentDescription = tr("Phone login illustration"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(124.dp)

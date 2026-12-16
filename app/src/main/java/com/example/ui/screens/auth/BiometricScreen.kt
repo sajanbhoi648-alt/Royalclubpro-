@@ -229,7 +229,7 @@ fun BiometricScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Fingerprint,
-                                    contentDescription = "Fingerprint Sensor",
+                                    contentDescription = tr("Fingerprint Sensor"),
                                     tint = BrightGold,
                                     modifier = Modifier.size(40.dp)
                                 )

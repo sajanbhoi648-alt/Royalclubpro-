@@ -306,7 +306,7 @@ private fun ColumnScope.HistoryDateFilterBar(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.DateRange,
-                    contentDescription = "Select date",
+                    contentDescription = tr("Select date"),
                     tint = PeachInk,
                     modifier = Modifier.size(18.dp)
                 )
@@ -338,7 +338,7 @@ private fun ColumnScope.HistoryDateFilterBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Clear date",
+                        contentDescription = tr("Clear date"),
                         tint = PeachInk,
                         modifier = Modifier.size(16.dp)
                     )
@@ -464,7 +464,7 @@ fun BidHistoryScreen(
                         )
                         Icon(
                             imageVector = Icons.Outlined.FilterAlt,
-                            contentDescription = "Filter Type",
+                            contentDescription = tr("Filter Type"),
                             tint = PeachInk,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1222,7 +1222,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HistoryPdfDownloadRow
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Download,
-                    contentDescription = "Download PDF",
+                    contentDescription = tr("Download PDF"),
                     tint = if (enabled) PeachInk else PeachMutedInk,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1269,7 +1269,7 @@ private fun PassbookRefreshIndicator(refreshing: Boolean) {
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Refreshing Passbook",
+                    contentDescription = tr("Refreshing Passbook"),
                     tint = PeachInk,
                     modifier = Modifier
                         .size(21.dp)
@@ -1663,7 +1663,7 @@ internal fun HubOptionCard(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "Open $title",
+                    contentDescription = tr("Open $title"),
                     tint = Color(0xFFC9BFB2),
                     modifier = Modifier.size(22.dp)
                 )
