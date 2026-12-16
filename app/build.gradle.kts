@@ -21,8 +21,8 @@ android {
     // 15+ refuses very old targets. Results use a plain text notification, so no
     // custom view template is involved.
     targetSdk = 35
-    versionCode = 175
-    versionName = "2.75"
+    versionCode = 176
+    versionName = "2.76"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -1,8 +1,16 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +24,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,12 +54,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.example.ui.i18n.tr
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.tr
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.HomeActionGradient
 import com.example.ui.theme.HomeBrandDeep
@@ -75,6 +86,7 @@ import com.example.ui.theme.HomeOutline
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
+import kotlinx.coroutines.delay
 
 // Side menu reads the Home theme only, so it matches the Home screen.
 private val MenuBaseDeep = HomeBrandDeep
@@ -89,7 +101,7 @@ private val MenuLogoutFill = Color(0xFFFFF1EF)
 
 /**
  * Slide-out side menu for ROYAL CLUB PRO.
- * Warm peach header with the member card, then neat grouped menu cards.
+ * Animated reveal, spring press feedback and warm peach cards.
  */
 @Composable
 fun RoyalVipDrawerContent(
@@ -101,6 +113,7 @@ fun RoyalVipDrawerContent(
     memberPhone: String = "",
     darkModeEnabled: Boolean = false,
     versionName: String = "",
+    isOpen: Boolean = false,
     onCloseDrawer: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
     onOpenCharts: () -> Unit = { onNavigate(AppRoute.MarketResultsRoute) },
@@ -127,7 +140,7 @@ fun RoyalVipDrawerContent(
         modifier = Modifier
             .widthIn(max = 330.dp)
             .fillMaxWidth(0.88f),
-        drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+        drawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
     ) {
         Column(
             modifier = Modifier
@@ -143,55 +156,72 @@ fun RoyalVipDrawerContent(
                     .statusBarsPadding()
                     .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    RoyalVipSquareEmblem(size = 34.dp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "ROYAL CLUB PRO",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = MontserratFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.5.sp,
-                                letterSpacing = 1.1.sp
-                            ),
-                            color = ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = tr("MEMBER MENU"),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
-                                letterSpacing = 1.2.sp
-                            ),
-                            color = muted,
-                            maxLines = 1
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(11.dp),
-                        color = cardBg,
-                        border = BorderStroke(1.dp, cardBorder),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .clickable(onClick = onCloseDrawer)
-                            .testTag("drawer_close_button")
+                DrawerReveal(visible = isOpen, index = 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close menu",
-                                tint = ink,
-                                modifier = Modifier.size(19.dp)
+                        RoyalVipSquareEmblem(size = 34.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ROYAL CLUB PRO",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp,
+                                    letterSpacing = 1.1.sp
+                                ),
+                                color = ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            Text(
+                                text = tr("MEMBER MENU"),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 1.2.sp
+                                ),
+                                color = muted,
+                                maxLines = 1
+                            )
+                        }
+                        val closeInteraction = remember { MutableInteractionSource() }
+                        val closePressed by closeInteraction.collectIsPressedAsState()
+                        val closeScale by animateFloatAsState(
+                            targetValue = if (closePressed) 0.9f else 1f,
+                            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+                            label = "drawer_close_scale"
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(11.dp),
+                            color = cardBg,
+                            border = BorderStroke(1.dp, cardBorder),
+                            shadowElevation = 1.dp,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .graphicsLayer {
+                                    scaleX = closeScale
+                                    scaleY = closeScale
+                                }
+                                .clip(RoundedCornerShape(11.dp))
+                                .clickable(
+                                    interactionSource = closeInteraction,
+                                    indication = null,
+                                    onClick = onCloseDrawer
+                                )
+                                .testTag("drawer_close_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close menu",
+                                    tint = ink,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -199,114 +229,117 @@ fun RoyalVipDrawerContent(
                 Spacer(Modifier.height(12.dp))
 
                 // Member card
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = cardBg,
-                    border = BorderStroke(1.dp, cardBorder),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onNavigate(AppRoute.ProfileRoute) }
-                        .testTag("drawer_profile_header")
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(11.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(HomeActionGradient),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = initials,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = MontserratFontFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 16.sp
-                                    ),
-                                    color = Color.White
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = resolvedName,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = MontserratFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        lineHeight = 19.sp
-                                    ),
-                                    color = ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = resolvedPhone,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        lineHeight = 15.sp,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = muted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = "Open profile",
-                                tint = muted,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        if (walletDisplay.isNotBlank()) {
-                            Spacer(Modifier.height(10.dp))
+                DrawerReveal(visible = isOpen, index = 1) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = cardBg,
+                        border = BorderStroke(1.dp, cardBorder),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onNavigate(AppRoute.ProfileRoute) }
+                            .testTag("drawer_profile_header")
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .then(
-                                        if (dark) Modifier.background(Color(0xFF232C49))
-                                        else Modifier.background(HomePeachWash)
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(11.dp)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(CircleShape)
+                                        .background(HomeActionGradient),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = MontserratFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 16.sp
+                                        ),
+                                        color = Color.White
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = resolvedName,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = MontserratFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            lineHeight = 19.sp
+                                        ),
+                                        color = ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = resolvedPhone,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            lineHeight = 15.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Icon(
-                                    imageVector = Icons.Outlined.AccountBalanceWallet,
-                                    contentDescription = "Wallet balance",
-                                    tint = if (dark) HomeGoldLight else HomeBrandMid,
-                                    modifier = Modifier.size(16.dp)
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Open profile",
+                                    tint = muted,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                Text(
-                                    text = tr("Wallet Balance"),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp
-                                    ),
-                                    color = muted,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = walletDisplay,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = MontserratFontFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 12.5.sp,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = if (dark) Color.White else MenuBaseDeep,
-                                    maxLines = 1
-                                )
+                            }
+                            if (walletDisplay.isNotBlank()) {
+                                Spacer(Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .then(
+                                            if (dark) Modifier.background(Color(0xFF232C49))
+                                            else Modifier.background(HomePeachWash)
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AccountBalanceWallet,
+                                        contentDescription = "Wallet balance",
+                                        tint = if (dark) HomeGoldLight else HomeBrandMid,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = tr("Wallet Balance"),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp
+                                        ),
+                                        color = muted,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = walletDisplay,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = MontserratFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 12.5.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = if (dark) Color.White else MenuBaseDeep,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -322,166 +355,215 @@ fun RoyalVipDrawerContent(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                MenuSectionHeader(tr("ACCOUNT"), dark)
-                MenuGroup(dark) {
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.Person,
-                        label = tr("My Profile"),
-                        selected = activeRoute == AppRoute.ProfileRoute,
-                        onClick = { onNavigate(AppRoute.ProfileRoute) },
-                        testTag = "drawer_my_profile"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.VpnKey,
-                        label = tr("Change MPIN"),
-                        selected = activeRoute == AppRoute.ChangeMpinRoute,
-                        onClick = { onNavigate(AppRoute.ChangeMpinRoute) },
-                        testTag = "drawer_change_mpin"
-                    )
+                DrawerReveal(visible = isOpen, index = 2) { MenuSectionHeader(tr("ACCOUNT"), dark) }
+                DrawerReveal(visible = isOpen, index = 3) {
+                    MenuGroup(dark) {
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.Person,
+                            label = tr("My Profile"),
+                            selected = activeRoute == AppRoute.ProfileRoute,
+                            onClick = { onNavigate(AppRoute.ProfileRoute) },
+                            testTag = "drawer_my_profile"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.VpnKey,
+                            label = tr("Change MPIN"),
+                            selected = activeRoute == AppRoute.ChangeMpinRoute,
+                            onClick = { onNavigate(AppRoute.ChangeMpinRoute) },
+                            testTag = "drawer_change_mpin"
+                        )
+                    }
                 }
 
-                MenuSectionHeader(tr("FEATURES"), dark)
-                MenuGroup(dark) {
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.BarChart,
-                        label = tr("Charts"),
-                        selected = activeRoute == AppRoute.MarketResultsRoute,
-                        onClick = onOpenCharts,
-                        testTag = "drawer_charts"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.NotificationsNone,
-                        label = tr("Notifications"),
-                        selected = activeRoute == AppRoute.NotificationsRoute,
-                        badgeCount = unreadCount,
-                        onClick = { onNavigate(AppRoute.NotificationsRoute) },
-                        testTag = "drawer_notifications"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.ErrorOutline,
-                        label = tr("How to Play"),
-                        selected = activeRoute == AppRoute.HowToPlayRoute,
-                        onClick = { onNavigate(AppRoute.HowToPlayRoute) },
-                        testTag = "drawer_how_to_play"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.Lightbulb,
-                        label = tr("User's Idea"),
-                        selected = activeRoute == AppRoute.UserIdeaRoute,
-                        onClick = { onNavigate(AppRoute.UserIdeaRoute) },
-                        testTag = "drawer_user_idea"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.WorkspacePremium,
-                        label = tr("Games Rates"),
-                        selected = activeRoute == AppRoute.GamesRatesRoute,
-                        onClick = { onNavigate(AppRoute.GamesRatesRoute) },
-                        testTag = "drawer_games_rates"
-                    )
+                DrawerReveal(visible = isOpen, index = 4) { MenuSectionHeader(tr("FEATURES"), dark) }
+                DrawerReveal(visible = isOpen, index = 5) {
+                    MenuGroup(dark) {
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.BarChart,
+                            label = tr("Charts"),
+                            selected = activeRoute == AppRoute.MarketResultsRoute,
+                            onClick = onOpenCharts,
+                            testTag = "drawer_charts"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.NotificationsNone,
+                            label = tr("Notifications"),
+                            selected = activeRoute == AppRoute.NotificationsRoute,
+                            badgeCount = unreadCount,
+                            onClick = { onNavigate(AppRoute.NotificationsRoute) },
+                            testTag = "drawer_notifications"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.ErrorOutline,
+                            label = tr("How to Play"),
+                            selected = activeRoute == AppRoute.HowToPlayRoute,
+                            onClick = { onNavigate(AppRoute.HowToPlayRoute) },
+                            testTag = "drawer_how_to_play"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.Lightbulb,
+                            label = tr("User's Idea"),
+                            selected = activeRoute == AppRoute.UserIdeaRoute,
+                            onClick = { onNavigate(AppRoute.UserIdeaRoute) },
+                            testTag = "drawer_user_idea"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.WorkspacePremium,
+                            label = tr("Games Rates"),
+                            selected = activeRoute == AppRoute.GamesRatesRoute,
+                            onClick = { onNavigate(AppRoute.GamesRatesRoute) },
+                            testTag = "drawer_games_rates"
+                        )
+                    }
                 }
 
-                MenuSectionHeader(tr("MORE"), dark)
-                MenuGroup(dark) {
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.Info,
-                        label = tr("Privacy Policy"),
-                        selected = activeRoute == AppRoute.PrivacyPolicyRoute,
-                        onClick = { onNavigate(AppRoute.PrivacyPolicyRoute) },
-                        testTag = "drawer_privacy_policy"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.WarningAmber,
-                        label = tr("Terms & Conditions"),
-                        selected = activeRoute == AppRoute.TermsRoute,
-                        onClick = { onNavigate(AppRoute.TermsRoute) },
-                        testTag = "drawer_terms"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.Settings,
-                        label = tr("Setting"),
-                        selected = activeRoute == AppRoute.SettingsRoute,
-                        onClick = { onNavigate(AppRoute.SettingsRoute) },
-                        testTag = "drawer_settings"
-                    )
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.Share,
-                        label = tr("Share Application"),
-                        selected = false,
-                        onClick = onShareApp,
-                        testTag = "drawer_share_application"
-                    )
+                DrawerReveal(visible = isOpen, index = 6) { MenuSectionHeader(tr("MORE"), dark) }
+                DrawerReveal(visible = isOpen, index = 7) {
+                    MenuGroup(dark) {
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.Info,
+                            label = tr("Privacy Policy"),
+                            selected = activeRoute == AppRoute.PrivacyPolicyRoute,
+                            onClick = { onNavigate(AppRoute.PrivacyPolicyRoute) },
+                            testTag = "drawer_privacy_policy"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.WarningAmber,
+                            label = tr("Terms & Conditions"),
+                            selected = activeRoute == AppRoute.TermsRoute,
+                            onClick = { onNavigate(AppRoute.TermsRoute) },
+                            testTag = "drawer_terms"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.Settings,
+                            label = tr("Setting"),
+                            selected = activeRoute == AppRoute.SettingsRoute,
+                            onClick = { onNavigate(AppRoute.SettingsRoute) },
+                            testTag = "drawer_settings"
+                        )
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.Share,
+                            label = tr("Share Application"),
+                            selected = false,
+                            onClick = onShareApp,
+                            testTag = "drawer_share_application"
+                        )
+                    }
                 }
 
-                MenuSectionHeader(tr("PREFERENCES"), dark)
-                MenuGroup(dark) {
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.Outlined.DarkMode,
-                        label = tr("Dark Mode"),
-                        selected = false,
-                        trailing = {
-                            Switch(
-                                checked = darkModeEnabled,
-                                onCheckedChange = onToggleDarkMode,
-                                modifier = Modifier
-                                    .size(width = 42.dp, height = 24.dp)
-                                    .testTag("drawer_dark_mode_switch"),
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = HomeBrandMid,
-                                    uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = HomeOutline,
-                                    uncheckedBorderColor = HomeOutline
+                DrawerReveal(visible = isOpen, index = 8) { MenuSectionHeader(tr("PREFERENCES"), dark) }
+                DrawerReveal(visible = isOpen, index = 9) {
+                    MenuGroup(dark) {
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.Outlined.DarkMode,
+                            label = tr("Dark Mode"),
+                            selected = false,
+                            trailing = {
+                                Switch(
+                                    checked = darkModeEnabled,
+                                    onCheckedChange = onToggleDarkMode,
+                                    modifier = Modifier
+                                        .size(width = 42.dp, height = 24.dp)
+                                        .testTag("drawer_dark_mode_switch"),
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = HomeBrandMid,
+                                        uncheckedThumbColor = Color.White,
+                                        uncheckedTrackColor = HomeOutline,
+                                        uncheckedBorderColor = HomeOutline
+                                    )
                                 )
-                            )
-                        },
-                        onClick = { onToggleDarkMode(!darkModeEnabled) },
-                        testTag = "drawer_dark_mode"
-                    )
+                            },
+                            onClick = { onToggleDarkMode(!darkModeEnabled) },
+                            testTag = "drawer_dark_mode"
+                        )
+                    }
                 }
 
-                MenuGroup(dark) {
-                    MenuRow(
-                        dark = dark,
-                        icon = Icons.AutoMirrored.Rounded.Logout,
-                        label = tr("Logout"),
-                        selected = false,
-                        destructive = true,
-                        showChevron = false,
-                        onClick = onSignOut,
-                        testTag = "drawer_sign_out"
-                    )
+                DrawerReveal(visible = isOpen, index = 10) {
+                    MenuGroup(dark) {
+                        MenuRow(
+                            dark = dark,
+                            icon = Icons.AutoMirrored.Rounded.Logout,
+                            label = tr("Logout"),
+                            selected = false,
+                            destructive = true,
+                            showChevron = false,
+                            onClick = onSignOut,
+                            testTag = "drawer_sign_out"
+                        )
+                    }
                 }
 
                 if (versionName.isNotBlank()) {
-                    Text(
-                        text = tr("Version") + " $versionName",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
-                        ),
-                        color = if (dark) Color(0xFFB9C2D8) else MenuRowMuted,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 6.dp)
-                            .testTag("drawer_version_text"),
-                        textAlign = TextAlign.Center
-                    )
+                    DrawerReveal(visible = isOpen, index = 11) {
+                        Text(
+                            text = tr("Version") + " $versionName",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            ),
+                            color = if (dark) Color(0xFFB9C2D8) else MenuRowMuted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp, bottom = 6.dp)
+                                .testTag("drawer_version_text"),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** Staggered slide + fade + scale reveal for each drawer block. */
+@Composable
+private fun DrawerReveal(
+    visible: Boolean,
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            progress.snapTo(0f)
+            delay(index * 26L)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        } else {
+            progress.snapTo(0f)
+        }
+    }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            val p = progress.value
+            alpha = p.coerceIn(0f, 1f)
+            translationX = (1f - p) * -26.dp.toPx()
+            val scale = 0.96f + 0.04f * p
+            scaleX = scale
+            scaleY = scale
+        }
+    ) {
+        content()
     }
 }
 
@@ -545,17 +627,38 @@ private fun MenuRow(
     showChevron: Boolean = true,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    val rowFill = when {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "menu_row_scale"
+    )
+    val targetFill = when {
         destructive -> if (dark) Color(0xFF3A2126) else MenuLogoutFill
         selected -> if (dark) Color(0xFF35305E) else MenuSelectedFill
+        pressed -> if (dark) Color(0xFF232C49) else Color(0xFFFFF1E4)
         else -> Color.Transparent
     }
+    val rowFill by animateColorAsState(
+        targetValue = targetFill,
+        animationSpec = tween(durationMillis = 180),
+        label = "menu_row_fill"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(RoundedCornerShape(12.dp))
             .background(rowFill)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 7.dp, vertical = 5.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,

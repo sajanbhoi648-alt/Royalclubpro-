@@ -762,6 +762,7 @@ fun RoyalClubProApp(
                     memberPhone = uiState.memberProfile?.phone.orEmpty(),
                     darkModeEnabled = uiState.preferences.darkModeEnabled,
                     versionName = BuildConfig.VERSION_NAME,
+                    isOpen = drawerState.targetValue == DrawerValue.Open,
                     onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
                     onNavigate = ::navigateFromDrawer,
                     onOpenCharts = {
