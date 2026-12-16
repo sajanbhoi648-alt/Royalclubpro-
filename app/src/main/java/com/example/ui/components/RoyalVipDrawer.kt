@@ -136,7 +136,7 @@ fun RoyalVipDrawerContent(
     val muted = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
 
     ModalDrawerSheet(
-        drawerContainerColor = sheetBg,
+        drawerContainerColor = if (dark) Color(0xFF070B18) else MenuSheetWhite,
         modifier = Modifier
             .widthIn(max = 330.dp)
             .fillMaxWidth(0.88f),
@@ -145,14 +145,17 @@ fun RoyalVipDrawerContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(sheetBg)
+                .then(if (dark) Modifier.cinematicBackground() else Modifier.background(sheetBg))
                 .navigationBarsPadding()
         ) {
             // ---- Brand bar + member card ---------------------------------
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(headerTop, headerBottom)))
+                    .then(
+                        if (dark) Modifier
+                        else Modifier.background(Brush.verticalGradient(listOf(headerTop, headerBottom)))
+                    )
                     .statusBarsPadding()
                     .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)
             ) {

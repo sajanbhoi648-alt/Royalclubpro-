@@ -1,6 +1,8 @@
 package com.example.ui.screens.menu
 
 import com.example.ui.components.cinematicBackground
+import com.example.ui.components.cinematicHeaderBar
+import com.example.ui.components.pageReveal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,7 +98,8 @@ fun MenuTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (dark) Modifier.cinematicBackground() else Modifier.background(MenuHeaderBrush))
+            .pageReveal(slideDp = -10, durationMillis = 340)
+            .then(if (dark) Modifier.cinematicHeaderBar(true) else Modifier.background(MenuHeaderBrush))
             .statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically

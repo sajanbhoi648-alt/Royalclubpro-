@@ -1,6 +1,7 @@
 package com.example.ui.screens.menu
 
 import com.example.ui.components.cinematicBackground
+import com.example.ui.components.pageReveal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -116,7 +117,8 @@ fun HowToPlayMenuScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .pageReveal(delayMillis = 70)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -215,7 +217,8 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .pageReveal(delayMillis = 70)
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
@@ -330,7 +333,8 @@ fun GamesRatesMenuScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .pageReveal(delayMillis = 70)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
@@ -569,7 +573,8 @@ private fun LegalMenuScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .pageReveal(delayMillis = 70)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 14.dp),

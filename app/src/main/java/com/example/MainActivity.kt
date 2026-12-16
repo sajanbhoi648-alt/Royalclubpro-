@@ -22,6 +22,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import coil.Coil
 import coil.ImageLoader
 import coil.disk.DiskCache
@@ -866,22 +868,38 @@ fun RoyalClubProApp(
                             enterTransition = {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
-                                    initialOffset = { (it * 0.12f).toInt() }
-                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing))
+                                    animationSpec = tween(340, easing = FastOutSlowInEasing),
+                                    initialOffset = { (it * 0.10f).toInt() }
+                                ) + fadeIn(tween(300, easing = FastOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.97f,
+                                        animationSpec = tween(340, easing = FastOutSlowInEasing)
+                                    )
                             },
                             exitTransition = {
-                                fadeOut(tween(220, easing = FastOutSlowInEasing))
+                                fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                                    scaleOut(
+                                        targetScale = 0.985f,
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
+                                    )
                             },
                             popEnterTransition = {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
-                                    initialOffset = { (it * 0.12f).toInt() }
-                                ) + fadeIn(tween(240, easing = FastOutSlowInEasing))
+                                    animationSpec = tween(340, easing = FastOutSlowInEasing),
+                                    initialOffset = { (it * 0.10f).toInt() }
+                                ) + fadeIn(tween(300, easing = FastOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.97f,
+                                        animationSpec = tween(340, easing = FastOutSlowInEasing)
+                                    )
                             },
                             popExitTransition = {
-                                fadeOut(tween(220, easing = FastOutSlowInEasing))
+                                fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                                    scaleOut(
+                                        targetScale = 0.985f,
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
+                                    )
                             }
                         ) {
                             composable<AppRoute.SplashRoute> {

@@ -1,6 +1,7 @@
 package com.example.ui.screens.menu
 
 import com.example.ui.components.cinematicBackground
+import com.example.ui.components.pageReveal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,7 +74,8 @@ fun MyProfileMenuScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .pageReveal(delayMillis = 70)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 16.dp),
@@ -168,7 +170,8 @@ fun ChangeMpinMenuScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .pageReveal(delayMillis = 70)
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()

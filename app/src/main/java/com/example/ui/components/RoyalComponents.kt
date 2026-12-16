@@ -387,10 +387,14 @@ fun RoyalVipStickyBar(
     badge: RoyalPageBadge = RoyalPageBadge.LOGO,
     extraAction: @Composable (() -> Unit)? = null
 ) {
+    val darkBar = LocalDarkMode.current
     Surface(
-        color = GlassSurface,
+        color = if (darkBar) Color.Transparent else GlassSurface,
         shadowElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .pageReveal(slideDp = -10, durationMillis = 340)
+            .then(if (darkBar) Modifier.cinematicHeaderBar(true) else Modifier)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -608,13 +612,24 @@ fun RoyalVipStickyBar(
                     .fillMaxWidth()
                     .height(1.dp)
                     .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                WarmOutline.copy(alpha = 0f),
-                                AuroraLine,
-                                WarmOutline.copy(alpha = 0f)
+                        if (darkBar) {
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    BrightGold.copy(alpha = 0.65f),
+                                    Color(0xFF8B5CF6).copy(alpha = 0.55f),
+                                    Color.Transparent
+                                )
                             )
-                        )
+                        } else {
+                            Brush.horizontalGradient(
+                                listOf(
+                                    WarmOutline.copy(alpha = 0f),
+                                    AuroraLine,
+                                    WarmOutline.copy(alpha = 0f)
+                                )
+                            )
+                        }
                     )
             )
         }
@@ -1787,7 +1802,7 @@ fun RoyalBottomNavBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (dark) Color(0xFF0D1226) else Color.White)
+            .then(if (dark) Modifier.cinematicBottomBar(true) else Modifier.background(Color.White))
     ) {
         Box(
             modifier = Modifier

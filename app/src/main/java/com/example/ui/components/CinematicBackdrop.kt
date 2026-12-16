@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -18,12 +19,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -38,6 +42,7 @@ import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalThemeMode
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import com.example.ui.i18n.tr
 
 /**
@@ -290,6 +295,119 @@ fun Modifier.cinematicBackground(variant: CinematicVariant = CinematicVariant.LI
                 center = Offset(size.width * particle.xFraction + drift, y)
             )
         }
+    }
+}
+
+/**
+ * Shared dark cinematic bar painter: deep navy-indigo-violet glass, a slow diagonal
+ * light sweep, a breathing gold glow and a gold-to-violet hairline.
+ */
+@Composable
+private fun cinematicBarModifier(dark: Boolean, hairlineAtTop: Boolean): Modifier {
+    if (!dark) return Modifier
+    val transition = rememberInfiniteTransition(label = "cinematic_bar")
+    val sweepState = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bar_sweep"
+    )
+    val glowState = transition.animateFloat(
+        initialValue = 0.7f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar_glow"
+    )
+    return Modifier.drawBehind {
+        val sweep = sweepState.value
+        val glow = glowState.value
+        drawRect(
+            brush = Brush.verticalGradient(
+                0.0f to Color(0xF20B1230),
+                0.55f to Color(0xF2161244),
+                1.0f to Color(0xF2241050)
+            )
+        )
+        val glowCenter = Offset(size.width * 0.18f, size.height * 0.35f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(BrightGold.copy(alpha = 0.20f * glow), Color.Transparent),
+                center = glowCenter,
+                radius = size.width * 0.55f
+            ),
+            radius = size.width * 0.55f,
+            center = glowCenter
+        )
+        val band = size.width * 0.42f
+        val startX = -band + (size.width + band * 2f) * sweep
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFFFF4D6).copy(alpha = 0.13f),
+                    Color(0xFFC4B5FD).copy(alpha = 0.08f),
+                    Color.Transparent
+                ),
+                start = Offset(startX, 0f),
+                end = Offset(startX + band, size.height)
+            )
+        )
+        val hairline = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                BrightGold.copy(alpha = 0.65f),
+                Color(0xFF8B5CF6).copy(alpha = 0.55f),
+                Color.Transparent
+            )
+        )
+        val hairlineY = if (hairlineAtTop) 0f else size.height - 1.dp.toPx()
+        drawRect(
+            brush = hairline,
+            topLeft = Offset(0f, hairlineY),
+            size = Size(size.width, 1.dp.toPx())
+        )
+    }
+}
+
+/** Dark-mode cinematic top bar. Light mode is left untouched. */
+@Composable
+fun Modifier.cinematicHeaderBar(dark: Boolean): Modifier = cinematicBarModifier(dark, hairlineAtTop = false)
+
+/** Dark-mode cinematic bottom bar. Light mode is left untouched. */
+@Composable
+fun Modifier.cinematicBottomBar(dark: Boolean): Modifier = cinematicBarModifier(dark, hairlineAtTop = true)
+
+/**
+ * Smooth page-open animation: fades in while sliding up and easing scale from 0.985.
+ * Runs once when the screen enters composition.
+ */
+@Composable
+fun Modifier.pageReveal(
+    slideDp: Int = 24,
+    delayMillis: Int = 0,
+    durationMillis: Int = 420
+): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMillis > 0) delay(delayMillis.toLong())
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing)
+        )
+    }
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * slideDp.dp.toPx()
+        val scale = 0.985f + 0.015f * p
+        scaleX = scale
+        scaleY = scale
     }
 }
 
