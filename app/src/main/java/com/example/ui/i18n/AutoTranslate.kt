@@ -25,6 +25,8 @@ object AutoTranslator {
     private const val PREFS = "royal_auto_translations"
     private const val KEY_MAP = "map"
     private const val MAX_SAVED = 600
+    // Bump when translation quality changes, so old saved results are not shown again.
+    const val KEY_VERSION = "v2"
     private val codes = listOf("hi", "kn", "te", "mr", "gu")
     @Volatile private var prefs: android.content.SharedPreferences? = null
     private var loaded = false
@@ -67,10 +69,10 @@ object AutoTranslator {
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Schedules a translation for [text] when it is plain English text. */
+    /** Schedules a translation for [text] when it is English or Hinglish text. */
     fun request(text: String, index: Int) {
         if (index !in codes.indices) return
-        val key = "$index|$text"
+        val key = "${KEY_VERSION}|$index|$text"
         if (!inFlight.add(key)) return
         scope.launch {
             try {
@@ -98,8 +100,17 @@ object AutoTranslator {
         }
     }
 
-    /** One GET to the public translate endpoint; long lines are split into safe chunks. */
+    /** Translates one line. Hinglish goes through Hindi first, so every language gets the meaning. */
     private fun translateChunk(raw: String, code: String): String? {
+        if (raw.isBlank()) return raw
+        if (!HinglishDetector.looksLikeHinglish(raw)) return translateRaw(raw, "en", code)
+        val hindi = translateRaw(raw, "en", "hi") ?: return null
+        if (code == "hi") return hindi
+        return translateRaw(hindi, "hi", code)
+    }
+
+    /** One source language to one target language; long text is split into safe chunks. */
+    private fun translateRaw(raw: String, from: String, code: String): String? {
         if (raw.isBlank()) return raw
         if (raw.length > 900) {
             val out = StringBuilder()
@@ -111,14 +122,14 @@ object AutoTranslator {
                     if (cut > start + 300) end = cut
                 }
                 val part = raw.substring(start, end)
-                val done = translateChunk(part, code) ?: return null
+                val done = translateRaw(part, from, code) ?: return null
                 out.append(done)
                 start = end
             }
             return out.toString()
         }
         val encoded = URLEncoder.encode(raw, "UTF-8")
-        val url = URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=$code&dt=t&q=$encoded")
+        val url = URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=$from&tl=$code&dt=t&q=$encoded")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 8000
             readTimeout = 8000

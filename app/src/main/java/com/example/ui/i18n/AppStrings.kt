@@ -76,7 +76,7 @@ fun trServer(text: String): String {
     if (index < 0) return text
     translations[text]?.getOrNull(index)?.let { return it }
     AppLocale.serverTranslations[text]?.getOrNull(index)?.let { return it }
-    val key = "$index|$text"
+    val key = "${AutoTranslator.KEY_VERSION}|$index|$text"
     AppLocale.autoTranslations[key]?.let { return it }
     if (isTranslatableText(text)) AutoTranslator.request(text, index)
     return text
