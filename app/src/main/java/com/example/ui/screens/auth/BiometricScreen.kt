@@ -76,6 +76,7 @@ import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
@@ -366,10 +367,10 @@ fun BiometricScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             TextButton(onClick = onNavigateMpinKeypad) {
-                                Text(tr("MPIN Keypad"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                                Text(tr("MPIN Keypad"), color = PurpleInk, fontWeight = FontWeight.Bold)
                             }
                             TextButton(onClick = onNavigatePasswordLogin) {
-                                Text(tr("Password Login"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                                Text(tr("Password Login"), color = PurpleInk, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

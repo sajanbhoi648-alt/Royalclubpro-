@@ -82,6 +82,7 @@ internal val AuthPageWhite: Color get() = dk(Color(0xFFFFFFFF), DarkCardColor)
 internal val AuthInputFill: Color get() = dk(Color(0xFFEDEDED), DarkCardAlt)
 internal val AuthLabelGrey: Color get() = dk(Color(0xFF6B6B6B), DarkMutedInk)
 internal val AuthInkGrey: Color get() = dk(Color(0xFF2F2F2F), Color.White)
+internal val AuthTitleInk: Color get() = dk(PrimaryPurple, Color(0xFFC7D2FE))
 
 /**
  * Plain white page used by Login, Sign-Up and Forget PIN, with vertical scroll
@@ -286,14 +287,14 @@ internal fun AuthTextLink(
 }
 
 @Composable
-internal fun AuthLightStatusBarIcons() {
+internal fun AuthLightStatusBarIcons(forceLight: Boolean = false) {
     val view = LocalView.current
     val darkMode = LocalDarkMode.current
-    DisposableEffect(view) {
+    DisposableEffect(view, darkMode, forceLight) {
         val window = view.context.findActivity()?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, view) }
         val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = !darkMode
+        controller?.isAppearanceLightStatusBars = forceLight || !darkMode
         onDispose {
             if (previous != null) {
                 controller?.isAppearanceLightStatusBars = previous
@@ -354,7 +355,7 @@ internal fun AuthBrandTopBar(
                     fontSize = 14.sp,
                     letterSpacing = 0.7.sp
                 ),
-                color = PrimaryPurple,
+                color = AuthTitleInk,
                 maxLines = 1
             )
         }

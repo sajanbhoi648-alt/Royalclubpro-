@@ -32,7 +32,9 @@ import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MontserratFontFamily
+import com.example.ui.theme.OnGoldContainer
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.SecondaryText
 
 @Composable
@@ -128,7 +130,7 @@ private fun LegalDocumentScreen(
                         Text(
                             text = lastUpdated,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = DarkPurple,
+                            color = OnGoldContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -139,7 +141,7 @@ private fun LegalDocumentScreen(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = PrimaryPurple
+                        color = PurpleInk
                     )
                 }
 

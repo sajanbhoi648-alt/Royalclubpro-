@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -211,7 +212,16 @@ fun AiAssistantScreen(
                         shape = RoundedCornerShape(24.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = RoyalGold,
-                            unfocusedBorderColor = SecondaryText.copy(alpha = 0.4f)
+                            unfocusedBorderColor = SecondaryText.copy(alpha = 0.4f),
+                            focusedContainerColor = com.example.ui.theme.CardBackground,
+                            unfocusedContainerColor = com.example.ui.theme.CardBackground,
+                            focusedTextColor = MainText,
+                            unfocusedTextColor = MainText,
+                            focusedLabelColor = com.example.ui.theme.PurpleInk,
+                            unfocusedLabelColor = SecondaryText,
+                            cursorColor = RoyalGold,
+                            focusedPlaceholderColor = SecondaryText,
+                            unfocusedPlaceholderColor = SecondaryText
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -263,7 +273,7 @@ fun ChatBubble(message: ChatMessage) {
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
     ) {
         Surface(
-            color = if (isUser) DarkPurple else TickerPeach,
+            color = if (isUser) com.example.ui.theme.dk(DarkPurple, Color(0xFF3A3F7A)) else TickerPeach,
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
@@ -278,7 +288,7 @@ fun ChatBubble(message: ChatMessage) {
                     fontSize = 15.sp,
                     fontWeight = if (isUser) FontWeight.Bold else FontWeight.Bold
                 ),
-                color = if (isUser) MainBackground else MainText,
+                color = if (isUser) com.example.ui.theme.dk(MainBackground, Color.White) else MainText,
                 modifier = Modifier.padding(12.dp)
             )
         }

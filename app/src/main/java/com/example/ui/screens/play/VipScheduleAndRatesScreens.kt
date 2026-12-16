@@ -71,6 +71,7 @@ import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.OnGoldContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalButtonGradient
@@ -296,13 +297,13 @@ fun GameTimingScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.BarChart,
                                     contentDescription = null,
-                                    tint = PrimaryPurple,
+                                    tint = PurpleInk,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = tr("View Results"),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = PrimaryPurple
+                                    color = PurpleInk
                                 )
                             }
                         }

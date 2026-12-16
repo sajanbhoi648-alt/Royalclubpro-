@@ -86,7 +86,7 @@ fun SessionExpiredSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                .background(Color.White)
+                .background(com.example.ui.theme.CardBackground)
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 22.dp)
                 .testTag("session_expired_sheet"),

@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,8 +53,10 @@ import com.example.ui.components.RoyalTopBar
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
+import com.example.ui.theme.OnPurpleContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmOutline
@@ -130,8 +133,9 @@ fun FaqScreen(
                                 label = { Text(tr(category), style = MaterialTheme.typography.labelMedium) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = PrimaryPurple,
-                                    selectedLabelColor = CardBackground,
-                                    containerColor = CardBackground
+                                    selectedLabelColor = Color.White,
+                                    containerColor = CardBackground,
+                                    labelColor = MainText
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
@@ -192,14 +196,14 @@ fun FaqScreen(
                                         Text(
                                             text = tr(item.category).uppercase(),
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = PrimaryPurple,
+                                            color = OnPurpleContainer,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                         contentDescription = if (isExpanded) tr("Collapse") else tr("Expand"),
-                                        tint = PrimaryPurple
+                                        tint = PurpleInk
                                     )
                                 }
                                 Spacer(Modifier.height(8.dp))

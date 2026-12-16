@@ -123,7 +123,7 @@ fun MyProfileMenuScreen(
                         fontSize = 13.sp,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = if (dark) HomeOutline else HomeBrandMid
+                    color = if (dark) Color(0xFFE7EAF3) else HomeBrandMid
                 )
             }
 

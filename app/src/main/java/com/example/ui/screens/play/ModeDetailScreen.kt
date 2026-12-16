@@ -96,8 +96,11 @@ import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.OnGoldContainer
+import com.example.ui.theme.OnPurpleContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.PurpleInk
+import com.example.ui.theme.VioletInk
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalButtonGradient
@@ -261,7 +264,7 @@ fun buildDedicatedModeDetailScreen(
 
         if (uiState.isLoading && selectedMarket == null) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = PrimaryPurple)
+                CircularProgressIndicator(color = PurpleInk)
             }
         } else if (selectedMarket == null) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -270,7 +273,7 @@ fun buildDedicatedModeDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Outlined.Info, contentDescription = null, tint = PrimaryPurple)
+                        Icon(Icons.Outlined.Info, contentDescription = null, tint = PurpleInk)
                         Text(tr("Market Data Unavailable"), style = MaterialTheme.typography.titleMedium)
                         RoyalPrimaryButton(text = tr("Go Back"), onClick = onBack)
                     }
@@ -350,13 +353,13 @@ fun buildDedicatedModeDetailScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.CalendarToday,
                                     contentDescription = null,
-                                    tint = PrimaryPurple,
+                                    tint = OnPurpleContainer,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
                                     text = dateTimeLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                    color = PrimaryPurple,
+                                    color = OnPurpleContainer,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -401,7 +404,7 @@ fun buildDedicatedModeDetailScreen(
                             ),
                             color = when {
                                 !selectedMarket.isOpen || status.phase == MarketLivePhase.CLOSED -> SecondaryText
-                                status.session == MarketBidSession.CLOSE -> VioletGradientStart
+                                status.session == MarketBidSession.CLOSE -> VioletInk
                                 else -> EmeraldSuccess
                             },
                             modifier = Modifier.testTag("session_live_status")
@@ -560,14 +563,14 @@ fun buildDedicatedModeDetailScreen(
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = SecondaryText
                             )
-                            Text(
+                                                            Text(
                                 text = "₹$maxWin",
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = PrimaryPurple
+                                color = PurpleInk
                             )
                         }
                         Row(
@@ -597,7 +600,7 @@ fun buildDedicatedModeDetailScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = PrimaryPurple,
+                                    color = PurpleInk,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
@@ -894,7 +897,7 @@ private fun BidSlipDialog(
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         ),
-                        color = Color(0xFFD32F2F)
+                        color = RoseError
                     )
 
                     Spacer(Modifier.height(14.dp))
@@ -999,7 +1002,7 @@ private fun SummaryStat(
                 lineHeight = 18.sp,
                 fontFeatureSettings = "tnum"
             ),
-            color = if (highlight) PrimaryPurple else MainText,
+            color = if (highlight) PurpleInk else MainText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

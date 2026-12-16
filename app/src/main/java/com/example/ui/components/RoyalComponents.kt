@@ -173,6 +173,7 @@ import com.example.ui.theme.DarkCardAlt
 import com.example.ui.theme.DarkInk
 import com.example.ui.theme.PeachInk
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
@@ -440,7 +441,7 @@ fun RoyalVipStickyBar(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.6.sp
                             ),
-                            color = DarkPurple,
+                            color = PurpleInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -520,7 +521,7 @@ fun RoyalVipStickyBar(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
-                                    color = PrimaryPurple
+                                    color = PurpleInk
                                 )
                             } else {
                                 Icon(
@@ -1001,8 +1002,8 @@ fun RoyalOutlinedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
-    borderColor: Color = PrimaryPurple,
-    contentColor: Color = PrimaryPurple
+    borderColor: Color = PurpleInk,
+    contentColor: Color = PurpleInk
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -1106,7 +1107,7 @@ fun RoyalTextField(
             unfocusedBorderColor = WarmOutline,
             focusedContainerColor = CardBackground,
             unfocusedContainerColor = CardBackground,
-            focusedLabelColor = PrimaryPurple,
+            focusedLabelColor = PurpleInk,
             unfocusedLabelColor = SecondaryText,
             cursorColor = MagentaGradientEnd,
             focusedTextColor = MainText,
@@ -1706,7 +1707,7 @@ fun SectionHeader(
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = PrimaryPurple,
+                    color = PurpleInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2016,7 +2017,7 @@ fun LiveResultPillBox(
                         fontWeight = FontWeight.Bold,
                         fontSize = if (compact) 12.sp else 13.5.sp
                     ),
-                    color = if (isPending) SecondaryText else PrimaryPurple
+                    color = if (isPending) SecondaryText else PurpleInk
                 )
                 Text(
                     text = "-",
@@ -2051,7 +2052,7 @@ fun LiveResultPillBox(
                         fontWeight = FontWeight.Bold,
                         fontSize = if (compact) 12.sp else 13.5.sp
                     ),
-                    color = if (summary.status == ResultDeclarationStatus.DECLARED) PrimaryPurple else SecondaryText
+                    color = if (summary.status == ResultDeclarationStatus.DECLARED) PurpleInk else SecondaryText
                 )
             }
 

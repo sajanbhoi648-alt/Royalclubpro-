@@ -86,6 +86,7 @@ import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalGold
@@ -237,7 +238,7 @@ fun ProfileScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = PrimaryPurple,
+                                color = PurpleInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -406,7 +407,7 @@ private fun ProfileActionRow(
                     .background(PurpleContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = PurpleInk, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

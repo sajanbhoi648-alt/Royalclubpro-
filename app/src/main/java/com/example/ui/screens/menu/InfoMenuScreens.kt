@@ -295,7 +295,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
                         fontFamily = InterFontFamily,
                         fontSize = 13.sp
                     ),
-                    color = MenuBase,
+                    color = menuAccent(dark),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -395,7 +395,7 @@ private fun RateSection(
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 ),
-                color = MenuBase,
+                color = menuAccent(dark),
                 modifier = Modifier.weight(1f)
             )
             Icon(
@@ -437,7 +437,7 @@ private fun RateRow(label: String, value: String, dark: Boolean) {
                 fontSize = 13.sp,
                 fontFeatureSettings = "tnum"
             ),
-            color = MenuBase
+            color = menuAccent(dark)
         )
     }
     Box(

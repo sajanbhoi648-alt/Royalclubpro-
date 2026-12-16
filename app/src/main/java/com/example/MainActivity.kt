@@ -2,9 +2,12 @@ package com.example
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -55,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,11 +78,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -168,6 +174,7 @@ import com.example.ui.theme.HomeNavyDeep
 import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.RoyalThemeMode
 import com.example.ui.i18n.AppLocale
+import com.example.ui.theme.HomePeachBottom
 import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
@@ -183,6 +190,15 @@ import com.example.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
 private const val MAIN_ACTIVITY_TAG = "RoyalClubMainActivity"
+
+private fun findMainActivityWindow(context: Context): android.view.Window? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current.window
+        current = current.baseContext
+    }
+    return (current as? Activity)?.window
+}
 
 private sealed interface StartupBootState {
     data class Ready(val viewModel: MainViewModel) : StartupBootState
@@ -745,6 +761,23 @@ fun RoyalClubProApp(
             uiState.isRefreshing &&
             uiState.isAutoSyncing &&
             !uiState.sessionExpired
+
+        // Keep the phone's status and navigation bars in step with dark mode on every screen.
+        val rootView = LocalView.current
+        val barsDark = uiState.preferences.darkModeEnabled
+        DisposableEffect(rootView, barsDark) {
+            val window = findMainActivityWindow(rootView.context)
+            if (window != null) {
+                runCatching {
+                    window.statusBarColor = if (barsDark) HomeNavyDeep.toArgb() else HomePeachTop.toArgb()
+                    window.navigationBarColor = if (barsDark) Color(0xFF0D1226).toArgb() else HomePeachBottom.toArgb()
+                    val controller = WindowCompat.getInsetsController(window, rootView)
+                    controller.isAppearanceLightStatusBars = !barsDark
+                    controller.isAppearanceLightNavigationBars = !barsDark
+                }
+            }
+            onDispose { }
+        }
 
         androidx.compose.runtime.SideEffect {
             AppLocale.language = uiState.preferences.appLanguage

@@ -47,7 +47,7 @@ fun QuitConfirmDialog(
                 .widthIn(max = 380.dp)
                 .testTag("quit_confirm_dialog"),
             shape = RoundedCornerShape(10.dp),
-            color = Color.White
+            color = com.example.ui.theme.CardBackground
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
@@ -83,7 +83,7 @@ fun QuitConfirmDialog(
                     Text(
                         text = "Are you sure you want to quit?",
                         fontSize = 16.sp,
-                        color = Color(0xFF3A3A3A),
+                        color = com.example.ui.theme.MainText,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )

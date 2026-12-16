@@ -73,9 +73,10 @@ val MenuHeaderBrush = HomePeachWash
 fun menuCanvas(dark: Boolean): Color = if (dark) HomeNavyDeep else HomePeachTop
 fun menuSurface(dark: Boolean): Color = if (dark) HomeNavyLight else Color.White
 fun menuInk(dark: Boolean): Color = if (dark) Color.White else HomeInk
-fun menuMuted(dark: Boolean): Color = if (dark) HomeOutline else HomeMutedInk
+fun menuMuted(dark: Boolean): Color = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
 fun menuHairline(dark: Boolean): Color = if (dark) HomeNavyLight else HomeOutline
 fun menuSoftFill(dark: Boolean): Color = if (dark) HomeNavyLight else HomePeachTop
+fun menuAccent(dark: Boolean): Color = if (dark) BrightGold else MenuBase
 
 /** Base-colour page header with a back arrow and a centred title. */
 @Composable

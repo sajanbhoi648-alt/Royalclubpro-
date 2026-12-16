@@ -255,7 +255,7 @@ fun AnnouncementCenterScreen(
                             item(key = "admin_notice_board", contentType = "notice_board") {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color.White,
+                                    color = com.example.ui.theme.CardBackground,
                                     border = BorderStroke(1.dp, PeachHairline),
                                     modifier = Modifier
                                         .fillMaxWidth()

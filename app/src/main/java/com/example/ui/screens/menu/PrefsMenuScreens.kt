@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.NotificationItem
 import com.example.ui.i18n.tr
 import com.example.ui.components.RoyalEmptyState
+import com.example.ui.theme.BrightGold
 import com.example.ui.theme.HomeNavyLight
 import com.example.ui.theme.HomeOutline
 import com.example.ui.theme.InterFontFamily
@@ -330,7 +331,7 @@ fun NotificationsMenuScreen(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = MenuBase, strokeWidth = 3.dp)
+                CircularProgressIndicator(color = if (dark) BrightGold else MenuBase, strokeWidth = 3.dp)
             }
         } else if (notifications.isEmpty()) {
             Box(

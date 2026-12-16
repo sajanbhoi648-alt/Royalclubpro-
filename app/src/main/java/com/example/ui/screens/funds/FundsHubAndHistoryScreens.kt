@@ -125,7 +125,8 @@ private const val FUNDS_HISTORY_PAGE_SIZE = 6
 private fun rupeeLabel(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.US, "%.2f", value)
 
-private val PeachSuccessGreen = Color(0xFF00994D)
+private val PeachSuccessGreen: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFF4ADE80) else Color(0xFF00994D)
 private val PeachAmountTint = Color(0xFFF0A868)
 private val PeachUnderline = Color(0xFFF6B77E)
 
@@ -551,10 +552,10 @@ fun WithdrawalScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(DarkSlateCard)
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                                                .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(dk(Color(0xFFFFE9D2), DarkCardAlt))
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
                         Text(
                             text = tr("WITHDRAWAL LIMITS & TIMINGS"),
@@ -562,7 +563,7 @@ fun WithdrawalScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.6.sp
                             ),
-                            color = Color.White
+                            color = dk(Color(0xFF5A2A00), Color.White)
                         )
                     }
 
@@ -635,7 +636,7 @@ internal fun PeachWalletCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(DarkSlateCard)
+                    .background(dk(Color(0xFFFFE9D2), DarkCardAlt))
                     .padding(horizontal = 14.dp, vertical = 14.dp)
             ) {
                 Column(
@@ -649,7 +650,7 @@ internal fun PeachWalletCard(
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         ),
-                        color = Color.White,
+                        color = dk(Color(0xFF262626), Color.White),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -661,7 +662,7 @@ internal fun PeachWalletCard(
                             fontSize = 15.sp,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = Color.White,
+                        color = dk(Color(0xFF262626), Color.White),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

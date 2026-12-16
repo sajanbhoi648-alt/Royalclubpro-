@@ -67,7 +67,10 @@ import com.example.ui.theme.MainText
 import com.example.ui.theme.MotorStart
 import com.example.ui.theme.NavyGradientStart
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.SoftBackground
+import com.example.ui.theme.dk
 import com.example.ui.theme.RoyalMarketTitleStyle
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.WarmDivider
@@ -150,7 +153,7 @@ fun ChartsSelectionModal(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(DarkSlateCard)
+                            .background(dk(SoftBackground, DarkSlateCard))
                             .clickable(onClick = onDismiss)
                             .testTag("charts_modal_close_button"),
                         contentAlignment = Alignment.Center
@@ -158,7 +161,7 @@ fun ChartsSelectionModal(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Close Charts Modal",
-                            tint = Color.White,
+                            tint = dk(MainText, Color.White),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -333,7 +336,7 @@ fun MarketChartsScreen(
                         Icon(
                             Icons.Outlined.Info,
                             contentDescription = null,
-                            tint = PrimaryPurple,
+                            tint = PurpleInk,
                             modifier = Modifier.size(34.dp)
                         )
                         Text(

@@ -70,8 +70,10 @@ import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainText
 import com.example.ui.theme.OnGoldContainer
+import com.example.ui.theme.OnPurpleContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalGold
@@ -372,7 +374,7 @@ internal fun ModeBidInputPanel(
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = PrimaryPurple,
+                            color = OnPurpleContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -693,7 +695,7 @@ internal fun ModeBidInputPanel(
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = PrimaryPurple,
+                            color = OnPurpleContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -1000,7 +1002,7 @@ private fun CompactField(
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = (fontSize + 1).sp
                 ),
-                color = PrimaryPurple
+                color = PurpleInk
             )
             Spacer(Modifier.width(4.dp))
         }
@@ -1029,7 +1031,7 @@ private fun CompactField(
                     fontFeatureSettings = "tnum"
                 ),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                cursorBrush = SolidColor(PrimaryPurple),
+                cursorBrush = SolidColor(PurpleInk),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -1085,7 +1087,7 @@ private fun QuickFillPill(
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) PrimaryPurple else PurpleContainer,
-        border = BorderStroke(1.dp, if (selected) PrimaryPurple else PrimaryPurple.copy(alpha = 0.3f)),
+        border = BorderStroke(1.dp, if (selected) PrimaryPurple else PurpleInk.copy(alpha = 0.35f)),
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(10.dp))
@@ -1097,7 +1099,7 @@ private fun QuickFillPill(
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp
             ),
-            color = if (selected) Color.White else PrimaryPurple,
+            color = if (selected) Color.White else OnPurpleContainer,
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
@@ -1133,10 +1135,10 @@ private fun GoldAddBidButton(onClick: () -> Unit) {
 private fun vipFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = CardBackground,
     unfocusedContainerColor = CardBackground,
-    focusedBorderColor = PrimaryPurple,
+    focusedBorderColor = PurpleInk,
     unfocusedBorderColor = WarmOutline,
     focusedTextColor = MainText,
     unfocusedTextColor = MainText,
-    focusedLabelColor = PrimaryPurple,
+    focusedLabelColor = PurpleInk,
     unfocusedLabelColor = SecondaryText
 )

@@ -112,8 +112,10 @@ import com.example.ui.theme.PeachCanvasBrush as PeachCanvasBrushLight
 import com.example.ui.theme.PeachGold
 import com.example.ui.theme.PeachHairline as PeachHairlineLight
 import com.example.ui.theme.PeachSoftFill as PeachSoftFillLight
+import com.example.ui.theme.OnGoldContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText as SecondaryTextLight
@@ -372,7 +374,7 @@ fun CustomerSupportScreen(
                                 Icon(
                                     imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = PrimaryPurple
+                                    tint = PurpleInk
                                 )
                             }
                             if (expanded) {
@@ -551,7 +553,7 @@ private fun SupportChatStartSection(
     if (uiState.supportChatThreads.isNotEmpty()) {
         Spacer(Modifier.height(6.dp))
         TextButton(onClick = onToggleNewChat, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("Back to my chats"), color = PrimaryPurple)
+            Text(tr("Back to my chats"), color = PurpleInk)
         }
     }
 }
@@ -618,7 +620,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
                     Text(
                         text = if (closed) tr("Closed") else tr("Open"),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                        color = if (closed) SecondaryText else DarkPurple,
+                        color = if (closed) SecondaryText else OnGoldContainer,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                     )
                 }

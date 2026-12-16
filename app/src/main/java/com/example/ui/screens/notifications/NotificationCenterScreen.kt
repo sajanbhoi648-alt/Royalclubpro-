@@ -95,8 +95,12 @@ import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.MontserratFontFamily
+import com.example.ui.theme.LocalDarkMode
+import com.example.ui.theme.OnGoldContainer
+import com.example.ui.theme.OnPurpleContainer
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.PurpleContainer
+import com.example.ui.theme.PurpleInk
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
 import com.example.ui.theme.RoyalButtonGradient
@@ -158,6 +162,7 @@ fun NotificationCenterScreen(
     onDismissError: () -> Unit
 ) {
     val items = uiState.filteredNotifications
+    val dark = LocalDarkMode.current
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
 
     val sections = remember(items) {
@@ -181,7 +186,7 @@ fun NotificationCenterScreen(
                             Icon(
                                 imageVector = Icons.Outlined.DoneAll,
                                 contentDescription = "Mark all as read",
-                                tint = PrimaryPurple
+                                tint = PurpleInk
                             )
                         }
                     }
@@ -189,7 +194,7 @@ fun NotificationCenterScreen(
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "Sync notifications",
-                            tint = PrimaryPurple
+                            tint = PurpleInk
                         )
                     }
                 }
@@ -226,11 +231,17 @@ fun NotificationCenterScreen(
                             )
                             .clip(RoundedCornerShape(18.dp))
                             .background(
-                                Brush.linearGradient(
+                                if (dark) Brush.linearGradient(
                                     listOf(
                                         Color(0xFF1B0A3D),
                                         Color(0xFF2A1155),
                                         Color(0xFF3A1270)
+                                    )
+                                ) else Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFFFFF1DC),
+                                        Color(0xFFFFE6C8),
+                                        Color(0xFFFFF4E4)
                                     )
                                 )
                             )
@@ -270,7 +281,7 @@ fun NotificationCenterScreen(
                                             fontFamily = MontserratFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = Color.White,
+                                        color = dk(Color(0xFF3A1270), Color.White),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -281,7 +292,7 @@ fun NotificationCenterScreen(
                                             fontSize = 10.sp,
                                             letterSpacing = 0.6.sp
                                         ),
-                                        color = BrightGold.copy(alpha = 0.82f),
+                                        color = dk(Color(0xFF8A5A00), BrightGold.copy(alpha = 0.82f)),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -566,8 +577,8 @@ private fun NotificationCard(
     )
     val (icon, iconBg, iconTint) = when (item.category) {
         NotificationCategory.SECURITY -> Triple(Icons.Outlined.Security, RoseContainer, RoseError)
-        NotificationCategory.ANNOUNCEMENT -> Triple(Icons.Outlined.Campaign, GoldContainer, DarkPurple)
-        NotificationCategory.ACCOUNT -> Triple(Icons.Outlined.ManageAccounts, PurpleContainer, PrimaryPurple)
+        NotificationCategory.ANNOUNCEMENT -> Triple(Icons.Outlined.Campaign, GoldContainer, OnGoldContainer)
+        NotificationCategory.ACCOUNT -> Triple(Icons.Outlined.ManageAccounts, PurpleContainer, OnPurpleContainer)
     }
 
     val cardShape = RoundedCornerShape(20.dp)
@@ -793,12 +804,12 @@ private fun NotificationCard(
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = PrimaryPurple
+                                        color = OnPurpleContainer
                                     )
                                     Icon(
                                         imageVector = Icons.Rounded.KeyboardArrowDown,
                                         contentDescription = if (expanded) "Collapse" else "Expand",
-                                        tint = PrimaryPurple,
+                                        tint = OnPurpleContainer,
                                         modifier = Modifier
                                             .size(14.dp)
                                             .rotate(chevronRotation)

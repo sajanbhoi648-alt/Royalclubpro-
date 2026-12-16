@@ -31,6 +31,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -45,10 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
-import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
-import com.example.ui.theme.SecondaryText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -122,12 +122,13 @@ fun SplashScreen(
         }
     }
 
-    AuthLightStatusBarIcons()
+    // The loading page always stays in the light peach theme, even in dark mode.
+    AuthLightStatusBarIcons(forceLight = true)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(HomePeachWash)
+            .background(Brush.verticalGradient(listOf(Color(0xFFFBD9AF), Color(0xFFF7C38D))))
             .testTag("splash_screen")
     ) {
         // Large outline rupee watermark in the upper-left area.
@@ -214,7 +215,7 @@ fun SplashScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.2.sp
                     ),
-                    color = SecondaryText
+                    color = Color(0xFF5A6178)
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -225,7 +226,7 @@ fun SplashScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp
                 ),
-                color = SecondaryText.copy(alpha = 0.7f)
+                color = Color(0xFF5A6178).copy(alpha = 0.7f)
             )
         }
     }
