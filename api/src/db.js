@@ -186,6 +186,7 @@ CREATE TABLE IF NOT EXISTS faqs (
   id TEXT PRIMARY KEY,
   question TEXT NOT NULL,
   answer TEXT NOT NULL,
+  translations TEXT,
   active INTEGER NOT NULL DEFAULT 1,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
@@ -302,6 +303,8 @@ addColumn("user_sessions", "ip", "TEXT");
 addColumn("users", "last_login_at", "TEXT");
 addColumn("users", "last_login_ip", "TEXT");
 addColumn("users", "last_login_device", "TEXT");
+// FAQ translations for the five app languages (JSON keyed by language code).
+addColumn("faqs", "translations", "TEXT");
 
 export function getSettings() {
   const row = db.prepare("SELECT json FROM settings WHERE id = 1").get();

@@ -32,6 +32,7 @@ import {
 import { credit, debit } from "./app.js";
 import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
+import { translateFaq } from "../translate.js";
 
 export const adminRouter = Router();
 
@@ -1307,41 +1308,60 @@ adminRouter.get("/admin/faqs", requireAdmin, requirePermission("settings"), (_re
   res.json(db.prepare("SELECT * FROM faqs ORDER BY sort_order, created_at").all().map(faqJson));
 });
 
-adminRouter.post("/admin/faqs", requireAdmin, requirePermission("settings"), (req, res) => {
-  const body = req.body ?? {};
-  const question = String(body.question ?? "").trim();
-  const answer = String(body.answer ?? "").trim();
-  if (!question || !answer) throw bad("Enter a question and an answer.");
-  const id = newId();
-  db.prepare(
-    "INSERT INTO faqs (id, question, answer, active, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(
-    id,
-    question,
-    answer,
-    body.active === false ? 0 : 1,
-    asInt(body.sortOrder, 0),
-    now(),
-    now(),
-  );
-  res.status(201).json(faqJson(db.prepare("SELECT * FROM faqs WHERE id = ?").get(id)));
+adminRouter.post("/admin/faqs", requireAdmin, requirePermission("settings"), async (req, res, next) => {
+  try {
+    const body = req.body ?? {};
+    const question = String(body.question ?? "").trim();
+    const answer = String(body.answer ?? "").trim();
+    if (!question || !answer) throw bad("Enter a question and an answer.");
+    const translations = await translateFaq(question, answer);
+    const id = newId();
+    db.prepare(
+      "INSERT INTO faqs (id, question, answer, translations, active, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run(
+      id,
+      question,
+      answer,
+      JSON.stringify(translations),
+      body.active === false ? 0 : 1,
+      asInt(body.sortOrder, 0),
+      now(),
+      now(),
+    );
+    res.status(201).json(faqJson(db.prepare("SELECT * FROM faqs WHERE id = ?").get(id)));
+  } catch (error) {
+    next(error);
+  }
 });
 
-adminRouter.patch("/admin/faqs/:id", requireAdmin, requirePermission("settings"), (req, res) => {
-  const row = db.prepare("SELECT * FROM faqs WHERE id = ?").get(req.params.id);
-  if (!row) throw new HttpError(404, "FAQ not found.");
-  const body = req.body ?? {};
-  db.prepare(
-    "UPDATE faqs SET question = ?, answer = ?, active = ?, sort_order = ?, updated_at = ? WHERE id = ?",
-  ).run(
-    body.question !== undefined ? String(body.question) : row.question,
-    body.answer !== undefined ? String(body.answer) : row.answer,
-    body.active !== undefined ? (body.active ? 1 : 0) : row.active,
-    body.sortOrder !== undefined ? asInt(body.sortOrder) : row.sort_order,
-    now(),
-    row.id,
-  );
-  res.json(faqJson(db.prepare("SELECT * FROM faqs WHERE id = ?").get(row.id)));
+adminRouter.patch("/admin/faqs/:id", requireAdmin, requirePermission("settings"), async (req, res, next) => {
+  try {
+    const row = db.prepare("SELECT * FROM faqs WHERE id = ?").get(req.params.id);
+    if (!row) throw new HttpError(404, "FAQ not found.");
+    const body = req.body ?? {};
+    const question = body.question !== undefined ? String(body.question) : row.question;
+    const answer = body.answer !== undefined ? String(body.answer) : row.answer;
+    let translations = row.translations || "";
+    if (body.translations && typeof body.translations === "object") {
+      translations = JSON.stringify(body.translations);
+    } else if (question !== row.question || answer !== row.answer || !translations) {
+      translations = JSON.stringify(await translateFaq(question, answer));
+    }
+    db.prepare(
+      "UPDATE faqs SET question = ?, answer = ?, translations = ?, active = ?, sort_order = ?, updated_at = ? WHERE id = ?",
+    ).run(
+      question,
+      answer,
+      translations,
+      body.active !== undefined ? (body.active ? 1 : 0) : row.active,
+      body.sortOrder !== undefined ? asInt(body.sortOrder) : row.sort_order,
+      now(),
+      row.id,
+    );
+    res.json(faqJson(db.prepare("SELECT * FROM faqs WHERE id = ?").get(row.id)));
+  } catch (error) {
+    next(error);
+  }
 });
 
 adminRouter.delete("/admin/faqs/:id", requireAdmin, requirePermission("settings"), (req, res) => {

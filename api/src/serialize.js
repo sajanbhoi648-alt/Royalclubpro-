@@ -98,10 +98,18 @@ export function bannerJson(row) {
 }
 
 export function faqJson(row) {
+  let translations = {};
+  try {
+    const parsed = row.translations ? JSON.parse(row.translations) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) translations = parsed;
+  } catch {
+    translations = {};
+  }
   return {
     _id: row.id,
     question: row.question,
     answer: row.answer,
+    translations,
     active: Boolean(row.active),
     sortOrder: row.sort_order,
     createdAt: row.created_at,

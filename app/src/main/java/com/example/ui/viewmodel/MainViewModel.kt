@@ -65,6 +65,7 @@ import com.example.domain.model.TicketStatus
 import com.example.domain.model.UserRole
 import com.example.domain.model.WinCelebration
 import com.example.domain.model.WithdrawalRecord
+import com.example.ui.i18n.setServerFaqTranslations
 import com.example.BuildConfig
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -2437,6 +2438,7 @@ class MainViewModel @JvmOverloads constructor(
                     val nextFaqs = (faqRes as? ApiResult.Success)?.data
                         ?.takeIf { it.isNotEmpty() }
                         ?: current.faqs
+                    setServerFaqTranslations(nextFaqs)
                     val remoteConfig = (configRes as? ApiResult.Success)?.data
                     val nextNotice = remoteConfig
                         ?.takeIf { it.marqueeActive && it.marqueeText.isNotBlank() }

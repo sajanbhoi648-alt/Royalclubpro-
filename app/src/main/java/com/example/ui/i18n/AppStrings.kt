@@ -3,6 +3,7 @@ package com.example.ui.i18n
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.domain.model.FaqItem
 
 /**
  * Holds the language chosen on the Setting screen. MainActivity keeps it in
@@ -10,6 +11,29 @@ import androidx.compose.runtime.setValue
  */
 object AppLocale {
     var language: String by mutableStateOf("English")
+    // FAQ text from the server with its five translations, keyed by the English text.
+    var serverTranslations: Map<String, List<String>> by mutableStateOf(emptyMap())
+}
+
+private val SERVER_LANGUAGE_CODES = listOf("hi", "kn", "te", "mr", "gu")
+
+/** Stores FAQ translations that come from the server so [tr] can use them. */
+fun setServerFaqTranslations(items: List<FaqItem>) {
+    val map = mutableMapOf<String, List<String>>()
+    for (item in items) {
+        if (item.translations.isEmpty()) continue
+        if (item.question.isNotBlank()) {
+            map[item.question] = SERVER_LANGUAGE_CODES.map { code ->
+                item.translations[code]?.question?.takeIf { it.isNotBlank() } ?: item.question
+            }
+        }
+        if (item.answer.isNotBlank()) {
+            map[item.answer] = SERVER_LANGUAGE_CODES.map { code ->
+                item.translations[code]?.answer?.takeIf { it.isNotBlank() } ?: item.answer
+            }
+        }
+    }
+    AppLocale.serverTranslations = map
 }
 
 private fun languageIndex(language: String): Int = when (language.trim().lowercase()) {
@@ -22,7 +46,12 @@ private fun languageIndex(language: String): Int = when (language.trim().lowerca
 }
 
 /** Returns the text in the selected app language. Unknown text stays as it is. */
-fun tr(text: String): String = translations[text]?.getOrNull(languageIndex(AppLocale.language)) ?: text
+fun tr(text: String): String {
+    val index = languageIndex(AppLocale.language)
+    return translations[text]?.getOrNull(index)
+        ?: AppLocale.serverTranslations[text]?.getOrNull(index)
+        ?: text
+}
 
 /** Same as [tr], and fills {0}, {1}, ... with the given values. */
 fun tr(text: String, vararg args: Any): String {
@@ -634,5 +663,13 @@ private val translations: Map<String, List<String>> = mapOf(
     "How can I reach official WhatsApp or Telegram concierge support?" to listOf("मैं आधिकारिक WhatsApp या Telegram सपोर्ट से कैसे संपर्क करूँ?", "ಅಧಿಕೃತ WhatsApp ಅಥವಾ Telegram ಸಪೋರ್ಟ್ ಅನ್ನು ಹೇಗೆ ಸಂಪರ್ಕಿಸಬೇಕು?", "అధికారిక WhatsApp లేదా Telegram సపోర్ట్‌ను ఎలా సంప్రదించాలి?", "अधिकृत WhatsApp किंवा Telegram सपोर्टशी कसे संपर्क करावे?", "અધિકૃત WhatsApp કે Telegram સપોર્ટનો સંપર્ક કેવી રીતે કરવો?"),
     "Direct verified links to our WhatsApp and Telegram concierge desks are available on both the Home Dashboard and the Customer Support screen, alongside in-app ticket submission." to listOf("हमारे WhatsApp और Telegram सपोर्ट के सत्यापित सीधे लिंक Home Dashboard और Customer Support स्क्रीन दोनों पर हैं। वहीं ऐप के अंदर भी टिकट भेज सकते हैं।", "ನಮ್ಮ WhatsApp ಮತ್ತು Telegram ಸಪೋರ್ಟ್‌ನ ಪರಿಶೀಲಿಸಿದ ನೇರ ಲಿಂಕ್‌ಗಳು Home Dashboard ಮತ್ತು Customer Support ಸ್ಕ್ರೀನ್ ಎರಡರಲ್ಲೂ ಇವೆ. ಜೊತೆಗೆ ಆ್ಯಪ್ ಒಳಗೆಯೇ ಟಿಕೆಟ್ ಕೂಡ ಕಳುಹಿಸಬಹುದು.", "మా WhatsApp మరియు Telegram సపోర్ట్ యొక్క ధృవీకరించిన నేరు లింక్‌లు Home Dashboard మరియు Customer Support స్క్రీన్ రెండింటిలోనూ ఉన్నాయి. అలాగే యాప్ లోపలే టికెట్ కూడా పంపవచ్చు.", "आमच्या WhatsApp आणि Telegram सपोर्टचे पडताळलेले थेट लिंक Home Dashboard आणि Customer Support स्क्रीन दोन्हीवर आहेत. तसेच अॅपमध्येच तिकीटही पाठवू शकता.", "અમારા WhatsApp અને Telegram સપોર્ટની ચકાસાયેલી સીધી લિંક Home Dashboard અને Customer Support સ્ક્રીન બંને પર છે. ઉપરાંત એપની અંદર જ ટિકિટ પણ મોકલી શકો છો."),
     "What happens if I forget my MPIN or password?" to listOf("अगर मैं अपना MPIN या पासवर्ड भूल जाऊँ तो क्या होगा?", "ನನ್ನ MPIN ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ಮರೆತರೆ ಏನಾಗುತ್ತದೆ?", "నా MPIN లేదా పాస్‌వర్డ్ మర్చిపోతే ఏమవుతుంది?", "माझा MPIN किंवा पासवर्ड विसरलो तर काय होईल?", "હું મારો MPIN કે પાસવર્ડ ભૂલી જાઉં તો શું થાય?"),
+    // ---- Win celebration popup ----
+    "WINNER" to listOf("विजेता", "ವಿಜೇತ", "విజేత", "विजेता", "વિજેતા"),
+    "CONGRATULATIONS!" to listOf("बधाई हो!", "ಅಭಿನಂದನೆಗಳು!", "అభినందనలు!", "अभिनंदन!", "અભિનંદન!"),
+    "You Won" to listOf("आप जीते", "ನೀವು ಗೆದ್ದಿದ್ದೀರಿ", "మీరు గెలిచారు", "तुम्ही जिंकलात", "તમે જીત્યા"),
+    "{0} of your bids won. The amount is added to your wallet." to listOf("आपकी {0} बिड जीतीं। रकम आपके वॉलेट में जोड़ दी गई है।", "ನಿಮ್ಮ {0} ಬಿಡ್‌ಗಳು ಗೆದ್ದಿವೆ. ಮೊತ್ತವನ್ನು ನಿಮ್ಮ ವಾಲೆಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.", "మీ {0} బిడ్‌లు గెలిచాయి. మొత్తం మీ వాలెట్‌కు జోడించబడింది.", "तुमच्या {0} बिड जिंकल्या. रक्कम तुमच्या वॉलेटमध्ये जोडली आहे.", "તમારી {0} બિડ જીતી. રકમ તમારા વોલેટમાં ઉમેરાઈ છે."),
+    "Your winning amount is added to your wallet." to listOf("आपकी जीत की रकम आपके वॉलेट में जोड़ दी गई है।", "ನಿಮ್ಮ ಗೆಲುವಿನ ಮೊತ್ತವನ್ನು ನಿಮ್ಮ ವಾಲೆಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.", "మీ గెలుపు మొత్తం మీ వాలెట్‌కు జోడించబడింది.", "तुमची जिंकलेली रक्कम तुमच्या वॉलेटमध्ये जोडली आहे.", "તમારી જીતની રકમ તમારા વોલેટમાં ઉમેરાઈ છે."),
+    "AWESOME" to listOf("बढ़िया", "ಅದ್ಭುತ", "అద్భుతం", "छान", "સરસ"),
+
     "Tap Forgot Password on the Login screen to request a verification code for your registered phone number and set a new password, or sign out and sign back in with your credentials." to listOf("अपने रजिस्टर्ड फोन नंबर पर वेरिफिकेशन कोड मँगाकर नया पासवर्ड सेट करने के लिए Login स्क्रीन पर Forgot Password टैप करें, या साइन आउट करके अपनी जानकारी से दोबारा साइन इन करें।", "ನಿಮ್ಮ ನೋಂದಾಯಿತ ಫೋನ್ ನಂಬರ್‌ಗೆ ವೆರಿಫಿಕೇಶನ್ ಕೋಡ್ ಕೇಳಿ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಸೆಟ್ ಮಾಡಲು Login ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ Forgot Password ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಸೈನ್ ಔಟ್ ಆಗಿ ನಿಮ್ಮ ಮಾಹಿತಿಯಿಂದ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.", "మీ రిజిస్టర్డ్ ఫోన్ నంబర్‌కు వెరిఫికేషన్ కోడ్ అడిగి కొత్త పాస్‌వర్డ్ సెట్ చేయడానికి Login స్క్రీన్‌లో Forgot Password ట్యాప్ చేయండి, లేదా సైన్ అవుట్ అయి మీ వివరాలతో మళ్లీ సైన్ ఇన్ చేయండి.", "तुमच्या नोंदणीकृत फोन नंबरवर व्हेरिफिकेशन कोड मागून नवीन पासवर्ड सेट करण्यासाठी Login स्क्रीनवर Forgot Password टॅप करा, किंवा साइन आउट करून तुमच्या माहितीने पुन्हा साइन इन करा.", "તમારા નોંધાયેલા ફોન નંબર પર વેરિફિકેશન કોડ મંગાવીને નવો પાસવર્ડ સેટ કરવા Login સ્ક્રીન પર Forgot Password ટેપ કરો, અથવા સાઇન આઉટ થઈને તમારી માહિતીથી ફરી સાઇન ઇન કરો."),
 )

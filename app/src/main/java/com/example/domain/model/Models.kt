@@ -471,11 +471,17 @@ data class SupportChatDraftAttachment(
     val dataBase64: String
 )
 
+data class FaqTranslation(
+    val question: String = "",
+    val answer: String = ""
+)
+
 data class FaqItem(
     val id: String,
     val category: String,
     val question: String,
-    val answer: String
+    val answer: String,
+    val translations: Map<String, FaqTranslation> = emptyMap()
 )
 
 /** One APK build that the admin panel published under App Update. */

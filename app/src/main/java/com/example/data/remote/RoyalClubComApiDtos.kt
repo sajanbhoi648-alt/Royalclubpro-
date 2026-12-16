@@ -78,10 +78,17 @@ data class ComBannerDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class ComFaqTranslationDto(
+    @Json(name = "q") val question: String? = null,
+    @Json(name = "a") val answer: String? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class ComFaqDto(
     @Json(name = "_id") val mongoId: String? = null,
     @Json(name = "question") val question: String? = null,
     @Json(name = "answer") val answer: String? = null,
+    @Json(name = "translations") val translations: Map<String, ComFaqTranslationDto>? = null,
     @Json(name = "active") val active: Boolean = true,
     @Json(name = "sortOrder") val sortOrder: Int = 0
 )

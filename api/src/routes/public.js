@@ -1,8 +1,9 @@
 import { Router } from "express";
 import fs from "node:fs";
 import path from "node:path";
-import { db, getSettings } from "../db.js";
+import { db, getSettings, now } from "../db.js";
 import { appReleaseJson, bannerJson, faqJson, marketJson } from "../serialize.js";
+import { parseTranslations, translateFaq } from "../translate.js";
 
 export const publicRouter = Router();
 
@@ -47,9 +48,22 @@ publicRouter.get("/banners", (req, res) => {
   res.json(rows.map(bannerJson));
 });
 
-publicRouter.get("/faqs", (_req, res) => {
-  const rows = db.prepare("SELECT * FROM faqs WHERE active = 1 ORDER BY sort_order, created_at").all();
-  res.json(rows.map(faqJson));
+publicRouter.get("/faqs", async (_req, res, next) => {
+  try {
+    const rows = db.prepare("SELECT * FROM faqs WHERE active = 1 ORDER BY sort_order, created_at").all();
+    // Older FAQs may not have translations yet; fill them once and save them.
+    for (const row of rows) {
+      if (Object.keys(parseTranslations(row.translations)).length > 0) continue;
+      const translations = await translateFaq(row.question, row.answer);
+      if (Object.keys(translations).length === 0) continue;
+      const json = JSON.stringify(translations);
+      db.prepare("UPDATE faqs SET translations = ?, updated_at = ? WHERE id = ?").run(json, now(), row.id);
+      row.translations = json;
+    }
+    res.json(rows.map(faqJson));
+  } catch (error) {
+    next(error);
+  }
 });
 
 publicRouter.get("/app-config", (_req, res) => {

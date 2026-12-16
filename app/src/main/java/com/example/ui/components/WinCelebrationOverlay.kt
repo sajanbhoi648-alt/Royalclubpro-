@@ -196,7 +196,7 @@ fun WinCelebrationOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "WINNER",
+                    text = tr("WINNER"),
                     style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.ExtraBold,
@@ -238,7 +238,7 @@ fun WinCelebrationOverlay(
                 Spacer(Modifier.height(18.dp))
 
                 Text(
-                    text = "CONGRATULATIONS!",
+                    text = tr("CONGRATULATIONS!"),
                     style = androidx.compose.material3.MaterialTheme.typography.headlineSmall.copy(
                         fontFamily = MontserratFontFamily,
                         fontWeight = FontWeight.ExtraBold,
@@ -252,7 +252,7 @@ fun WinCelebrationOverlay(
                 Spacer(Modifier.height(6.dp))
 
                 Text(
-                    text = "You Won",
+                    text = tr("You Won"),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = InterFontFamily,
                         fontSize = 13.sp,
@@ -317,9 +317,9 @@ fun WinCelebrationOverlay(
 
                 Text(
                     text = if (celebration.winCount > 1) {
-                        "${celebration.winCount} of your bids won. The amount is added to your wallet."
+                        tr("{0} of your bids won. The amount is added to your wallet.", celebration.winCount)
                     } else {
-                        "Your winning amount is added to your wallet."
+                        tr("Your winning amount is added to your wallet.")
                     },
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(
                         fontFamily = InterFontFamily,
@@ -343,7 +343,7 @@ fun WinCelebrationOverlay(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "AWESOME",
+                        text = tr("AWESOME"),
                         style = androidx.compose.material3.MaterialTheme.typography.titleSmall.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.ExtraBold,

@@ -70,6 +70,7 @@ import com.example.domain.model.BidReferenceItem
 import com.example.domain.model.DepositRecord
 import com.example.domain.model.DraftBidItem
 import com.example.domain.model.FaqItem
+import com.example.domain.model.FaqTranslation
 import com.example.domain.model.MarketDataSanitizer
 import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.MemberBidPlacementBundle
@@ -924,7 +925,13 @@ override suspend fun signup(
                                 id = dto.mongoId.orEmpty(),
                                 category = "General",
                                 question = dto.question.orEmpty(),
-                                answer = dto.answer.orEmpty()
+                                answer = dto.answer.orEmpty(),
+                                translations = dto.translations.orEmpty().mapValues { (_, value) ->
+                                    FaqTranslation(
+                                        question = value.question.orEmpty(),
+                                        answer = value.answer.orEmpty()
+                                    )
+                                }
                             )
                         }
                         .filter { it.question.isNotBlank() && it.answer.isNotBlank() }
