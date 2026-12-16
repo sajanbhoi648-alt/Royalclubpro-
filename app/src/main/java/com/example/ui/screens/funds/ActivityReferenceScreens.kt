@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -59,6 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -346,7 +348,9 @@ fun BidHistoryScreen(
     onBack: () -> Unit,
     onDismissError: () -> Unit = {},
     onLoadDate: (String) -> Unit = {},
-    onFetchForPdf: (String?, (List<BidReferenceItem>) -> Unit) -> Unit = { _, onDone -> onDone(emptyList()) }
+    onFetchForPdf: (String?, (List<BidReferenceItem>?, String?) -> Unit) -> Unit = { _, onDone ->
+        onDone(null, "Could not load the full history from the server. Check your internet and try again.")
+    }
 ) {
     var selectedSessionFilter by rememberSaveable { mutableStateOf("ALL") }
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -354,6 +358,7 @@ fun BidHistoryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pdfBusy by remember { mutableStateOf(false) }
+    var pdfError by remember { mutableStateOf<String?>(null) }
 
     val filteredBids = remember(uiState.bidsReference, selectedSessionFilter, selectedDate) {
         val sessionFiltered = when (selectedSessionFilter) {
@@ -365,6 +370,39 @@ fun BidHistoryScreen(
         if (date == null) sessionFiltered
         else sessionFiltered.filter { bid ->
             bidHistoryDateKey(bid) == date || bid.dateLabel.trim().take(10) == date
+        }
+    }
+
+    val startPdfDownload: () -> Unit = {
+        if (!pdfBusy && filteredBids.isNotEmpty()) {
+            pdfBusy = true
+            pdfError = null
+            val dateSnapshot = selectedDate
+            scope.launch {
+                // Ask the server for the complete list: all dates, or the whole picked date.
+                val fetched = CompletableDeferred<Pair<List<BidReferenceItem>?, String?>>()
+                onFetchForPdf(dateSnapshot) { rows, error ->
+                    if (!fetched.isCompleted) fetched.complete(rows to error)
+                }
+                val result = withTimeoutOrNull(20_000) { fetched.await() }
+                val rows = result?.first
+                val error = result?.second
+                if (rows.isNullOrEmpty()) {
+                    pdfBusy = false
+                    pdfError = error?.takeIf { it.isNotBlank() }
+                        ?: "Could not load the full history from the server. Check your internet and try again."
+                    return@launch
+                }
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching { exportBidHistoryPdf(context, rows, dateSnapshot) }.getOrNull()
+                }
+                pdfBusy = false
+                if (saved != null) {
+                    Toast.makeText(context, "PDF saved: $saved", Toast.LENGTH_LONG).show()
+                } else {
+                    pdfError = "Could not save the PDF. Please try again."
+                }
+            }
         }
     }
 
@@ -438,31 +476,16 @@ fun BidHistoryScreen(
             enabled = filteredBids.isNotEmpty(),
             busy = pdfBusy,
             testTag = "bid_history_pdf_button",
-            onClick = {
-                if (pdfBusy || filteredBids.isEmpty()) return@HistoryPdfDownloadRow
-                pdfBusy = true
-                val localSnapshot = filteredBids
-                val dateSnapshot = selectedDate
-                scope.launch {
-                    // Ask the server for the complete list: all dates, or the whole picked date.
-                    val fetched = CompletableDeferred<List<BidReferenceItem>>()
-                    onFetchForPdf(dateSnapshot) { rows ->
-                        if (!fetched.isCompleted) fetched.complete(rows)
-                    }
-                    val serverRows = withTimeoutOrNull(20_000) { fetched.await() }
-                    val exportRows = serverRows?.takeIf { it.isNotEmpty() } ?: localSnapshot
-                    val saved = withContext(Dispatchers.IO) {
-                        runCatching { exportBidHistoryPdf(context, exportRows, dateSnapshot) }.getOrNull()
-                    }
-                    pdfBusy = false
-                    Toast.makeText(
-                        context,
-                        if (saved != null) "PDF saved: $saved" else "PDF download failed. Try again.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
+            onClick = { startPdfDownload() }
         )
+
+        pdfError?.let { message ->
+            HistoryPdfErrorDialog(
+                message = message,
+                onRetry = { startPdfDownload() },
+                onDismiss = { pdfError = null }
+            )
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -890,12 +913,15 @@ fun PassbookScreen(
     onOpenNotifications: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onLoadDate: (String) -> Unit = {},
-    onFetchForPdf: (String?, (List<PassbookReferenceItem>) -> Unit) -> Unit = { _, onDone -> onDone(emptyList()) }
+    onFetchForPdf: (String?, (List<PassbookReferenceItem>?, String?) -> Unit) -> Unit = { _, onDone ->
+        onDone(null, "Could not load the full history from the server. Check your internet and try again.")
+    }
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pdfBusy by remember { mutableStateOf(false) }
+    var pdfError by remember { mutableStateOf<String?>(null) }
     val allEntries = uiState.passbookReference
     val entries = remember(allEntries, selectedDate) {
         val date = selectedDate
@@ -905,6 +931,38 @@ fun PassbookScreen(
         }
     }
     val currentOnRefresh by rememberUpdatedState(onRefresh)
+    val startPdfDownload: () -> Unit = {
+        if (!pdfBusy && entries.isNotEmpty()) {
+            pdfBusy = true
+            pdfError = null
+            val dateSnapshot = selectedDate
+            scope.launch {
+                // Ask the server for the complete list: all dates, or the whole picked date.
+                val fetched = CompletableDeferred<Pair<List<PassbookReferenceItem>?, String?>>()
+                onFetchForPdf(dateSnapshot) { rows, error ->
+                    if (!fetched.isCompleted) fetched.complete(rows to error)
+                }
+                val result = withTimeoutOrNull(20_000) { fetched.await() }
+                val rows = result?.first
+                val error = result?.second
+                if (rows.isNullOrEmpty()) {
+                    pdfBusy = false
+                    pdfError = error?.takeIf { it.isNotBlank() }
+                        ?: "Could not load the full history from the server. Check your internet and try again."
+                    return@launch
+                }
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching { exportPassbookPdf(context, rows, dateSnapshot) }.getOrNull()
+                }
+                pdfBusy = false
+                if (saved != null) {
+                    Toast.makeText(context, "PDF saved: $saved", Toast.LENGTH_LONG).show()
+                } else {
+                    pdfError = "Could not save the PDF. Please try again."
+                }
+            }
+        }
+    }
     // The passbook stays fresh by itself: load now, then again every 8 seconds.
     LaunchedEffect(Unit) {
         while (true) {
@@ -945,31 +1003,16 @@ fun PassbookScreen(
             enabled = entries.isNotEmpty(),
             busy = pdfBusy,
             testTag = "passbook_pdf_button",
-            onClick = {
-                if (pdfBusy || entries.isEmpty()) return@HistoryPdfDownloadRow
-                pdfBusy = true
-                val localSnapshot = entries
-                val dateSnapshot = selectedDate
-                scope.launch {
-                    // Ask the server for the complete list: all dates, or the whole picked date.
-                    val fetched = CompletableDeferred<List<PassbookReferenceItem>>()
-                    onFetchForPdf(dateSnapshot) { rows ->
-                        if (!fetched.isCompleted) fetched.complete(rows)
-                    }
-                    val serverRows = withTimeoutOrNull(20_000) { fetched.await() }
-                    val exportRows = serverRows?.takeIf { it.isNotEmpty() } ?: localSnapshot
-                    val saved = withContext(Dispatchers.IO) {
-                        runCatching { exportPassbookPdf(context, exportRows, dateSnapshot) }.getOrNull()
-                    }
-                    pdfBusy = false
-                    Toast.makeText(
-                        context,
-                        if (saved != null) "PDF saved: $saved" else "PDF download failed. Try again.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
+            onClick = { startPdfDownload() }
         )
+
+        pdfError?.let { message ->
+            HistoryPdfErrorDialog(
+                message = message,
+                onRetry = { startPdfDownload() },
+                onDismiss = { pdfError = null }
+            )
+        }
 
         if (entries.isEmpty()) {
             Column(
@@ -1040,6 +1083,66 @@ fun PassbookScreen(
             }
         }
     }
+}
+
+/** Clear dialog shown when the server full history or the PDF save fails, with a retry option. */
+@Composable
+private fun HistoryPdfErrorDialog(
+    message: String,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = "PDF Not Downloaded",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = PeachInk
+            )
+        },
+        text = {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = InterFontFamily),
+                color = PeachInk
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onRetry,
+                modifier = Modifier.testTag("history_pdf_retry_button")
+            ) {
+                Text(
+                    text = "TRY AGAIN",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = PeachInk
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("history_pdf_cancel_button")
+            ) {
+                Text(
+                    text = "CANCEL",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = PeachMutedInk
+                )
+            }
+        }
+    )
 }
 
 /** Full-width peach button that saves the shown history as a PDF in Downloads. */

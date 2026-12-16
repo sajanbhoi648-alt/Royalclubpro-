@@ -2242,61 +2242,58 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
-    /** Loads the complete bid list for a PDF: all history when date is null, else that whole date. */
-    fun fetchBidsForHistoryPdf(date: String?, onDone: (List<BidReferenceItem>) -> Unit) {
+    /**
+     * Loads the complete bid list for a PDF: all history when date is null, else that whole date.
+     * Returns null rows with a clear message when the full list cannot be loaded, so the screen
+     * never falls back to the short local list without telling the user.
+     */
+    fun fetchBidsForHistoryPdf(date: String?, onDone: (List<BidReferenceItem>?, String?) -> Unit) {
         viewModelScope.launch(safeCoroutineHandler) {
             val current = _state.value
-            val fallback = if (date == null) {
-                current.bidsReference
-            } else {
-                current.bidsReference.filter { bid ->
-                    bid.dateLabel.trim().take(10) == date
-                }
-            }
-            val rows = try {
+            var rows: List<BidReferenceItem>? = null
+            var error: String? = null
+            try {
                 if (!current.isAuthenticated || !RoyalClubApiConfig.isConfigured ||
                     !NetworkClientFactory.hasActiveToken()
                 ) {
-                    fallback
+                    error = "Please sign in again, then download the PDF."
                 } else {
                     when (val res = repository.fetchUserBids(date, deviceOffsetMinutes(), all = date == null)) {
-                        is ApiResult.Success -> res.data
-                        else -> fallback
+                        is ApiResult.Success -> rows = res.data
+                        else -> error = "Could not load the full history from the server. Check your internet and try again."
                     }
                 }
             } catch (_: Throwable) {
-                fallback
+                error = "Could not load the full history from the server. Check your internet and try again."
             }
-            withContext(Dispatchers.Main.immediate) { onDone(rows) }
+            withContext(Dispatchers.Main.immediate) { onDone(rows, error) }
         }
     }
 
-    /** Loads the complete passbook for a PDF: all history when date is null, else that whole date. */
-    fun fetchPassbookForHistoryPdf(date: String?, onDone: (List<PassbookReferenceItem>) -> Unit) {
+    /**
+     * Loads the complete passbook for a PDF: all history when date is null, else that whole date.
+     * Returns null rows with a clear message when the full list cannot be loaded.
+     */
+    fun fetchPassbookForHistoryPdf(date: String?, onDone: (List<PassbookReferenceItem>?, String?) -> Unit) {
         viewModelScope.launch(safeCoroutineHandler) {
             val current = _state.value
-            val fallback = if (date == null) {
-                current.passbookReference
-            } else {
-                current.passbookReference.filter { entry ->
-                    entry.dateTimeLabel.trim().take(10) == date
-                }
-            }
-            val rows = try {
+            var rows: List<PassbookReferenceItem>? = null
+            var error: String? = null
+            try {
                 if (!current.isAuthenticated || !RoyalClubApiConfig.isConfigured ||
                     !NetworkClientFactory.hasActiveToken()
                 ) {
-                    fallback
+                    error = "Please sign in again, then download the PDF."
                 } else {
                     when (val res = repository.fetchUserPassbook(date, deviceOffsetMinutes(), all = date == null)) {
-                        is ApiResult.Success -> res.data
-                        else -> fallback
+                        is ApiResult.Success -> rows = res.data
+                        else -> error = "Could not load the full history from the server. Check your internet and try again."
                     }
                 }
             } catch (_: Throwable) {
-                fallback
+                error = "Could not load the full history from the server. Check your internet and try again."
             }
-            withContext(Dispatchers.Main.immediate) { onDone(rows) }
+            withContext(Dispatchers.Main.immediate) { onDone(rows, error) }
         }
     }
 
