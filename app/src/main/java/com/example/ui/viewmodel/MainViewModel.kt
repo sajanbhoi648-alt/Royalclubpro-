@@ -2086,7 +2086,7 @@ class MainViewModel @JvmOverloads constructor(
                     is ApiError.ValidationError -> originalError.message
                     else -> "Invalid MPIN."
                 }
-                val fullMsg = "$baseMsg (${outcome.remainingAttempts} attempt(s) remaining)"
+                val fullMsg = tr("{0} ({1} attempt(s) remaining)", tr(baseMsg), outcome.remainingAttempts)
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -2352,9 +2352,9 @@ class MainViewModel @JvmOverloads constructor(
                             isRefreshing = false,
                             isAutoSyncing = false,
                             lastSyncedLabel = if (it.firebaseUserId != null) {
-                                "Firestore Synced • $nowTime"
+                                tr("Firestore Synced • {0}", nowTime)
                             } else {
-                                "Market Schedule • $nowTime"
+                                tr("Market Schedule • {0}", nowTime)
                             },
                             transientMessage = tr("Latest market schedule synced.")
                         )

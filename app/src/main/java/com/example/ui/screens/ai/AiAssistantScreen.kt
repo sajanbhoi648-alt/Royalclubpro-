@@ -68,6 +68,7 @@ import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.TickerPeach
 import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -289,7 +290,7 @@ fun ChatBubble(message: ChatMessage) {
             modifier = Modifier.widthIn(max = 320.dp)
         ) {
             Text(
-                text = message.text,
+                text = if (isUser) message.text else trServer(message.text),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 15.sp,
                     fontWeight = if (isUser) FontWeight.Bold else FontWeight.Bold
