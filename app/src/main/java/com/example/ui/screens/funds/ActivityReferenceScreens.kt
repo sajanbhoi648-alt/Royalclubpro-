@@ -1,6 +1,7 @@
 package com.example.ui.screens.funds
 
 import android.app.DatePickerDialog
+import android.widget.Toast
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Card
@@ -63,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,7 +89,6 @@ import com.example.domain.model.BidReferenceItem
 import com.example.domain.model.PassbookReferenceItem
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalCard
-import com.example.ui.components.RoyalGradientPillButton
 import com.example.ui.theme.BarlowCondensedFontFamily
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.EmeraldSuccess
@@ -107,7 +109,12 @@ import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val HISTORY_PAGE_SIZE = 6
 
@@ -337,13 +344,16 @@ private fun ColumnScope.HistoryDateFilterBar(
 fun BidHistoryScreen(
     uiState: RoyalClubUiState,
     onBack: () -> Unit,
-    onRepeatLatestBid: () -> Unit = {},
     onDismissError: () -> Unit = {},
-    onLoadDate: (String) -> Unit = {}
+    onLoadDate: (String) -> Unit = {},
+    onFetchForPdf: (String?, (List<BidReferenceItem>) -> Unit) -> Unit = { _, onDone -> onDone(emptyList()) }
 ) {
     var selectedSessionFilter by rememberSaveable { mutableStateOf("ALL") }
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     var filterMenuExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pdfBusy by remember { mutableStateOf(false) }
 
     val filteredBids = remember(uiState.bidsReference, selectedSessionFilter, selectedDate) {
         val sessionFiltered = when (selectedSessionFilter) {
@@ -423,6 +433,37 @@ fun BidHistoryScreen(
             onClear = { selectedDate = null }
         )
 
+        HistoryPdfDownloadRow(
+            label = "DOWNLOAD BID HISTORY PDF",
+            enabled = filteredBids.isNotEmpty(),
+            busy = pdfBusy,
+            testTag = "bid_history_pdf_button",
+            onClick = {
+                if (pdfBusy || filteredBids.isEmpty()) return@HistoryPdfDownloadRow
+                pdfBusy = true
+                val localSnapshot = filteredBids
+                val dateSnapshot = selectedDate
+                scope.launch {
+                    // Ask the server for the complete list: all dates, or the whole picked date.
+                    val fetched = CompletableDeferred<List<BidReferenceItem>>()
+                    onFetchForPdf(dateSnapshot) { rows ->
+                        if (!fetched.isCompleted) fetched.complete(rows)
+                    }
+                    val serverRows = withTimeoutOrNull(20_000) { fetched.await() }
+                    val exportRows = serverRows?.takeIf { it.isNotEmpty() } ?: localSnapshot
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { exportBidHistoryPdf(context, exportRows, dateSnapshot) }.getOrNull()
+                    }
+                    pdfBusy = false
+                    Toast.makeText(
+                        context,
+                        if (saved != null) "PDF saved: $saved" else "PDF download failed. Try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 20.dp),
@@ -433,24 +474,6 @@ fun BidHistoryScreen(
                 item(key = "bids_error", contentType = "error_banner") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
-                    }
-                }
-            }
-
-            if (uiState.bidsReference.isNotEmpty()) {
-                item(key = "bids_repeat_row", contentType = "repeat_bid_action") {
-                    Row(
-                        modifier = Modifier
-                            .widthIn(max = 760.dp)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        RoyalGradientPillButton(
-                            text = "REPEAT LATEST BID",
-                            leadingIcon = Icons.Rounded.Refresh,
-                            onClick = onRepeatLatestBid,
-                            modifier = Modifier.testTag("repeat_latest_bid_button")
-                        )
                     }
                 }
             }
@@ -866,9 +889,13 @@ fun PassbookScreen(
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onRefresh: () -> Unit = {},
-    onLoadDate: (String) -> Unit = {}
+    onLoadDate: (String) -> Unit = {},
+    onFetchForPdf: (String?, (List<PassbookReferenceItem>) -> Unit) -> Unit = { _, onDone -> onDone(emptyList()) }
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pdfBusy by remember { mutableStateOf(false) }
     val allEntries = uiState.passbookReference
     val entries = remember(allEntries, selectedDate) {
         val date = selectedDate
@@ -911,6 +938,37 @@ fun PassbookScreen(
                 onLoadDate(picked)
             },
             onClear = { selectedDate = null }
+        )
+
+        HistoryPdfDownloadRow(
+            label = "DOWNLOAD PASSBOOK PDF",
+            enabled = entries.isNotEmpty(),
+            busy = pdfBusy,
+            testTag = "passbook_pdf_button",
+            onClick = {
+                if (pdfBusy || entries.isEmpty()) return@HistoryPdfDownloadRow
+                pdfBusy = true
+                val localSnapshot = entries
+                val dateSnapshot = selectedDate
+                scope.launch {
+                    // Ask the server for the complete list: all dates, or the whole picked date.
+                    val fetched = CompletableDeferred<List<PassbookReferenceItem>>()
+                    onFetchForPdf(dateSnapshot) { rows ->
+                        if (!fetched.isCompleted) fetched.complete(rows)
+                    }
+                    val serverRows = withTimeoutOrNull(20_000) { fetched.await() }
+                    val exportRows = serverRows?.takeIf { it.isNotEmpty() } ?: localSnapshot
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { exportPassbookPdf(context, exportRows, dateSnapshot) }.getOrNull()
+                    }
+                    pdfBusy = false
+                    Toast.makeText(
+                        context,
+                        if (saved != null) "PDF saved: $saved" else "PDF download failed. Try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         )
 
         if (entries.isEmpty()) {
@@ -979,6 +1037,61 @@ fun PassbookScreen(
                 items(entries.size, key = { index -> entries[index].id + "_" + index }) { index ->
                     PassbookEntryCard(entry = entries[index])
                 }
+            }
+        }
+    }
+}
+
+/** Full-width peach button that saves the shown history as a PDF in Downloads. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.HistoryPdfDownloadRow(
+    label: String,
+    enabled: Boolean,
+    busy: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .align(Alignment.CenterHorizontally)
+            .widthIn(max = 760.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(enabled = enabled && !busy) { onClick() }
+                .testTag(testTag),
+            shape = RoundedCornerShape(12.dp),
+            color = if (enabled) Color.White else Color(0xFFF4EDE4),
+            border = BorderStroke(1.dp, Color(0xFFE3C9A8)),
+            shadowElevation = if (enabled) 2.dp else 0.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = "Download PDF",
+                    tint = if (enabled) PeachInk else PeachMutedInk,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = if (busy) "CREATING PDF..." else label,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    ),
+                    color = if (enabled) PeachInk else PeachMutedInk
+                )
             }
         }
     }

@@ -1376,9 +1376,9 @@ fun RoyalClubProApp(
                                 BidHistoryScreen(
                                     uiState = uiState,
                                     onBack = { navController.popBackStack() },
-                                    onRepeatLatestBid = viewModel::repeatLatestBid,
                                     onDismissError = viewModel::clearError,
-                                    onLoadDate = viewModel::loadBidHistoryForDate
+                                    onLoadDate = viewModel::loadBidHistoryForDate,
+                                    onFetchForPdf = viewModel::fetchBidsForHistoryPdf
                                 )
                             }
 
@@ -1392,7 +1392,8 @@ fun RoyalClubProApp(
                                     },
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onRefresh = viewModel::refreshPassbook,
-                                    onLoadDate = viewModel::loadPassbookHistoryForDate
+                                    onLoadDate = viewModel::loadPassbookHistoryForDate,
+                                    onFetchForPdf = viewModel::fetchPassbookForHistoryPdf
                                 )
                             }
 

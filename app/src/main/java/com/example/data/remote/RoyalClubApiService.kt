@@ -387,7 +387,8 @@ interface RoyalClubApiService {
     @GET("bids")
     suspend fun getUserBids(
         @Query("date") date: String? = null,
-        @Query("offsetMinutes") offsetMinutes: Int? = null
+        @Query("offsetMinutes") offsetMinutes: Int? = null,
+        @Query("all") all: Int? = null
     ): Response<List<MemberBidDto>>
 
     @POST("bids")
@@ -423,7 +424,8 @@ interface RoyalClubApiService {
     @GET("passbook")
     suspend fun getUserPassbook(
         @Query("date") date: String? = null,
-        @Query("offsetMinutes") offsetMinutes: Int? = null
+        @Query("offsetMinutes") offsetMinutes: Int? = null,
+        @Query("all") all: Int? = null
     ): Response<List<MemberPassbookDto>>
 
     @GET("referrals/stats")

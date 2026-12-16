@@ -129,7 +129,7 @@ interface RoyalClubRepository {
     suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit>
     suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig>
     suspend fun savePayoutDetails(details: PayoutDetails): ApiResult<PayoutDetails>
-    suspend fun fetchUserBids(date: String? = null, offsetMinutes: Int? = null): ApiResult<List<BidReferenceItem>>
+    suspend fun fetchUserBids(date: String? = null, offsetMinutes: Int? = null, all: Boolean = false): ApiResult<List<BidReferenceItem>>
     suspend fun placeMemberBids(
         marketId: String,
         marketName: String,
@@ -152,7 +152,7 @@ interface RoyalClubRepository {
     ): ApiResult<MemberWithdrawalBundle>
 
     suspend fun sendWithdrawalOtp(amount: Double, email: String = ""): ApiResult<WithdrawalOtpResponseDto>
-    suspend fun fetchUserPassbook(date: String? = null, offsetMinutes: Int? = null): ApiResult<List<PassbookReferenceItem>>
+    suspend fun fetchUserPassbook(date: String? = null, offsetMinutes: Int? = null, all: Boolean = false): ApiResult<List<PassbookReferenceItem>>
     suspend fun fetchUserReferralStats(): ApiResult<ReferralMemberStats>
     suspend fun fetchAnnouncements(): ApiResult<List<AnnouncementItem>>
     suspend fun fetchFaqs(): ApiResult<List<FaqItem>>
@@ -1224,8 +1224,8 @@ override suspend fun signup(
         }
     }
 
-    override suspend fun fetchUserBids(date: String?, offsetMinutes: Int?): ApiResult<List<BidReferenceItem>> {
-        return when (val res = executeBackendCall { it.getUserBids(date, offsetMinutes) }) {
+    override suspend fun fetchUserBids(date: String?, offsetMinutes: Int?, all: Boolean): ApiResult<List<BidReferenceItem>> {
+        return when (val res = executeBackendCall { it.getUserBids(date, offsetMinutes, if (all) 1 else null) }) {
             is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
@@ -1344,8 +1344,8 @@ override suspend fun signup(
         }
     }
 
-    override suspend fun fetchUserPassbook(date: String?, offsetMinutes: Int?): ApiResult<List<PassbookReferenceItem>> {
-        return when (val res = executeBackendCall { it.getUserPassbook(date, offsetMinutes) }) {
+    override suspend fun fetchUserPassbook(date: String?, offsetMinutes: Int?, all: Boolean): ApiResult<List<PassbookReferenceItem>> {
+        return when (val res = executeBackendCall { it.getUserPassbook(date, offsetMinutes, if (all) 1 else null) }) {
             is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading

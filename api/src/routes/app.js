@@ -277,15 +277,20 @@ function localDayWindow(dateRaw, offsetRaw) {
 
 appRouter.get("/bids", requireUser, (req, res) => {
   const win = localDayWindow(req.query.date, req.query.offsetMinutes);
+  const wantAll = ["1", "true"].includes(String(req.query.all ?? "").trim().toLowerCase());
   const rows = win
     ? db
         .prepare(
           "SELECT * FROM bids WHERE user_id = ? AND ((created_at >= ? AND created_at < ?) OR date = ?) ORDER BY created_at DESC LIMIT 1000"
         )
         .all(req.user._id, win.startIso, win.endIso, win.date)
-    : db
-        .prepare("SELECT * FROM bids WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
-        .all(req.user._id);
+    : wantAll
+      ? db
+          .prepare("SELECT * FROM bids WHERE user_id = ? ORDER BY created_at DESC")
+          .all(req.user._id)
+      : db
+          .prepare("SELECT * FROM bids WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
+          .all(req.user._id);
   res.json(rows.map(bidJson));
 });
 
@@ -470,15 +475,20 @@ function normaliseGame(value) {
 
 appRouter.get("/passbook", requireUser, (req, res) => {
   const win = localDayWindow(req.query.date, req.query.offsetMinutes);
+  const wantAll = ["1", "true"].includes(String(req.query.all ?? "").trim().toLowerCase());
   const rows = win
     ? db
         .prepare(
           "SELECT * FROM transactions WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 1000"
         )
         .all(req.user._id, win.startIso, win.endIso)
-    : db
-        .prepare("SELECT * FROM transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
-        .all(req.user._id);
+    : wantAll
+      ? db
+          .prepare("SELECT * FROM transactions WHERE user_id = ? ORDER BY created_at DESC")
+          .all(req.user._id)
+      : db
+          .prepare("SELECT * FROM transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
+          .all(req.user._id);
   res.json(rows.map(passbookJson));
 });
 

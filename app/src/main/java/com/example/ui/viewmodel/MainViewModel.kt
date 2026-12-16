@@ -71,6 +71,7 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -85,6 +86,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -2237,6 +2239,64 @@ class MainViewModel @JvmOverloads constructor(
                 throw ce
             } catch (_: Throwable) {
             }
+        }
+    }
+
+    /** Loads the complete bid list for a PDF: all history when date is null, else that whole date. */
+    fun fetchBidsForHistoryPdf(date: String?, onDone: (List<BidReferenceItem>) -> Unit) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            val current = _state.value
+            val fallback = if (date == null) {
+                current.bidsReference
+            } else {
+                current.bidsReference.filter { bid ->
+                    bid.dateLabel.trim().take(10) == date
+                }
+            }
+            val rows = try {
+                if (!current.isAuthenticated || !RoyalClubApiConfig.isConfigured ||
+                    !NetworkClientFactory.hasActiveToken()
+                ) {
+                    fallback
+                } else {
+                    when (val res = repository.fetchUserBids(date, deviceOffsetMinutes(), all = date == null)) {
+                        is ApiResult.Success -> res.data
+                        else -> fallback
+                    }
+                }
+            } catch (_: Throwable) {
+                fallback
+            }
+            withContext(Dispatchers.Main.immediate) { onDone(rows) }
+        }
+    }
+
+    /** Loads the complete passbook for a PDF: all history when date is null, else that whole date. */
+    fun fetchPassbookForHistoryPdf(date: String?, onDone: (List<PassbookReferenceItem>) -> Unit) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            val current = _state.value
+            val fallback = if (date == null) {
+                current.passbookReference
+            } else {
+                current.passbookReference.filter { entry ->
+                    entry.dateTimeLabel.trim().take(10) == date
+                }
+            }
+            val rows = try {
+                if (!current.isAuthenticated || !RoyalClubApiConfig.isConfigured ||
+                    !NetworkClientFactory.hasActiveToken()
+                ) {
+                    fallback
+                } else {
+                    when (val res = repository.fetchUserPassbook(date, deviceOffsetMinutes(), all = date == null)) {
+                        is ApiResult.Success -> res.data
+                        else -> fallback
+                    }
+                }
+            } catch (_: Throwable) {
+                fallback
+            }
+            withContext(Dispatchers.Main.immediate) { onDone(rows) }
         }
     }
 
