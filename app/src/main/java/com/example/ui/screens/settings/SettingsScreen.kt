@@ -72,6 +72,7 @@ import androidx.core.content.ContextCompat
 import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.ProModalDialog
 import com.example.ui.components.RoyalOutlinedButton
+import com.example.ui.theme.CardBackground
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.PeachCanvasBrush
@@ -81,6 +82,7 @@ import com.example.ui.theme.PeachInk
 import com.example.ui.theme.PeachMutedInk
 import com.example.ui.theme.PeachSoftFill
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.dk
 import com.example.ui.viewmodel.RoyalClubUiState
 
 private val SettingsSwitchOn = Color(0xFFF2A94E)
@@ -152,7 +154,7 @@ fun SettingsScreen(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White,
+                    color = CardBackground,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -190,7 +192,7 @@ fun SettingsScreen(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White,
+                    color = CardBackground,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -233,7 +235,7 @@ fun SettingsScreen(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White,
+                    color = CardBackground,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -280,7 +282,7 @@ fun SettingsScreen(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White,
+                    color = CardBackground,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -368,7 +370,7 @@ fun SettingsScreen(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color.White,
+                    color = CardBackground,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -435,7 +437,7 @@ fun SettingsScreen(
                     val selected = uiState.preferences.appLanguage == lang
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (selected) PeachSoftFill else Color.White,
+                        color = if (selected) PeachSoftFill else CardBackground,
                         border = BorderStroke(1.dp, if (selected) PeachGold else PeachHairline),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -470,7 +472,7 @@ fun SettingsScreen(
 private fun PeachSectionTitle(text: String) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = Color.White.copy(alpha = 0.35f),
+        color = dk(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
@@ -517,12 +519,12 @@ private fun PeachToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = dk(Color.White, Color(0xFFE7EAF3)),
                 checkedTrackColor = SettingsSwitchOn,
                 checkedBorderColor = SettingsSwitchOn,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = SettingsSwitchOff,
-                uncheckedBorderColor = SettingsSwitchOff
+                uncheckedThumbColor = dk(Color.White, Color(0xFFE7EAF3)),
+                uncheckedTrackColor = dk(SettingsSwitchOff, Color(0xFF3A4565)),
+                uncheckedBorderColor = dk(SettingsSwitchOff, Color(0xFF3A4565))
             ),
             modifier = Modifier.testTag(testTag)
         )
