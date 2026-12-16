@@ -384,32 +384,15 @@ fun Modifier.cinematicHeaderBar(dark: Boolean): Modifier = cinematicBarModifier(
 fun Modifier.cinematicBottomBar(dark: Boolean): Modifier = cinematicBarModifier(dark, hairlineAtTop = true)
 
 /**
- * Smooth page-open animation: fades in while sliding up and easing scale from 0.985.
- * Runs once when the screen enters composition.
+ * Kept for callers, but it no longer animates. Pages open at once with no fade,
+ * slide or scale, so every screen stays steady and easy to use.
  */
 @Composable
 fun Modifier.pageReveal(
-    slideDp: Int = 24,
-    delayMillis: Int = 0,
-    durationMillis: Int = 420
-): Modifier {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (delayMillis > 0) delay(delayMillis.toLong())
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing)
-        )
-    }
-    return this.graphicsLayer {
-        val p = progress.value
-        alpha = p
-        translationY = (1f - p) * slideDp.dp.toPx()
-        val scale = 0.985f + 0.015f * p
-        scaleX = scale
-        scaleY = scale
-    }
-}
+    @Suppress("UNUSED_PARAMETER") slideDp: Int = 24,
+    @Suppress("UNUSED_PARAMETER") delayMillis: Int = 0,
+    @Suppress("UNUSED_PARAMETER") durationMillis: Int = 420
+): Modifier = this
 
 /**
  * 3D-style crest medallion: layered rings, depth shading, perspective tilt and a moving

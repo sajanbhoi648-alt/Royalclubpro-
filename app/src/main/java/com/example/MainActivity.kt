@@ -19,6 +19,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -867,42 +868,11 @@ fun RoyalClubProApp(
                         NavHost(
                             navController = navController,
                             startDestination = AppRoute.SplashRoute,
-                            enterTransition = {
-                                slideIntoContainer(
-                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(340, easing = FastOutSlowInEasing),
-                                    initialOffset = { (it * 0.10f).toInt() }
-                                ) + fadeIn(tween(300, easing = FastOutSlowInEasing)) +
-                                    scaleIn(
-                                        initialScale = 0.97f,
-                                        animationSpec = tween(340, easing = FastOutSlowInEasing)
-                                    )
-                            },
-                            exitTransition = {
-                                fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                                    scaleOut(
-                                        targetScale = 0.985f,
-                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                                    )
-                            },
-                            popEnterTransition = {
-                                slideIntoContainer(
-                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                                    animationSpec = tween(340, easing = FastOutSlowInEasing),
-                                    initialOffset = { (it * 0.10f).toInt() }
-                                ) + fadeIn(tween(300, easing = FastOutSlowInEasing)) +
-                                    scaleIn(
-                                        initialScale = 0.97f,
-                                        animationSpec = tween(340, easing = FastOutSlowInEasing)
-                                    )
-                            },
-                            popExitTransition = {
-                                fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                                    scaleOut(
-                                        targetScale = 0.985f,
-                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                                    )
-                            }
+                            // Plain, fast screen change: no slide or scale that makes pages feel shaky.
+                            enterTransition = { fadeIn(tween(120, easing = LinearEasing)) },
+                            exitTransition = { fadeOut(tween(120, easing = LinearEasing)) },
+                            popEnterTransition = { fadeIn(tween(120, easing = LinearEasing)) },
+                            popExitTransition = { fadeOut(tween(120, easing = LinearEasing)) }
                         ) {
                             composable<AppRoute.SplashRoute> {
                                 SplashScreen(
