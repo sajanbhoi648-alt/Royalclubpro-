@@ -63,6 +63,7 @@ import com.example.ui.viewmodel.RoyalClubUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
 
 private data class ResultDateOption(
@@ -70,6 +71,16 @@ private data class ResultDateOption(
     val keyLabel: String,
     val isoDateLabel: String
 )
+
+private fun resultDateDisplay(iso: String): String {
+    val parsed = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso) }.getOrNull() ?: return iso
+    return formatDateInAppLanguage(parsed, "dd MMM yyyy")
+}
+
+private fun resultKeyDisplay(key: String): String {
+    val parsed = runCatching { SimpleDateFormat("MMM dd", Locale.US).parse(key) }.getOrNull() ?: return key
+    return formatDateInAppLanguage(parsed, "dd MMM")
+}
 
 private fun buildDateOptions(): List<ResultDateOption> {
     val keyFmt = SimpleDateFormat("MMM dd", Locale.US)
@@ -184,7 +195,7 @@ fun MarketResultsScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = selectedDate.isoDateLabel,
+                                    text = resultDateDisplay(selectedDate.isoDateLabel),
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Bold,
@@ -201,7 +212,7 @@ fun MarketResultsScreen(
                         ) {
                             dateOptions.forEachIndexed { idx, option ->
                                 DropdownMenuItem(
-                                    text = { Text("${option.isoDateLabel} (${option.keyLabel})") },
+                                    text = { Text("${resultDateDisplay(option.isoDateLabel)} (${resultKeyDisplay(option.keyLabel)})") },
                                     onClick = {
                                         selectedDateIndex = idx
                                         dateMenuExpanded = false

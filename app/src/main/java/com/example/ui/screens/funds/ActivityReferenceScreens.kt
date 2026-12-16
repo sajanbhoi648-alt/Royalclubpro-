@@ -62,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -246,7 +247,7 @@ private fun prettyHistoryDate(dateKey: String): String {
         val parser = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
         parser.isLenient = false
         val date = parser.parse(dateKey) ?: return dateKey
-        java.text.SimpleDateFormat("dd MMM yyyy", Locale.US).format(date)
+        formatDateInAppLanguage(date, "dd MMM yyyy")
     } catch (_: Exception) {
         dateKey
     }
@@ -685,7 +686,7 @@ private fun BidHistoryCard(
                     )
                     BidMetricCell(
                         label = tr("Bid Date"),
-                        value = bid.dateLabel.trim(),
+                        value = bidDateDisplay(bid.dateLabel),
                         modifier = Modifier.weight(1f),
                         alignment = Alignment.CenterHorizontally
                     )
@@ -834,7 +835,7 @@ private fun bidStamp(raw: String): String {
             parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
             val date = parser.parse(text)
             if (date != null) {
-                return java.text.SimpleDateFormat("dd MMM yyyy • hh:mm a", java.util.Locale.US).format(date)
+                return formatDateInAppLanguage(date, "dd MMM yyyy • hh:mm a")
             }
         } catch (_: Exception) {
         }
@@ -908,7 +909,7 @@ private fun passbookMoney(value: Double): String =
 
 /** Turns raw codes such as "bet" or "single_digit" into clean, readable words. */
 /** Translates the server-built passbook detail text into the selected app language. */
-private fun translatePassbookDetails(raw: String): String {
+internal fun translatePassbookDetails(raw: String): String {
     return raw.trim().lines().map { line -> translatePassbookDetailLine(line) }.joinToString("\n")
 }
 
@@ -973,11 +974,38 @@ private fun passbookTypeLabel(raw: String): String = when (raw.trim().lowercase(
 }
 
 /** Full date and time as one clean line, without raw ISO markers. */
+private fun bidDateDisplay(raw: String): String {
+    val text = raw.trim()
+    if (text.isEmpty()) return ""
+    val parser = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    val date = runCatching { parser.parse(text) }.getOrNull() ?: return text
+    return formatDateInAppLanguage(date, "dd MMM yyyy")
+}
+
 private fun passbookStamp(raw: String): String {
     val text = raw.trim()
     if (text.isEmpty()) return ""
     if (text.contains("•")) {
         return text.split("•").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" • ")
+    }
+    val stampPatterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ss'Z'" to true,
+        "yyyy-MM-dd HH:mm:ss" to false,
+        "yyyy-MM-dd'T'HH:mm:ss" to false,
+        "yyyy-MM-dd" to false
+    )
+    for ((pattern, isUtc) in stampPatterns) {
+        try {
+            val parser = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+            if (isUtc) parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val date = parser.parse(text)
+            if (date != null) {
+                val outPattern = if (pattern == "yyyy-MM-dd") "dd MMM yyyy" else "dd MMM yyyy • hh:mm a"
+                return formatDateInAppLanguage(date, outPattern)
+            }
+        } catch (_: Exception) {
+        }
     }
     var clean = text.replace('T', ' ').removeSuffix("Z")
     val dot = clean.indexOf('.')

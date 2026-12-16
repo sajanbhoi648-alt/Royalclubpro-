@@ -115,6 +115,8 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
 import com.example.ui.i18n.trGameLabel
 
@@ -232,8 +234,8 @@ fun buildDedicatedModeDetailScreen(
         if (bid.session == "CLOSE") !closeSessionAllowed else !openSessionAllowed
     }
 
-    val dateTimeLabel = remember {
-        SimpleDateFormat("EEE, dd MMM yyyy | hh:mm a", Locale.US).format(Date())
+    val dateTimeLabel = remember(AppLocale.language) {
+        formatDateInAppLanguage(Date(), "EEE, dd MMM yyyy | hh:mm a")
     }
 
     val minBidRupees = ((selectedMarket?.minBidPaise ?: 1000L) / 100L).coerceAtLeast(1L)

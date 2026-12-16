@@ -14,6 +14,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import com.example.domain.model.BidReferenceItem
 import com.example.domain.model.PassbookReferenceItem
+import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
 import java.io.File
 import java.io.FileOutputStream
@@ -46,22 +47,22 @@ internal fun exportBidHistoryPdf(
 ): String? {
     if (bids.isEmpty()) return null
     val totalPoints = bids.sumOf { it.amount }
-    val scopeText = if (selectedDate == null) "All dates" else prettyPdfDate(selectedDate)
+    val scopeText = if (selectedDate == null) tr("All dates") else prettyPdfDate(selectedDate)
     val pdf = StatementPdf(
         title = tr("Bid History"),
         subtitle = tr("Period: {0}  |  Total bids: {1}  |  Total points: Rs. {2}", scopeText, bids.size, pdfMoney(totalPoints)),
-        meta = "Generated: ${pdfNow()}",
+        meta = tr("Generated: {0}", pdfNow()),
         columns = listOf(
-            PdfColumn("Date & Time", 1.5f),
-            PdfColumn("Market", 1.45f),
-            PdfColumn("Session", 0.72f),
-            PdfColumn("Game", 0.95f),
-            PdfColumn("Digits", 0.58f),
-            PdfColumn("Points", 0.68f, alignRight = true),
-            PdfColumn("Status", 1.05f),
-            PdfColumn("Bid Id", 1.05f)
+            PdfColumn(tr("Date & Time"), 1.5f),
+            PdfColumn(tr("Market"), 1.45f),
+            PdfColumn(tr("Session"), 0.72f),
+            PdfColumn(tr("Game"), 0.95f),
+            PdfColumn(tr("Digits"), 0.58f),
+            PdfColumn(tr("Points"), 0.68f, alignRight = true),
+            PdfColumn(tr("Status"), 1.05f),
+            PdfColumn(tr("Bid Id"), 1.05f)
         ),
-        footer = "Royal Club Pro - Bid History - $scopeText"
+        footer = "Royal Club Pro - ${tr("Bid History")} - $scopeText"
     )
     bids.forEachIndexed { index, bid ->
         val stamp = pdfBidStamp(bid.createdAt).ifBlank { bid.dateLabel.trim() }
@@ -69,11 +70,11 @@ internal fun exportBidHistoryPdf(
             listOf(
                 stamp,
                 tr(bid.marketName.trim()).uppercase(Locale.US),
-                bid.sessionLabel.trim().uppercase(Locale.US),
+                tr(bid.sessionLabel.trim().uppercase(Locale.US)),
                 tr(pdfBidGameLabel(bid.gameType)),
                 bid.numberValue.trim(),
                 pdfMoney(bid.amount),
-                bid.statusLabel.trim().ifBlank { "PLACED" },
+                tr(bid.statusLabel.trim().ifBlank { "PLACED" }),
                 bid.id.trim()
             )
         )
@@ -93,33 +94,33 @@ internal fun exportPassbookPdf(
     if (entries.isEmpty()) return null
     val totalCredit = entries.filter { !it.isDebit }.sumOf { it.amount }
     val totalDebit = entries.filter { it.isDebit }.sumOf { it.amount }
-    val scopeText = if (selectedDate == null) "All dates" else prettyPdfDate(selectedDate)
+    val scopeText = if (selectedDate == null) tr("All dates") else prettyPdfDate(selectedDate)
     val pdf = StatementPdf(
         title = tr("Passbook Statement"),
         subtitle = tr("Period: {0}  |  Entries: {1}  |  Credit: Rs. {2}  |  Debit: Rs. {3}", scopeText, entries.size, pdfMoney(totalCredit), pdfMoney(totalDebit)),
-        meta = "Generated: ${pdfNow()}",
+        meta = tr("Generated: {0}", pdfNow()),
         columns = listOf(
-            PdfColumn("Date & Time", 1.35f),
-            PdfColumn("Particulars", 1.3f),
-            PdfColumn("Type", 0.82f),
-            PdfColumn("Ref No.", 1.0f),
-            PdfColumn("Debit", 0.64f, alignRight = true),
-            PdfColumn("Credit", 0.64f, alignRight = true),
-            PdfColumn("Balance", 0.85f, alignRight = true)
+            PdfColumn(tr("Date & Time"), 1.35f),
+            PdfColumn(tr("Particulars"), 1.3f),
+            PdfColumn(tr("Type"), 0.82f),
+            PdfColumn(tr("Ref No."), 1.0f),
+            PdfColumn(tr("Debit"), 0.64f, alignRight = true),
+            PdfColumn(tr("Credit"), 0.64f, alignRight = true),
+            PdfColumn(tr("Balance"), 0.85f, alignRight = true)
         ),
-        footer = "Royal Club Pro - Passbook Statement - $scopeText"
+        footer = "Royal Club Pro - ${tr("Passbook Statement")} - $scopeText"
     )
     entries.forEachIndexed { index, entry ->
-        val particular = entry.title.trim().ifBlank {
+        val particular = tr(entry.title.trim().ifBlank {
             if (entry.isDebit) "Debit entry" else "Credit entry"
-        }
-        val remark = entry.details.trim()
+        })
+        val remark = translatePassbookDetails(entry.details).replace('\n', ' ').trim()
         val particulars = if (remark.isNotBlank()) "$particular - $remark" else particular
         pdf.addRow(
             listOf(
                 pdfPassbookStamp(entry.dateTimeLabel),
                 particulars,
-                pdfPassbookTypeLabel(entry.transactionType),
+                tr(pdfPassbookTypeLabel(entry.transactionType)),
                 entry.referenceCode.trim().ifBlank { entry.id.trim() },
                 if (entry.isDebit) pdfMoney(entry.amount) else "-",
                 if (!entry.isDebit) pdfMoney(entry.amount) else "-",
@@ -232,7 +233,7 @@ private class StatementPdf(
             y += 13f
             y += 7f
         } else {
-            drawText(target, "$title (continued)", PDF_MARGIN, y + 9f, 9.5f, true, PdfInk)
+            drawText(target, tr("{0} (continued)", title), PDF_MARGIN, y + 9f, 9.5f, true, PdfInk)
             y += 15f
         }
         drawTableHeader(target)
@@ -248,7 +249,7 @@ private class StatementPdf(
         }
         target.drawLine(PDF_MARGIN, footY - 9f, PDF_MARGIN + contentWidth, footY - 9f, linePaint)
         drawText(target, footer, PDF_MARGIN, footY, 7.5f, false, PdfMuted, maxWidth = contentWidth * 0.75f)
-        drawText(target, "Page $pageNumber", PDF_MARGIN + contentWidth, footY, 7.5f, false, PdfMuted, right = true)
+        drawText(target, tr("Page {0}", pageNumber), PDF_MARGIN + contentWidth, footY, 7.5f, false, PdfMuted, right = true)
         document.finishPage(currentPage)
         page = null
         canvas = null
@@ -337,7 +338,7 @@ private fun pdfMoney(value: Double): String =
     String.format(Locale.US, "%,.2f", Math.round(value * 100.0) / 100.0)
 
 private fun pdfNow(): String =
-    java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date())
+    formatDateInAppLanguage(Date(), "dd MMM yyyy, hh:mm a")
 
 private fun pdfFileStamp(): String =
     java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -347,7 +348,7 @@ private fun prettyPdfDate(dateKey: String): String {
         val parser = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
         parser.isLenient = false
         val date = parser.parse(dateKey) ?: return dateKey
-        java.text.SimpleDateFormat("dd MMM yyyy", Locale.US).format(date)
+        formatDateInAppLanguage(date, "dd MMM yyyy")
     } catch (_: Exception) {
         dateKey
     }
@@ -363,7 +364,7 @@ private fun pdfBidStamp(raw: String): String {
             parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
             val date = parser.parse(text)
             if (date != null) {
-                return java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(date)
+                return formatDateInAppLanguage(date, "dd MMM yyyy, hh:mm a")
             }
         } catch (_: Exception) {
         }
@@ -376,6 +377,25 @@ private fun pdfPassbookStamp(raw: String): String {
     if (text.isEmpty()) return ""
     if (text.contains("•")) {
         return text.split("•").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+    }
+    val stampPatterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ss'Z'" to true,
+        "yyyy-MM-dd HH:mm:ss" to false,
+        "yyyy-MM-dd'T'HH:mm:ss" to false,
+        "yyyy-MM-dd" to false
+    )
+    for ((pattern, isUtc) in stampPatterns) {
+        try {
+            val parser = java.text.SimpleDateFormat(pattern, Locale.US)
+            if (isUtc) parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val date = parser.parse(text)
+            if (date != null) {
+                val outPattern = if (pattern == "yyyy-MM-dd") "dd MMM yyyy" else "dd MMM yyyy hh:mm a"
+                return formatDateInAppLanguage(date, outPattern)
+            }
+        } catch (_: Exception) {
+        }
     }
     var clean = text.replace('T', ' ').removeSuffix("Z")
     val dot = clean.indexOf('.')

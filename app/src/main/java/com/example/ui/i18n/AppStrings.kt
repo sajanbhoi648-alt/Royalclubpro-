@@ -80,6 +80,55 @@ fun trGameLabel(label: String): String {
     }
 }
 
+/** Locale for month and weekday names in the selected language. Latin digits stay in use. */
+private fun appDateLocale(): java.util.Locale = when (languageIndex(AppLocale.language)) {
+    0 -> java.util.Locale.forLanguageTag("hi-IN-u-nu-latn")
+    1 -> java.util.Locale.forLanguageTag("kn-IN-u-nu-latn")
+    2 -> java.util.Locale.forLanguageTag("te-IN-u-nu-latn")
+    3 -> java.util.Locale.forLanguageTag("mr-IN-u-nu-latn")
+    4 -> java.util.Locale.forLanguageTag("gu-IN-u-nu-latn")
+    else -> java.util.Locale.US
+}
+
+/** Formats a date with month and weekday names in the selected app language. */
+fun formatDateInAppLanguage(date: java.util.Date, pattern: String, timeZone: java.util.TimeZone? = null): String {
+    val format = java.text.SimpleDateFormat(pattern, appDateLocale())
+    if (timeZone != null) format.timeZone = timeZone
+    return format.format(date)
+}
+
+private val englishDateTokens: Map<String, Pair<Int, String>> = buildMap {
+    val months = arrayOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+    months.forEachIndexed { i, name ->
+        put(name, i to "MMMM")
+        if (name.length > 3) put(name.take(3), i to "MMM")
+    }
+    val days = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+    days.forEachIndexed { i, name ->
+        put(name, i to "EEEE")
+        put(name.take(3), i to "EEE")
+    }
+}
+
+private val englishDateTokenRegex = Regex("\\b(" + englishDateTokens.keys.joinToString("|") + ")\\b")
+
+/** Replaces English month and weekday names inside a date label with the selected language. */
+fun translateDateNames(text: String): String {
+    if (text.isBlank() || languageIndex(AppLocale.language) < 0) return text
+    return englishDateTokenRegex.replace(text) { match ->
+        val token = match.value
+        val info = englishDateTokens[token] ?: return@replace token
+        val cal = java.util.Calendar.getInstance()
+        cal.clear()
+        if (info.second == "MMMM" || info.second == "MMM") {
+            cal.set(2026, info.first, 15, 12, 0, 0)
+        } else {
+            cal.set(2026, 0, 4 + info.first, 12, 0, 0)
+        }
+        formatDateInAppLanguage(cal.time, info.second)
+    }
+}
+
 // Order of each list: हिन्दी, ಕನ್ನಡ, తెలుగు, मराठी, ગુજરાતી
 private val translations: Map<String, List<String>> = mapOf(
     // ---- Drawer ----
@@ -1377,5 +1426,23 @@ private val translations: Map<String, List<String>> = mapOf(
     "failed" to listOf("असफल", "ವಿಫಲವಾಯಿತು", "విఫలమయ్యారు", "अयशस्वी", "નિષ્ફળ"),
     "pending" to listOf("लंबित", "ಬಾಕಿಯಿದೆ", "పెండింగ్‌లో ఉంది", "प्रलंबित", "બાકી"),
     "{0} bids" to listOf("{0} बोलियां", "{0} ಬಿಡ್‌ಗಳು", "{0} వేలం", "{0} बोली", "{0} બિડ્સ"),
+
+    // ---- PDF history labels and status text ----
+    "All dates" to listOf("सभी तिथियाँ", "ಎಲ್ಲಾ ದಿನಾಂಕಗಳು", "అన్ని తేదీలు", "सर्व तारखा", "બધી તારીખો"),
+    "Generated: {0}" to listOf("जनरेट किया गया: {0}", "ರಚಿಸಲಾಗಿದೆ: {0}", "రూపొందించబడింది: {0}", "व्युत्पन्न: {0}", "જનરેટ કરેલ: {0}"),
+    "Date & Time" to listOf("दिनांक समय", "ದಿನಾಂಕ ಮತ್ತು ಸಮಯ", "తేదీ & సమయం", "तारीख आणि वेळ", "તારીખ અને સમય"),
+    "Particulars" to listOf("विवरण", "ವಿವರಗಳು", "వివరాలు", "तपशील", "વિગતો"),
+    "Ref No." to listOf("रेफ नं.", "ರೆಫ್ ನಂ.", "రెఫ్ నం.", "रेफ क्र.", "રેફ નં."),
+    "Balance" to listOf("बैलेंस", "ಬ್ಯಾಲೆನ್ಸ್", "బ్యాలెన్స్", "शिल्लक", "બેલેન્સ"),
+    "Page {0}" to listOf("पेज {0}", "ಪುಟ {0}", "పేజీ {0}", "पान {0}", "પૃષ્ઠ {0}"),
+    "{0} (continued)" to listOf("{0} (जारी)", "{0} (ಮುಂದುವರಿದಿದೆ)", "{0} (కొనసాగింపు)", "{0} (चालू)", "{0} (ચાલુ)"),
+    "Debit entry" to listOf("डेबिट प्रविष्टि", "ಡೆಬಿಟ್ ಪ್ರವೇಶ", "డెబిట్ ఎంట్రీ", "डेबिट एंट्री", "ડેબિટ એન્ટ્રી"),
+    "Credit entry" to listOf("क्रेडिट प्रविष्टि", "ಕ್ರೆಡಿಟ್ ನಮೂದು", "క్రెడిట్ ఎంట్రీ", "क्रेडिट एंट्री", "ક્રેડિટ એન્ટ્રી"),
+    "PLACED" to listOf("रखा गया", "ಇರಿಸಲಾಗಿದೆ", "ఉంచబడింది", "ठेवले", "મૂકેલ"),
+    "PAID" to listOf("भुगतान हुआ", "ಪಾವತಿಸಲಾಗಿದೆ", "చెల్లించబడింది", "पेमेंट झाले", "ચૂકવેલ"),
+    "FAILED" to listOf("असफल", "ವಿಫಲವಾಗಿದೆ", "విఫలమైంది", "अयशस्वी", "નિષ્ફળ"),
+    "PENDING" to listOf("लंबित", "ಬಾಕಿ ಉಳಿದಿದೆ", "పెండింగ్‌లో ఉంది", "प्रलंबित", "બાકી"),
+    "WON" to listOf("जीत", "ಗೆದ್ದಿದೆ", "గెలిచింది", "जिंकले", "જીત્યા"),
+    "LOST" to listOf("हार", "ಸೋತಿದೆ", "ఓడిపోయింది", "हरले", "હાર્યા"),
 
 )

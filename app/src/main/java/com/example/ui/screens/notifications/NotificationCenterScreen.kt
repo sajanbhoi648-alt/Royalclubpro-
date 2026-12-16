@@ -54,6 +54,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.i18n.formatDateInAppLanguage
+import com.example.ui.i18n.translateDateNames
 import com.example.ui.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -133,23 +135,22 @@ private fun buildDateHeading(raw: String): DateHeading {
 
     val parser = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
     val parsed = runCatching { parser.parse(text) }.getOrNull()
-        ?: return DateHeading(text, "")
+        ?: return DateHeading(translateDateNames(text), "")
 
     val keyFormat = SimpleDateFormat("dd/MM/yyyy", Locale.US)
-    val printedFormat = SimpleDateFormat("dd MMM yyyy", Locale.US)
     val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time
 
     val title = when (keyFormat.format(parsed)) {
         keyFormat.format(Date()) -> tr("Today")
         keyFormat.format(yesterday) -> tr("Yesterday")
-        else -> SimpleDateFormat("EEEE", Locale.US).format(parsed)
+        else -> formatDateInAppLanguage(parsed, "EEEE")
     }
 
-    return DateHeading(title = title, dateText = printedFormat.format(parsed))
+    return DateHeading(title = title, dateText = formatDateInAppLanguage(parsed, "dd MMM yyyy"))
 }
 
 private fun todayDateText(): String =
-    SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date())
+    formatDateInAppLanguage(Date(), "dd MMM yyyy")
 
 @Composable
 fun NotificationCenterScreen(
@@ -447,7 +448,7 @@ fun NotificationCenterScreen(
                     if (n.dateLabel.isNotBlank()) {
                         MetaPill(
                             icon = Icons.Outlined.CalendarToday,
-                            text = n.dateLabel,
+                            text = translateDateNames(n.dateLabel),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -598,7 +599,7 @@ private fun NotificationCard(
             )
         )
     }
-    val timestampText = listOf(item.dateLabel.trim(), item.timeLabel.trim())
+    val timestampText = listOf(translateDateNames(item.dateLabel.trim()), item.timeLabel.trim())
         .filter { it.isNotEmpty() }
         .joinToString("  •  ")
 
