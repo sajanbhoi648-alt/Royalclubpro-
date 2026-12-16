@@ -351,7 +351,8 @@ fun NotificationsMenuScreen(
         } else {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .pageReveal(delayMillis = 70)
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 14.dp),

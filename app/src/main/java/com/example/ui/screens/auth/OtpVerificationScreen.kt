@@ -63,7 +63,6 @@ fun OtpVerificationScreen(
             .cinematicBackground()
             .systemBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
             .testTag("screen_otp_verification"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -71,8 +70,10 @@ fun OtpVerificationScreen(
 
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

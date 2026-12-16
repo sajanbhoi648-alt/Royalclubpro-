@@ -157,7 +157,7 @@ fun RoyalVipDrawerContent(
                         else Modifier.background(Brush.verticalGradient(listOf(headerTop, headerBottom)))
                     )
                     .statusBarsPadding()
-                    .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)
+                    .padding(start = 16.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
             ) {
                 DrawerReveal(visible = isOpen, index = 0) {
                     Row(
@@ -229,7 +229,7 @@ fun RoyalVipDrawerContent(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(6.dp))
 
                 // Member card
                 DrawerReveal(visible = isOpen, index = 1) {
@@ -244,14 +244,14 @@ fun RoyalVipDrawerContent(
                             .clickable { onNavigate(AppRoute.ProfileRoute) }
                             .testTag("drawer_profile_header")
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(11.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(46.dp)
+                                        .size(36.dp)
                                         .clip(CircleShape)
                                         .background(HomeActionGradient),
                                     contentAlignment = Alignment.Center
@@ -302,7 +302,7 @@ fun RoyalVipDrawerContent(
                                 )
                             }
                             if (walletDisplay.isNotBlank()) {
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -311,7 +311,7 @@ fun RoyalVipDrawerContent(
                                             if (dark) Modifier.background(Color(0xFF232C49))
                                             else Modifier.background(HomePeachWash)
                                         )
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -355,8 +355,8 @@ fun RoyalVipDrawerContent(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 DrawerReveal(visible = isOpen, index = 2) { MenuSectionHeader(tr("ACCOUNT"), dark) }
                 DrawerReveal(visible = isOpen, index = 3) {
@@ -522,7 +522,7 @@ fun RoyalVipDrawerContent(
                             color = if (dark) Color(0xFFB9C2D8) else MenuRowMuted,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 2.dp, bottom = 6.dp)
+                                .padding(top = 2.dp, bottom = 2.dp)
                                 .testTag("drawer_version_text"),
                             textAlign = TextAlign.Center
                         )
@@ -575,7 +575,7 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 3.dp),
+            .padding(start = 4.dp, top = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -610,7 +610,7 @@ private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
             content = content
         )
@@ -662,7 +662,7 @@ private fun MenuRow(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 7.dp, vertical = 5.dp)
+            .padding(horizontal = 7.dp, vertical = 3.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -675,7 +675,7 @@ private fun MenuRow(
         }
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(26.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .then(iconChipModifier),
             contentAlignment = Alignment.Center

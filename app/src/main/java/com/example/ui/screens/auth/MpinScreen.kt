@@ -87,7 +87,6 @@ fun MpinScreen(
             .cinematicBackground()
             .systemBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
             .testTag(if (isSetupMode) "screen_mpin_registration" else "screen_mpin_login"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -95,8 +94,10 @@ fun MpinScreen(
 
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp)
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally

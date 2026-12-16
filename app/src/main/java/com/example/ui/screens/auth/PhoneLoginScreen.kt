@@ -79,7 +79,6 @@ fun PhoneLoginScreen(
             .cinematicBackground()
             .systemBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
             .testTag("screen_phone_login"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -87,8 +86,10 @@ fun PhoneLoginScreen(
 
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
