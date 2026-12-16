@@ -1375,7 +1375,7 @@ private fun RoyalMarketCard(
     onOpenPlay: () -> Unit
 ) {
     val safeName = remember(market.marketName) {
-        (market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
+        tr((market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" })
     }
     val safeOpenTime = remember(market.openTime) {
         (market.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
@@ -1733,7 +1733,7 @@ private fun BiddingClosedDialog(
     market: MarketScheduleItem,
     onDismiss: () -> Unit
 ) {
-    val marketName = (market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
+    val marketName = tr((market.marketName as String?).orEmpty().trim().ifBlank { "MARKET" })
     val openTime = (market.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
     val closeTime = (market.closeTime as String?).orEmpty().trim().ifBlank { "--:--" }
 
@@ -1781,7 +1781,7 @@ private fun BiddingClosedDialog(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    text = marketName.uppercase(),
+                    text = tr(marketName).uppercase(),
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold

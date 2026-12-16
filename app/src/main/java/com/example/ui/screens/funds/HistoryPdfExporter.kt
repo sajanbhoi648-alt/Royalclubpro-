@@ -68,7 +68,7 @@ internal fun exportBidHistoryPdf(
         pdf.addRow(
             listOf(
                 stamp,
-                bid.marketName.trim().uppercase(Locale.US),
+                tr(bid.marketName.trim()).uppercase(Locale.US),
                 bid.sessionLabel.trim().uppercase(Locale.US),
                 tr(pdfBidGameLabel(bid.gameType)),
                 bid.numberValue.trim(),

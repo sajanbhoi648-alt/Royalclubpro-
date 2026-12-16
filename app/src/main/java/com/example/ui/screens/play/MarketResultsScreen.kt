@@ -246,7 +246,7 @@ fun MarketResultsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = market.marketName,
+                                text = tr(market.marketName),
                                 style = RoyalMarketTitleStyle.copy(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold

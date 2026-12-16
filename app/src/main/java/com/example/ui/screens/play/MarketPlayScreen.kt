@@ -156,7 +156,7 @@ fun buildMarketPlayPage(
             com.example.ui.components.RoyalBackButton(onClick = onBack)
 
             Text(
-                text = selectedMarket?.marketName?.uppercase() ?: tr("MARKET PLAY"),
+                text = tr(selectedMarket?.marketName ?: "MARKET PLAY").uppercase(),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,

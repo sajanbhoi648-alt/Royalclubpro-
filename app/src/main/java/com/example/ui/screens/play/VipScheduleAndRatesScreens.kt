@@ -230,7 +230,7 @@ fun GameTimingScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = market.marketName.uppercase(),
+                                    text = tr(market.marketName).uppercase(),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = MontserratFontFamily,
                                         fontWeight = FontWeight.ExtraBold
@@ -391,7 +391,7 @@ fun GameRatesScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = mode.name,
+                            text = tr(mode.name),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp

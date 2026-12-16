@@ -342,7 +342,7 @@ fun GamesRatesMenuScreen(
             ) {
                 modes.forEach { mode ->
                     RateRow(
-                        label = mode.name,
+                        label = tr(mode.name),
                         value = mode.rateLabel.replace("1 Ka ", "1 → "),
                         dark = dark
                     )
@@ -361,7 +361,7 @@ fun GamesRatesMenuScreen(
                 } else {
                     starlineMarkets.forEach { market ->
                         RateRow(
-                            label = market.marketName,
+                            label = tr(market.marketName),
                             value = "1 → 95  /  1 → 950",
                             dark = dark
                         )

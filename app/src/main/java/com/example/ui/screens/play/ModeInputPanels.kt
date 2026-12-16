@@ -723,7 +723,7 @@ internal fun ModeBidInputPanel(
                         onAddBatchBids(
                             generated,
                             parsedAmount,
-                            mode.name.uppercase(),
+                            tr(mode.name).uppercase(),
                             mode.multiplier,
                             modeGameKey(mode.index),
                             null

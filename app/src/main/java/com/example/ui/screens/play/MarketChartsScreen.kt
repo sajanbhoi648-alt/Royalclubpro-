@@ -103,7 +103,7 @@ fun ChartsSelectionModal(
     onSelectJodi: () -> Unit,
     onSelectPanna: () -> Unit
 ) {
-    val safeMarketName = (marketName as String?).orEmpty().trim().ifBlank { "MARKET" }
+    val safeMarketName = tr((marketName as String?).orEmpty().trim().ifBlank { "MARKET" })
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(22.dp),

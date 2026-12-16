@@ -311,7 +311,7 @@ private fun ColumnScope.HistoryDateFilterBar(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = if (selectedDate == null) "Select Date" else prettyHistoryDate(selectedDate),
+                    text = if (selectedDate == null) tr("Select Date") else prettyHistoryDate(selectedDate),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -376,7 +376,7 @@ fun BidHistoryScreen(
     onDismissError: () -> Unit = {},
     onLoadDate: (String) -> Unit = {},
     onFetchForPdf: (String?, (List<BidReferenceItem>?, String?) -> Unit) -> Unit = { _, onDone ->
-        onDone(null, "Could not load the full history from the server. Check your internet and try again.")
+        onDone(null, tr("Could not load the full history from the server. Check your internet and try again."))
     }
 ) {
     var selectedSessionFilter by rememberSaveable { mutableStateOf("ALL") }
@@ -417,7 +417,7 @@ fun BidHistoryScreen(
                 if (rows.isNullOrEmpty()) {
                     pdfBusy = false
                     pdfError = error?.takeIf { it.isNotBlank() }
-                        ?: "Could not load the full history from the server. Check your internet and try again."
+                        ?: tr("Could not load the full history from the server. Check your internet and try again.")
                     return@launch
                 }
                 val saved = withContext(Dispatchers.IO) {
@@ -427,7 +427,7 @@ fun BidHistoryScreen(
                 if (saved != null) {
                     Toast.makeText(context, tr("PDF saved: {0}", saved), Toast.LENGTH_LONG).show()
                 } else {
-                    pdfError = "Could not save the PDF. Please try again."
+                    pdfError = tr("Could not save the PDF. Please try again.")
                 }
             }
         }
@@ -454,7 +454,7 @@ fun BidHistoryScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
-                            text = if (selectedSessionFilter == "ALL") "Filter Type" else selectedSessionFilter,
+                            text = if (selectedSessionFilter == "ALL") tr("Filter Type") else selectedSessionFilter,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -490,7 +490,7 @@ fun BidHistoryScreen(
 
         HistoryDateFilterBar(
             selectedDate = selectedDate,
-            countLabel = if (selectedDate == null) "" else "${filteredBids.size} bids",
+            countLabel = if (selectedDate == null) "" else tr("{0} bids", filteredBids.size),
             onPickDate = { picked ->
                 selectedDate = picked
                 onLoadDate(picked)
@@ -604,8 +604,8 @@ private fun BidHistoryCard(
         bid.statusLabel.contains("REFUND", ignoreCase = true)
 
     val marketTitle = buildString {
-        append(bid.marketName.trim().uppercase())
-        val sessionText = passbookWords(bid.sessionLabel)
+        append(tr(bid.marketName.trim()).uppercase())
+        val sessionText = tr(passbookWords(bid.sessionLabel))
         if (sessionText.isNotBlank()) {
             append(" (")
             append(sessionText)
@@ -907,6 +907,48 @@ private fun passbookMoney(value: Double): String =
     String.format(java.util.Locale.US, "%,.2f", kotlin.math.round(value * 100.0) / 100.0)
 
 /** Turns raw codes such as "bet" or "single_digit" into clean, readable words. */
+/** Translates the server-built passbook detail text into the selected app language. */
+private fun translatePassbookDetails(raw: String): String {
+    return raw.trim().lines().map { line -> translatePassbookDetailLine(line) }.joinToString("\n")
+}
+
+private fun translatePassbookDetailLine(raw: String): String {
+    val line = raw.trim()
+    if (line.isEmpty()) return ""
+    val exact = tr(line)
+    if (exact != line) return exact
+    if (line.startsWith("Order ID: ")) return tr("Order ID: {0}", line.removePrefix("Order ID: "))
+    if (line.startsWith("Note: ")) return tr("Note: {0}", line.removePrefix("Note: "))
+    val totalMatch = Regex("^Total bids: (\\d+) • Total (.+)$").find(line)
+    if (totalMatch != null) return tr("Total bids: {0} • Total {1}", totalMatch.groupValues[1], totalMatch.groupValues[2])
+    val gamePrefixes = listOf("Single Digit", "Single Panna", "Double Panna", "Triple Panna", "Half Sangam", "Full Sangam", "Jodi")
+    return line.split(" • ").joinToString(" • ") { part ->
+        val piece = part.trim()
+        if (piece.isEmpty()) return@joinToString piece
+        if (piece.contains("Opening balance") || piece.contains("Closing balance")) return@joinToString tr(piece)
+        // Market name, session, date chunk like "Kalyan • CLOSE • 2026-12-16".
+        val market = tr(piece)
+        if (market != piece) return@joinToString market
+        // Amount line like "₹10.00 Winning" or "Jodi 45".
+        val amountSuffix = Regex("^(₹[\\d.,]+) ([A-Za-z][A-Za-z ]+)$").find(piece)
+        if (amountSuffix != null) return@joinToString amountSuffix.groupValues[1] + " " + tr(amountSuffix.groupValues[2].trim())
+        for (prefix in gamePrefixes) {
+            if (piece == prefix || piece.startsWith("$prefix ")) {
+                return@joinToString tr(prefix) + piece.removePrefix(prefix)
+            }
+        }
+        // "Deposit credited", "Withdrawal Approved", "Pending review" etc.
+        for (word in listOf("credited", "pending", "failed", "Approved", "Rejected", "Pending review")) {
+            if (piece.endsWith(word)) {
+                val head = piece.removeSuffix(word).trim()
+                val translated = tr(piece)
+                return@joinToString if (translated != piece) translated else tr(head) + " " + tr(word)
+            }
+        }
+        piece
+    }
+}
+
 private fun passbookWords(raw: String): String {
     val clean = raw.trim().replace('_', ' ').replace('-', ' ')
     if (clean.isEmpty()) return ""
@@ -955,7 +997,7 @@ fun PassbookScreen(
     onRefresh: () -> Unit = {},
     onLoadDate: (String) -> Unit = {},
     onFetchForPdf: (String?, (List<PassbookReferenceItem>?, String?) -> Unit) -> Unit = { _, onDone ->
-        onDone(null, "Could not load the full history from the server. Check your internet and try again.")
+        onDone(null, tr("Could not load the full history from the server. Check your internet and try again."))
     }
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -989,7 +1031,7 @@ fun PassbookScreen(
                 if (rows.isNullOrEmpty()) {
                     pdfBusy = false
                     pdfError = error?.takeIf { it.isNotBlank() }
-                        ?: "Could not load the full history from the server. Check your internet and try again."
+                        ?: tr("Could not load the full history from the server. Check your internet and try again.")
                     return@launch
                 }
                 val saved = withContext(Dispatchers.IO) {
@@ -999,7 +1041,7 @@ fun PassbookScreen(
                 if (saved != null) {
                     Toast.makeText(context, tr("PDF saved: {0}", saved), Toast.LENGTH_LONG).show()
                 } else {
-                    pdfError = "Could not save the PDF. Please try again."
+                    pdfError = tr("Could not save the PDF. Please try again.")
                 }
             }
         }
@@ -1076,7 +1118,7 @@ fun PassbookScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (selectedDate != null) "Pick another date or tap All to see every entry." else "Deposits, bids, wins, refunds and payouts appear here.",
+                    text = if (selectedDate != null) tr("Pick another date or tap All to see every entry.") else tr("Deposits, bids, wins, refunds and payouts appear here."),
                     style = TextStyle(
                         fontFamily = RobotoFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -1228,7 +1270,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HistoryPdfDownloadRow
                 )
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    text = if (busy) "CREATING PDF..." else label,
+                    text = if (busy) tr("CREATING PDF...") else label,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -1289,11 +1331,11 @@ private fun PassbookEntryCard(entry: PassbookReferenceItem) {
     val details = remember(entry) {
         listOf(
             tr("Date and time") to passbookStamp(entry.dateTimeLabel),
-            tr("Details") to entry.details.trim(),
-            tr("Transaction type") to passbookTypeLabel(entry.transactionType),
-            tr("Category") to passbookWords(entry.categoryLabel),
-            tr("Game") to passbookWords(entry.gameType),
-            tr("Session") to passbookWords(entry.session),
+            tr("Details") to translatePassbookDetails(entry.details),
+            tr("Transaction type") to tr(passbookTypeLabel(entry.transactionType)),
+            tr("Category") to tr(passbookWords(entry.categoryLabel)),
+            tr("Game") to tr(passbookWords(entry.gameType)),
+            tr("Session") to tr(passbookWords(entry.session)),
             tr("Number / Digit") to entry.numberValue.trim(),
             tr("Reference no.") to entry.referenceCode.trim()
         ).filter { (_, value) -> value.isNotBlank() && value != "-" }
@@ -1339,7 +1381,7 @@ private fun PassbookEntryCard(entry: PassbookReferenceItem) {
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = entry.title.ifBlank { if (isDebit) "Debit entry" else "Credit entry" },
+                            text = tr(entry.title.ifBlank { if (isDebit) "Debit entry" else "Credit entry" }),
                             style = PassbookTitleStyle,
                             color = PassbookTitleInk,
                             maxLines = 2
@@ -1354,7 +1396,7 @@ private fun PassbookEntryCard(entry: PassbookReferenceItem) {
                                 color = amountSoft
                             ) {
                                 Text(
-                                    text = if (isDebit) "DEBIT" else "CREDIT",
+                                    text = tr(if (isDebit) "DEBIT" else "CREDIT"),
                                     style = PassbookLabelStyle.copy(
                                         fontSize = 9.5.sp,
                                         lineHeight = 12.sp,

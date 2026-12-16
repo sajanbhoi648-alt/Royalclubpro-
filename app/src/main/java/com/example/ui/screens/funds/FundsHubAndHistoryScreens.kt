@@ -178,7 +178,7 @@ fun FundsHubScreen(
                 HubOptionCard(
                     icon = Icons.Outlined.Payments,
                     title = tr("Withdraw Fund"),
-                    subtitle = if (uiState.withdrawEnabled) "You can withdraw winnings" else "Withdrawals are paused right now",
+                    subtitle = if (uiState.withdrawEnabled) tr("You can withdraw winnings") else tr("Withdrawals are paused right now"),
                     onClick = if (uiState.withdrawEnabled) onOpenWithdrawFund else ({}),
                     testTag = "funds_withdraw_fund_card"
                 )
@@ -493,7 +493,7 @@ fun WithdrawalScreen(
 
                 val sendingWithdrawOtp = uiState.isSendingWithdrawOtp
                 Text(
-                    text = if (sendingWithdrawOtp) "SENDING OTP..." else "SEND OTP TO MY EMAIL",
+                    text = if (sendingWithdrawOtp) tr("SENDING OTP...") else tr("SEND OTP TO MY EMAIL"),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -512,7 +512,7 @@ fun WithdrawalScreen(
                 )
 
                 RoyalPrimaryButton(
-                    text = if (withdrawPaused) "WITHDRAWALS PAUSED" else "SEND REQUEST",
+                    text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
                     enabled = !withdrawPaused,
                     onClick = {
                         val parsed = amount.toDoubleOrNull() ?: 0.0
@@ -1152,13 +1152,13 @@ private fun FundHistoryCard(
                     ) {
                         Icon(
                             imageVector = badgeIcon,
-                            contentDescription = statusText,
+                            contentDescription = tr(statusText),
                             tint = badgeColor,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                     Text(
-                        text = statusText,
+                        text = tr(statusText),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1230,7 +1230,7 @@ private fun FundHistoryCard(
                         color = PeachInk
                     )
                     Text(
-                        text = requestType,
+                        text = tr(requestType),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,

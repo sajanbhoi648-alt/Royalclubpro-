@@ -253,7 +253,7 @@ fun buildDedicatedModeDetailScreen(
     ) {
         RoyalVipStickyBar(
             badge = RoyalPageBadge.PLAY,
-            title = selectedMarket?.marketName ?: "MARKET",
+            title = tr(selectedMarket?.marketName ?: "MARKET"),
             subtitle = tr("PLACE BET"),
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
@@ -313,7 +313,7 @@ fun buildDedicatedModeDetailScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${selectedMarket?.marketName ?: tr("MARKET")} • ${tr("PLACE BET")}",
+                            text = "${tr(selectedMarket?.marketName ?: "MARKET")} • ${tr("PLACE BET")}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -737,9 +737,9 @@ fun buildDedicatedModeDetailScreen(
                                     draftBids.isEmpty() -> onShowMessage(tr("Add at least one number selection before placing a bid."))
                                     closedDraftSession != null -> onShowMessage(
                                         if (closedDraftSession.session == "CLOSE") {
-                                            tr("Close bids for {0} are not open right now.", selectedMarket.marketName)
+                                            tr("Close bids for {0} are not open right now.", tr(selectedMarket.marketName))
                                         } else {
-                                            tr("Open bids for {0} are closed now. Remove the open-session bids to submit.", selectedMarket.marketName)
+                                            tr("Open bids for {0} are closed now. Remove the open-session bids to submit.", tr(selectedMarket.marketName))
                                         }
                                     )
                                     else -> {
@@ -805,7 +805,7 @@ private fun BidSlipDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${marketName.uppercase()} - $dateLabel",
+                        text = "${tr(marketName).uppercase()} - $dateLabel",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
