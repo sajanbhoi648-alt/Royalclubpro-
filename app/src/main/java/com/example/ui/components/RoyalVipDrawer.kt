@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -54,7 +55,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -99,6 +102,9 @@ private val MenuHeaderBottom = Color(0xFFFFFAF4)
 private val MenuSelectedFill = Color(0xFFF9E9D8)
 private val MenuLogoutFill = Color(0xFFFFF1EF)
 
+/** True on shorter screens so the drawer rows shrink to fit without scrolling. */
+private val LocalDrawerCompact = compositionLocalOf { false }
+
 /**
  * Slide-out side menu for ROYAL CLUB PRO.
  * Animated reveal, spring press feedback and warm peach cards.
@@ -142,11 +148,17 @@ fun RoyalVipDrawerContent(
             .fillMaxWidth(0.88f),
         drawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (dark) Modifier.cinematicBackground() else Modifier.background(sheetBg))
                 .navigationBarsPadding()
+        ) {
+            val compact = maxHeight < 760.dp
+            CompositionLocalProvider(LocalDrawerCompact provides compact) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
         ) {
             // ---- Brand bar + member card ---------------------------------
             Column(
@@ -157,7 +169,12 @@ fun RoyalVipDrawerContent(
                         else Modifier.background(Brush.verticalGradient(listOf(headerTop, headerBottom)))
                     )
                     .statusBarsPadding()
-                    .padding(start = 16.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
+                    .padding(
+                        start = 16.dp,
+                        end = 14.dp,
+                        top = if (compact) 4.dp else 6.dp,
+                        bottom = if (compact) 4.dp else 6.dp
+                    )
             ) {
                 DrawerReveal(visible = isOpen, index = 0) {
                     Row(
@@ -165,7 +182,7 @@ fun RoyalVipDrawerContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        RoyalVipSquareEmblem(size = 34.dp)
+                        RoyalVipSquareEmblem(size = if (compact) 30.dp else 34.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "ROYAL CLUB PRO",
@@ -229,7 +246,7 @@ fun RoyalVipDrawerContent(
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
 
                 // Member card
                 DrawerReveal(visible = isOpen, index = 1) {
@@ -244,14 +261,14 @@ fun RoyalVipDrawerContent(
                             .clickable { onNavigate(AppRoute.ProfileRoute) }
                             .testTag("drawer_profile_header")
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(if (compact) 6.dp else 8.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(11.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(if (compact) 32.dp else 36.dp)
                                         .clip(CircleShape)
                                         .background(HomeActionGradient),
                                     contentAlignment = Alignment.Center
@@ -302,7 +319,7 @@ fun RoyalVipDrawerContent(
                                 )
                             }
                             if (walletDisplay.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -311,7 +328,7 @@ fun RoyalVipDrawerContent(
                                             if (dark) Modifier.background(Color(0xFF232C49))
                                             else Modifier.background(HomePeachWash)
                                         )
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        .padding(horizontal = 10.dp, vertical = if (compact) 3.dp else 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -355,8 +372,8 @@ fun RoyalVipDrawerContent(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .padding(horizontal = 10.dp, vertical = if (compact) 2.dp else 4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp)
             ) {
                 DrawerReveal(visible = isOpen, index = 2) { MenuSectionHeader(tr("ACCOUNT"), dark) }
                 DrawerReveal(visible = isOpen, index = 3) {
@@ -530,6 +547,8 @@ fun RoyalVipDrawerContent(
                 }
             }
         }
+            }
+        }
     }
 }
 
@@ -572,6 +591,7 @@ private fun DrawerReveal(
 
 @Composable
 private fun MenuSectionHeader(title: String, dark: Boolean) {
+    val compact = LocalDrawerCompact.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -581,7 +601,7 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
     ) {
         Box(
             modifier = Modifier
-                .size(width = 3.dp, height = 12.dp)
+                .size(width = 3.dp, height = if (compact) 10.dp else 12.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(if (dark) HomeGold else HomeBrandMid)
         )
@@ -600,6 +620,7 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
 
 @Composable
 private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    val compact = LocalDrawerCompact.current
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (dark) HomeNavyLight else Color.White,
@@ -610,7 +631,7 @@ private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = 4.dp, vertical = if (compact) 1.dp else 2.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
             content = content
         )
@@ -630,6 +651,7 @@ private fun MenuRow(
     showChevron: Boolean = true,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val compact = LocalDrawerCompact.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -662,10 +684,10 @@ private fun MenuRow(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 7.dp, vertical = 3.dp)
+            .padding(horizontal = 7.dp, vertical = if (compact) 2.dp else 3.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
     ) {
         val iconChipModifier = when {
             selected -> Modifier.background(HomeActionGradient)
@@ -675,7 +697,7 @@ private fun MenuRow(
         }
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .size(if (compact) 22.dp else 26.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .then(iconChipModifier),
             contentAlignment = Alignment.Center
@@ -688,7 +710,7 @@ private fun MenuRow(
                     destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
                     else -> if (dark) HomeGoldLight else HomeBrandMid
                 },
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(if (compact) 14.dp else 16.dp)
             )
         }
         Text(
