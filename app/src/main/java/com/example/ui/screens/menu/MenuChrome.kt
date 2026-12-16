@@ -61,6 +61,7 @@ import com.example.ui.theme.HomeMutedInk
 import com.example.ui.theme.HomeNavyDeep
 import com.example.ui.theme.HomeNavyLight
 import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachBottom
 import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.InterFontFamily
@@ -72,7 +73,8 @@ val MenuBaseDeep = HomeBrandDeep
 val MenuBaseMid = HomeBrandMid
 val MenuAccentRed = HomeClosedRed
 
-val MenuHeaderBrush = HomePeachWash
+// Getter, not a stored value: the peach brush must follow the current theme on every draw.
+val MenuHeaderBrush: Brush get() = HomePeachWash
 
 fun menuCanvas(dark: Boolean): Color = if (dark) HomeNavyDeep else HomePeachTop
 
@@ -99,7 +101,10 @@ fun MenuTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .pageReveal(slideDp = -10, durationMillis = 340)
-            .then(if (dark) Modifier.cinematicHeaderBar(true) else Modifier.background(MenuHeaderBrush))
+            .then(
+                if (dark) Modifier.cinematicHeaderBar(true)
+                else Modifier.background(Brush.verticalGradient(listOf(HomePeachTop, HomePeachBottom)))
+            )
             .statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
