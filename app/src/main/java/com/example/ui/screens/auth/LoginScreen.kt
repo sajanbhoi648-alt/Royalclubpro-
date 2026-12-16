@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.i18n.tr
 
 @Composable
 fun LoginScreen(
@@ -52,11 +53,11 @@ fun LoginScreen(
             onDismiss = onDismissError
         )
 
-        AuthFieldLabel("Enter Mobile")
+        AuthFieldLabel(tr("Enter Mobile"))
         AuthInput(
             value = loginId,
             onValueChange = { loginId = it },
-            placeholder = "Enter Mobile",
+            placeholder = tr("Enter Mobile"),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next
@@ -64,11 +65,11 @@ fun LoginScreen(
             modifier = Modifier.testTag("login_identifier_input")
         )
 
-        AuthFieldLabel("Enter Password")
+        AuthFieldLabel(tr("Enter Password"))
         AuthInput(
             value = password,
             onValueChange = { password = it },
-            placeholder = "Enter Password",
+            placeholder = tr("Enter Password"),
             visualTransformation = if (passwordVisible) {
                 VisualTransformation.None
             } else {
@@ -86,9 +87,9 @@ fun LoginScreen(
                             Icons.Outlined.Visibility
                         },
                         contentDescription = if (passwordVisible) {
-                            "Hide password"
+                            tr("Hide password")
                         } else {
-                            "Show password"
+                            tr("Show password")
                         },
                         tint = AuthLabelGrey,
                         modifier = Modifier.size(20.dp)
@@ -108,7 +109,7 @@ fun LoginScreen(
         Spacer(Modifier.height(8.dp))
 
         AuthRedButton(
-            text = "LOGIN",
+            text = tr("LOGIN"),
             isLoading = isLoading,
             onClick = { onSignIn(loginId, password) },
             modifier = Modifier.testTag("login_submit_button")
@@ -117,19 +118,19 @@ fun LoginScreen(
         Spacer(Modifier.height(6.dp))
 
         AuthTextLink(
-            text = "Forgot mpin ?",
+            text = tr("Forgot mpin ?"),
             onClick = onNavigateForgotPassword,
             modifier = Modifier.testTag("forgot_password_button")
         )
 
         AuthTextLink(
-            text = "Sign-Up",
+            text = tr("Sign-Up"),
             onClick = onNavigateSignup,
             modifier = Modifier.testTag("go_to_signup_button")
         )
 
         AuthTextLink(
-            text = "Login with OTP",
+            text = tr("Login with OTP"),
             onClick = onNavigatePhoneLogin,
             color = AuthLabelGrey,
             modifier = Modifier.testTag("go_to_phone_otp_button")

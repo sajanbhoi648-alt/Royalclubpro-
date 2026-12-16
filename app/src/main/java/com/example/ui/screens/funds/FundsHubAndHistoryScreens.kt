@@ -101,6 +101,8 @@ import com.example.ui.theme.SecondaryText as SecondaryTextLight
 import com.example.ui.theme.WarmOutline
 import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.viewmodel.RoyalClubUiState
+import com.example.ui.theme.dk
+import com.example.ui.theme.EmeraldContainer
 
 
 private val PeachCanvasBrush: Brush
@@ -1144,7 +1146,7 @@ private fun FundHistoryCard(
                         modifier = Modifier
                             .size(26.dp)
                             .clip(CircleShape)
-                            .background(if (isSuccess) Color(0xFFCDEFDA) else badgeColor.copy(alpha = 0.18f)),
+                            .background(if (isSuccess) dk(Color(0xFFCDEFDA), EmeraldContainer) else badgeColor.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

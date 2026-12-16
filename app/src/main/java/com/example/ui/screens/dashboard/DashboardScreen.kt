@@ -172,6 +172,13 @@ import com.example.ui.theme.PoppinsFontFamily
 import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.RoyalNumericStyle
 import com.example.ui.viewmodel.RoyalClubUiState
+import com.example.ui.theme.dk
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.CardBackground
+import com.example.ui.theme.MainText
+import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.RoseContainer
+import com.example.ui.theme.BrightGold
 
 
 private fun findActivityWindow(context: Context): Window? {
@@ -232,7 +239,7 @@ private fun HomeAnnouncementMarquee(
     )
     val gapPx = with(density) { 48.dp.toPx() }
     // An empty admin text must never leave the strip blank.
-    val safeMessage = message.ifBlank { "Welcome to our family ★ Stay tuned for new updates ★" }
+    val safeMessage = message.ifBlank { tr("Welcome to our family ★ Stay tuned for new updates ★") }
     // Exact text width, measured once, so the loop is seamless at every screen size.
     val textWidthPx = remember(safeMessage, textStyle.fontSize, density) {
         runCatching {
@@ -457,7 +464,7 @@ fun DashboardScreen(
                             context = context,
                             url = uiState.supportWhatsappUrl,
                             onFallback = {
-                                onExternalLaunchFallback("WhatsApp unavailable. Check the support number in Settings.")
+                                onExternalLaunchFallback(tr("WhatsApp unavailable. Check the support number in Settings."))
                             }
                         )
                     },
@@ -466,7 +473,7 @@ fun DashboardScreen(
                             context = context,
                             url = uiState.supportTelegramUrl,
                             onFallback = {
-                                onExternalLaunchFallback("Telegram unavailable. Check the support link in Settings.")
+                                onExternalLaunchFallback(tr("Telegram unavailable. Check the support link in Settings."))
                             }
                         )
                     }
@@ -582,7 +589,7 @@ fun DashboardScreen(
         ProModalDialog(
             badge = tr("INVITE FRIENDS"),
             title = tr("Share ROYAL CLUB PRO"),
-            description = "Invite fellow members to install ROYAL CLUB PRO using your referral code.",
+            description = tr("Invite fellow members to install ROYAL CLUB PRO using your referral code."),
             confirmText = tr("Share Link"),
             cancelText = tr("Close"),
             onDismiss = { showInviteModal = false },
@@ -597,15 +604,15 @@ fun DashboardScreen(
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 try {
-                    context.startActivity(Intent.createChooser(shareIntent, "Invite via"))
+                    context.startActivity(Intent.createChooser(shareIntent, tr("Invite via")))
                 } catch (_: Exception) {
-                    onExternalLaunchFallback("No share app available on this device.")
+                    onExternalLaunchFallback(tr("No share app available on this device."))
                 }
             }
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFFFF6E6),
+                color = dk(Color(0xFFFFF6E6), DarkCardAlt),
                 border = BorderStroke(1.dp, HomeGold)
             ) {
                 Row(
@@ -617,12 +624,12 @@ fun DashboardScreen(
                 ) {
                     Text(tr("Referral Code"), style = MaterialTheme.typography.bodySmall, color = HomeMutedInk)
                     Text(
-                        text = member?.memberId?.ifBlank { "Unassigned" } ?: "Unassigned",
+                        text = member?.memberId?.ifBlank { tr("Unassigned") } ?: tr("Unassigned"),
                         style = RoyalNumericStyle.copy(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = Color(0xFF4A2A7A)
+                        color = dk(Color(0xFF4A2A7A), BrightGold)
                     )
                 }
             }
@@ -1282,7 +1289,7 @@ private fun HomeQuickCard(
                         HomeContactRow(
                             icon = Icons.AutoMirrored.Outlined.Chat,
                             accent = Color(0xFF25D366),
-                            background = Color(0xFFEAF9F0),
+                            background = dk(Color(0xFFEAF9F0), Color(0xFF12301F)),
                             label = "WhatsApp",
                             onClick = onOpenWhatsApp,
                             modifier = Modifier.weight(1f).testTag("home_whatsapp_link")
@@ -1292,7 +1299,7 @@ private fun HomeQuickCard(
                         HomeContactRow(
                             icon = Icons.AutoMirrored.Rounded.Send,
                             accent = Color(0xFF29A9EB),
-                            background = Color(0xFFEAF5FD),
+                            background = dk(Color(0xFFEAF5FD), Color(0xFF1A2A3D)),
                             label = "Telegram",
                             onClick = onOpenTelegram,
                             modifier = Modifier.weight(1f).testTag("home_telegram_link")
@@ -1431,7 +1438,7 @@ private fun RoyalMarketCard(
     }
     val liveStatus = remember(nowTick, safeOpenTime, safeCloseTime) {
         runCatching { MarketLiveClock.status(safeOpenTime, safeCloseTime, nowTick) }
-            .getOrElse { MarketLiveStatus(MarketLivePhase.CLOSED, "Timing not set") }
+            .getOrElse { MarketLiveStatus(MarketLivePhase.CLOSED, tr("Timing not set")) }
     }
 
     val marketLive = market.isOpen && liveStatus.phase == MarketLivePhase.RUNNING
@@ -1439,9 +1446,9 @@ private fun RoyalMarketCard(
     val openBidActive = marketLive && market.openBidsOpen
     val closeBidActive = marketLive && market.closeBidsOpen
     val statusText = when {
-        !market.isOpen -> "Closed for Today"
-        liveStatus.phase == MarketLivePhase.CLOSED -> "Closed for Today"
-        !market.openBidsOpen && market.closeBidsOpen -> "Close Bid Running"
+        !market.isOpen -> tr("Closed for Today")
+        liveStatus.phase == MarketLivePhase.CLOSED -> tr("Closed for Today")
+        !market.openBidsOpen && market.closeBidsOpen -> tr("Close Bid Running")
         else -> liveStatus.label
     }
     val statusColor = when {
@@ -1668,9 +1675,9 @@ private fun RoyalMarketCard(
                         .clickable(onClick = onOpenPlay)
                         .semantics {
                             contentDescription = if (marketLive) {
-                                "Play ${market.marketName}"
+                                tr("Play {0}", market.marketName)
                             } else {
-                                "Market closed"
+                                tr("Market closed")
                             }
                         }
                         .testTag("market_play_button_${market.id}"),
@@ -1686,7 +1693,7 @@ private fun RoyalMarketCard(
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Market closed",
+                            contentDescription = tr("Market closed"),
                             tint = Color.White,
                             modifier = Modifier.size(24.dp)
                         )
@@ -1737,7 +1744,7 @@ private fun BiddingClosedDialog(
                 .widthIn(max = 360.dp)
                 .testTag("bidding_closed_dialog"),
             shape = RoundedCornerShape(14.dp),
-            color = Color.White
+            color = CardBackground
         ) {
             Column(
                 modifier = Modifier
@@ -1749,12 +1756,12 @@ private fun BiddingClosedDialog(
                     modifier = Modifier
                         .size(96.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFFBE3E3)),
+                        .background(dk(Color(0xFFFBE3E3), RoseContainer)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Bidding closed",
+                        contentDescription = tr("Bidding closed"),
                         tint = Color(0xFFE53935),
                         modifier = Modifier.size(54.dp)
                     )
@@ -1779,7 +1786,7 @@ private fun BiddingClosedDialog(
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = Color(0xFF1B1B1B),
+                    color = MainText,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1829,13 +1836,13 @@ private fun ClosedTimingRow(label: String, value: String) {
         Text(
             text = label,
             fontSize = 13.5.sp,
-            color = Color(0xFF2F2F2F)
+            color = SecondaryText
         )
         Text(
             text = value,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF111111)
+            color = MainText
         )
     }
 }

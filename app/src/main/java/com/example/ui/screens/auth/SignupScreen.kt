@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.i18n.tr
 
 @Composable
 fun SignupScreen(
@@ -69,11 +70,11 @@ fun SignupScreen(
             onDismiss = onDismissError
         )
 
-        AuthFieldLabel("Enter Name")
+        AuthFieldLabel(tr("Enter Name"))
         AuthInput(
             value = fullName,
             onValueChange = { fullName = it },
-            placeholder = "Enter Name",
+            placeholder = tr("Enter Name"),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
                 imeAction = ImeAction.Next
@@ -81,13 +82,13 @@ fun SignupScreen(
             modifier = Modifier.testTag("signup_name_input")
         )
 
-        AuthFieldLabel("Enter Mobile")
+        AuthFieldLabel(tr("Enter Mobile"))
         AuthInput(
             value = phone,
             onValueChange = { next ->
                 phone = next.filter { it.isDigit() || it == '+' || it == ' ' }.take(16)
             },
-            placeholder = "Enter Mobile",
+            placeholder = tr("Enter Mobile"),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Phone,
                 imeAction = ImeAction.Next
@@ -95,11 +96,11 @@ fun SignupScreen(
             modifier = Modifier.testTag("signup_phone_input")
         )
 
-        AuthFieldLabel("Enter Password")
+        AuthFieldLabel(tr("Enter Password"))
         AuthInput(
             value = password,
             onValueChange = { password = it },
-            placeholder = "Enter Password",
+            placeholder = tr("Enter Password"),
             visualTransformation = if (showPassword) {
                 VisualTransformation.None
             } else {
@@ -129,11 +130,11 @@ fun SignupScreen(
             modifier = Modifier.testTag("signup_password_input")
         )
 
-        AuthFieldLabel("Confirm Password")
+        AuthFieldLabel(tr("Confirm Password"))
         AuthInput(
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
-            placeholder = "Confirm Password",
+            placeholder = tr("Confirm Password"),
             visualTransformation = if (showPassword) {
                 VisualTransformation.None
             } else {
@@ -146,11 +147,11 @@ fun SignupScreen(
             modifier = Modifier.testTag("signup_confirm_password_input")
         )
 
-        AuthFieldLabel("Invite Code (optional)")
+        AuthFieldLabel(tr("Invite Code (optional)"))
         AuthInput(
             value = referralCode,
             onValueChange = { referralCode = it.take(20) },
-            placeholder = "Invite Code (optional)",
+            placeholder = tr("Invite Code (optional)"),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 imeAction = ImeAction.Done
@@ -166,9 +167,9 @@ fun SignupScreen(
         if (passwordTooShort || passwordsMismatch) {
             Text(
                 text = if (passwordTooShort) {
-                    "Password must be at least 6 characters."
+                    tr("Password must be at least 6 characters.")
                 } else {
-                    "Passwords do not match yet."
+                    tr("Passwords do not match yet.")
                 },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                 color = AuthRed,
@@ -179,7 +180,7 @@ fun SignupScreen(
         Spacer(Modifier.height(8.dp))
 
         AuthRedButton(
-            text = "SIGN-UP",
+            text = tr("SIGN-UP"),
             isLoading = isLoading,
             onClick = {
                 onSignup(fullName, "", "", phone, password, confirmPassword, referralCode, true)
@@ -190,7 +191,7 @@ fun SignupScreen(
         Spacer(Modifier.height(6.dp))
 
         AuthTextLink(
-            text = "Login",
+            text = tr("Login"),
             onClick = onBack,
             modifier = Modifier.testTag("signup_back_to_login_button")
         )

@@ -112,6 +112,7 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ui.i18n.tr
 
 /**
  * Interactive Bid Placement Screen (Section 5, SCREEN_MODE_DETAIL = 21) across all 18 Game Modes.
@@ -218,8 +219,8 @@ fun buildDedicatedModeDetailScreen(
     fun blockIfClosed(target: String): Boolean {
         if (isSessionOpen(target)) return false
         onShowMessage(
-            if (target == "CLOSE") "Close bids are not open for this market right now."
-            else "Open bids are closed for this market. Pick Close for new bids."
+            if (target == "CLOSE") tr("Close bids are not open for this market right now.")
+            else tr("Open bids are closed for this market. Pick Close for new bids.")
         )
         return true
     }
@@ -249,7 +250,7 @@ fun buildDedicatedModeDetailScreen(
         RoyalVipStickyBar(
             badge = RoyalPageBadge.PLAY,
             title = selectedMarket?.marketName ?: "MARKET",
-            subtitle = "PLACE BET",
+            subtitle = tr("PLACE BET"),
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
@@ -269,8 +270,8 @@ fun buildDedicatedModeDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(Icons.Outlined.Info, contentDescription = null, tint = PrimaryPurple)
-                        Text("Market Data Unavailable", style = MaterialTheme.typography.titleMedium)
-                        RoyalPrimaryButton(text = "Go Back", onClick = onBack)
+                        Text(tr("Market Data Unavailable"), style = MaterialTheme.typography.titleMedium)
+                        RoyalPrimaryButton(text = tr("Go Back"), onClick = onBack)
                     }
                 }
             }
@@ -366,20 +367,20 @@ fun buildDedicatedModeDetailScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (isFullOnly) {
                                 SessionChip(
-                                    label = if (BidCalculators.needsOpenWindow(mode.index)) "OPEN ONLY" else "FULL",
+                                    label = if (BidCalculators.needsOpenWindow(mode.index)) tr("OPEN ONLY") else "FULL",
                                     selected = true,
                                     enabled = openSessionAllowed || closeSessionAllowed,
                                     onClick = {}
                                 )
                             } else {
                                 SessionChip(
-                                    label = "Open",
+                                    label = tr("Open"),
                                     selected = selectedSession == "OPEN",
                                     enabled = openSessionAllowed,
                                     onClick = { if (openSessionAllowed) selectedSession = "OPEN" }
                                 )
                                 SessionChip(
-                                    label = "Close",
+                                    label = tr("Close"),
                                     selected = selectedSession == "CLOSE",
                                     enabled = closeSessionAllowed,
                                     onClick = { if (closeSessionAllowed) selectedSession = "CLOSE" }
@@ -391,7 +392,7 @@ fun buildDedicatedModeDetailScreen(
                     liveStatus?.let { status ->
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = if (selectedMarket.isOpen) status.label else "Closed for today",
+                            text = if (selectedMarket.isOpen) status.label else tr("Closed for today"),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -411,7 +412,7 @@ fun buildDedicatedModeDetailScreen(
                     Spacer(Modifier.height(10.dp))
 
                     Text(
-                        text = "Bid limit: ₹$minBidRupees – ₹$maxBidRupees per number",
+                        text = tr("Bid limit: ₹{0} – ₹{1} per number", minBidRupees, maxBidRupees),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontSize = 10.sp,
@@ -512,7 +513,7 @@ fun buildDedicatedModeDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "SELECTED BIDS ($totalBids)",
+                            text = tr("SELECTED BIDS ({0})", totalBids),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MainText
                         )
@@ -523,7 +524,7 @@ fun buildDedicatedModeDetailScreen(
                                 modifier = Modifier.testTag("clear_selections_button")
                             ) {
                                 Text(
-                                    text = "CLEAR SELECTIONS",
+                                    text = tr("CLEAR SELECTIONS"),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = RoseError
                                 )
@@ -535,13 +536,13 @@ fun buildDedicatedModeDetailScreen(
 
                     if (draftBids.isEmpty()) {
                         Text(
-                            text = "No selections added yet. Enter numbers above to preview your bid summary.",
+                            text = tr("No selections added yet. Enter numbers above to preview your bid summary."),
                             style = MaterialTheme.typography.bodySmall,
                             color = SecondaryText
                         )
                     } else {
                         Text(
-                            text = "Only one number wins a session. Max Win shows that one winning payout, not a total.",
+                            text = tr("Only one number wins a session. Max Win shows that one winning payout, not a total."),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                             color = SecondaryText,
                             modifier = Modifier.padding(bottom = 4.dp)
@@ -554,7 +555,7 @@ fun buildDedicatedModeDetailScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Max Win (one winning bid)",
+                                text = tr("Max Win (one winning bid)"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = SecondaryText
                             )
@@ -575,10 +576,10 @@ fun buildDedicatedModeDetailScreen(
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Number", style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f))
-                            Text("Amount", style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                            Text("Type", style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                            Text("Remove", style = MaterialTheme.typography.labelSmall, color = SecondaryText, textAlign = TextAlign.End)
+                            Text(tr("Number"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f))
+                            Text(tr("Amount"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                            Text(tr("Type"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                            Text(tr("Remove"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, textAlign = TextAlign.End)
                         }
 
                         draftBids.forEachIndexed { idx, bid ->
@@ -641,7 +642,7 @@ fun buildDedicatedModeDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Remove ${bid.number}",
+                                        contentDescription = tr("Remove {0}", bid.number),
                                         tint = RoseError,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -694,7 +695,7 @@ fun buildDedicatedModeDetailScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Bids",
+                                text = tr("Bids"),
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                 color = SecondaryText
                             )
@@ -729,12 +730,12 @@ fun buildDedicatedModeDetailScreen(
                             onClick = {
                                 when {
                                     !selectedMarket.isOpen -> onMarketClosed(selectedMarket)
-                                    draftBids.isEmpty() -> onShowMessage("Add at least one number selection before placing a bid.")
+                                    draftBids.isEmpty() -> onShowMessage(tr("Add at least one number selection before placing a bid."))
                                     closedDraftSession != null -> onShowMessage(
                                         if (closedDraftSession.session == "CLOSE") {
-                                            "Close bids for ${selectedMarket.marketName} are not open right now."
+                                            tr("Close bids for {0} are not open right now.", selectedMarket.marketName)
                                         } else {
-                                            "Open bids for ${selectedMarket.marketName} are closed now. Remove the open-session bids to submit."
+                                            tr("Open bids for {0} are closed now. Remove the open-session bids to submit.", selectedMarket.marketName)
                                         }
                                     )
                                     else -> {
@@ -788,7 +789,7 @@ private fun BidSlipDialog(
     Dialog(onDismissRequest = onCancel) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = Color.White,
+            color = CardBackground,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column {
@@ -814,7 +815,7 @@ private fun BidSlipDialog(
 
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text("Number", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text(tr("Number"), style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                         Text("Points", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                         Text("Session / Type", style = MaterialTheme.typography.bodyMedium, color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                     }
@@ -831,7 +832,7 @@ private fun BidSlipDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(0xFFF7F7F7), RoundedCornerShape(8.dp))
+                                    .background(SoftBackground, RoundedCornerShape(8.dp))
                                     .padding(vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -865,20 +866,20 @@ private fun BidSlipDialog(
                     Spacer(Modifier.height(14.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SlipTotal("Total Bids", bids.size.toString(), Modifier.weight(1f))
-                        SlipTotal("Total Bid Amount", totalAmount.toString(), Modifier.weight(1f))
+                        SlipTotal(tr("Total Bids"), bids.size.toString(), Modifier.weight(1f))
+                        SlipTotal(tr("Total Bid Amount"), totalAmount.toString(), Modifier.weight(1f))
                     }
 
                     Spacer(Modifier.height(10.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SlipTotal(
-                            "Wallet Balance Before Deduction",
+                            tr("Wallet Balance Before Deduction"),
                             String.format(Locale.US, "%.2f", walletBefore),
                             Modifier.weight(1f)
                         )
                         SlipTotal(
-                            "Wallet Balance After Deduction",
+                            tr("Wallet Balance After Deduction"),
                             String.format(Locale.US, "%.2f", walletBefore - totalAmount),
                             Modifier.weight(1f)
                         )
@@ -887,7 +888,7 @@ private fun BidSlipDialog(
                     Spacer(Modifier.height(12.dp))
 
                     Text(
-                        text = "*Note: Bid Once Played Can Not Be Cancelled*",
+                        text = tr("*Note: Bid Once Played Can Not Be Cancelled*"),
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp

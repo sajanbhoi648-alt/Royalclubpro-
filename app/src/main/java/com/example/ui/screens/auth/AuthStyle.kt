@@ -70,12 +70,18 @@ import com.example.R
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.dk
+import com.example.ui.theme.DarkCardColor
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.DarkMutedInk
+import com.example.ui.theme.DarkBorderColor
+import com.example.ui.theme.LocalDarkMode
 
 internal val AuthRed = Color(0xFFD40000)
-internal val AuthPageWhite = Color(0xFFFFFFFF)
-internal val AuthInputFill = Color(0xFFEDEDED)
-internal val AuthLabelGrey = Color(0xFF6B6B6B)
-internal val AuthInkGrey = Color(0xFF2F2F2F)
+internal val AuthPageWhite: Color get() = dk(Color(0xFFFFFFFF), DarkCardColor)
+internal val AuthInputFill: Color get() = dk(Color(0xFFEDEDED), DarkCardAlt)
+internal val AuthLabelGrey: Color get() = dk(Color(0xFF6B6B6B), DarkMutedInk)
+internal val AuthInkGrey: Color get() = dk(Color(0xFF2F2F2F), Color.White)
 
 /**
  * Plain white page used by Login, Sign-Up and Forget PIN, with vertical scroll
@@ -143,7 +149,7 @@ internal fun AuthBarTitle(title: String) {
                 fontSize = 21.sp,
                 letterSpacing = 0.5.sp
             ),
-            color = Color(0xFF5A5A5A)
+            color = dk(Color(0xFF5A5A5A), DarkMutedInk)
         )
     }
 }
@@ -201,7 +207,7 @@ internal fun AuthInput(
                         Text(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                            color = Color(0xFF8A8A8A),
+                            color = AuthLabelGrey,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -282,11 +288,12 @@ internal fun AuthTextLink(
 @Composable
 internal fun AuthLightStatusBarIcons() {
     val view = LocalView.current
+    val darkMode = LocalDarkMode.current
     DisposableEffect(view) {
         val window = view.context.findActivity()?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, view) }
         val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = true
+        controller?.isAppearanceLightStatusBars = !darkMode
         onDispose {
             if (previous != null) {
                 controller?.isAppearanceLightStatusBars = previous
@@ -414,7 +421,7 @@ internal fun AuthCodeBoxes(
                         color = when {
                             isError && char.isNotEmpty() -> AuthRed
                             isNext -> AuthRed
-                            else -> Color(0xFFDCDCDC)
+                            else -> dk(Color(0xFFDCDCDC), DarkBorderColor)
                         }
                     )
                 ) {

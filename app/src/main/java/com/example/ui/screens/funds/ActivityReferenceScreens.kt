@@ -126,6 +126,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.ui.theme.dk
 
 private const val HISTORY_PAGE_SIZE = 6
 
@@ -327,8 +328,8 @@ private fun ColumnScope.HistoryDateFilterBar(
                     .clickable { onClear() }
                     .testTag("history_date_clear_button"),
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFFFF8EF),
-                border = BorderStroke(1.dp, Color(0xFFE3C9A8))
+                color = dk(Color(0xFFFFF8EF), DarkCardAlt),
+                border = BorderStroke(1.dp, dk(Color(0xFFE3C9A8), DarkBorderColor))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),

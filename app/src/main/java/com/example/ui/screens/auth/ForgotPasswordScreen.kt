@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
+import com.example.ui.i18n.tr
 
 @Composable
 fun ForgotPasswordScreen(
@@ -51,7 +52,7 @@ fun ForgotPasswordScreen(
     val otpAlreadySent = !resetOtpSentContact.isNullOrBlank()
 
     AuthPage {
-        AuthBarTitle("SET NEW PIN")
+        AuthBarTitle(tr("SET NEW PIN"))
 
         Spacer(Modifier.height(14.dp))
 
@@ -70,11 +71,11 @@ fun ForgotPasswordScreen(
         }
 
         if (!otpAlreadySent) {
-            AuthFieldLabel("Enter Mobile")
+            AuthFieldLabel(tr("Enter Mobile"))
             AuthInput(
                 value = phone,
                 onValueChange = { phone = it },
-                placeholder = "Enter number here",
+                placeholder = tr("Enter number here"),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Phone,
                     imeAction = ImeAction.Next
@@ -83,11 +84,11 @@ fun ForgotPasswordScreen(
             )
         }
 
-        AuthFieldLabel("Enter OTP")
+        AuthFieldLabel(tr("Enter OTP"))
         AuthInput(
             value = otp,
             onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-            placeholder = "Enter OTP",
+            placeholder = tr("Enter OTP"),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.NumberPassword,
                 imeAction = ImeAction.Next
@@ -95,11 +96,11 @@ fun ForgotPasswordScreen(
             modifier = Modifier.testTag("forgot_otp_input")
         )
 
-        AuthFieldLabel("Enter New Mpin")
+        AuthFieldLabel(tr("Enter New Mpin"))
         AuthInput(
             value = newPassword,
             onValueChange = { newPassword = it },
-            placeholder = "Enter New Mpin",
+            placeholder = tr("Enter New Mpin"),
             visualTransformation = if (showPassword) {
                 VisualTransformation.None
             } else {
@@ -129,11 +130,11 @@ fun ForgotPasswordScreen(
             modifier = Modifier.testTag("forgot_new_password_input")
         )
 
-        AuthFieldLabel("Confirm Mpin")
+        AuthFieldLabel(tr("Confirm Mpin"))
         AuthInput(
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
-            placeholder = "Confirm Mpin",
+            placeholder = tr("Confirm Mpin"),
             visualTransformation = if (showPassword) {
                 VisualTransformation.None
             } else {
@@ -153,7 +154,7 @@ fun ForgotPasswordScreen(
 
         if (otpAlreadySent) {
             AuthRedButton(
-                text = "SET PIN",
+                text = tr("SET PIN"),
                 isLoading = isLoading,
                 onClick = { onResetPassword(phone, otp, newPassword, confirmPassword) },
                 modifier = Modifier.testTag("forgot_submit_button")
@@ -161,19 +162,19 @@ fun ForgotPasswordScreen(
 
             AuthTextLink(
                 text = if (resetOtpCooldownSeconds > 0) {
-                    "Resend OTP in 00:${resetOtpCooldownSeconds.toString().padStart(2, '0')}"
+                    tr("Resend OTP in 00:{0}", resetOtpCooldownSeconds.toString().padStart(2, '0'))
                 } else {
-                    "Resend OTP"
+                    tr("Resend OTP")
                 },
                 onClick = {
                     if (!isLoading && resetOtpCooldownSeconds == 0) onSendResetCode(phone)
                 },
-                color = if (isLoading || resetOtpCooldownSeconds > 0) Color(0xFF9A9A9A) else AuthRed,
+                color = if (isLoading || resetOtpCooldownSeconds > 0) AuthLabelGrey else AuthRed,
                 modifier = Modifier.testTag("forgot_resend_code_button")
             )
         } else {
             AuthRedButton(
-                text = "FORGET PASSWORD",
+                text = tr("FORGET PASSWORD"),
                 isLoading = isLoading,
                 onClick = { onSendResetCode(phone) },
                 modifier = Modifier.testTag("forgot_send_code_button")
@@ -183,7 +184,7 @@ fun ForgotPasswordScreen(
         Spacer(Modifier.height(4.dp))
 
         AuthTextLink(
-            text = "Login",
+            text = tr("Login"),
             onClick = onBack,
             modifier = Modifier.testTag("forgot_back_to_login_button")
         )

@@ -83,6 +83,7 @@ import com.example.ui.theme.RoyalButtonGradient
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.WarmDivider
+import com.example.ui.i18n.tr
 
 /**
  * Recreates activity_mpin_fingerprint.xml:
@@ -142,7 +143,7 @@ fun BiometricScreen(
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
                     isErrorStatus = false
-                    statusMessage = "Fingerprint verified successfully."
+                    statusMessage = tr("Fingerprint verified successfully.")
                     onAuthenticated()
                 }
 
@@ -155,15 +156,15 @@ fun BiometricScreen(
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
                     isErrorStatus = true
-                    statusMessage = "Fingerprint not recognized. Please try again."
+                    statusMessage = tr("Fingerprint not recognized. Please try again.")
                 }
             }
         )
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("ROYAL CLUB PRO Unlock")
-            .setSubtitle("Verify your identity using your enrolled fingerprint")
-            .setNegativeButtonText("Use MPIN")
+            .setTitle(tr("ROYAL CLUB PRO Unlock"))
+            .setSubtitle(tr("Verify your identity using your enrolled fingerprint"))
+            .setNegativeButtonText(tr("Use MPIN"))
             .build()
 
         prompt.authenticate(promptInfo)
@@ -174,8 +175,8 @@ fun BiometricScreen(
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.SECURITY,
-                title = "MPIN & FINGERPRINT",
-                subtitle = "Dual Security Verification",
+                title = tr("MPIN & FINGERPRINT"),
+                subtitle = tr("Dual Security Verification"),
                 onBack = onBack
             )
         }
@@ -237,7 +238,7 @@ fun BiometricScreen(
                         Spacer(Modifier.height(16.dp))
 
                         Text(
-                            text = "Fingerprint & MPIN Verification",
+                            text = tr("Fingerprint & MPIN Verification"),
                             style = MaterialTheme.typography.titleLarge,
                             color = MainText,
                             textAlign = TextAlign.Center
@@ -248,27 +249,27 @@ fun BiometricScreen(
                             isLockedOut -> Triple(
                                 RoseContainer,
                                 RoseError,
-                                "Quick unlock locked after $maxAttempts failed attempts"
+                                tr("Quick unlock locked after {0} failed attempts", maxAttempts)
                             )
                             !hasPersistedUnlockSession -> Triple(
                                 AmberContainer,
                                 AmberWarning,
-                                "Sign in with Password or Phone OTP first"
+                                tr("Sign in with Password or Phone OTP first")
                             )
                             capabilityCode == BiometricManager.BIOMETRIC_SUCCESS -> Triple(
                                 EmeraldContainer,
                                 EmeraldSuccess,
-                                "Biometric hardware ready & linked to your session"
+                                tr("Biometric hardware ready & linked to your session")
                             )
                             capabilityCode == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> Triple(
                                 AmberContainer,
                                 AmberWarning,
-                                "No fingerprint enrolled in Android Settings"
+                                tr("No fingerprint enrolled in Android Settings")
                             )
                             else -> Triple(
                                 AmberContainer,
                                 AmberWarning,
-                                "Biometric hardware unavailable on this device"
+                                tr("Biometric hardware unavailable on this device")
                             )
                         }
 
@@ -317,7 +318,7 @@ fun BiometricScreen(
                         Spacer(Modifier.height(16.dp))
 
                         RoyalPrimaryButton(
-                            text = "Authenticate with Fingerprint",
+                            text = tr("Authenticate with Fingerprint"),
                             icon = Icons.Outlined.Fingerprint,
                             enabled = isBiometricReady && hasPersistedUnlockSession && !isLockedOut && !isLoading,
                             onClick = { launchBiometricPrompt() },
@@ -330,9 +331,9 @@ fun BiometricScreen(
 
                         Text(
                             text = if (failedAttempts in 1 until maxAttempts) {
-                                "Or Verify 4-Digit MPIN (${maxAttempts - failedAttempts} attempts left)"
+                                tr("Or Verify 4-Digit MPIN ({0} attempts left)", maxAttempts - failedAttempts)
                             } else {
-                                "Or Verify 4-Digit MPIN"
+                                tr("Or Verify 4-Digit MPIN")
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = MainText
@@ -351,7 +352,7 @@ fun BiometricScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         RoyalPrimaryButton(
-                            text = "Verify MPIN",
+                            text = tr("Verify MPIN"),
                             isLoading = isLoading,
                             enabled = mpinInput.length == 4 && hasPersistedUnlockSession && !isLockedOut,
                             onClick = { onVerifyMpin(mpinInput) },
@@ -365,10 +366,10 @@ fun BiometricScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             TextButton(onClick = onNavigateMpinKeypad) {
-                                Text("MPIN Keypad", color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                                Text(tr("MPIN Keypad"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
                             }
                             TextButton(onClick = onNavigatePasswordLogin) {
-                                Text("Password Login", color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                                Text(tr("Password Login"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

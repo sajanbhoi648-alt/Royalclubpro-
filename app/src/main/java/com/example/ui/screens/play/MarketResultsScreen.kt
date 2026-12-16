@@ -63,6 +63,7 @@ import com.example.ui.viewmodel.RoyalClubUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.example.ui.i18n.tr
 
 private data class ResultDateOption(
     val dayOffset: Int,
@@ -116,8 +117,8 @@ fun MarketResultsScreen(
     ) {
         RoyalVipStickyBar(
             badge = RoyalPageBadge.RESULTS,
-            title = "Bid Result History",
-            subtitle = "MARKET RESULTS",
+            title = tr("Bid Result History"),
+            subtitle = tr("MARKET RESULTS"),
             walletDisplay = uiState.walletDisplay,
             onBack = onBack,
             onWalletClick = onOpenAddFunds
@@ -152,7 +153,7 @@ fun MarketResultsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Select Date :",
+                        text = tr("Select Date :"),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
@@ -178,7 +179,7 @@ fun MarketResultsScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.CalendarToday,
-                                    contentDescription = "Select Date",
+                                    contentDescription = tr("Select Date"),
                                     tint = RoyalGold,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -310,7 +311,7 @@ private fun resolveSummaryForDate(
         } else {
             market.liveResultSummary(
                 rawOverride = "*** - ** - ***",
-                timestampOverride = "${dateOption.keyLabel} • Not available"
+                timestampOverride = tr("{0} • Not available", dateOption.keyLabel)
             )
         }
     }.getOrElse {
@@ -319,7 +320,7 @@ private fun resolveSummaryForDate(
             jodi = "**",
             closePanna = "***",
             status = ResultDeclarationStatus.PENDING,
-            declaredTimestamp = "Awaiting declaration"
+            declaredTimestamp = tr("Awaiting declaration")
         )
     }
 }

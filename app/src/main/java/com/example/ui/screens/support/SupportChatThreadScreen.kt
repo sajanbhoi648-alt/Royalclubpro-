@@ -179,7 +179,7 @@ fun SupportChatThreadScreen(
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) micGranted = true
-        else showToast("Allow microphone access to record a voice note.")
+        else showToast(tr("Allow microphone access to record a voice note."))
     }
 
     fun startVoiceNote() {
@@ -193,7 +193,7 @@ fun SupportChatThreadScreen(
             recordSeconds = 0
             isRecording = true
         } else {
-            showToast("Could not start the microphone. Close other apps that use it and try again.")
+            showToast(tr("Could not start the microphone. Close other apps that use it and try again."))
         }
     }
 
@@ -202,7 +202,7 @@ fun SupportChatThreadScreen(
         isRecording = false
         if (file == null) {
             recordSeconds = 0
-            showToast("Voice note is too short. Record again.")
+            showToast(tr("Voice note is too short. Record again."))
             return
         }
         isPreparingVoice = true
@@ -210,7 +210,7 @@ fun SupportChatThreadScreen(
             val draft = withContext(Dispatchers.IO) { voiceAttachmentFromFile(file) }
             isPreparingVoice = false
             recordSeconds = 0
-            if (draft == null) showToast("Voice note is too large. Keep it under 6 MB.")
+            if (draft == null) showToast(tr("Voice note is too large. Keep it under 6 MB."))
             else onVoiceRecorded(draft)
         }
     }
@@ -286,7 +286,7 @@ fun SupportChatThreadScreen(
                             message = message,
                             onOpenAttachment = { url ->
                                 launchExternalUrl(context, url) {
-                                    Toast.makeText(context, "No app can open this file.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, tr("No app can open this file."), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         )
@@ -351,7 +351,7 @@ fun SupportChatThreadScreen(
                         ) {
                             Icon(
                                 if (showAttachMenu) Icons.Rounded.Close else Icons.Rounded.Add,
-                                contentDescription = "Add photo, video or voice",
+                                contentDescription = tr("Add photo, video or voice"),
                                 tint = PrimaryPurple
                             )
                         }
@@ -396,7 +396,7 @@ fun SupportChatThreadScreen(
                             ) {
                                 Icon(
                                     Icons.Outlined.Mic,
-                                    contentDescription = "Record a voice note",
+                                    contentDescription = tr("Record a voice note"),
                                     tint = Color.White,
                                     modifier = Modifier.size(21.dp)
                                 )
@@ -471,7 +471,7 @@ private fun ChatHeader(
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = if (closed) "Chat closed" else "Online • replies in about 15 min",
+                            text = if (closed) tr("Chat closed") else tr("Online • replies in about 15 min"),
                             style = MaterialTheme.typography.labelSmall,
                             color = SecondaryText,
                             maxLines = 1
@@ -491,7 +491,7 @@ private fun ChatHeader(
             ) {
                 Surface(shape = RoundedCornerShape(6.dp), color = GoldContainer) {
                     Text(
-                        text = chat.category.label,
+                        text = tr(chat.category.label),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         color = PrimaryPurple,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -499,7 +499,7 @@ private fun ChatHeader(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = chat.reason.ifBlank { "Support chat" },
+                    text = chat.reason.ifBlank { tr("Support chat") },
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MainText,
                     modifier = Modifier.weight(1f),
@@ -542,7 +542,7 @@ private fun ChatEmptyState() {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Write your problem, send a screenshot, or hold the mic to record a voice note.",
+            text = tr("Write your problem, send a screenshot, or hold the mic to record a voice note."),
             style = MaterialTheme.typography.bodySmall,
             color = SecondaryText
         )
@@ -571,9 +571,9 @@ private fun DayChip(day: String) {
 @Composable
 private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemove: () -> Unit) {
     val label = when (attachment.kind) {
-        "IMAGE" -> "Photo ready to send"
-        "VIDEO" -> "Video ready to send"
-        else -> "Voice note ready to send"
+        "IMAGE" -> tr("Photo ready to send")
+        "VIDEO" -> tr("Video ready to send")
+        else -> tr("Voice note ready to send")
     }
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -637,10 +637,10 @@ private fun AttachMenu(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        AttachOption("Photo", Icons.Outlined.Image, onPhoto)
-        AttachOption("Video", Icons.Outlined.Videocam, onVideo)
-        AttachOption("Voice", Icons.Outlined.Mic, onVoice)
-        AttachOption("Audio file", Icons.Outlined.Mic, onAudioFile)
+        AttachOption(tr("Photo"), Icons.Outlined.Image, onPhoto)
+        AttachOption(tr("Video"), Icons.Outlined.Videocam, onVideo)
+        AttachOption(tr("Voice"), Icons.Outlined.Mic, onVoice)
+        AttachOption(tr("Audio file"), Icons.Outlined.Mic, onAudioFile)
     }
 }
 
@@ -691,7 +691,7 @@ private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Recording  ${formatClock(seconds)}",
+                text = tr("Recording {0}", " ${formatClock(seconds)}"),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = MainText
             )
@@ -702,7 +702,7 @@ private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit)
             )
         }
         IconButton(onClick = onCancel, modifier = Modifier.testTag("support_chat_record_cancel")) {
-            Icon(Icons.Rounded.Delete, contentDescription = "Cancel recording", tint = SecondaryText)
+            Icon(Icons.Rounded.Delete, contentDescription = tr("Cancel recording"), tint = SecondaryText)
         }
         Box(
             modifier = Modifier
@@ -713,7 +713,7 @@ private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit)
                 .testTag("support_chat_record_send"),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Check, contentDescription = "Send voice note", tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Check, contentDescription = tr("Send voice note"), tint = Color.White, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -758,7 +758,7 @@ private fun ChatBubble(
                     }
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (fromAdmin) message.senderName.ifBlank { "Support Team" } else "You",
+                        text = if (fromAdmin) message.senderName.ifBlank { tr("Support Team") } else tr("You"),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = if (fromAdmin) PrimaryPurple else Color.White.copy(alpha = 0.95f)
                     )
@@ -781,7 +781,7 @@ private fun ChatBubble(
                     when (attachment.kind) {
                         "IMAGE" -> AsyncImage(
                             model = url,
-                            contentDescription = "Chat photo",
+                            contentDescription = tr("Chat photo"),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(170.dp)
@@ -910,7 +910,7 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
                 isPreparing = false
                 isPlaying = false
                 failed = true
-                Toast.makeText(context, "Could not play this voice note.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Could not play this voice note."), Toast.LENGTH_SHORT).show()
                 true
             }
             player.prepareAsync()
@@ -936,7 +936,7 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
         ) {
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) "Pause voice note" else "Play voice note",
+                contentDescription = if (isPlaying) tr("Pause voice note") else tr("Play voice note"),
                 tint = if (fromAdmin) Color.White else Color.White,
                 modifier = Modifier.size(22.dp)
             )
@@ -970,14 +970,14 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
             Spacer(Modifier.height(2.dp))
             Text(
                 text = if (durationMs > 0) formatClock((positionMs / 1000)) + " / " + formatClock(durationMs / 1000)
-                else if (isPreparing) "Loading…" else "Voice note",
+                else if (isPreparing) tr("Loading…") else tr("Voice note"),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                 color = if (fromAdmin) SecondaryText else Color.White.copy(alpha = 0.8f)
             )
         }
         TextButton(onClick = onOpenExternal) {
             Text(
-                text = if (failed) "Open" else "Save",
+                text = if (failed) tr("Open") else tr("Save"),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (fromAdmin) PrimaryPurple else Color.White
             )

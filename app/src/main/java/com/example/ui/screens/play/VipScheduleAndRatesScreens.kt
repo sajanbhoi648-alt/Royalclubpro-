@@ -79,6 +79,7 @@ import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
+import com.example.ui.i18n.tr
 
 @Composable
 fun GameTimingScreen(
@@ -101,8 +102,8 @@ fun GameTimingScreen(
     ) {
         RoyalVipStickyBar(
             badge = RoyalPageBadge.SCHEDULE,
-            title = "GAME TIMING",
-            subtitle = "MARKET OPEN & CLOSE SCHEDULE",
+            title = tr("GAME TIMING"),
+            subtitle = tr("MARKET OPEN & CLOSE SCHEDULE"),
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
@@ -148,7 +149,7 @@ fun GameTimingScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "DAILY MARKET TIMINGS",
+                                text = tr("DAILY MARKET TIMINGS"),
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.Bold
@@ -156,7 +157,7 @@ fun GameTimingScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "${safeMarkets.size} Official Markets • Live Open & Close Windows",
+                                text = tr("{0} Official Markets • Live Open & Close Windows", safeMarkets.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.8f)
                             )
@@ -177,13 +178,13 @@ fun GameTimingScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Results",
+                                    text = tr("Results"),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                     color = DarkPurple
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = "Open Market Results",
+                                    contentDescription = tr("Open Market Results"),
                                     tint = DarkPurple,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -237,7 +238,7 @@ fun GameTimingScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Open: ${market.openTime}   •   Close: ${market.closeTime}",
+                                    text = tr("Open: {0}   •   Close: {1}", market.openTime, market.closeTime),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SecondaryText
                                 )
@@ -299,7 +300,7 @@ fun GameTimingScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "View Results",
+                                    text = tr("View Results"),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = PrimaryPurple
                                 )
@@ -335,7 +336,7 @@ fun GameRatesScreen(
             .testTag("screen_game_rates")
     ) {
         PeachScreenHeader(
-            title = "GAME RATES",
+            title = tr("GAME RATES"),
             onBack = onBack,
             walletDisplay = uiState.walletDisplay,
             onWalletClick = onOpenAddFunds
@@ -356,7 +357,7 @@ fun GameRatesScreen(
                     color = CardBackground.copy(alpha = 0.75f)
                 ) {
                     Text(
-                        text = "Game Win Ratio for All Bids",
+                        text = tr("Game Win Ratio for All Bids"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp
@@ -401,7 +402,7 @@ fun GameRatesScreen(
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = "1 RS KA ${mode.rateLabel.removePrefix("1 Ka ").trim()} Rs",
+                            text = tr("1 RS KA {0} Rs", mode.rateLabel.removePrefix("1 Ka ").trim()),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,

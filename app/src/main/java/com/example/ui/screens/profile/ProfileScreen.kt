@@ -209,7 +209,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.CameraAlt,
-                                    contentDescription = "Change Photo",
+                                    contentDescription = tr("Change Photo"),
                                     tint = BrightGold,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -220,7 +220,7 @@ fun ProfileScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = member?.fullName ?: "Member Name",
+                                text = member?.fullName ?: tr("Member Name"),
                                 style = MaterialTheme.typography.titleLarge.copy(
                                     fontFamily = MontserratFontFamily,
                                     fontWeight = FontWeight.Bold
@@ -303,7 +303,7 @@ fun ProfileScreen(
                         ProfileActionRow(
                             icon = Icons.Outlined.PhoneAndroid,
                             title = tr("Verify Mobile via OTP"),
-                            subtitle = "Send SMS code to $phone",
+                            subtitle = tr("Send SMS code to {0}", phone),
                             onClick = { onVerifyPhone(phone) },
                             modifier = Modifier.testTag("profile_verify_phone_button")
                         )
@@ -312,14 +312,14 @@ fun ProfileScreen(
                     ProfileActionRow(
                         icon = Icons.Outlined.Pin,
                         title = tr("Configure 4-Digit MPIN"),
-                        subtitle = if (uiState.preferences.mpinConfigured) "MPIN configured" else "Not set",
+                        subtitle = if (uiState.preferences.mpinConfigured) tr("MPIN configured") else "Not set",
                         onClick = onOpenMpinSetup
                     )
                     Spacer(Modifier.height(10.dp))
                     ProfileActionRow(
                         icon = Icons.Outlined.Fingerprint,
                         title = tr("Fingerprint Authentication"),
-                        subtitle = if (uiState.preferences.biometricEnabled) "Enabled" else "Tap to test & manage",
+                        subtitle = if (uiState.preferences.biometricEnabled) tr("Enabled") else tr("Tap to test & manage"),
                         onClick = onOpenBiometric
                     )
                     Spacer(Modifier.height(10.dp))
@@ -368,7 +368,7 @@ private fun VerificationChip(label: String, verified: Boolean) {
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = if (verified) "$label Verified" else "$label Unverified",
+                text = if (verified) tr("{0} Verified", label) else tr("{0} Unverified", label),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (verified) EmeraldSuccess else SecondaryText,
                 maxLines = 1,

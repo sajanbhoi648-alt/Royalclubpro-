@@ -112,6 +112,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.example.ui.theme.dk
+import com.example.ui.theme.DarkCardAlt
+import com.example.ui.theme.DarkCardColor
 
 /** A readable heading for one calendar day of notifications. */
 private data class DateHeading(val title: String, val dateText: String)
@@ -571,7 +574,7 @@ private fun NotificationCard(
     val cardBrush = if (item.isRead) {
         Brush.verticalGradient(listOf(CardBackground, CardBackground))
     } else {
-        Brush.verticalGradient(listOf(Color(0xFFFFFEFB), Color(0xFFFFF7E8)))
+        Brush.verticalGradient(listOf(dk(Color(0xFFFFFEFB), DarkCardAlt), dk(Color(0xFFFFF7E8), DarkCardColor)))
     }
     val cardBorderBrush = if (item.isRead) {
         Brush.linearGradient(listOf(WarmOutline, WarmOutline))

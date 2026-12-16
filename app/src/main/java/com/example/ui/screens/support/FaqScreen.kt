@@ -57,6 +57,7 @@ import com.example.ui.theme.PurpleContainer
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmOutline
+import com.example.ui.i18n.tr
 
 @Composable
 fun FaqScreen(
@@ -74,8 +75,8 @@ fun FaqScreen(
         faqs.filter { item ->
             val matchesCategory = selectedCategory == "All" || item.category.equals(selectedCategory, ignoreCase = true)
             val matchesQuery = searchQuery.isBlank() ||
-                item.question.contains(searchQuery, ignoreCase = true) ||
-                item.answer.contains(searchQuery, ignoreCase = true)
+                tr(item.question).contains(searchQuery, ignoreCase = true) ||
+                tr(item.answer).contains(searchQuery, ignoreCase = true)
             matchesCategory && matchesQuery
         }
     }
@@ -85,8 +86,8 @@ fun FaqScreen(
         topBar = {
             RoyalTopBar(
                 badge = RoyalPageBadge.HELP,
-                title = "HELP & FAQ",
-                subtitle = "Frequently Asked Questions",
+                title = tr("HELP & FAQ"),
+                subtitle = tr("Frequently Asked Questions"),
                 onBack = onBack
             )
         }
@@ -107,8 +108,8 @@ fun FaqScreen(
                     RoyalTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = "Search questions",
-                        placeholder = "Search MPIN, biometrics, notifications...",
+                        label = tr("Search questions"),
+                        placeholder = tr("Search MPIN, biometrics, notifications..."),
                         leadingIcon = Icons.Outlined.Search,
                         modifier = Modifier.testTag("faq_search_input")
                     )
@@ -126,7 +127,7 @@ fun FaqScreen(
                             FilterChip(
                                 selected = selected,
                                 onClick = { selectedCategory = category },
-                                label = { Text(category, style = MaterialTheme.typography.labelMedium) },
+                                label = { Text(tr(category), style = MaterialTheme.typography.labelMedium) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = PrimaryPurple,
                                     selectedLabelColor = CardBackground,
@@ -151,13 +152,13 @@ fun FaqScreen(
                         item(key = "faq_empty", contentType = "faq_empty") {
                             RoyalCard(modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    text = "No matching help articles found.",
+                                    text = tr("No matching help articles found."),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MainText
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Try a different keyword or reach out directly to our Concierge Support team.",
+                                    text = tr("Try a different keyword or reach out directly to our Concierge Support team."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SecondaryText
                                 )
@@ -189,7 +190,7 @@ fun FaqScreen(
                                         color = PurpleContainer
                                     ) {
                                         Text(
-                                            text = item.category.uppercase(),
+                                            text = tr(item.category).uppercase(),
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                             color = PrimaryPurple,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -197,13 +198,13 @@ fun FaqScreen(
                                     }
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                        contentDescription = if (isExpanded) tr("Collapse") else tr("Expand"),
                                         tint = PrimaryPurple
                                     )
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = item.question,
+                                    text = tr(item.question),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MainText
                                 )
@@ -215,7 +216,7 @@ fun FaqScreen(
                                             color = SoftBackground
                                         ) {
                                             Text(
-                                                text = item.answer,
+                                                text = tr(item.answer),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = SecondaryText,
                                                 modifier = Modifier.padding(12.dp)
@@ -231,19 +232,19 @@ fun FaqScreen(
                         Spacer(Modifier.height(6.dp))
                         RoyalCard(contentPadding = PaddingValues(18.dp)) {
                             Text(
-                                text = "Still Need Assistance?",
+                                text = tr("Still Need Assistance?"),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MainText
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Our 24/7 concierge specialists are ready via WhatsApp, Telegram, or in-app tickets.",
+                                text = tr("Our 24/7 concierge specialists are ready via WhatsApp, Telegram, or in-app tickets."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = SecondaryText
                             )
                             Spacer(Modifier.height(14.dp))
                             RoyalPrimaryButton(
-                                text = "Contact Customer Support",
+                                text = tr("Contact Customer Support"),
                                 icon = Icons.Outlined.SupportAgent,
                                 onClick = onContactSupport,
                                 modifier = Modifier.testTag("faq_contact_support_button")

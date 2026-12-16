@@ -33,6 +33,7 @@ import com.example.domain.model.ApiError
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
+import com.example.ui.i18n.tr
 
 private const val OTP_LENGTH = 6
 
@@ -76,7 +77,7 @@ fun OtpVerificationScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                text = "OTP Verification",
+                text = tr("OTP Verification"),
                 style = TextStyle(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -91,7 +92,7 @@ fun OtpVerificationScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "Please enter the verification code sent to your mobile number:",
+                text = tr("Please enter the verification code sent to your mobile number:"),
                 style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp),
                 color = AuthLabelGrey,
                 textAlign = TextAlign.Center,
@@ -142,7 +143,7 @@ fun OtpVerificationScreen(
 
             if (otpCooldownSeconds > 0) {
                 Text(
-                    text = "Resend in ${otpCooldownSeconds}s",
+                    text = tr("Resend in {0}s", otpCooldownSeconds),
                     style = TextStyle(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -157,12 +158,12 @@ fun OtpVerificationScreen(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "Don't receive an OTP ? ",
+                        text = tr("Don't receive an OTP ?") + " ",
                         style = TextStyle(fontSize = 13.5.sp),
                         color = AuthLabelGrey
                     )
                     Text(
-                        text = "Resend OTP",
+                        text = tr("Resend OTP"),
                         style = TextStyle(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
@@ -179,7 +180,7 @@ fun OtpVerificationScreen(
             Spacer(Modifier.height(22.dp))
 
             AuthRedButton(
-                text = "CONTINUE",
+                text = tr("CONTINUE"),
                 isLoading = isLoading,
                 enabled = !isLoading && otpCode.length == OTP_LENGTH,
                 onClick = { onVerifyOtp(otpCode) },
@@ -189,7 +190,7 @@ fun OtpVerificationScreen(
             Spacer(Modifier.height(22.dp))
 
             Text(
-                text = "Need any help? Contact Support",
+                text = tr("Need any help? Contact Support"),
                 style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 color = AuthInkGrey,
                 textAlign = TextAlign.Center,

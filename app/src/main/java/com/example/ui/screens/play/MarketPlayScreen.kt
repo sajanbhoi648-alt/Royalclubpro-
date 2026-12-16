@@ -88,6 +88,7 @@ import com.example.ui.theme.PeachInk
 import com.example.ui.theme.PeachMutedInk
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.delay
+import com.example.ui.i18n.tr
 
 private val ModeCardBorder = Color(0xFFF2C078)
 private val ModeBadgeFill = Color(0xFF7F037D)
@@ -155,7 +156,7 @@ fun buildMarketPlayPage(
             com.example.ui.components.RoyalBackButton(onClick = onBack)
 
             Text(
-                text = selectedMarket?.marketName?.uppercase() ?: "MARKET PLAY",
+                text = selectedMarket?.marketName?.uppercase() ?: tr("MARKET PLAY"),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
@@ -206,7 +207,7 @@ fun buildMarketPlayPage(
                 ) {
                     CircularProgressIndicator(color = PeachGold)
                     Text(
-                        text = "Loading market directory...",
+                        text = tr("Loading market directory..."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = PeachMutedInk
                     )
@@ -228,11 +229,11 @@ fun buildMarketPlayPage(
                         modifier = Modifier.size(36.dp)
                     )
                     Text(
-                        text = "No Market Selected",
+                        text = tr("No Market Selected"),
                         style = MaterialTheme.typography.titleMedium,
                         color = PeachInk
                     )
-                    RoyalPrimaryButton(text = "Back to Home", onClick = onBack)
+                    RoyalPrimaryButton(text = tr("Back to Home"), onClick = onBack)
                 }
             }
         } else {
@@ -258,7 +259,7 @@ fun buildMarketPlayPage(
                             when {
                                 !marketPlayable -> onMarketClosed(selectedMarket)
                                 modeBlocked -> onModeBlocked(
-                                    "${mode.name} is available only during open bidding. Close bids are running now."
+                                    tr("{0} is available only during open bidding. Close bids are running now.", mode.name)
                                 )
                                 else -> onOpenModeDetail(selectedMarket.id, mode.index)
                             }
@@ -331,7 +332,7 @@ private fun PeachModeCard(
         if (blocked) {
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "OPEN TIME ONLY",
+                text = tr("OPEN TIME ONLY"),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 8.5.sp,
                     fontWeight = FontWeight.Bold

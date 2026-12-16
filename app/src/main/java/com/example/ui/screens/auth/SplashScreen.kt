@@ -52,6 +52,7 @@ import com.example.ui.theme.SecondaryText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.ui.i18n.tr
 
 internal enum class SplashTarget {
     DASHBOARD,
@@ -207,7 +208,7 @@ fun SplashScreen(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Enjoy the game",
+                    text = tr("Enjoy the game"),
                     style = TextStyle(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,

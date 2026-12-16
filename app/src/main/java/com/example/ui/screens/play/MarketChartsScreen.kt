@@ -76,6 +76,7 @@ import com.example.ui.viewmodel.RoyalClubUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.example.ui.i18n.tr
 
 
 internal data class WeeklyChartCell(
@@ -170,8 +171,8 @@ fun ChartsSelectionModal(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     ChartTileOptionCard(
-                        title = "Jodi",
-                        subtitle = "Digit pair",
+                        title = tr("Jodi"),
+                        subtitle = tr("Digit pair"),
                         icon = Icons.Outlined.GridOn,
                         containerColor = NavyGradientStart,
                         onClick = onSelectJodi,
@@ -181,8 +182,8 @@ fun ChartsSelectionModal(
                     )
 
                     ChartTileOptionCard(
-                        title = "Panna",
-                        subtitle = "3-digit panel",
+                        title = tr("Panna"),
+                        subtitle = tr("3-digit panel"),
                         icon = Icons.Outlined.Link,
                         containerColor = MotorStart,
                         onClick = onSelectPanna,
@@ -195,7 +196,7 @@ fun ChartsSelectionModal(
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "Tap a chart to view today's numbers",
+                    text = tr("Tap a chart to view today's numbers"),
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -296,10 +297,10 @@ fun MarketChartsScreen(
     }
 
     val headerTitle = if (market != null) {
-        val chartType = if (selectedTab == 0) "Jodi Chart" else "Panel Chart"
-        "${market.marketName.ifBlank { "Market" }} $chartType"
+        val chartType = if (selectedTab == 0) tr("Jodi Chart") else tr("Panel Chart")
+        "${market.marketName.ifBlank { tr("Market") }} $chartType"
     } else {
-        "Panel Chart"
+        tr("Panel Chart")
     }
 
     Column(
@@ -336,7 +337,7 @@ fun MarketChartsScreen(
                             modifier = Modifier.size(34.dp)
                         )
                         Text(
-                            text = "No Market Chart Available",
+                            text = tr("No Market Chart Available"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MainText
                         )
@@ -351,12 +352,12 @@ fun MarketChartsScreen(
                     .fillMaxSize()
                     .padding(horizontal = 8.dp, vertical = 8.dp)
             ) {
-                // Two Tabs below header: "Jodi Chart" and "Panel Chart"
+                // Two Tabs below header: "Jodi Chart" and tr("Panel Chart")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    listOf("Jodi Chart", "Panel Chart").forEachIndexed { idx, label ->
+                    listOf(tr("Jodi Chart"), tr("Panel Chart")).forEachIndexed { idx, label ->
                         val isActive = selectedTab == idx
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -411,7 +412,7 @@ fun MarketChartsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ChartHeaderCell(
-                                text = "Date",
+                                text = tr("Date"),
                                 modifier = Modifier.weight(1.45f)
                             )
                             listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN").forEach { day ->
@@ -436,7 +437,7 @@ fun MarketChartsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Chart data is currently unavailable for this market.",
+                                    text = tr("Chart data is currently unavailable for this market."),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = SecondaryText,
                                     textAlign = TextAlign.Center
@@ -485,7 +486,7 @@ fun MarketChartsScreen(
                                             maxLines = 1
                                         )
                                         Text(
-                                            text = "To",
+                                            text = tr("To"),
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 7.5.sp,
                                                 lineHeight = 9.sp,

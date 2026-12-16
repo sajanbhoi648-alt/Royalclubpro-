@@ -78,6 +78,7 @@ import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.WarmOutline
+import com.example.ui.i18n.tr
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -129,14 +130,14 @@ internal fun ModeBidInputPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 QuickFillPill(
-                    label = "Fill All (0-9)",
+                    label = tr("Fill All (0-9)"),
                     onClick = {
                         onSetSingleDigitMap((0..9).associateWith { presetAmount })
                     },
                     modifier = Modifier.weight(1f)
                 )
                 QuickFillPill(
-                    label = "Odd (1,3,5,7,9)",
+                    label = tr("Odd (1,3,5,7,9)"),
                     onClick = {
                         val updated = draftBids
                             .filter { it.session == activeSession }
@@ -229,9 +230,9 @@ internal fun ModeBidInputPanel(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = when (mode.index) {
-                    1 -> "Tap any digit to add or increment stake:"
-                    5 -> "Tap an Ank (0–9) to add all Single Pannas summing to it:"
-                    else -> "Tap an Ank (0–9) to add all Double Pannas summing to it:"
+                    1 -> tr("Tap any digit to add or increment stake:")
+                    5 -> tr("Tap an Ank (0–9) to add all Single Pannas summing to it:")
+                    else -> tr("Tap an Ank (0–9) to add all Double Pannas summing to it:")
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = SecondaryText
@@ -269,7 +270,7 @@ internal fun ModeBidInputPanel(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     if (parsedAmount <= 0) {
-                                        onShowValidationError("Enter a valid stake amount first.")
+                                        onShowValidationError(tr("Enter a valid stake amount first."))
                                     } else {
                                         when (mode.index) {
                                             1 -> onAddOrIncrementBid(
@@ -337,7 +338,7 @@ internal fun ModeBidInputPanel(
             CompactField(
                 value = numInput,
                 onValueChange = { numInput = it.filter(Char::isDigit).take(maxLen) },
-                placeholder = if (mode.index == 2) "Enter 2-Digit Jodi (00-99)" else "Enter 3-Digit Panna",
+                placeholder = if (mode.index == 2) tr("Enter 2-Digit Jodi (00-99)") else tr("Enter 3-Digit Panna"),
                 fontSize = 16,
                 height = 48,
                 modifier = Modifier
@@ -347,7 +348,7 @@ internal fun ModeBidInputPanel(
             Spacer(Modifier.height(10.dp))
             AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
             Spacer(Modifier.height(8.dp))
-            Text("Quick Picks", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SecondaryText)
+            Text(tr("Quick Picks"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SecondaryText)
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier
@@ -388,12 +389,12 @@ internal fun ModeBidInputPanel(
                     when {
                         !valid -> onShowValidationError(
                             when (mode.index) {
-                                2 -> "Enter a valid 2-digit Jodi (00 to 99)."
-                                4 -> "Single Panna requires 3 distinct digits (e.g. 128)."
-                                else -> "Double Panna requires 3 digits with exactly one repeated digit (e.g. 118)."
+                                2 -> tr("Enter a valid 2-digit Jodi (00 to 99).")
+                                4 -> tr("Single Panna requires 3 distinct digits (e.g. 128).")
+                                else -> tr("Double Panna requires 3 digits with exactly one repeated digit (e.g. 118).")
                             }
                         )
-                        parsedAmount <= 0 -> onShowValidationError("Enter a valid stake amount.")
+                        parsedAmount <= 0 -> onShowValidationError(tr("Enter a valid stake amount."))
                         else -> {
                             val gameKey = when (mode.index) {
                                 2 -> "jodi"
@@ -402,8 +403,8 @@ internal fun ModeBidInputPanel(
                             }
                             val typeLabel = when (mode.index) {
                                 2 -> "JODI"
-                                4 -> "SINGLE PANNA"
-                                else -> "DOUBLE PANNA"
+                                4 -> tr("SINGLE PANNA")
+                                else -> tr("DOUBLE PANNA")
                             }
                             val cleanedNumber = if (mode.index == 2) numInput else BidCalculators.canonicalPanna(numInput)
                             onAddOrIncrementBid(cleanedNumber, parsedAmount, typeLabel, mode.multiplier, gameKey, null)
@@ -428,17 +429,17 @@ internal fun ModeBidInputPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 QuickFillPill(
-                    label = "Twins (00-99)",
+                    label = tr("Twins (00-99)"),
                     onClick = {
-                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                         else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier, "jodi", null)
                     },
                     modifier = Modifier.weight(1f)
                 )
                 QuickFillPill(
-                    label = "Red Jodis (20)",
+                    label = tr("Red Jodis (20)"),
                     onClick = {
-                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                         else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier, "jodi", null)
                     },
                     modifier = Modifier.weight(1f)
@@ -448,7 +449,7 @@ internal fun ModeBidInputPanel(
             CompactField(
                 value = jodiFilter,
                 onValueChange = { jodiFilter = it.filter(Char::isDigit).take(2) },
-                placeholder = "Search Jodi (00-99)",
+                placeholder = tr("Search Jodi (00-99)"),
                 fontSize = 14,
                 height = 44,
                 modifier = Modifier.fillMaxWidth()
@@ -484,7 +485,7 @@ internal fun ModeBidInputPanel(
                             .height(40.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable {
-                                if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                                if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                                 else onAddOrIncrementBid(jodi, parsedAmount, "JODI", mode.multiplier, "jodi", null)
                             }
                     ) {
@@ -523,9 +524,9 @@ internal fun ModeBidInputPanel(
             AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
             Spacer(Modifier.height(10.dp))
             QuickFillPill(
-                label = "Fill All 10 Triple Pannas (000 - 999)",
+                label = tr("Fill All 10 Triple Pannas (000 - 999)"),
                 onClick = {
-                    if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                    if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                     else onAddBatchBids(BidCalculators.allTriplePannas(), parsedAmount, "TP", mode.multiplier, "tp", null)
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -544,7 +545,7 @@ internal fun ModeBidInputPanel(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .clickable {
-                                if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                                if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                                 else onAddOrIncrementBid(tp, parsedAmount, "TP", mode.multiplier, "tp", null)
                             }
                     ) {
@@ -585,7 +586,7 @@ internal fun ModeBidInputPanel(
             CompactField(
                 value = ankText,
                 onValueChange = { ankText = it.filter(Char::isDigit).take(1) },
-                placeholder = "Enter Ank Digit (0-9)",
+                placeholder = tr("Enter Ank Digit (0-9)"),
                 fontSize = 15,
                 height = 46,
                 modifier = Modifier.fillMaxWidth()
@@ -596,9 +597,9 @@ internal fun ModeBidInputPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    "SP" to "SP (${spMultiplier}x)",
-                    "DP" to "DP (${dpMultiplier}x)",
-                    "TP" to "TP (${tpMultiplier}x)"
+                    "SP" to tr("SP ({0}x)", spMultiplier),
+                    "DP" to tr("DP ({0}x)", dpMultiplier),
+                    "TP" to tr("TP ({0}x)", tpMultiplier)
                 ).forEach { (key, label) ->
                     val selected = selectedKind == key
                     Surface(
@@ -627,9 +628,9 @@ internal fun ModeBidInputPanel(
                 onClick = {
                     val ank = ankText.toIntOrNull()
                     if (ank == null) {
-                        onShowValidationError("Enter a single Ank digit (0-9).")
+                        onShowValidationError(tr("Enter a single Ank digit (0-9)."))
                     } else if (parsedAmount <= 0) {
-                        onShowValidationError("Enter a valid stake amount.")
+                        onShowValidationError(tr("Enter a valid stake amount."))
                     } else {
                         val generated = when (selectedKind) {
                             "DP" -> BidCalculators.doublePannasForAnk(ank)
@@ -651,11 +652,11 @@ internal fun ModeBidInputPanel(
                 else -> 2
             }
             val labelText = when (mode.index) {
-                10 -> "Source Digits (e.g. 1234)"
-                11 -> "Source Digits for DP (e.g. 1234)"
-                13 -> "Root 3-Digit Panna (e.g. 128)"
-                14 -> "2 Anchor Digits (e.g. 49)"
-                else -> "Base 2-Digit Jodi (e.g. 46)"
+                10 -> tr("Source Digits (e.g. 1234)")
+                11 -> tr("Source Digits for DP (e.g. 1234)")
+                13 -> tr("Root 3-Digit Panna (e.g. 128)")
+                14 -> tr("2 Anchor Digits (e.g. 49)")
+                else -> tr("Base 2-Digit Jodi (e.g. 46)")
             }
             val presets = when (mode.index) {
                 10 -> listOf("1234", "1357", "2468")
@@ -704,7 +705,7 @@ internal fun ModeBidInputPanel(
             GoldAddBidButton(
                 onClick = {
                     if (parsedAmount <= 0) {
-                        onShowValidationError("Enter a valid stake amount.")
+                        onShowValidationError(tr("Enter a valid stake amount."))
                         return@GoldAddBidButton
                     }
                     val generated = when (mode.index) {
@@ -715,7 +716,7 @@ internal fun ModeBidInputPanel(
                         else -> BidCalculators.jodiFamily(poolInput)
                     }
                     if (generated.isEmpty()) {
-                        onShowValidationError("Enter valid digits matching ${mode.name} format.")
+                        onShowValidationError(tr("Enter valid digits matching {0} format.", mode.name))
                     } else {
                         onAddBatchBids(
                             generated,
@@ -741,23 +742,23 @@ internal fun ModeBidInputPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 QuickFillPill(
-                    label = "All 20 Red Jodis",
+                    label = tr("All 20 Red Jodis"),
                     onClick = {
-                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                         else onAddBatchBids(GameModeDirectory.RED_JODIS, parsedAmount, "RED-JODI", mode.multiplier, "jodi", null)
                     }
                 )
                 QuickFillPill(
-                    label = "Twins (10)",
+                    label = tr("Twins (10)"),
                     onClick = {
-                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                         else onAddBatchBids(GameModeDirectory.TWINS_JODIS, parsedAmount, "TWINS", mode.multiplier, "jodi", null)
                     }
                 )
                 QuickFillPill(
-                    label = "Cut Pairs (10)",
+                    label = tr("Cut Pairs (10)"),
                     onClick = {
-                        if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                        if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                         else onAddBatchBids(GameModeDirectory.CUT_JODIS, parsedAmount, "CUT-JODI", mode.multiplier, "jodi", null)
                     }
                 )
@@ -781,7 +782,7 @@ internal fun ModeBidInputPanel(
                                 .height(42.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
-                                    if (parsedAmount <= 0) onShowValidationError("Enter valid amount first.")
+                                    if (parsedAmount <= 0) onShowValidationError(tr("Enter valid amount first."))
                                     else onAddOrIncrementBid(rj, parsedAmount, "RED-JODI", mode.multiplier, "jodi", null)
                                 }
                         ) {
@@ -823,12 +824,12 @@ internal fun ModeBidInputPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickFillPill(
-                        label = "Panna + Ank",
+                        label = tr("Panna + Ank"),
                         selected = isOpenPannaMode,
                         enabled = openBidsAllowed,
                         onClick = {
                             if (!openBidsAllowed) {
-                                onShowValidationError("Open bids are closed. Use Open Ank + Close Panna for close bidding.")
+                                onShowValidationError(tr("Open bids are closed. Use Open Ank + Close Panna for close bidding."))
                             } else {
                                 isOpenPannaMode = true
                                 firstInput = ""
@@ -838,7 +839,7 @@ internal fun ModeBidInputPanel(
                         modifier = Modifier.weight(1f)
                     )
                     QuickFillPill(
-                        label = "Ank + Panna",
+                        label = tr("Ank + Panna"),
                         selected = !isOpenPannaMode,
                         onClick = {
                             isOpenPannaMode = false
@@ -853,14 +854,14 @@ internal fun ModeBidInputPanel(
 
             // Short labels fit inside the half-width field on 320dp phones.
             val firstLabel = when {
-                mode.index == 17 -> "Open Panna"
-                isOpenPannaMode -> "Open Panna"
-                else -> "Open Ank"
+                mode.index == 17 -> tr("Open Panna")
+                isOpenPannaMode -> tr("Open Panna")
+                else -> tr("Open Ank")
             }
             val secondLabel = when {
-                mode.index == 17 -> "Close Panna"
-                isOpenPannaMode -> "Close Ank"
-                else -> "Close Panna"
+                mode.index == 17 -> tr("Close Panna")
+                isOpenPannaMode -> tr("Close Ank")
+                else -> tr("Close Panna")
             }
             val firstMax = if (mode.index == 17 || isOpenPannaMode) 3 else 1
             val secondMax = if (mode.index == 17 || !isOpenPannaMode) 3 else 1
@@ -892,9 +893,9 @@ internal fun ModeBidInputPanel(
             GoldAddBidButton(
                 onClick = {
                     if (firstInput.length != firstMax || secondInput.length != secondMax) {
-                        onShowValidationError("Enter both Sangam fields with exact digit counts.")
+                        onShowValidationError(tr("Enter both Sangam fields with exact digit counts."))
                     } else if (parsedAmount <= 0) {
-                        onShowValidationError("Enter a valid stake amount.")
+                        onShowValidationError(tr("Enter a valid stake amount."))
                     } else {
                         val number: String
                         val gameKey: String
@@ -1122,7 +1123,7 @@ private fun GoldAddBidButton(onClick: () -> Unit) {
         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(
-            text = "ADD BID",
+            text = tr("ADD BID"),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
         )
     }

@@ -51,6 +51,9 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.i18n.tr
+import com.example.ui.theme.dk
+import com.example.ui.theme.DarkBorderColor
 
 /** Phone number entry, step one of the SMS OTP sign-in. */
 @Composable
@@ -90,7 +93,7 @@ fun PhoneLoginScreen(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "Enter your phone number",
+                text = tr("Enter your phone number"),
                 style = TextStyle(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -105,7 +108,7 @@ fun PhoneLoginScreen(
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = "We will send you a verification code on this number.",
+                text = tr("We will send you a verification code on this number."),
                 style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                 color = AuthLabelGrey,
                 modifier = Modifier.fillMaxWidth()
@@ -132,7 +135,7 @@ fun PhoneLoginScreen(
 
             if (!otpSentContact.isNullOrBlank()) {
                 Text(
-                    text = "Code sent to $otpSentContact",
+                    text = tr("Code sent to {0}", otpSentContact),
                     style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     textAlign = TextAlign.Center,
@@ -166,7 +169,7 @@ fun PhoneLoginScreen(
                         modifier = Modifier
                             .width(1.dp)
                             .height(22.dp)
-                            .background(Color(0xFFC9C9C9))
+                            .background(dk(Color(0xFFC9C9C9), DarkBorderColor))
                     )
                     Box(modifier = Modifier.weight(1f)) {
                         BasicTextField(
@@ -194,9 +197,9 @@ fun PhoneLoginScreen(
                                 Box {
                                     if (phoneInput.isEmpty()) {
                                         Text(
-                                            text = "Enter your number",
+                                            text = tr("Enter your number"),
                                             style = TextStyle(fontSize = 15.sp),
-                                            color = Color(0xFF8A8A8A),
+                                            color = AuthLabelGrey,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -212,7 +215,7 @@ fun PhoneLoginScreen(
             Spacer(Modifier.height(20.dp))
 
             AuthRedButton(
-                text = if (otpCooldownSeconds > 0) "RESEND IN ${otpCooldownSeconds}s" else "CONTINUE",
+                text = if (otpCooldownSeconds > 0) tr("RESEND IN {0}s", otpCooldownSeconds) else tr("CONTINUE"),
                 isLoading = isLoading,
                 enabled = !isLoading && phoneInput.length == 10 && otpCooldownSeconds == 0,
                 onClick = { onSendOtp("+91", phoneInput) },
@@ -222,7 +225,7 @@ fun PhoneLoginScreen(
             Spacer(Modifier.height(14.dp))
 
             Text(
-                text = "Standard SMS rates may apply.",
+                text = tr("Standard SMS rates may apply."),
                 style = TextStyle(fontSize = 12.sp),
                 color = AuthLabelGrey,
                 textAlign = TextAlign.Center,

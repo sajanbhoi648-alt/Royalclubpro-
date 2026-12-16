@@ -223,7 +223,7 @@ fun CustomerSupportScreen(
                 readChatAttachment(context, uri, kind, mime)
             }
             if (draft == null) {
-                showToast("Could not add this file. Use a file below 6 MB.")
+                showToast(tr("Could not add this file. Use a file below 6 MB."))
             } else {
                 pendingAttachment = draft
             }
@@ -345,7 +345,7 @@ fun CustomerSupportScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                     SectionHeader(
                         title = tr("How can we help?"),
-                        actionLabel = "All FAQs",
+                        actionLabel = tr("All FAQs"),
                         onActionClick = onOpenFaq
                     )
                     Spacer(Modifier.height(8.dp))
@@ -469,7 +469,7 @@ private fun SupportChatStartSection(
     }
 
     Text(
-        text = "Step 1 • What is the problem?",
+        text = tr("Step 1 • What is the problem?"),
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         color = MainText
     )
@@ -498,7 +498,7 @@ private fun SupportChatStartSection(
 
     Spacer(Modifier.height(12.dp))
     Text(
-        text = "Step 2 • Choose the reason",
+        text = tr("Step 2 • Choose the reason"),
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         color = MainText
     )
@@ -513,7 +513,7 @@ private fun SupportChatStartSection(
             FilterChip(
                 selected = selectedReason == reason,
                 onClick = { onSelectReason(reason) },
-                label = { Text(reason, style = MaterialTheme.typography.labelSmall) },
+                label = { Text(tr(reason), style = MaterialTheme.typography.labelSmall) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = PeachGold,
                     selectedLabelColor = Color.White,
@@ -526,7 +526,7 @@ private fun SupportChatStartSection(
 
     Spacer(Modifier.height(12.dp))
     Text(
-        text = "Step 3 • Write the problem",
+        text = tr("Step 3 • Write the problem"),
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         color = MainText
     )
@@ -591,7 +591,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = thread.reason.ifBlank { thread.category.label },
+                        text = thread.reason.ifBlank { tr(thread.category.label) },
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MainText,
                         maxLines = 1,
@@ -605,7 +605,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = thread.lastMessage.ifBlank { "Tap to open the chat" },
+                    text = thread.lastMessage.ifBlank { tr("Tap to open the chat") },
                     style = MaterialTheme.typography.bodySmall,
                     color = SecondaryText,
                     maxLines = 1
@@ -616,7 +616,7 @@ private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit)
                     color = if (closed) if (LocalDarkMode.current) DarkCardAlt else SoftBackground else GoldContainer
                 ) {
                     Text(
-                        text = if (closed) "Closed" else "Open",
+                        text = if (closed) tr("Closed") else tr("Open"),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                         color = if (closed) SecondaryText else DarkPurple,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)

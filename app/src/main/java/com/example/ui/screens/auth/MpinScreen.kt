@@ -43,6 +43,7 @@ import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.i18n.tr
 
 private const val MPIN_LENGTH = 4
 
@@ -101,7 +102,7 @@ fun MpinScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                text = if (isSetupMode) "MPIN Registration" else "MPIN Login",
+                text = if (isSetupMode) tr("MPIN Registration") else tr("MPIN Login"),
                 style = TextStyle(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -117,9 +118,9 @@ fun MpinScreen(
 
             Text(
                 text = if (isSetupMode) {
-                    "Please provide a 4 digit numeric MPIN to protect your account."
+                    tr("Please provide a 4 digit numeric MPIN to protect your account.")
                 } else {
-                    "Please enter your 4-digit MPIN to login to your account."
+                    tr("Please enter your 4-digit MPIN to login to your account.")
                 },
                 style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp),
                 color = AuthLabelGrey,
@@ -130,7 +131,7 @@ fun MpinScreen(
             if (!isSetupMode && !linkedAccountLabel.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Linked: $linkedAccountLabel",
+                    text = tr("Linked: {0}", linkedAccountLabel),
                     style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthLabelGrey,
                     textAlign = TextAlign.Center,
@@ -155,7 +156,7 @@ fun MpinScreen(
                         .padding(bottom = 12.dp)
                 ) {
                     Text(
-                        text = "MPIN locked after $maxAttempts failed attempts. Sign in with OTP to unlock.",
+                        text = tr("MPIN locked after {0} failed attempts. Sign in with OTP to unlock.", maxAttempts),
                         style = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
                         color = RoseError,
                         modifier = Modifier.padding(12.dp)
@@ -163,7 +164,7 @@ fun MpinScreen(
                 }
             } else if (!isSetupMode && failedAttempts in 1 until maxAttempts) {
                 Text(
-                    text = "Remaining attempts: ${maxAttempts - failedAttempts}",
+                    text = tr("Remaining attempts: {0}", maxAttempts - failedAttempts),
                     style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                     color = RoseError,
                     textAlign = TextAlign.Center,
@@ -173,7 +174,7 @@ fun MpinScreen(
 
             if (isSetupMode) {
                 Text(
-                    text = "Enter MPIN",
+                    text = tr("Enter MPIN"),
                     style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     modifier = Modifier
@@ -197,7 +198,7 @@ fun MpinScreen(
                 Spacer(Modifier.height(18.dp))
 
                 Text(
-                    text = "Re-enter MPIN",
+                    text = tr("Re-enter MPIN"),
                     style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     modifier = Modifier
@@ -220,7 +221,7 @@ fun MpinScreen(
                 if (mismatch) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "MPIN does not match. Please try again.",
+                        text = tr("MPIN does not match. Please try again."),
                         style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                         color = RoseError,
                         textAlign = TextAlign.Center,
@@ -259,7 +260,7 @@ fun MpinScreen(
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "Forgot MPIN ?",
+                    text = tr("Forgot MPIN ?"),
                     style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
                     color = AuthInkGrey,
                     textAlign = TextAlign.Center,
@@ -272,7 +273,7 @@ fun MpinScreen(
                 Spacer(Modifier.height(18.dp))
 
                 AuthRedButton(
-                    text = "LOGIN",
+                    text = tr("LOGIN"),
                     isLoading = isLoading,
                     enabled = canSubmit,
                     onClick = { onSubmitMpin(mpin) },
@@ -287,7 +288,7 @@ fun MpinScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Use Fingerprint",
+                        text = tr("Use Fingerprint"),
                         style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                         color = AuthLabelGrey,
                         modifier = Modifier
@@ -296,7 +297,7 @@ fun MpinScreen(
                     )
                     if (hasPersistedUnlockSession) {
                         Text(
-                            text = "Switch Account",
+                            text = tr("Switch Account"),
                             style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                             color = AuthLabelGrey,
                             modifier = Modifier
@@ -344,7 +345,7 @@ fun MpinScreen(
                     Spacer(Modifier.height(14.dp))
 
                     Text(
-                        text = "Congrats",
+                        text = tr("Congrats"),
                         style = TextStyle(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.ExtraBold,
@@ -356,7 +357,7 @@ fun MpinScreen(
                     Spacer(Modifier.height(6.dp))
 
                     Text(
-                        text = "Your MPIN registration successfully completed",
+                        text = tr("Your MPIN registration successfully completed"),
                         style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp),
                         color = AuthLabelGrey,
                         textAlign = TextAlign.Center
@@ -365,7 +366,7 @@ fun MpinScreen(
                     Spacer(Modifier.height(18.dp))
 
                     AuthRedButton(
-                        text = "GO TO LOGIN",
+                        text = tr("GO TO LOGIN"),
                         onClick = onGoToLogin,
                         modifier = Modifier.testTag("mpin_success_login_button")
                     )
