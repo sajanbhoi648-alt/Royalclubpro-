@@ -148,23 +148,7 @@ fun RoyalVipDrawerContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(HomeActionGradient),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "R",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = MontserratFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp
-                            ),
-                            color = Color.White
-                        )
-                    }
+                    RoyalVipSquareEmblem(size = 34.dp)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ROYAL CLUB PRO",
@@ -335,8 +319,8 @@ fun RoyalVipDrawerContent(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 MenuSectionHeader(tr("ACCOUNT"), dark)
                 MenuGroup(dark) {
@@ -506,7 +490,7 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 2.dp),
+            .padding(start = 4.dp, top = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -521,8 +505,8 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 10.sp,
-                letterSpacing = 1.3.sp
+                fontSize = 9.5.sp,
+                letterSpacing = 1.1.sp
             ),
             color = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
         )
@@ -535,14 +519,14 @@ private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit
         shape = RoundedCornerShape(16.dp),
         color = if (dark) HomeNavyLight else Color.White,
         border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.12f) else HomeOutline.copy(alpha = 0.6f)),
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 5.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
             content = content
         )
     }
@@ -572,10 +556,10 @@ private fun MenuRow(
             .clip(RoundedCornerShape(12.dp))
             .background(rowFill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = 7.dp, vertical = 5.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         val iconChipModifier = when {
             selected -> Modifier.background(HomeActionGradient)
@@ -585,8 +569,8 @@ private fun MenuRow(
         }
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(30.dp)
+                .clip(RoundedCornerShape(9.dp))
                 .then(iconChipModifier),
             contentAlignment = Alignment.Center
         ) {
@@ -598,16 +582,16 @@ private fun MenuRow(
                     destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
                     else -> if (dark) HomeGoldLight else HomeBrandMid
                 },
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = MontserratFontFamily,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                fontSize = 13.5.sp,
-                lineHeight = 18.sp
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 12.5.sp,
+                lineHeight = 16.sp
             ),
             color = when {
                 destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
@@ -644,7 +628,7 @@ private fun MenuRow(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = if (dark) Color(0xFFB9C2D8) else HomeMutedInk.copy(alpha = 0.8f),
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }

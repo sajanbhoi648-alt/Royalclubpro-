@@ -653,7 +653,7 @@ fun RoyalClubProApp(
 
     // A menu button tap opens the drawer at once, even if a close is still running.
     fun openMenuDrawer() {
-        coroutineScope.launch { drawerState.snapTo(DrawerValue.Open) }
+        coroutineScope.launch { drawerState.open() }
     }
 
     // Phone back button: inner screens go back, root tabs go home, home asks to quit.
