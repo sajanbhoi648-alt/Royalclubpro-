@@ -226,7 +226,7 @@ fun AddFundsScreen(
                         val selected = amountInput == preset
                         Surface(
                             shape = CircleShape,
-                            color = Color.White,
+                            color = PeachCardBg,
                             shadowElevation = 2.dp,
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -252,7 +252,8 @@ fun AddFundsScreen(
                     val gateway = uiState.paymentGateways.first()
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color.White,
+                        color = PeachCardBg,
+                        border = BorderStroke(1.dp, PeachHairline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
