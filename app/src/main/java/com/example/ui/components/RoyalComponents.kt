@@ -29,6 +29,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -1819,7 +1820,50 @@ fun RoyalBottomNavBar(
         )
     )
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val slotWidth = maxWidth / 5
+        val pillWidth = 50.dp
+        val pillHeight = 30.dp
+        val selectedIndex = vipBottomNavItems.indexOfFirst { !it.isCenterHome && it.route == currentRoute }
+        // Spring-driven pill that glides from tab to tab behind the icons.
+        val indicatorX by animateDpAsState(
+            targetValue = slotWidth * (if (selectedIndex >= 0) selectedIndex else 1) + (slotWidth - pillWidth) / 2,
+            animationSpec = spring(
+                dampingRatio = 0.66f,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "nav_indicator_x"
+        )
+        val indicatorAlpha by animateFloatAsState(
+            targetValue = if (selectedIndex >= 0) 1f else 0f,
+            animationSpec = tween(220),
+            label = "nav_indicator_alpha"
+        )
+        val indicatorBrush = Brush.linearGradient(
+            if (dark) listOf(BrightGold.copy(alpha = 0.28f), BrightGold.copy(alpha = 0.10f))
+            else listOf(Color(0xFF8E1C8C).copy(alpha = 0.17f), Color(0xFFDF1F8C).copy(alpha = 0.09f))
+        )
+        // Continuous subtle motion: glowing halo ring on Home and breathing icon on the open tab.
+        val motion = rememberInfiniteTransition(label = "nav_motion")
+        val haloPhase by motion.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "home_halo_phase"
+        )
+        val iconBreath by motion.animateFloat(
+            initialValue = 0.96f,
+            targetValue = 1.05f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1150, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "nav_icon_breath"
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1840,83 +1884,86 @@ fun RoyalBottomNavBar(
                     .height(1.2.dp)
                     .background(topHairline)
             )
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(62.dp)
-                    .testTag("bottom_nav_bar"),
-                verticalAlignment = Alignment.CenterVertically
+                    .testTag("bottom_nav_bar")
             ) {
-                vipBottomNavItems.forEach { item ->
-                    val selected = currentRoute == item.route
-                    if (item.isCenterHome) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    } else {
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.12f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "nav_icon_scale"
-                        )
-                        val contentColor by animateColorAsState(
-                            targetValue = if (selected) navAccent else navGray,
-                            animationSpec = tween(220),
-                            label = "nav_tint"
-                        )
-                        val pillColor by animateColorAsState(
-                            targetValue = if (selected) {
-                                navAccent.copy(alpha = if (dark) 0.20f else 0.11f)
-                            } else {
-                                Color.Transparent
-                            },
-                            animationSpec = tween(220),
-                            label = "nav_pill"
-                        )
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clickable { onNavigate(item.route) }
-                                .padding(top = 6.dp, bottom = 5.dp)
-                                .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
-                        ) {
-                            // Rounded pill highlight behind the icon of the open tab.
-                            Box(
+                // Sliding active pill sits behind the tabs and animates with a spring.
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorX, y = 8.dp)
+                        .size(pillWidth, pillHeight)
+                        .graphicsLayer { alpha = indicatorAlpha }
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(indicatorBrush)
+                )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    vipBottomNavItems.forEach { item ->
+                        val selected = currentRoute == item.route
+                        if (item.isCenterHome) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        } else {
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (selected) 1.15f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                label = "nav_icon_scale"
+                            )
+                            val contentColor by animateColorAsState(
+                                targetValue = if (selected) navAccent else navGray,
+                                animationSpec = tween(220),
+                                label = "nav_tint"
+                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(pillColor)
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clickable { onNavigate(item.route) }
+                                    .padding(top = 6.dp, bottom = 5.dp)
+                                    .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
                             ) {
-                                Icon(
-                                    imageVector = if (selected) item.activeIcon else item.inactiveIcon,
-                                    contentDescription = tr(item.label),
-                                    tint = contentColor,
+                                Box(
                                     modifier = Modifier
-                                        .size(23.dp)
-                                        .graphicsLayer {
-                                            scaleX = iconScale
-                                            scaleY = iconScale
-                                        }
+                                        .height(30.dp)
+                                        .width(44.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = item.activeIcon,
+                                        contentDescription = tr(item.label),
+                                        tint = contentColor,
+                                        modifier = Modifier
+                                            .size(23.dp)
+                                            .graphicsLayer {
+                                                val breath = if (selected) iconBreath else 1f
+                                                scaleX = iconScale * breath
+                                                scaleY = iconScale * breath
+                                            }
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = tr(item.label),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                                        letterSpacing = 0.2.sp
+                                    ),
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = tr(item.label),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    letterSpacing = 0.2.sp
-                                ),
-                                color = contentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -1925,12 +1972,31 @@ fun RoyalBottomNavBar(
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
 
-        // Raised center Home button: brand gradient, white ring, soft magenta glow.
+        // Raised center Home button: brand gradient, white ring, expanding glow halo.
         val homeSelected = currentRoute == AppRoute.DashboardRoute
         val homeScale by animateFloatAsState(
-            targetValue = if (homeSelected) 1.06f else 1f,
+            targetValue = if (homeSelected) 1.08f else 1f,
             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
             label = "home_fab_scale"
+        )
+        // Expanding ring halo that keeps breathing around the Home button.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-22).dp)
+                .size(58.dp)
+                .graphicsLayer {
+                    val s = 1f + haloPhase * 0.36f
+                    scaleX = s
+                    scaleY = s
+                    alpha = (1f - haloPhase) * 0.55f
+                }
+                .clip(CircleShape)
+                .border(
+                    width = 2.dp,
+                    color = if (dark) BrightGold else Color(0xFFDF1F8C),
+                    shape = CircleShape
+                )
         )
         Box(
             modifier = Modifier
@@ -1972,7 +2038,13 @@ fun RoyalBottomNavBar(
                 imageVector = Icons.Rounded.Home,
                 contentDescription = tr("Home"),
                 tint = Color.White,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier
+                    .size(29.dp)
+                    .graphicsLayer {
+                        val s = if (homeSelected) iconBreath else 1f
+                        scaleX = s
+                        scaleY = s
+                    }
             )
         }
     }
