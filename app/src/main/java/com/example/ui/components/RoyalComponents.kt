@@ -71,19 +71,23 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.CurrencyRupee
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HeadsetMic
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.CurrencyRupee
+import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Refresh
@@ -1753,14 +1757,14 @@ val vipBottomNavItems = listOf(
     VipBottomNavItem(
         route = AppRoute.MyBidsRoute,
         label = "My Bids",
-        activeIcon = Icons.Rounded.ConfirmationNumber,
-        inactiveIcon = Icons.Outlined.ConfirmationNumber
+        activeIcon = Icons.Rounded.ReceiptLong,
+        inactiveIcon = Icons.Outlined.ReceiptLong
     ),
     VipBottomNavItem(
         route = AppRoute.PassbookRoute,
         label = "Passbook",
-        activeIcon = Icons.Rounded.Book,
-        inactiveIcon = Icons.Outlined.Book
+        activeIcon = Icons.Rounded.MenuBook,
+        inactiveIcon = Icons.Outlined.MenuBook
     ),
     VipBottomNavItem(
         route = AppRoute.DashboardRoute,
@@ -1772,14 +1776,14 @@ val vipBottomNavItems = listOf(
     VipBottomNavItem(
         route = AppRoute.AddFundsRoute,
         label = "Funds",
-        activeIcon = Icons.Rounded.AccountBalanceWallet,
-        inactiveIcon = Icons.Outlined.AccountBalanceWallet
+        activeIcon = Icons.Rounded.CurrencyRupee,
+        inactiveIcon = Icons.Outlined.CurrencyRupee
     ),
     VipBottomNavItem(
         route = AppRoute.SupportRoute,
         label = "Support",
-        activeIcon = Icons.Rounded.SupportAgent,
-        inactiveIcon = Icons.Outlined.SupportAgent
+        activeIcon = Icons.Rounded.HeadsetMic,
+        inactiveIcon = Icons.Outlined.HeadsetMic
     )
 )
 
