@@ -444,11 +444,22 @@ button {
   border-bottom: 0;
 }
 
-.rate-row img {
+.rate-icon {
+  display: inline-grid;
   width: 34px;
   height: 34px;
   flex-shrink: 0;
-  object-fit: contain;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, #c2188b 0%, #8e139c 55%, #4a148c 100%);
+  border-radius: 50%;
+  box-shadow: 0 4px 10px rgb(142 19 156 / 28%);
+}
+
+.rate-icon svg {
+  width: 16px;
+  margin-left: 2px;
+  fill: currentColor;
 }
 
 .rate-name {

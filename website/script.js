@@ -165,7 +165,7 @@ const renderRates = (markets) => {
       ${RATE_DEFINITIONS.map(
         ([key, name]) => `
           <div class="rate-row">
-            <img src="assets/game-icon.png" alt="" loading="lazy" />
+            <span class="rate-icon" aria-hidden="true">${playIcon}</span>
             <span class="rate-name">${escapeHtml(name)}</span>
             <span class="rate-value">1 RS KA ${escapeHtml(formatRate(rateCard[key]).replace(/\s*Rs$/i, ""))}</span>
           </div>
