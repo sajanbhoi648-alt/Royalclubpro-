@@ -984,6 +984,19 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    private fun apiErrorMessage(error: ApiError): String = when (error) {
+        is ApiError.Unauthorized -> error.message
+        is ApiError.ValidationError -> error.message
+        is ApiError.Forbidden -> error.message
+        is ApiError.ServerError -> error.message
+        is ApiError.BackendNotConfigured -> error.message
+        ApiError.NetworkOffline -> ""
+    }
+
+    private fun isMpinLockedMessage(message: String): Boolean =
+        message.contains("MPIN is locked", ignoreCase = true) ||
+            message.contains("MPIN locked", ignoreCase = true)
+
     fun openMarketPlayPage(marketId: String) {
         _state.update { current ->
             val resolvedId = current.markets.firstOrNull { it.id == marketId }?.id
@@ -3785,6 +3798,132 @@ class MainViewModel @JvmOverloads constructor(
                 return@launch
             }
 
+            val hasBackendSession = RoyalClubApiConfig.isConfigured && !stored.accessToken.isNullOrBlank()
+            if (hasBackendSession) {
+                NetworkClientFactory.setAuthToken(stored.accessToken, stored.refreshToken)
+                when (val res = repository.verifyMpin(oldMpin)) {
+                    is ApiResult.Success -> {
+                        val session = res.data
+                        sessionVault.updateMemberTokens(
+                            session.accessToken.ifBlank { stored.accessToken.orEmpty() },
+                            session.refreshToken.ifBlank { stored.refreshToken.orEmpty() }
+                        )
+                        saveNewMpinOnServerAndPhone(newMpin, resolvedUserId, onSuccess)
+                    }
+                    is ApiResult.Error -> {
+                        val msg = apiErrorMessage(res.error)
+                        when {
+                            isMpinLockedMessage(msg) -> {
+                                _state.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        mpinLockedOut = true,
+                                        activeError = res.error,
+                                        systemPopup = SystemPopup.ValidationError(
+                                            title = tr("MPIN Locked"),
+                                            message = msg,
+                                            badge = tr("LOCKED")
+                                        )
+                                    )
+                                }
+                            }
+                            msg.contains("Incorrect MPIN", ignoreCase = true) -> {
+                                when (val outcome = sessionVault.recordExternalMpinFailure()) {
+                                    is MpinVerifyOutcome.Invalid -> {
+                                        val used = MpinSecurityHasher.MAX_FAILED_ATTEMPTS - outcome.remainingAttempts
+                                        _state.update {
+                                            it.copy(
+                                                isLoading = false,
+                                                mpinFailedAttempts = used,
+                                                activeError = res.error,
+                                                systemPopup = SystemPopup.ValidationError(
+                                                    title = tr("Old MPIN Is Wrong"),
+                                                    message = msg,
+                                                    badge = tr("WRONG MPIN")
+                                                )
+                                            )
+                                        }
+                                    }
+                                    MpinVerifyOutcome.LockedOut -> {
+                                        _state.update {
+                                            it.copy(
+                                                isLoading = false,
+                                                mpinLockedOut = true,
+                                                activeError = res.error,
+                                                systemPopup = SystemPopup.ValidationError(
+                                                    title = tr("MPIN Locked"),
+                                                    message = msg,
+                                                    badge = tr("LOCKED")
+                                                )
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        _state.update {
+                                            it.copy(
+                                                isLoading = false,
+                                                activeError = res.error,
+                                                systemPopup = SystemPopup.ValidationError(
+                                                    title = tr("Old MPIN Is Wrong"),
+                                                    message = msg,
+                                                    badge = tr("WRONG MPIN")
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            msg.contains("MPIN is not set", ignoreCase = true) -> {
+                                // No MPIN on the server yet: check the old PIN saved on this phone.
+                                when (val outcome = sessionVault.verifyStoredMpin(resolvedUserId, oldMpin)) {
+                                    is MpinVerifyOutcome.Verified,
+                                    MpinVerifyOutcome.NotConfigured -> {
+                                        saveNewMpinOnServerAndPhone(newMpin, resolvedUserId, onSuccess)
+                                    }
+                                    is MpinVerifyOutcome.Invalid -> {
+                                        _state.update {
+                                            it.copy(
+                                                isLoading = false,
+                                                mpinFailedAttempts = outcome.remainingAttempts,
+                                                systemPopup = SystemPopup.ValidationError(
+                                                    title = tr("Old MPIN Is Wrong"),
+                                                    message = tr("{0} attempt(s) left before the MPIN locks.", outcome.remainingAttempts),
+                                                    badge = tr("WRONG MPIN")
+                                                )
+                                            )
+                                        }
+                                    }
+                                    MpinVerifyOutcome.LockedOut -> {
+                                        _state.update {
+                                            it.copy(
+                                                isLoading = false,
+                                                mpinLockedOut = true,
+                                                systemPopup = SystemPopup.ValidationError(
+                                                    title = tr("MPIN Locked"),
+                                                    message = tr("Too many wrong attempts. Sign in again with phone OTP."),
+                                                    badge = tr("LOCKED")
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                _state.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        activeError = res.error,
+                                        systemPopup = apiErrorToPopup(res.error, "MPIN Change Failed")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    is ApiResult.Loading -> Unit
+                }
+                return@launch
+            }
+
             when (val outcome = sessionVault.verifyStoredMpin(resolvedUserId, oldMpin)) {
                 is MpinVerifyOutcome.Verified,
                 is MpinVerifyOutcome.NotConfigured -> {
@@ -3832,6 +3971,55 @@ class MainViewModel @JvmOverloads constructor(
                     }
                 }
             }
+        }
+    }
+
+    /** Saves the new MPIN on the server first, then on this phone. */
+    private suspend fun saveNewMpinOnServerAndPhone(
+        newMpin: String,
+        userId: String,
+        onSuccess: () -> Unit
+    ) {
+        when (val save = repository.updateMpin(newMpin)) {
+            is ApiResult.Success -> {
+                sessionVault.saveMpinForUser(userId, newMpin)
+                preferencesStore.setMpinConfigured(true)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        mpinFailedAttempts = 0,
+                        mpinLockedOut = false,
+                        activeError = null,
+                        systemPopup = SystemPopup.Success(
+                            badge = tr("MPIN UPDATED"),
+                            title = tr("MPIN Changed"),
+                            message = tr("Your new 4-digit MPIN is active for this account.")
+                        )
+                    )
+                }
+                onSuccess()
+            }
+            is ApiResult.Error -> {
+                val msg = apiErrorMessage(save.error)
+                val locked = isMpinLockedMessage(msg)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        mpinLockedOut = it.mpinLockedOut || locked,
+                        activeError = save.error,
+                        systemPopup = if (locked) {
+                            SystemPopup.ValidationError(
+                                title = tr("MPIN Locked"),
+                                message = msg,
+                                badge = tr("LOCKED")
+                            )
+                        } else {
+                            apiErrorToPopup(save.error, "MPIN Update Failed")
+                        }
+                    )
+                }
+            }
+            is ApiResult.Loading -> Unit
         }
     }
 

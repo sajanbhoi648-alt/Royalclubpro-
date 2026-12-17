@@ -139,6 +139,22 @@ test("after the MPIN lock ends, a new MPIN can be saved on the server", async ()
   assert.equal(verified.status, 200);
 });
 
+test("change MPIN verifies the old MPIN on the server before saving the new one", async () => {
+  let token = await login();
+  const wrongOld = await post("/session.php", { action: "verify_mpin", mpin: "0000" }, token);
+  assert.equal(wrongOld.status, 401);
+  const rightOld = await post("/session.php", { action: "verify_mpin", mpin: "3690" }, token);
+  assert.equal(rightOld.status, 200);
+  const freshToken = (await rightOld.json()).accessToken;
+  assert.ok(freshToken, "old MPIN verify should return a fresh session token");
+  const saved = await post("/session.php", { action: "set_mpin", mpin: "4826" }, freshToken);
+  assert.equal(saved.status, 200);
+  const oldNow = await post("/session.php", { action: "verify_mpin", mpin: "3690" }, freshToken);
+  assert.equal(oldNow.status, 401);
+  const newNow = await post("/session.php", { action: "verify_mpin", mpin: "4826" }, freshToken);
+  assert.equal(newNow.status, 200);
+});
+
 test("verify_mpin without a valid session is rejected", async () => {
   const res = await post("/session.php", { action: "verify_mpin", mpin: "2580" });
   assert.equal(res.status, 401);
