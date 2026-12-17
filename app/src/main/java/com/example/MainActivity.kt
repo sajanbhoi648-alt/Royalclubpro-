@@ -852,7 +852,7 @@ fun RoyalClubProApp(
                     if (showNavigationChrome && !useNavigationRail) {
                         RoyalBottomNavBar(
                             currentRoute = activeMainTab ?: AppRoute.DashboardRoute,
-                            unreadCount = uiState.unreadNotificationCount,
+                            unreadCount = uiState.unreadSupportCount,
                             dark = uiState.preferences.darkModeEnabled,
                             onNavigate = ::navigateMainTab
                         )
@@ -867,7 +867,7 @@ fun RoyalClubProApp(
                     if (showNavigationChrome && useNavigationRail) {
                         RoyalNavigationRail(
                             currentRoute = activeMainTab ?: AppRoute.DashboardRoute,
-                            unreadCount = uiState.unreadNotificationCount,
+                            unreadCount = uiState.unreadSupportCount,
                             dark = uiState.preferences.darkModeEnabled,
                             onNavigate = ::navigateMainTab
                         )

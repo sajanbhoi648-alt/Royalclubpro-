@@ -248,6 +248,10 @@ data class RoyalClubUiState(
     val unreadNotificationCount: Int
         get() = notifications.count { !it.isRead }
 
+    /** Unread support replies across all chat threads (shown on the Support tab badge). */
+    val unreadSupportCount: Int
+        get() = supportChatThreads.sumOf { it.unread }
+
     val filteredNotifications: List<NotificationItem>
         get() = when (notificationFilter) {
             NotificationFilter.ALL -> notifications
@@ -279,6 +283,7 @@ class MainViewModel @JvmOverloads constructor(
     private var updatePromptShown = false
     private var pendingUpdateInfo: AppUpdateInfo? = null
     private var dashboardAutoRefreshJob: Job? = null
+    private var supportUnreadPollJob: Job? = null
     private var passbookRefreshJob: Job? = null
     // Auto refresh stays silent after the first load. The ring shows only when
     // the server sends new data (for example an admin change) or on first load.
@@ -2800,11 +2805,41 @@ class MainViewModel @JvmOverloads constructor(
                 delay(15_000)
             }
         }
+        // Support tab badge: poll chat threads every few seconds so a new admin
+        // reply raises the counter right away, even when the chat is not open.
+        supportUnreadPollJob?.cancel()
+        supportUnreadPollJob = viewModelScope.launch(safeCoroutineHandler) {
+            while (true) {
+                if (_state.value.isAuthenticated && RoyalClubApiConfig.isConfigured &&
+                    NetworkClientFactory.hasActiveToken()
+                ) {
+                    refreshSupportUnread()
+                }
+                delay(5_000)
+            }
+        }
+    }
+
+    /** Silent refresh of chat threads; updates the Support badge and thread previews. */
+    private suspend fun refreshSupportUnread() {
+        when (val res = repository.fetchSupportChatThreads()) {
+            is ApiResult.Success -> _state.update { current ->
+                val activeId = current.activeSupportChat?.id
+                current.copy(
+                    supportChatThreads = res.data.map { t ->
+                        if (activeId != null && t.id == activeId) t.copy(unread = 0) else t
+                    }
+                )
+            }
+            is ApiResult.Error, is ApiResult.Loading -> Unit
+        }
     }
 
     private fun stopDashboardAutoRefresh() {
         dashboardAutoRefreshJob?.cancel()
         dashboardAutoRefreshJob = null
+        supportUnreadPollJob?.cancel()
+        supportUnreadPollJob = null
     }
 
     private data class DashboardFetchBundle(
@@ -3052,7 +3087,13 @@ class MainViewModel @JvmOverloads constructor(
             _state.update { it.copy(isSupportChatLoading = true) }
             when (val res = repository.openSupportChat(threadId)) {
                 is ApiResult.Success -> _state.update {
-                    it.copy(isSupportChatLoading = false, activeSupportChat = res.data)
+                    it.copy(
+                        isSupportChatLoading = false,
+                        activeSupportChat = res.data,
+                        supportChatThreads = it.supportChatThreads.map { t ->
+                            if (t.id == res.data.id) t.copy(unread = 0) else t
+                        }
+                    )
                 }
                 is ApiResult.Error -> _state.update {
                     it.copy(
@@ -3135,7 +3176,7 @@ class MainViewModel @JvmOverloads constructor(
                             isSendingSupportChat = false,
                             activeSupportChat = res.data,
                             supportChatThreads = current.supportChatThreads.map {
-                                if (it.id == res.data.id) res.data else it
+                                if (it.id == res.data.id) res.data.copy(unread = 0) else it
                             }
                         )
                     }
@@ -3163,7 +3204,12 @@ class MainViewModel @JvmOverloads constructor(
             when (val res = repository.openSupportChat(threadId)) {
                 is ApiResult.Success -> _state.update { current ->
                     if (current.activeSupportChat?.id == threadId) {
-                        current.copy(activeSupportChat = res.data)
+                        current.copy(
+                            activeSupportChat = res.data,
+                            supportChatThreads = current.supportChatThreads.map { t ->
+                                if (t.id == threadId) t.copy(unread = 0) else t
+                            }
+                        )
                     } else {
                         current
                     }
@@ -4829,6 +4875,7 @@ class MainViewModel @JvmOverloads constructor(
     private fun forceSessionExpiredLogout(reason: String) {
         dashboardRefreshJob?.cancel()
         dashboardAutoRefreshJob?.cancel()
+        supportUnreadPollJob?.cancel()
         autoSyncRingJob?.cancel()
         autoSyncDoneOnce = false
         adminRefreshJob?.cancel()
@@ -4856,6 +4903,7 @@ class MainViewModel @JvmOverloads constructor(
         val refreshToken = NetworkClientFactory.currentRefreshToken()
         dashboardRefreshJob?.cancel()
         dashboardAutoRefreshJob?.cancel()
+        supportUnreadPollJob?.cancel()
         autoSyncRingJob?.cancel()
         autoSyncDoneOnce = false
         adminRefreshJob?.cancel()
