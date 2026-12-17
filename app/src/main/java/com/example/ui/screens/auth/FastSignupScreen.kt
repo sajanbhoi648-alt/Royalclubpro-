@@ -440,7 +440,7 @@ fun FastSignupScreen(
                                 } else {
                                     null
                                 }
-                                FastSignupMpinStep(
+                                AuthMpinSetupCard(
                                     value = activeValue,
                                     confirming = mpinConfirming,
                                     errorMessage = shownError,
@@ -1694,7 +1694,7 @@ private fun FastSignupProfileStep(
 /* Step 4: MPIN                                                              */
 /* ------------------------------------------------------------------------- */
 
-private fun isEasyMpin(mpin: String): Boolean {
+internal fun isEasyMpin(mpin: String): Boolean {
     if (mpin.length != MPIN_LENGTH || mpin.any { !it.isDigit() }) return false
     if (mpin.toSet().size == 1) return true
     val digits = mpin.map { it - '0' }
@@ -1704,7 +1704,7 @@ private fun isEasyMpin(mpin: String): Boolean {
 }
 
 @Composable
-private fun FastSignupMpinStep(
+internal fun AuthMpinSetupCard(
     value: String,
     confirming: Boolean,
     errorMessage: String?,
