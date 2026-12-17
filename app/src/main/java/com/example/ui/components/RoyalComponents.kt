@@ -1843,17 +1843,8 @@ fun RoyalBottomNavBar(
             if (dark) listOf(BrightGold.copy(alpha = 0.28f), BrightGold.copy(alpha = 0.10f))
             else listOf(Color(0xFF8E1C8C).copy(alpha = 0.17f), Color(0xFFDF1F8C).copy(alpha = 0.09f))
         )
-        // Continuous subtle motion: glowing halo ring on Home and breathing icon on the open tab.
+        // Continuous subtle motion: breathing icon on the open tab.
         val motion = rememberInfiniteTransition(label = "nav_motion")
-        val haloPhase by motion.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1900, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "home_halo_phase"
-        )
         val iconBreath by motion.animateFloat(
             initialValue = 0.96f,
             targetValue = 1.05f,
@@ -1864,18 +1855,45 @@ fun RoyalBottomNavBar(
             label = "nav_icon_breath"
         )
 
+        val shadowTint = if (dark) Color.Black else Color(0xFF3A0F5A)
+
+        // Wide soft shadow that spreads upward over the page, like a floating dock.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .offset(y = (-30).dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            shadowTint.copy(alpha = if (dark) 0.10f else 0.04f),
+                            shadowTint.copy(alpha = if (dark) 0.45f else 0.16f)
+                        )
+                    )
+                )
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
-                    elevation = if (dark) 20.dp else 16.dp,
+                    elevation = if (dark) 28.dp else 24.dp,
                     shape = barShape,
                     clip = false,
-                    ambientColor = if (dark) Color.Black else Color(0xFF7A2E8A),
-                    spotColor = if (dark) Color.Black else Color(0xFF7A2E8A)
+                    ambientColor = shadowTint,
+                    spotColor = shadowTint
                 )
                 .clip(barShape)
                 .background(barBackground)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        if (dark) listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.04f))
+                        else listOf(Color.White, Color(0xFFFFEFE0))
+                    ),
+                    shape = barShape
+                )
         ) {
             // Soft gold accent hairline across the top edge of the dock.
             Box(
@@ -1972,43 +1990,14 @@ fun RoyalBottomNavBar(
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
 
-        // Raised center Home button: brand gradient, white ring, expanding glow halo.
-        val homeSelected = currentRoute == AppRoute.DashboardRoute
-        val homeScale by animateFloatAsState(
-            targetValue = if (homeSelected) 1.08f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-            label = "home_fab_scale"
-        )
-        // Expanding ring halo that keeps breathing around the Home button.
+        // Raised center Home button: brand gradient, white ring, static soft glow.
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = (-22).dp)
                 .size(58.dp)
-                .graphicsLayer {
-                    val s = 1f + haloPhase * 0.36f
-                    scaleX = s
-                    scaleY = s
-                    alpha = (1f - haloPhase) * 0.55f
-                }
-                .clip(CircleShape)
-                .border(
-                    width = 2.dp,
-                    color = if (dark) BrightGold else Color(0xFFDF1F8C),
-                    shape = CircleShape
-                )
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = (-22).dp)
-                .size(58.dp)
-                .graphicsLayer {
-                    scaleX = homeScale
-                    scaleY = homeScale
-                }
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 14.dp,
                     shape = CircleShape,
                     ambientColor = Color(0xFFB01E9A),
                     spotColor = Color(0xFF8E1C8E)
@@ -2038,13 +2027,7 @@ fun RoyalBottomNavBar(
                 imageVector = Icons.Rounded.Home,
                 contentDescription = tr("Home"),
                 tint = Color.White,
-                modifier = Modifier
-                    .size(29.dp)
-                    .graphicsLayer {
-                        val s = if (homeSelected) iconBreath else 1f
-                        scaleX = s
-                        scaleY = s
-                    }
+                modifier = Modifier.size(29.dp)
             )
         }
     }
