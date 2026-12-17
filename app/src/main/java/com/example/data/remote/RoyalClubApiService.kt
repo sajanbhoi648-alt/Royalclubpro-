@@ -24,16 +24,6 @@ data class EmailLoginRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
-data class SignupRequestDto(
-    @Json(name = "full_name") val fullName: String,
-    @Json(name = "phone") val phone: String,
-    @Json(name = "username") val username: String? = null,
-    @Json(name = "email") val email: String? = null,
-    @Json(name = "password") val password: String,
-    @Json(name = "referral_code") val referralCode: String? = null
-)
-
-@JsonClass(generateAdapter = true)
 data class OtpAuthRequestDto(
     @Json(name = "action") val action: String,
     @Json(name = "country_code") val countryCode: String? = null,
@@ -322,9 +312,6 @@ interface RoyalClubApiService {
 
     @POST("login.php")
     suspend fun loginWithEmail(@Body body: EmailLoginRequestDto): Response<ResponseBody>
-
-    @POST("signup.php")
-    suspend fun signup(@Body body: SignupRequestDto): Response<ResponseBody>
 
     @POST("otp_auth.php")
     suspend fun otpAuthAction(@Body body: OtpAuthRequestDto): Response<ResponseBody>

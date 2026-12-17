@@ -124,12 +124,12 @@ import com.example.ui.screens.admin.AdminLoginScreen
 import com.example.ui.screens.admin.AdminPanelScreen
 import com.example.ui.screens.announcements.AnnouncementCenterScreen
 import com.example.ui.screens.auth.BiometricScreen
+import com.example.ui.screens.auth.FastSignupScreen
 import com.example.ui.screens.auth.ForgotPasswordScreen
 import com.example.ui.screens.auth.LoginScreen
 import com.example.ui.screens.auth.MpinScreen
 import com.example.ui.screens.auth.OtpVerificationScreen
 import com.example.ui.screens.auth.PhoneLoginScreen
-import com.example.ui.screens.auth.SignupScreen
 import com.example.ui.screens.auth.SplashScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.funds.AddBankDetailsScreen
@@ -967,37 +967,43 @@ fun RoyalClubProApp(
                             }
 
                             composable<AppRoute.SignupRoute> {
-                                SignupScreen(
+                                FastSignupScreen(
                                     isLoading = uiState.isLoading,
+                                    otpCooldownSeconds = uiState.otpCooldownSeconds,
+                                    biometricEnabled = uiState.preferences.biometricEnabled,
                                     activeError = uiState.activeError,
                                     onDismissError = viewModel::clearError,
                                     onBack = {
                                         viewModel.clearError()
                                         navController.popBackStack()
                                     },
-                                    onSignup = { name, username, email, phone, password, confirm, referral, accepted ->
-                                        viewModel.signUp(
-                                            fullName = name,
-                                            username = username,
+                                    onRequestOtp = { phone, onSent ->
+                                        viewModel.requestSignupOtp(phone) { onSent() }
+                                    },
+                                    onVerifyOtp = { contact, otp, onVerified ->
+                                        viewModel.verifyOtp(contact, otp, "SIGNUP") { onVerified() }
+                                    },
+                                    onSaveProfile = { fullName, email, phone, address, pincode, city, state, pan, onSaved ->
+                                        viewModel.saveSignupProfile(
+                                            fullName = fullName,
                                             email = email,
                                             phone = phone,
-                                            password = password,
-                                            confirmPassword = confirm,
-                                            referralCode = referral,
-                                            acceptedTerms = accepted,
-                                            onAuthenticated = {
-                                                navigateToDashboardClearingAuth()
-                                            },
-                                            onOtpRequired = { contact ->
-                                                navController.navigate(
-                                                    AppRoute.OtpVerificationRoute(
-                                                        contact = contact,
-                                                        flowType = "SIGNUP"
-                                                    )
-                                                )
-                                            }
+                                            address = address,
+                                            pincode = pincode,
+                                            city = city,
+                                            state = state,
+                                            pan = pan,
+                                            onSaved = onSaved
                                         )
                                     },
+                                    onSubmitMpin = { mpin, onSuccess ->
+                                        viewModel.submitMpin(mpin, isSetupMode = true) {
+                                            viewModel.dismissSystemPopup()
+                                            onSuccess()
+                                        }
+                                    },
+                                    onBiometricChange = viewModel::setBiometricEnabled,
+                                    onFinish = { navigateToDashboardClearingAuth() },
                                     onOpenTerms = { navController.navigate(AppRoute.TermsRoute) },
                                     onOpenPrivacy = { navController.navigate(AppRoute.PrivacyPolicyRoute) }
                                 )

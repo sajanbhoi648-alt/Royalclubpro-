@@ -349,7 +349,11 @@ class DoubleTapGuardTest {
         val live = liveRepository(server)
         var otpCalls = 0
         val repository = object : RoyalClubRepository by live {
-            override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String> {
+            override suspend fun requestPhoneOtp(
+                countryCode: String,
+                phoneNumber: String,
+                flowType: String
+            ): ApiResult<String> {
                 otpCalls++
                 gate.await()
                 return ApiResult.Success("OTP Sent to : 9876543210")

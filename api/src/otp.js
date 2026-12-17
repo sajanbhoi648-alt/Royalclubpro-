@@ -141,6 +141,10 @@ otpRouter.post([...PATHS], async (req, res, next) => {
     const ip = clientIp(req);
 
     if (action === "request_otp" || action === "send_otp" || action === "forgot_password") {
+      // Signup OTP is only for new numbers. Existing members sign in instead.
+      if (flowType === "SIGNUP" && findByPhone(phone)) {
+        throw new HttpError(409, "This mobile number is already registered. Please login.");
+      }
       enforceLimit(`otp-request-ip:${ip}`, 10, 15 * 60 * 1000, "Too many OTP requests.");
       const existing = challenges.get(phone);
       if (existing && Date.now() - existing.sentAt < RESEND_COOLDOWN_MS) {

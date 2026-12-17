@@ -23,47 +23,11 @@ object AuthInputValidator {
         return if (hasLeadingPlus) "+$digitsOnly" else digitsOnly
     }
 
-    fun normalizeOptionalUsername(username: String?): String? =
-        username?.trim()?.ifBlank { null }
-
-    fun normalizeOptionalEmail(email: String?): String? =
-        email?.trim()?.lowercase(Locale.US)?.ifBlank { null }
-
-    fun normalizeOptionalReferralCode(referralCode: String?): String? =
-        referralCode?.trim()?.uppercase(Locale.US)?.ifBlank { null }
-
     fun validateLogin(identifier: String, password: String): String? {
         val cleanId = identifier.trim()
         return when {
             cleanId.length < 3 -> tr("Enter a valid phone number, email address, or username.")
             password.length < 6 -> tr("Password must be at least 6 characters.")
-            else -> null
-        }
-    }
-
-    fun validateSignup(
-        fullName: String,
-        email: String,
-        phone: String,
-        password: String,
-        confirmPassword: String,
-        acceptedTerms: Boolean,
-        username: String = ""
-    ): String? {
-        val normalizedName = normalizeFullName(fullName)
-        val digits = phone.filter(Char::isDigit)
-        val cleanEmail = normalizeOptionalEmail(email).orEmpty()
-        val cleanUsername = normalizeOptionalUsername(username).orEmpty()
-        return when {
-            normalizedName.length < 2 -> tr("Please enter your full name.")
-            digits.length !in 8..15 -> tr("Please enter a valid mobile number (8 to 15 digits).")
-            cleanUsername.isNotEmpty() && (cleanUsername.length < 3 || cleanUsername.any(Char::isWhitespace)) ->
-                tr("Username must be at least 3 characters with no spaces.")
-            cleanEmail.isNotEmpty() && !EMAIL_REGEX.matches(cleanEmail) ->
-                tr("Please enter a valid email address or leave email blank.")
-            password.length < 6 -> tr("Password must be at least 6 characters.")
-            password != confirmPassword -> tr("Passwords do not match.")
-            !acceptedTerms -> tr("Please accept the Terms & Conditions and Privacy Policy.")
             else -> null
         }
     }

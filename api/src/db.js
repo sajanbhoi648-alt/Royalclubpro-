@@ -319,6 +319,12 @@ addColumn("user_sessions", "ip", "TEXT");
 addColumn("users", "last_login_at", "TEXT");
 addColumn("users", "last_login_ip", "TEXT");
 addColumn("users", "last_login_device", "TEXT");
+// Signup profile details collected by the app's fast signup flow.
+addColumn("users", "address", "TEXT");
+addColumn("users", "pincode", "TEXT");
+addColumn("users", "city", "TEXT");
+addColumn("users", "state", "TEXT");
+addColumn("users", "pan", "TEXT");
 // FAQ translations for the five app languages (JSON keyed by language code).
 addColumn("faqs", "translations", "TEXT");
 // Banner title translations for the five app languages.

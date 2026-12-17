@@ -23,7 +23,12 @@ data class ComRefreshRequest(
 data class ComProfileUpdateRequest(
     @Json(name = "name") val name: String,
     @Json(name = "email") val email: String,
-    @Json(name = "phone") val phone: String
+    @Json(name = "phone") val phone: String,
+    @Json(name = "address") val address: String? = null,
+    @Json(name = "pincode") val pincode: String? = null,
+    @Json(name = "city") val city: String? = null,
+    @Json(name = "state") val state: String? = null,
+    @Json(name = "pan") val pan: String? = null
 )
 
 @JsonClass(generateAdapter = true)

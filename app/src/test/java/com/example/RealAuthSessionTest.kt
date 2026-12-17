@@ -12,7 +12,6 @@ import com.example.data.remote.RenflairResponseParser
 import com.example.data.remote.RenflairSmsClient
 import com.example.data.remote.RenflairSmsConfig
 import com.example.data.remote.RoyalClubApiConfig
-import com.example.data.remote.SignupRequestDto
 import com.example.data.repository.HttpErrorMapper
 import com.example.domain.model.ApiError
 import com.example.domain.model.AuthInputValidator
@@ -63,14 +62,6 @@ class RealAuthSessionTest {
         assertNotNull(AuthInputValidator.validateLogin("ab", "123456"))
         assertNotNull(AuthInputValidator.validateLogin("member@example.com", "123"))
         assertNull(AuthInputValidator.validateLogin("9876543210", "StrongPass1"))
-
-        assertNotNull(AuthInputValidator.validateSignup("A", "", "9876543210", "123456", "123456", true))
-        assertNotNull(AuthInputValidator.validateSignup("Rahul", "bad-email", "9876543210", "123456", "123456", true))
-        assertNotNull(AuthInputValidator.validateSignup("Rahul", "", "1234", "123456", "123456", true))
-        assertNotNull(AuthInputValidator.validateSignup("Rahul", "", "9876543210", "123456", "654321", true))
-        assertNotNull(AuthInputValidator.validateSignup("Rahul", "", "9876543210", "123456", "123456", false))
-        assertNotNull(AuthInputValidator.validateSignup("Rahul", "", "9876543210", "123456", "123456", true, username = "a b"))
-        assertNull(AuthInputValidator.validateSignup("Rahul", "rahul@example.com", "9876543210", "123456", "123456", true, username = "rahul99"))
 
         assertNotNull(AuthInputValidator.validateOtp("12345"))
         assertNull(AuthInputValidator.validateOtp("492018"))
@@ -235,46 +226,10 @@ class RealAuthSessionTest {
     }
 
     @Test
-    fun signupNormalizationAndMoshiPayloadOmitBlankOptionalFieldsCleanly() {
+    fun phoneAndNameNormalizationCleansInput() {
         assertEquals("+919876543210", AuthInputValidator.normalizePhoneForApi(" +91 98765-43210 "))
         assertEquals("9172264511", AuthInputValidator.normalizePhoneForApi(" 91722 64511 "))
         assertEquals("Sitaram Bhavandhole", AuthInputValidator.normalizeFullName("  Sitaram   Bhavandhole "))
-        assertNull(AuthInputValidator.normalizeOptionalUsername("   "))
-        assertEquals("sitaram", AuthInputValidator.normalizeOptionalUsername(" sitaram "))
-        assertNull(AuthInputValidator.normalizeOptionalEmail(" "))
-        assertEquals("user@example.com", AuthInputValidator.normalizeOptionalEmail("  User@Example.COM "))
-
-        val adapter = NetworkClientFactory.moshi.adapter(SignupRequestDto::class.java)
-
-        val blankOptionalJson = adapter.toJson(
-            SignupRequestDto(
-                fullName = "Sitaram",
-                phone = "9172264511",
-                username = null,
-                email = null,
-                password = "Password123",
-                referralCode = null
-            )
-        )
-        assertFalse(blankOptionalJson.contains("\"username\""))
-        assertFalse(blankOptionalJson.contains("\"email\""))
-        assertFalse(blankOptionalJson.contains("\"referral_code\""))
-        assertTrue(blankOptionalJson.contains("\"full_name\":\"Sitaram\""))
-        assertTrue(blankOptionalJson.contains("\"phone\":\"9172264511\""))
-
-        val filledOptionalJson = adapter.toJson(
-            SignupRequestDto(
-                fullName = "Sitaram",
-                phone = "+919172264511",
-                username = "sitaram",
-                email = "sitaram@example.com",
-                password = "Password123",
-                referralCode = "VIP100"
-            )
-        )
-        assertTrue(filledOptionalJson.contains("\"username\":\"sitaram\""))
-        assertTrue(filledOptionalJson.contains("\"email\":\"sitaram@example.com\""))
-        assertTrue(filledOptionalJson.contains("\"referral_code\":\"VIP100\""))
     }
 
     @Test

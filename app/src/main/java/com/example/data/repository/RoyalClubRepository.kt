@@ -38,7 +38,6 @@ import com.example.data.remote.RenflairResponseParser
 import com.example.data.remote.RoyalClubApiService
 import com.example.data.remote.SessionActionRequestDto
 import com.example.data.remote.SendSupportChatMessageRequestDto
-import com.example.data.remote.SignupRequestDto
 import com.example.data.remote.StartSupportChatRequestDto
 import com.example.data.remote.SupportChatAttachmentRequestDto
 import com.example.data.remote.SupportChatThreadDto
@@ -107,16 +106,11 @@ import com.example.ui.i18n.tr
 
 interface RoyalClubRepository {
     suspend fun loginWithEmail(identifier: String, password: String): ApiResult<AuthSession>
-    suspend fun signup(
-        fullName: String,
-        username: String,
-        email: String,
-        phone: String,
-        password: String,
-        referralCode: String?
-    ): ApiResult<AuthSession>
-
-    suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String>
+    suspend fun requestPhoneOtp(
+        countryCode: String,
+        phoneNumber: String,
+        flowType: String = "PHONE_LOGIN"
+    ): ApiResult<String>
     suspend fun requestDirectRenflairOtp(phoneNumber: String): ApiResult<String>
     suspend fun verifyOtp(contact: String, otpCode: String, flowType: String): ApiResult<AuthSession>
     suspend fun requestPasswordReset(contact: String): ApiResult<String>
@@ -127,7 +121,16 @@ interface RoyalClubRepository {
     suspend fun updateMpin(mpin: String): ApiResult<String>
     suspend fun fetchProfile(): ApiResult<MemberProfile>
     suspend fun fetchSessionSnapshot(): ApiResult<Pair<AuthSession, PayoutDetails?>>
-    suspend fun updateProfile(fullName: String, email: String, phone: String): ApiResult<MemberProfile>
+    suspend fun updateProfile(
+        fullName: String,
+        email: String,
+        phone: String,
+        address: String = "",
+        pincode: String = "",
+        city: String = "",
+        state: String = "",
+        pan: String = ""
+    ): ApiResult<MemberProfile>
     suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit>
     suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig>
     suspend fun savePayoutDetails(details: PayoutDetails): ApiResult<PayoutDetails>
@@ -530,75 +533,13 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
     }
 }
 
-override suspend fun signup(
-    fullName: String,
-    username: String,
-    email: String,
-    phone: String,
-    password: String,
-    referralCode: String?
-): ApiResult<AuthSession> {
-    val cleanName = AuthInputValidator.normalizeFullName(fullName)
-    val cleanPhone = AuthInputValidator.normalizePhoneForApi(phone)
-    val cleanUsername = AuthInputValidator.normalizeOptionalUsername(username)
-    val cleanEmail = AuthInputValidator.normalizeOptionalEmail(email)
-    val cleanReferral = AuthInputValidator.normalizeOptionalReferralCode(referralCode)
-
-    val request = SignupRequestDto(
-        fullName = cleanName,
-        phone = cleanPhone,
-        username = cleanUsername,
-        email = cleanEmail,
-        password = password,
-        referralCode = cleanReferral
-    )
-    safeLogDebug(
-        "POST signup.php | name_len=${cleanName.length}, phone=$cleanPhone, username=${cleanUsername ?: "<omitted>"}, email=${cleanEmail ?: "<omitted>"}, referral=${cleanReferral ?: "<omitted>"}"
-    )
-    return when (
-        val res = executeRawBackendCall(isProtectedEndpoint = false) {
-            it.signup(request)
-        }
-    ) {
-        is ApiResult.Success -> {
-            val session = withContext(Dispatchers.Default) {
-                RenflairResponseParser.parseAuthSession(
-                    res.data,
-                    fallbackLoginId = cleanUsername ?: cleanPhone
-                )
-            }
-            when {
-                session != null && session.accessToken.isNotBlank() && !session.requiresOtp -> {
-                    NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
-                    ApiResult.Success(session)
-                }
-                session != null && session.requiresOtp -> {
-                    if (session.accessToken.isNotBlank()) {
-                        NetworkClientFactory.setAuthToken(session.accessToken, session.refreshToken)
-                    }
-                    ApiResult.Success(session)
-                }
-                else -> {
-                    safeLogError("POST signup.php 2xx unparseable auth payload: ${res.data.take(300)}")
-                    val serverMsg = withContext(Dispatchers.Default) {
-                        RenflairResponseParser.extractMessage(res.data)
-                    } ?: "Unable to create account with the provided details."
-                    ApiResult.Error(ApiError.ValidationError(serverMsg))
-                }
-            }
-        }
-        is ApiResult.Error -> res
-        is ApiResult.Loading -> ApiResult.Loading
-    }
-}
-
     override suspend fun requestDirectRenflairOtp(phoneNumber: String): ApiResult<String> {
         // The OTP must be created by the server. Only the server can verify it and return a
         // real session token; an OTP made on the phone leaves the user signed in without one.
         return requestPhoneOtp("", phoneNumber)
     }
 
-    override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String): ApiResult<String> {
+    override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String, flowType: String): ApiResult<String> {
         val cleanPhone = phoneNumber.trim()
         val fullContact = if (countryCode.isBlank()) cleanPhone else "${countryCode.trim()}$cleanPhone"
         val request = OtpAuthRequestDto(
@@ -606,7 +547,7 @@ override suspend fun signup(
             countryCode = countryCode.ifBlank { null },
             phone = cleanPhone,
             contact = fullContact,
-            flowType = "PHONE_LOGIN"
+            flowType = flowType
         )
         return when (
             val res = executeRawBackendCall(isProtectedEndpoint = false) {
@@ -838,11 +779,31 @@ override suspend fun signup(
         }
     }
 
-    override suspend fun updateProfile(fullName: String, email: String, phone: String): ApiResult<MemberProfile> {
+    override suspend fun updateProfile(
+        fullName: String,
+        email: String,
+        phone: String,
+        address: String,
+        pincode: String,
+        city: String,
+        state: String,
+        pan: String
+    ): ApiResult<MemberProfile> {
         return when (
             val res = executeRawBackendCall(isProtectedEndpoint = true) {
                 // Live API route: PATCH /me.
-                it.comUpdateProfile(ComProfileUpdateRequest(fullName, email, phone))
+                it.comUpdateProfile(
+                    ComProfileUpdateRequest(
+                        name = fullName,
+                        email = email,
+                        phone = phone,
+                        address = address.ifBlank { null },
+                        pincode = pincode.ifBlank { null },
+                        city = city.ifBlank { null },
+                        state = state.ifBlank { null },
+                        pan = pan.ifBlank { null }
+                    )
+                )
             }
         ) {
             is ApiResult.Success -> {

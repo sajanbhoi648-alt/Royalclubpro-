@@ -220,8 +220,36 @@ const updateMe = (req, res) => {
   const phone = String(req.body?.phone ?? "")
     .replace(/\D/g, "")
     .slice(-10);
+  const address = String(req.body?.address ?? "").trim();
+  const pincode = String(req.body?.pincode ?? req.body?.pinCode ?? "").trim();
+  const city = String(req.body?.city ?? "").trim();
+  const state = String(req.body?.state ?? "").trim();
+  const pan = String(req.body?.pan ?? req.body?.panNumber ?? "").trim().toUpperCase();
   if (name) db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, req.user._id);
-  if (email) db.prepare("UPDATE users SET email = ? WHERE id = ?").run(email, req.user._id);
+  if (email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad("Enter a valid email address.");
+    db.prepare("UPDATE users SET email = ? WHERE id = ?").run(email, req.user._id);
+  }
+  if (address) {
+    if (address.length > 240) throw bad("Address is too long.");
+    db.prepare("UPDATE users SET address = ? WHERE id = ?").run(address, req.user._id);
+  }
+  if (pincode) {
+    if (!/^[1-9][0-9]{5}$/.test(pincode)) throw bad("Enter a valid 6-digit PIN code.");
+    db.prepare("UPDATE users SET pincode = ? WHERE id = ?").run(pincode, req.user._id);
+  }
+  if (city) {
+    if (city.length > 80) throw bad("City name is too long.");
+    db.prepare("UPDATE users SET city = ? WHERE id = ?").run(city, req.user._id);
+  }
+  if (state) {
+    if (state.length > 80) throw bad("State name is too long.");
+    db.prepare("UPDATE users SET state = ? WHERE id = ?").run(state, req.user._id);
+  }
+  if (pan) {
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) throw bad("Enter a valid PAN (for example ABCDE1234F).");
+    db.prepare("UPDATE users SET pan = ? WHERE id = ?").run(pan, req.user._id);
+  }
   if (phone.length === 10) {
     const clash = db
       .prepare("SELECT id FROM users WHERE phone = ? AND id != ?")

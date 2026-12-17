@@ -1441,169 +1441,6 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
-    fun signUp(
-        fullName: String,
-        username: String = "",
-        email: String,
-        phone: String,
-        password: String,
-        confirmPassword: String,
-        referralCode: String,
-        acceptedTerms: Boolean,
-        onAuthenticated: () -> Unit = {},
-        onOtpRequired: (String) -> Unit
-    ) {
-        val errorMsg = AuthInputValidator.validateSignup(
-            fullName = fullName,
-            email = email,
-            phone = phone,
-            password = password,
-            confirmPassword = confirmPassword,
-            acceptedTerms = acceptedTerms,
-            username = username
-        )
-        if (errorMsg != null) {
-            _state.update {
-                it.copy(
-                    activeError = ApiError.ValidationError(errorMsg),
-                    systemPopup = SystemPopup.ValidationError("Invalid Sign-Up Details", errorMsg)
-                )
-            }
-            return
-        }
-
-        val cleanName = AuthInputValidator.normalizeFullName(fullName)
-        val cleanPhone = AuthInputValidator.normalizePhoneForApi(phone)
-        val cleanEmail = AuthInputValidator.normalizeOptionalEmail(email).orEmpty()
-        val cleanUsername = AuthInputValidator.normalizeOptionalUsername(username).orEmpty()
-        val cleanReferral = AuthInputValidator.normalizeOptionalReferralCode(referralCode)
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
-            when (
-                val res = repository.signup(
-                    fullName = cleanName,
-                    username = cleanUsername,
-                    email = cleanEmail,
-                    phone = cleanPhone,
-                    password = password,
-                    referralCode = cleanReferral
-                )
-            ) {
-                is ApiResult.Success -> {
-                    val session = res.data
-                    // The server sends the OTP, so verification can also create the session.
-                    val shouldVerifyPhoneWithServer = !session.requiresOtp &&
-                        !session.member.isPhoneVerified
-                    if (session.accessToken.isNotBlank() && !session.requiresOtp && !shouldVerifyPhoneWithServer) {
-                        sessionVault.saveMemberSession(
-                            accessToken = session.accessToken,
-                            refreshToken = session.refreshToken,
-                            authProvider = "BACKEND",
-                            userId = session.member.memberId,
-                            member = session.member
-                        )
-                        preferencesStore.updateLastMemberId(session.member.memberId)
-                        _state.update {
-                            it.copy(
-                                isAuthenticated = true,
-                                hasPersistedUnlockSession = true,
-                                pendingQuickUnlock = false,
-                                isLoading = false,
-                                memberProfile = session.member,
-                                walletBalance = session.walletBalance ?: it.walletBalance,
-                                mpinFailedAttempts = 0,
-                                mpinLockedOut = false,
-                                lastSyncedLabel = "Live Synced",
-                                systemPopup = SystemPopup.Success(
-                                    badge = tr("WELCOME"),
-                                    title = tr("Account Created"),
-                                    message = tr("Welcome to ROYAL CLUB PRO, {0}!", session.member.fullName)
-                                )
-                            )
-                        }
-                        refreshDashboardData()
-                        startDashboardAutoRefresh()
-                        onAuthenticated()
-                    } else {
-                        if (session.accessToken.isNotBlank()) {
-                            sessionVault.saveMemberSession(
-                                accessToken = session.accessToken,
-                                refreshToken = session.refreshToken,
-                                authProvider = "BACKEND",
-                                userId = session.member.memberId,
-                                member = session.member
-                            )
-                            preferencesStore.updateLastMemberId(session.member.memberId)
-                        }
-                        if (shouldVerifyPhoneWithServer) {
-                            when (val otpRes = repository.requestDirectRenflairOtp(cleanPhone)) {
-                                is ApiResult.Success -> {
-                                    startOtpCooldown(cleanPhone)
-                                    _state.update {
-                                        it.copy(
-                                            isLoading = false,
-                                            memberProfile = session.member,
-                                            walletBalance = session.walletBalance ?: it.walletBalance,
-                                            systemPopup = SystemPopup.Success(
-                                                badge = tr("OTP SENT"),
-                                                title = tr("Verify Mobile Number"),
-                                                message = tr("OTP Sent to : {0}", cleanPhone)
-                                            )
-                                        )
-                                    }
-                                    onOtpRequired(cleanPhone)
-                                }
-                                is ApiResult.Error -> {
-                                    _state.update {
-                                        it.copy(
-                                            isLoading = false,
-                                            memberProfile = session.member,
-                                            activeError = otpRes.error,
-                                            systemPopup = apiErrorToPopup(otpRes.error, "OTP Delivery Failed") {
-                                                requestMemberPhoneVerificationOtp(cleanPhone) { onOtpRequired(cleanPhone) }
-                                            }
-                                        )
-                                    }
-                                }
-                                is ApiResult.Loading -> Unit
-                            }
-                        } else {
-                            startOtpCooldown(cleanPhone)
-                            _state.update {
-                                it.copy(
-                                    isLoading = false,
-                                    memberProfile = session.member,
-                                    systemPopup = SystemPopup.Success(
-                                        badge = tr("OTP SENT"),
-                                        title = tr("Verify Mobile Number"),
-                                        message = tr("OTP Sent to : {0}", cleanPhone)
-                                    )
-                                )
-                            }
-                            onOtpRequired(cleanPhone)
-                        }
-                    }
-                }
-                is ApiResult.Error -> {
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            activeError = res.error,
-                            systemPopup = apiErrorToPopup(res.error, "Sign-Up Failed") {
-                                signUp(
-                                    fullName, username, email, phone, password,
-                                    confirmPassword, referralCode, acceptedTerms,
-                                    onAuthenticated, onOtpRequired
-                                )
-                            }
-                        )
-                    }
-                }
-                is ApiResult.Loading -> Unit
-            }
-        }
-    }
-
     fun requestPhoneOtp(countryCode: String, phone: String, onOtpSent: (String) -> Unit) {
         if (_state.value.otpCooldownSeconds > 0) {
             val msg = tr("Please wait {0}s before requesting another OTP.", _state.value.otpCooldownSeconds)
@@ -1660,6 +1497,66 @@ class MainViewModel @JvmOverloads constructor(
                 }
                 is ApiResult.Loading -> Unit
             }
+            } finally {
+                otpSendInFlight.set(false)
+            }
+        }
+    }
+
+    /** Step 1 of the fast signup flow: send the OTP to a new mobile number. */
+    fun requestSignupOtp(phone: String, onOtpSent: (String) -> Unit) {
+        if (_state.value.otpCooldownSeconds > 0) {
+            val msg = tr("Please wait {0}s before requesting another OTP.", _state.value.otpCooldownSeconds)
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("OTP Cooldown", msg)
+                )
+            }
+            return
+        }
+        val phoneErr = AuthInputValidator.validatePhone(phone)
+        if (phoneErr != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(phoneErr),
+                    systemPopup = SystemPopup.ValidationError("Invalid Mobile Number", phoneErr)
+                )
+            }
+            return
+        }
+        val digits = phone.filter(Char::isDigit).takeLast(10)
+        val fullContact = "+91$digits"
+
+        if (!otpSendInFlight.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+                when (val res = repository.requestPhoneOtp("+91", digits, "SIGNUP")) {
+                    is ApiResult.Success -> {
+                        startOtpCooldown(fullContact)
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                otpSentContact = fullContact,
+                                systemPopup = null
+                            )
+                        }
+                        onOtpSent(fullContact)
+                    }
+                    is ApiResult.Error -> {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                activeError = res.error,
+                                systemPopup = apiErrorToPopup(res.error, "OTP Request Failed") {
+                                    requestSignupOtp(phone, onOtpSent)
+                                }
+                            )
+                        }
+                    }
+                    is ApiResult.Loading -> Unit
+                }
             } finally {
                 otpSendInFlight.set(false)
             }
@@ -1779,7 +1676,8 @@ class MainViewModel @JvmOverloads constructor(
                             otpSentContact = null,
                             mpinFailedAttempts = 0,
                             mpinLockedOut = false,
-                            systemPopup = SystemPopup.Success(
+                            // Signup continues to the profile step, so no popup now.
+                            systemPopup = if (flowType == "SIGNUP") null else SystemPopup.Success(
                                 badge = tr("VERIFIED"),
                                 title = tr("Phone Verified"),
                                 message = if (isVerifyOnly) {
@@ -3016,6 +2914,60 @@ class MainViewModel @JvmOverloads constructor(
                             systemPopup = apiErrorToPopup(res.error, "Profile Update Failed") {
                                 updateProfileDetails(fullName, email, phone)
                             }
+                        )
+                    }
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Step 3 of the fast signup flow: save the full profile on the verified account. */
+    fun saveSignupProfile(
+        fullName: String,
+        email: String,
+        phone: String,
+        address: String,
+        pincode: String,
+        city: String,
+        state: String,
+        pan: String,
+        onSaved: () -> Unit
+    ) {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+            when (
+                val res = repository.updateProfile(
+                    fullName = fullName.trim(),
+                    email = email.trim(),
+                    phone = phone.trim(),
+                    address = address.trim(),
+                    pincode = pincode.trim(),
+                    city = city.trim(),
+                    state = state.trim(),
+                    pan = pan.trim().uppercase()
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            memberProfile = res.data.copy(
+                                fullName = fullName.trim().ifBlank { res.data.fullName },
+                                email = email.trim().ifBlank { res.data.email },
+                                phone = phone.trim().ifBlank { res.data.phone },
+                                isPhoneVerified = true
+                            )
+                        )
+                    }
+                    onSaved()
+                }
+                is ApiResult.Error -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Profile Save Failed")
                         )
                     }
                 }
