@@ -1,0 +1,1 @@
+import{j as s}from"./react-vendor-ZWtrYPBj.js";function t({tone:a="active",children:e}){const n=a==="off"?"badge off":a==="pending"?"badge pending":"badge";return s.jsx("span",{className:n,children:e})}export{t as B};

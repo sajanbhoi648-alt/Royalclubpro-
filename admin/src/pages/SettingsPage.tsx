@@ -7,7 +7,8 @@ import {
   Textarea,
   ToggleSwitch,
 } from "../components/atoms";
-import { Panel, RichTextEditor } from "../components/molecules";
+import { Panel } from "../components/molecules";
+import { RichTextEditor } from "../components/molecules/RichTextEditor";
 import type { ActionProps } from "../navigation";
 
 function normalizeSettingsState(rows: AdminSettings): AdminSettings {

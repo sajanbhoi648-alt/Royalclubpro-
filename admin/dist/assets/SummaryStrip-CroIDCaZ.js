@@ -1,0 +1,1 @@
+import{j as r}from"./react-vendor-ZWtrYPBj.js";function t({label:s,value:i}){return r.jsxs("div",{className:"summaryStrip",children:[r.jsx("span",{children:s}),r.jsx("strong",{children:i})]})}export{t as S};

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { SnackbarInjectedProps } from "react-snackbar-alert";
 import {
   api,
@@ -15,31 +23,74 @@ import {
   tabFromLocation,
   type Tab,
 } from "./navigation";
-import {
-  AppUpdatePage,
-  BannersPage,
-  DashboardPage,
-  DeclareResultPage,
-  DepositsPage,
-  FaqsPage,
-  LoginPage,
-  MarketChartPage,
-  MarketDataPage,
-  MarketProfitReportPage,
-  MarketRatesPage,
-  MarketRecordsPage,
-  MarketsPage,
-  NotificationsPage,
-  PasswordPage,
-  ProfitPage,
-  SettingsPage,
-  StaffPage,
-  TransactionsPage,
-  UsersPage,
-  WinHistoryPage,
-  WithdrawalRequestsPage,
-  WithdrawalsPage,
-} from "./pages";
+import { LoginPage } from "./pages/LoginPage";
+
+const AppUpdatePage = lazy(() =>
+  import("./pages/AppUpdatePage").then((m) => ({ default: m.AppUpdatePage }))
+);
+const BannersPage = lazy(() =>
+  import("./pages/BannersPage").then((m) => ({ default: m.BannersPage }))
+);
+const DashboardPage = lazy(() =>
+  import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const DeclareResultPage = lazy(() =>
+  import("./pages/DeclareResultPage").then((m) => ({ default: m.DeclareResultPage }))
+);
+const DepositsPage = lazy(() =>
+  import("./pages/DepositsPage").then((m) => ({ default: m.DepositsPage }))
+);
+const FaqsPage = lazy(() =>
+  import("./pages/FaqsPage").then((m) => ({ default: m.FaqsPage }))
+);
+const MarketChartPage = lazy(() =>
+  import("./pages/MarketChartPage").then((m) => ({ default: m.MarketChartPage }))
+);
+const MarketDataPage = lazy(() =>
+  import("./pages/MarketDataPage").then((m) => ({ default: m.MarketDataPage }))
+);
+const MarketProfitReportPage = lazy(() =>
+  import("./pages/MarketProfitReportPage").then((m) => ({ default: m.MarketProfitReportPage }))
+);
+const MarketRatesPage = lazy(() =>
+  import("./pages/MarketRatesPage").then((m) => ({ default: m.MarketRatesPage }))
+);
+const MarketRecordsPage = lazy(() =>
+  import("./pages/MarketRecordsPage").then((m) => ({ default: m.MarketRecordsPage }))
+);
+const MarketsPage = lazy(() =>
+  import("./pages/MarketsPage").then((m) => ({ default: m.MarketsPage }))
+);
+const NotificationsPage = lazy(() =>
+  import("./pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage }))
+);
+const PasswordPage = lazy(() =>
+  import("./pages/PasswordPage").then((m) => ({ default: m.PasswordPage }))
+);
+const ProfitPage = lazy(() =>
+  import("./pages/ProfitPage").then((m) => ({ default: m.ProfitPage }))
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+const StaffPage = lazy(() =>
+  import("./pages/StaffPage").then((m) => ({ default: m.StaffPage }))
+);
+const TransactionsPage = lazy(() =>
+  import("./pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage }))
+);
+const UsersPage = lazy(() =>
+  import("./pages/UsersPage").then((m) => ({ default: m.UsersPage }))
+);
+const WinHistoryPage = lazy(() =>
+  import("./pages/WinHistoryPage").then((m) => ({ default: m.WinHistoryPage }))
+);
+const WithdrawalRequestsPage = lazy(() =>
+  import("./pages/WithdrawalRequestsPage").then((m) => ({ default: m.WithdrawalRequestsPage }))
+);
+const WithdrawalsPage = lazy(() =>
+  import("./pages/WithdrawalsPage").then((m) => ({ default: m.WithdrawalsPage }))
+);
 
 export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
   const [email, setEmail] = useState<string | null>(null);
@@ -352,7 +403,15 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
       onCloseMobileMenu={() => setMobileMenuOpen(false)}
       onLogout={() => void logout()}
     >
-      {renderPage()}
+      <Suspense
+        fallback={
+          <div className="sessionLoader" role="status" aria-label="Loading page">
+            Loading…
+          </div>
+        }
+      >
+        {renderPage()}
+      </Suspense>
     </AdminLayout>
   );
 }
