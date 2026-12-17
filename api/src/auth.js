@@ -40,6 +40,10 @@ export function adminPublic(row) {
 }
 
 export function userPublic(row) {
+  const mpinLockedUntil =
+    row.mpin_locked_until && new Date(row.mpin_locked_until).getTime() > Date.now()
+      ? row.mpin_locked_until
+      : null;
   return {
     _id: row.id,
     id: row.id,
@@ -64,6 +68,10 @@ export function userPublic(row) {
     totalBonusPaise: row.total_bonus_paise,
     bankDetails: row.bank_details ? JSON.parse(row.bank_details) : null,
     createdAt: row.created_at,
+    // The app uses these to skip MPIN setup while the server lock is active.
+    mpinSet: Boolean(row.mpin_hash),
+    mpinLocked: Boolean(mpinLockedUntil),
+    mpinLockedUntil,
   };
 }
 

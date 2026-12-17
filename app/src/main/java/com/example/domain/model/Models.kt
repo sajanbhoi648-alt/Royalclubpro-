@@ -118,7 +118,9 @@ data class AuthSession(
     val refreshToken: String,
     val member: MemberProfile,
     val requiresOtp: Boolean = false,
-    val walletBalance: Double? = null
+    val walletBalance: Double? = null,
+    val mpinLocked: Boolean = false,
+    val mpinLockedUntil: String? = null
 )
 
 data class MarketChartEntry(

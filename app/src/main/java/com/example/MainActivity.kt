@@ -1023,7 +1023,9 @@ fun RoyalClubProApp(
                                         viewModel.signInWithEmail(identifier, password) {
                                             // ID/password login is only for a fresh install or cleared data.
                                             // After it, set MPIN so the next login uses MPIN/fingerprint.
-                                            if (viewModel.uiState.value.preferences.mpinConfigured) {
+                                            if (viewModel.uiState.value.preferences.mpinConfigured ||
+                                                viewModel.uiState.value.mpinLockedOut
+                                            ) {
                                                 navigateToDashboardClearingAuth()
                                             } else {
                                                 navController.navigate(AppRoute.MpinRoute(isSetupMode = true)) {

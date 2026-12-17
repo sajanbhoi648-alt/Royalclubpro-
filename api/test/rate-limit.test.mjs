@@ -64,39 +64,53 @@ test("limiter blocks after max hits and frees the key after reset", () => {
   assert.equal(consume("unit-key", 2, 60_000).allowed, true);
 });
 
-test("member account locks for 15 minutes after 5 wrong passwords", async () => {
+test("wrong passwords are limited per phone + IP and never lock the account", async () => {
   for (let i = 0; i < 4; i += 1) {
     const res = await post("/auth/login", { phone: "9000000001", password: "wrong" });
     assert.equal(res.status, 401, `try ${i + 1}`);
   }
   const fifth = await post("/auth/login", { phone: "9000000001", password: "wrong" });
   assert.equal(fifth.status, 423);
-  assert.match((await fifth.json()).error, /locked for 15 minutes/);
-  const blocked = await post("/auth/login", { phone: "9000000001", password: userPass });
+  assert.match((await fifth.json()).error, /Too many wrong password attempts/);
+  const blocked = await post("/auth/login", { phone: "9000000001", password: "wrong" });
   assert.equal(blocked.status, 423);
-  assert.match((await blocked.json()).error, /locked for 15 minutes/);
-  const row = db.prepare("SELECT login_locked_until FROM users WHERE phone = ?").get("9000000001");
-  const left = new Date(row.login_locked_until).getTime() - Date.now();
-  assert.ok(left > 13 * 60 * 1000 && left <= 15 * 60 * 1000, "lock should be about 15 minutes");
-  // Simulate the lock time passing.
-  db.prepare("UPDATE users SET login_locked_until = ? WHERE phone = ?").run(
-    new Date(Date.now() - 1000).toISOString(),
-    "9000000001",
-  );
+  // The real owner can still log in with the correct password at once.
   assert.equal((await post("/auth/login", { phone: "9000000001", password: userPass })).status, 200);
+  // A correct login clears this phone + IP counter.
+  assert.equal((await post("/auth/login", { phone: "9000000001", password: "wrong" })).status, 401);
 });
 
-test("member login success resets the failed password counter and MPIN lock", async () => {
+test("a wrong-password lock from one network does not block another member on another network", async () => {
+  const attacker = { "x-forwarded-for": "203.0.113.10" };
+  const owner = { "x-forwarded-for": "203.0.113.20" };
+  for (let i = 0; i < 5; i += 1) {
+    const res = await post("/auth/login", { phone: "9000000001", password: "wrong" }, attacker);
+    assert.equal(res.status, i === 4 ? 423 : 401, `try ${i + 1}`);
+  }
+  assert.equal(
+    (await post("/auth/login", { phone: "9000000001", password: userPass }, attacker)).status,
+    200,
+    "the correct password must still work from the blocked network",
+  );
+  assert.equal(
+    (await post("/auth/login", { phone: "9000000001", password: userPass }, owner)).status,
+    200,
+    "the owner on another network must not be blocked",
+  );
+});
+
+test("member login success resets the password failure counter but keeps the MPIN lock", async () => {
+  const lockUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   db.prepare(
     "UPDATE users SET failed_login_attempts = 0, login_locked_until = NULL, mpin_locked_until = ? WHERE phone = ?",
-  ).run(new Date().toISOString(), "9000000001");
+  ).run(lockUntil, "9000000001");
   for (let i = 0; i < 4; i += 1) {
     assert.equal((await post("/auth/login", { phone: "9000000001", password: "wrong" })).status, 401);
   }
   assert.equal((await post("/auth/login", { phone: "9000000001", password: userPass })).status, 200);
   const row = db.prepare("SELECT failed_login_attempts, mpin_locked_until FROM users WHERE phone = ?").get("9000000001");
   assert.equal(row.failed_login_attempts, 0);
-  assert.equal(row.mpin_locked_until, null);
+  assert.equal(row.mpin_locked_until, lockUntil, "password login must not clear the server MPIN lock");
   assert.equal((await post("/auth/login", { phone: "9000000001", password: "wrong" })).status, 401);
   assert.equal((await post("/auth/login", { phone: "9000000001", password: userPass })).status, 200);
 });
@@ -127,13 +141,24 @@ test("a spoofed first X-Forwarded-For entry does not bypass the IP limit", async
   assert.equal(blocked.status, 429);
 });
 
-test("admin login is blocked after 5 wrong tries for one email", async () => {
+test("admin login is limited after 5 wrong tries per email + IP and never locks the admin out", async () => {
+  const attacker = { "x-forwarded-for": "203.0.113.30" };
+  const owner = { "x-forwarded-for": "203.0.113.40" };
   for (let i = 0; i < 5; i += 1) {
-    const res = await post("/admin/login", { email: "admin@test.local", password: "wrong" });
+    const res = await post("/admin/login", { email: "admin@test.local", password: "wrong" }, attacker);
     assert.equal(res.status, 401, `try ${i + 1}`);
   }
-  const blocked = await post("/admin/login", { email: "admin@test.local", password: "adminpass1" });
+  const blocked = await post("/admin/login", { email: "admin@test.local", password: "wrong" }, attacker);
   assert.equal(blocked.status, 429);
+  // The real admin can still log in with the correct password.
+  assert.equal(
+    (await post("/admin/login", { email: "admin@test.local", password: "adminpass1" }, attacker)).status,
+    200,
+  );
+  assert.equal(
+    (await post("/admin/login", { email: "admin@test.local", password: "adminpass1" }, owner)).status,
+    200,
+  );
 });
 
 test("admin login is blocked after 10 tries from one IP", async () => {

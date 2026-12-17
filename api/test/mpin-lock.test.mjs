@@ -80,7 +80,7 @@ test("correct MPIN verifies on the server and returns a session", async () => {
   assert.ok(body.accessToken, "verify_mpin should return a fresh access token");
 });
 
-test("MPIN locks on the server after 5 wrong tries and stays locked after re-login until password login", async () => {
+test("MPIN locks on the server for 15 minutes after 5 wrong tries and survives re-login", async () => {
   let token = await login();
   for (let i = 0; i < 4; i += 1) {
     const res = await post("/session.php", { action: "verify_mpin", mpin: "0000" }, token);
@@ -93,14 +93,50 @@ test("MPIN locks on the server after 5 wrong tries and stays locked after re-log
   const row = db.prepare("SELECT mpin_failed_attempts, mpin_locked_until FROM users WHERE phone = ?").get(phone);
   assert.ok(row.mpin_locked_until, "lock time must be saved in the database");
   assert.ok(row.mpin_failed_attempts >= 5);
+  const left = new Date(row.mpin_locked_until).getTime() - Date.now();
+  assert.ok(left > 13 * 60 * 1000 && left <= 15 * 60 * 1000, "lock should be about 15 minutes");
   // Even the correct MPIN stays blocked while the server lock is on.
   const locked = await post("/session.php", { action: "verify_mpin", mpin: "2580" }, token);
   assert.equal(locked.status, 423);
   assert.match((await locked.json()).error, /MPIN is locked/);
-  // Password login unlocks MPIN.
+  // Password login / reinstall must not clear the MPIN lock.
   token = await login();
+  const afterLogin = db.prepare("SELECT mpin_locked_until FROM users WHERE phone = ?").get(phone);
+  assert.equal(afterLogin.mpin_locked_until, row.mpin_locked_until);
+  const stillLocked = await post("/session.php", { action: "verify_mpin", mpin: "2580" }, token);
+  assert.equal(stillLocked.status, 423);
+  assert.match((await stillLocked.json()).error, /MPIN is locked/);
+  // A new MPIN cannot replace a locked MPIN on the server.
+  const blockedSet = await post("/session.php", { action: "set_mpin", mpin: "3690" }, token);
+  assert.equal(blockedSet.status, 423);
+  assert.match((await blockedSet.json()).error, /MPIN is locked/);
+  // After the 15 minute lock ends, the saved MPIN works again.
+  db.prepare("UPDATE users SET mpin_locked_until = ? WHERE phone = ?").run(
+    new Date(Date.now() - 1000).toISOString(),
+    phone,
+  );
   const unlocked = await post("/session.php", { action: "verify_mpin", mpin: "2580" }, token);
   assert.equal(unlocked.status, 200);
+});
+
+test("after the MPIN lock ends, a new MPIN can be saved on the server", async () => {
+  let token = await login();
+  for (let i = 0; i < 5; i += 1) {
+    await post("/session.php", { action: "verify_mpin", mpin: "0000" }, token);
+  }
+  const lockedRow = db.prepare("SELECT mpin_locked_until FROM users WHERE phone = ?").get(phone);
+  assert.ok(lockedRow.mpin_locked_until);
+  const blockedSet = await post("/session.php", { action: "set_mpin", mpin: "3690" }, token);
+  assert.equal(blockedSet.status, 423);
+  db.prepare("UPDATE users SET mpin_locked_until = ? WHERE phone = ?").run(
+    new Date(Date.now() - 1000).toISOString(),
+    phone,
+  );
+  token = await login();
+  const saved = await post("/session.php", { action: "set_mpin", mpin: "3690" }, token);
+  assert.equal(saved.status, 200);
+  const verified = await post("/session.php", { action: "verify_mpin", mpin: "3690" }, token);
+  assert.equal(verified.status, 200);
 });
 
 test("verify_mpin without a valid session is rejected", async () => {

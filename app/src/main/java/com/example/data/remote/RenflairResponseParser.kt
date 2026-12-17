@@ -146,12 +146,22 @@ object RenflairResponseParser {
             ?: dataObj?.let { walletRupees(it) }
             ?: walletRupees(root)
 
+        val mpinLocked = userObj.bool("mpinLocked", "mpin_locked")
+            ?: root.bool("mpinLocked", "mpin_locked")
+            ?: dataObj?.bool("mpinLocked", "mpin_locked")
+            ?: false
+        val mpinLockedUntil = userObj.str("mpinLockedUntil", "mpin_locked_until")
+            ?: root.str("mpinLockedUntil", "mpin_locked_until")
+            ?: dataObj?.str("mpinLockedUntil", "mpin_locked_until")
+
         return AuthSession(
             accessToken = token,
             refreshToken = refreshToken,
             member = member,
             requiresOtp = requiresOtp,
-            walletBalance = walletBalance
+            walletBalance = walletBalance,
+            mpinLocked = mpinLocked,
+            mpinLockedUntil = mpinLockedUntil
         )
     }
 

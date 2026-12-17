@@ -34,7 +34,7 @@ import { credit, debit } from "./app.js";
 import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
 import { parseTranslations, translateAll, translateFaq } from "../translate.js";
-import { clientIp, enforceLimit, resetLimit } from "../rateLimit.js";
+import { clientIp, consume, enforceLimit, resetLimit } from "../rateLimit.js";
 import {
   MAX_BID_PAISE,
   MAX_DEPOSIT_PAISE,
@@ -53,16 +53,25 @@ adminRouter.post("/admin/login", (req, res) => {
   const password = String(req.body?.password ?? "");
   if (!email || !password) throw bad("Enter email and password.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad("Invalid email address");
-  const ipLimit = `admin-login-ip:${clientIp(req)}`;
-  const emailLimit = `admin-login-email:${email}`;
-  enforceLimit(ipLimit, 10, 15 * 60 * 1000, "Too many admin login attempts.");
-  enforceLimit(emailLimit, 5, 15 * 60 * 1000, "Too many admin login attempts.");
+  const ip = clientIp(req);
+  const failKey = `admin-login-email:${email}:${ip}`;
   const admin = db.prepare("SELECT * FROM admins WHERE email = ?").get(email);
+  // The correct password always works, so nobody can lock the admin out.
   if (!admin || !checkPassword(password, admin.password_hash)) {
+    const ipAttempt = consume(`admin-login-ip:${ip}`, 10, 15 * 60 * 1000);
+    if (!ipAttempt.allowed) {
+      const minutes = Math.max(1, Math.ceil(ipAttempt.retryAfterSec / 60));
+      throw new HttpError(429, `Too many admin login attempts. Try again in ${minutes} minute(s).`);
+    }
+    const attempt = consume(failKey, 5, 15 * 60 * 1000);
+    if (!attempt.allowed) {
+      const minutes = Math.max(1, Math.ceil(attempt.retryAfterSec / 60));
+      throw new HttpError(429, `Too many admin login attempts. Try again in ${minutes} minute(s).`);
+    }
     throw new HttpError(401, "Invalid credentials.");
   }
   if (admin.disabled) throw new HttpError(403, "This admin account is disabled.");
-  resetLimit(emailLimit);
+  resetLimit(failKey);
   createAdminSession(res, admin.id);
   const publicAdmin = adminPublic(admin);
   res.json({ email: publicAdmin.email, permissions: publicAdmin.permissions });

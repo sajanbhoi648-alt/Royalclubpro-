@@ -1258,7 +1258,12 @@ class MainViewModel @JvmOverloads constructor(
                             payoutDetails = session.member.payoutDetails ?: it.payoutDetails,
                             walletBalance = session.walletBalance ?: it.walletBalance,
                             mpinFailedAttempts = 0,
-                            mpinLockedOut = false,
+                            mpinLockedOut = session.mpinLocked,
+                            transientMessage = if (session.mpinLocked) {
+                                tr("MPIN is locked for a short time. You are signed in with password.")
+                            } else {
+                                it.transientMessage
+                            },
                             lastSyncedLabel = "Live Synced"
                         )
                     }
@@ -1953,23 +1958,52 @@ class MainViewModel @JvmOverloads constructor(
                             onSuccess()
                         }
                         is ApiResult.Error -> {
-                            // The live API has no MPIN route yet, so the PIN stays
-                            // on this device instead of failing the setup.
-                            sessionVault.saveMpinForUser(resolvedUserId, mpin)
-                            preferencesStore.setMpinConfigured(true)
-                            _state.update {
-                                it.copy(
-                                    isLoading = false,
-                                    mpinFailedAttempts = 0,
-                                    mpinLockedOut = false,
-                                    systemPopup = SystemPopup.Success(
-                                        badge = tr("PASSWORD / PIN UPDATED"),
-                                        title = tr("Security PIN Updated"),
-                                        message = tr("4-digit MPIN saved on this phone.")
-                                    )
-                                )
+                            val serverMsg = when (val err = res.error) {
+                                is ApiError.Unauthorized -> err.message
+                                is ApiError.ValidationError -> err.message
+                                is ApiError.Forbidden -> err.message
+                                is ApiError.ServerError -> err.message
+                                is ApiError.BackendNotConfigured -> err.message
+                                ApiError.NetworkOffline -> ""
                             }
-                            onSuccess()
+                            if (serverMsg.contains("MPIN is locked", ignoreCase = true) ||
+                                serverMsg.contains("MPIN locked", ignoreCase = true)
+                            ) {
+                                // The server lock cannot be replaced by setting a new MPIN.
+                                _state.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        mpinLockedOut = true,
+                                        activeError = res.error,
+                                        systemPopup = apiErrorToPopup(res.error, "MPIN Locked")
+                                    )
+                                }
+                            } else if (res.error is ApiError.NetworkOffline) {
+                                // Offline: keep the PIN on this phone and sync it on the next login.
+                                sessionVault.saveMpinForUser(resolvedUserId, mpin)
+                                preferencesStore.setMpinConfigured(true)
+                                _state.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        mpinFailedAttempts = 0,
+                                        mpinLockedOut = false,
+                                        systemPopup = SystemPopup.Success(
+                                            badge = tr("PASSWORD / PIN UPDATED"),
+                                            title = tr("Security PIN Updated"),
+                                            message = tr("4-digit MPIN saved on this phone.")
+                                        )
+                                    )
+                                }
+                                onSuccess()
+                            } else {
+                                _state.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        activeError = res.error,
+                                        systemPopup = apiErrorToPopup(res.error, "MPIN Setup Failed")
+                                    )
+                                }
+                            }
                         }
                         is ApiResult.Loading -> Unit
                     }
