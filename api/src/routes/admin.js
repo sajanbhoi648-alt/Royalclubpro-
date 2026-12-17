@@ -1427,6 +1427,19 @@ adminRouter.put("/admin/settings", requireAdmin, requirePermission("settings"), 
 
 /* ----------------------------------------------------------------- staff */
 
+// A full admin has every permission. A staff account has a shorter list.
+function adminHasEvery(actor, permissions) {
+  return permissions.every((item) => actor.permissions.includes(item));
+}
+
+function storedPermissions(row) {
+  return row.permissions ? JSON.parse(row.permissions) : adminPermissions;
+}
+
+function cleanPermissions(value) {
+  return (Array.isArray(value) ? value : []).filter((item) => adminPermissions.includes(item));
+}
+
 adminRouter.get("/admin/staff", requireAdmin, requirePermission("staff"), (req, res) => {
   const rows = db
     .prepare("SELECT * FROM admins WHERE id != ? ORDER BY created_at")
@@ -1452,9 +1465,10 @@ adminRouter.post("/admin/staff", requireAdmin, requirePermission("staff"), (req,
   if (db.prepare("SELECT id FROM admins WHERE email = ?").get(email)) {
     throw bad("This email already has admin access.");
   }
-  const permissions = (Array.isArray(body.permissions) ? body.permissions : []).filter((item) =>
-    adminPermissions.includes(item),
-  );
+  const permissions = cleanPermissions(body.permissions);
+  if (!adminHasEvery(req.admin, permissions)) {
+    throw new HttpError(403, "You cannot grant permissions you do not have.");
+  }
   const id = newId();
   db.prepare(
     "INSERT INTO admins (id, email, name, password_hash, permissions, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -1481,11 +1495,16 @@ adminRouter.patch("/admin/staff/:id", requireAdmin, requirePermission("staff"), 
   if (!row) throw new HttpError(404, "Staff member not found.");
   const body = req.body ?? {};
   if (row.id === req.admin._id) throw bad("You cannot change your own access here.");
+  if (!adminHasEvery(req.admin, storedPermissions(row))) {
+    throw new HttpError(403, "You cannot change an admin who has permissions you do not have.");
+  }
+  const nextPermissions = cleanPermissions(body.permissions);
+  if (body.permissions !== undefined && !adminHasEvery(req.admin, nextPermissions)) {
+    throw new HttpError(403, "You cannot grant permissions you do not have.");
+  }
   db.prepare("UPDATE admins SET disabled = ?, permissions = ? WHERE id = ?").run(
     body.disabled !== undefined ? (body.disabled ? 1 : 0) : row.disabled,
-    body.permissions !== undefined
-      ? JSON.stringify((body.permissions ?? []).filter((item) => adminPermissions.includes(item)))
-      : row.permissions,
+    body.permissions !== undefined ? JSON.stringify(nextPermissions) : row.permissions,
     row.id,
   );
   if (body.disabled) db.prepare("DELETE FROM admin_sessions WHERE admin_id = ?").run(row.id);
@@ -1494,7 +1513,13 @@ adminRouter.patch("/admin/staff/:id", requireAdmin, requirePermission("staff"), 
 
 adminRouter.delete("/admin/staff/:id", requireAdmin, requirePermission("staff"), (req, res) => {
   if (req.params.id === req.admin._id) throw bad("You cannot delete your own account.");
-  db.prepare("DELETE FROM admins WHERE id = ?").run(req.params.id);
+  const row = db.prepare("SELECT * FROM admins WHERE id = ?").get(req.params.id);
+  if (!row) throw new HttpError(404, "Staff member not found.");
+  if (!adminHasEvery(req.admin, storedPermissions(row))) {
+    throw new HttpError(403, "You cannot delete an admin who has permissions you do not have.");
+  }
+  db.prepare("DELETE FROM admin_sessions WHERE admin_id = ?").run(row.id);
+  db.prepare("DELETE FROM admins WHERE id = ?").run(row.id);
   res.status(204).end();
 });
 
