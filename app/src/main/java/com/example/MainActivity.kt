@@ -214,10 +214,6 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Block screenshots, screen recording and recent-app previews for this account app.
-        runCatching {
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        }
         configureAppCheck(this, intent)
         runCatching { enableEdgeToEdge() }
             .onFailure { Log.w(MAIN_ACTIVITY_TAG, "enableEdgeToEdge warning: ${it.message}") }
