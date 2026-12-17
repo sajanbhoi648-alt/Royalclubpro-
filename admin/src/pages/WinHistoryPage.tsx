@@ -1,19 +1,20 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { api, type Winner } from "../api";
-import { Button, Input } from "../components/atoms";
+import { Input } from "../components/atoms";
 import {
   DataTable,
+  InlineSearchForm,
   Pager,
   Panel,
+  buildListQuery,
+  compareDates,
+  compareNumbers,
+  compareText,
+  formatPaise,
   paginateRows,
-  type DataTableHeader,
+  useAdminList,
+  useSearchState,
+  useTableSort,
 } from "../components/molecules";
 import type { ActionProps } from "../navigation";
 
@@ -27,104 +28,43 @@ type WinnerSortKey =
   | "winningPaise"
   | "createdAt";
 
-function formatPlainAmount(paise: number): string {
-  const value = paise / 100;
-  return value.toLocaleString("en-IN", {
-    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 export function WinHistoryPage({ onError }: ActionProps): ReactNode {
   const [date, setDate] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [winners, setWinners] = useState<Winner[]>([]);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
 
-  const [sortBy, setSortBy] = useState<WinnerSortKey>("createdAt");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const { searchInput, setSearchInput, appliedSearch, handleSearch } =
+    useSearchState(() => setPage(1));
 
-  const load = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (date) params.set("date", date);
-      if (appliedSearch.trim()) params.set("search", appliedSearch.trim());
-      const query = params.toString();
-      const rows = await api<Winner[]>(
-        query ? `/admin/reports/winners?${query}` : "/admin/reports/winners"
-      );
-      setWinners(rows);
-    } catch (cause) {
-      onError(cause);
-    } finally {
-      setLoading(false);
-    }
-  }, [date, appliedSearch, onError]);
+  const applyWinners = useCallback((rows: Winner[]): void => {
+    setWinners(rows);
+  }, []);
+  const query = buildListQuery({ date, search: appliedSearch });
+  const { loading } = useAdminList<Winner[]>({
+    url: query ? `/admin/reports/winners?${query}` : "/admin/reports/winners",
+    onData: applyWinners,
+    onError,
+  });
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const handleSearch = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    setPage(1);
-    setAppliedSearch(searchInput);
-  };
-
-  const toggleSort = (key: WinnerSortKey): void => {
-    if (sortBy === key) {
-      setSortDir((current) => (current === "desc" ? "asc" : "desc"));
-    } else {
-      setSortBy(key);
-      setSortDir("desc");
-    }
-  };
-
-  const sortedWinners = useMemo(() => {
-    const copy = [...winners];
-    copy.sort((a, b) => {
-      let cmp = 0;
-      switch (sortBy) {
-        case "amountPaise":
-          cmp = (a.amountPaise ?? 0) - (b.amountPaise ?? 0);
-          break;
-        case "winningPaise":
-          cmp = a.winningPaise - b.winningPaise;
-          break;
-        case "createdAt":
-          cmp =
-            new Date(a.createdAt ?? a.date).getTime() -
-            new Date(b.createdAt ?? b.date).getTime();
-          break;
-        default:
-          cmp = String(a[sortBy] ?? "").localeCompare(String(b[sortBy] ?? ""));
+  const { sortedRows: sortedWinners, sortHeader } = useTableSort<
+    Winner,
+    WinnerSortKey
+  >({
+    rows: winners,
+    initialKey: "createdAt",
+    compare: (a, b, key) => {
+      if (key === "amountPaise") {
+        return compareNumbers(a.amountPaise ?? 0, b.amountPaise ?? 0);
       }
-      return sortDir === "asc" ? cmp : -cmp;
-    });
-    return copy;
-  }, [winners, sortBy, sortDir]);
-
-  const sortHeader = (key: WinnerSortKey, label: string): DataTableHeader => {
-    const active = sortBy === key;
-    return {
-      key,
-      content: (
-        <button
-          type="button"
-          className={active ? "sortHeaderBtn active" : "sortHeaderBtn"}
-          onClick={() => toggleSort(key)}
-        >
-          <span>{label}</span>
-          <span className="sortIndicator" aria-hidden="true">
-            {!active ? "↕" : sortDir === "asc" ? "▲" : "▼"}
-          </span>
-        </button>
-      ),
-    };
-  };
+      if (key === "winningPaise") {
+        return compareNumbers(a.winningPaise, b.winningPaise);
+      }
+      if (key === "createdAt") {
+        return compareDates(a.createdAt ?? a.date, b.createdAt ?? b.date);
+      }
+      return compareText(a[key], b[key]);
+    },
+  });
 
   const pagedWinners = paginateRows(sortedWinners, page);
 
@@ -140,17 +80,13 @@ export function WinHistoryPage({ onError }: ActionProps): ReactNode {
             setDate(event.target.value);
           }}
         />
-        <form className="inlineSearchBar" onSubmit={handleSearch}>
-          <input
-            type="search"
-            placeholder="Search winner, market, number..."
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-          <Button type="submit" disabled={loading}>
-            {loading ? "…" : "🔍 Search"}
-          </Button>
-        </form>
+        <InlineSearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={handleSearch}
+          placeholder="Search winner, market, number..."
+          loading={loading}
+        />
       </div>
 
       <DataTable
@@ -178,9 +114,9 @@ export function WinHistoryPage({ onError }: ActionProps): ReactNode {
               ) : null}
             </td>
             <td>{row.session ?? "—"}</td>
-            <td>{formatPlainAmount(row.amountPaise ?? 0)}</td>
+            <td>{formatPaise(row.amountPaise ?? 0)}</td>
             <td>{row.numberLabel ?? "—"}</td>
-            <td className="positive">{formatPlainAmount(row.winningPaise)}</td>
+            <td className="positive">{formatPaise(row.winningPaise)}</td>
             <td>
               {row.createdAt
                 ? new Date(row.createdAt).toLocaleString("en-IN")

@@ -1,4 +1,15 @@
 export { DataTable, type DataTableHeader } from "./DataTable";
+export {
+  InlineSearchForm,
+  buildListQuery,
+  compareDates,
+  compareNumbers,
+  compareText,
+  formatPaise,
+  useAdminList,
+  useSearchState,
+  useTableSort,
+} from "./DataTableTools";
 export { ModalDialog } from "./ModalDialog";
 export { DEFAULT_PAGE_SIZE, Pager, paginateRows } from "./Pager";
 export { Panel } from "./Panel";

@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, newRequestKey, rupees, type WithdrawalRequestItem } from "../api";
-import { Badge, Button } from "../components/atoms";
-import { DataTable, Pager, Panel, SummaryStrip, paginateRows } from "../components/molecules";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { api, rupees, type WithdrawalRequestItem } from "../api";
+import { Badge } from "../components/atoms";
+import {
+  DataTable,
+  Pager,
+  Panel,
+  SummaryStrip,
+  paginateRows,
+  useAdminList,
+} from "../components/molecules";
+import {
+  WithdrawalActionCell,
+  useWithdrawalAction,
+  withdrawalStatusTone,
+} from "../components/organisms";
 import type { ActionProps } from "../navigation";
 
 export function WithdrawalRequestsPage({
@@ -11,56 +23,22 @@ export function WithdrawalRequestsPage({
 }: ActionProps & { canApprove?: boolean }): ReactNode {
   const [requests, setRequests] = useState<WithdrawalRequestItem[]>([]);
   const [page, setPage] = useState(1);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const busyRef = useRef(false);
 
-  const load = useCallback(async (): Promise<void> => {
-    try {
-      setRequests(await api<WithdrawalRequestItem[]>("/admin/withdrawals"));
-    } catch (cause) {
-      onError(cause);
-    }
-  }, [onError]);
+  const applyRequests = useCallback((rows: WithdrawalRequestItem[]): void => {
+    setRequests(rows);
+  }, []);
+  const { reload } = useAdminList<WithdrawalRequestItem[]>({
+    url: "/admin/withdrawals",
+    onData: applyRequests,
+    onError,
+  });
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const handleAction = async (
-    item: WithdrawalRequestItem,
-    action: "accept" | "reject"
-  ): Promise<void> => {
-    const promptLabel =
-      action === "accept"
-        ? `Approve withdrawal of ${rupees(item.amountPaise)} for ${item.userName}?`
-        : `Reject withdrawal of ${rupees(item.amountPaise)} for ${item.userName}? Any held amount will be refunded to their wallet.`;
-    if (!window.confirm(promptLabel)) return;
-    const note =
-      action === "reject"
-        ? window.prompt("Optional rejection reason (shown in notification):", "") ?? ""
-        : "";
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusyId(item._id);
-    try {
-      await api(`/admin/withdrawals/${item._id}/${action}`, {
-        method: "POST",
-        headers: { "Idempotency-Key": newRequestKey() },
-        body: JSON.stringify(note.trim() ? { note: note.trim() } : {}),
-      });
-      onChanged(
-        action === "accept"
-          ? `Withdrawal of ${rupees(item.amountPaise)} approved and debited.`
-          : `Withdrawal of ${rupees(item.amountPaise)} rejected.`
-      );
-      await load();
-    } catch (cause) {
-      onError(cause);
-    } finally {
-      busyRef.current = false;
-      setBusyId(null);
-    }
-  };
+  const { busyId, handleAction } =
+    useWithdrawalAction<WithdrawalRequestItem>({
+      reload,
+      onChanged,
+      onError,
+    });
 
   const pendingCount = useMemo(
     () => requests.filter((row) => row.status === "pending").length,
@@ -122,41 +100,18 @@ export function WithdrawalRequestsPage({
                 : row.paymentDetails.upiId || "—"}
             </td>
             <td>
-              <Badge
-                tone={
-                  row.status === "pending"
-                    ? "pending"
-                    : row.status === "rejected"
-                    ? "off"
-                    : "active"
-                }
-              >
-                {row.status}
-              </Badge>
+              <Badge tone={withdrawalStatusTone(row.status)}>{row.status}</Badge>
               {row.adminNote ? (
                 <small className="cellMeta">{row.adminNote}</small>
               ) : null}
             </td>
             <td>{new Date(row.createdAt).toLocaleString("en-IN")}</td>
-            <td className="actions">
-              {row.status === "pending" && canApprove ? (
-                <>
-                  <Button
-                    className="btnAccept"
-                    disabled={busyId === row._id}
-                    onClick={() => void handleAction(row, "accept")}
-                  >
-                    Accept
-                  </Button>
-                  <Button
-                    className="btnReject"
-                    disabled={busyId === row._id}
-                    onClick={() => void handleAction(row, "reject")}
-                  >
-                    Reject
-                  </Button>
-                </>
-              ) : (
+            <WithdrawalActionCell
+              row={row}
+              canApprove={canApprove}
+              busyId={busyId}
+              handleAction={handleAction}
+              fallback={
                 <small className="cellMeta">
                   {row.status === "pending"
                     ? "View only"
@@ -164,8 +119,8 @@ export function WithdrawalRequestsPage({
                     ? new Date(row.reviewedAt).toLocaleString("en-IN")
                     : "Processed"}
                 </small>
-              )}
-            </td>
+              }
+            />
           </tr>
         ))}
       </DataTable>

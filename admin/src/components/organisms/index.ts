@@ -14,4 +14,9 @@ export {
   WalletAdjustmentModal,
   type WalletActionState,
 } from "./WalletAdjustmentModal";
+export {
+  WithdrawalActionCell,
+  useWithdrawalAction,
+  withdrawalStatusTone,
+} from "./WithdrawalActions";
 export { WithdrawDetailsSection } from "./WithdrawDetailsSection";

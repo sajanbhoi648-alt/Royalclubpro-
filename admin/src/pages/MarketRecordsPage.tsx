@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import {
   api,
   type MarketRecordItem,
@@ -14,10 +7,18 @@ import {
 import { Badge, Button, Input } from "../components/atoms";
 import {
   DataTable,
+  InlineSearchForm,
   ModalDialog,
   Pager,
   Panel,
-  type DataTableHeader,
+  buildListQuery,
+  compareDates,
+  compareNumbers,
+  compareText,
+  formatPaise,
+  useAdminList,
+  useSearchState,
+  useTableSort,
 } from "../components/molecules";
 import type { ActionProps } from "../navigation";
 
@@ -33,110 +34,54 @@ type RecordSortKey =
   | "status"
   | "createdAt";
 
-function formatPlainAmount(paise: number): string {
-  const val = paise / 100;
-  return val.toLocaleString("en-IN", {
-    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 export function MarketRecordsPage({
   onChanged,
   onError,
 }: ActionProps): ReactNode {
-  const [searchInput, setSearchInput] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [total, setTotal] = useState(0);
   const [rows, setRows] = useState<MarketRecordItem[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  const [sortBy, setSortBy] = useState<RecordSortKey>("createdAt");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const { searchInput, setSearchInput, appliedSearch, handleSearch } =
+    useSearchState(() => setPage(1));
 
   const [editing, setEditing] = useState<MarketRecordItem | null>(null);
   const [editValue, setEditValue] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const loadRecords = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ page: String(page) });
-      if (appliedSearch.trim()) params.set("search", appliedSearch.trim());
-      const data = await api<MarketRecordsResponse>(
-        `/admin/market/records?${params.toString()}`
-      );
-      setRows(data.rows);
-      setTotal(data.total);
-      setPageSize(data.pageSize);
-    } catch (cause) {
-      onError(cause);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, appliedSearch, onError]);
+  const applyRecords = useCallback((data: MarketRecordsResponse): void => {
+    setRows(data.rows);
+    setTotal(data.total);
+    setPageSize(data.pageSize);
+  }, []);
 
-  useEffect(() => {
-    void loadRecords();
-  }, [loadRecords]);
+  const { loading, reload } = useAdminList<MarketRecordsResponse>({
+    url: `/admin/market/records?${buildListQuery({
+      page,
+      search: appliedSearch,
+    })}`,
+    onData: applyRecords,
+    onError,
+  });
 
-  const handleSearch = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    setPage(1);
-    setAppliedSearch(searchInput);
-  };
-
-  const toggleSort = (key: RecordSortKey): void => {
-    if (sortBy === key) {
-      setSortDir((current) => (current === "desc" ? "asc" : "desc"));
-    } else {
-      setSortBy(key);
-      setSortDir("desc");
-    }
-  };
-
-  const sortedRows = useMemo(() => {
-    const copy = [...rows];
-    copy.sort((a, b) => {
-      let cmp = 0;
-      switch (sortBy) {
-        case "amountPaise":
-          cmp = a.amountPaise - b.amountPaise;
-          break;
-        case "winningPaise":
-          cmp = (a.winningPaise ?? -1) - (b.winningPaise ?? -1);
-          break;
-        case "createdAt":
-          cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-          break;
-        default:
-          cmp = String(a[sortBy] ?? "").localeCompare(String(b[sortBy] ?? ""));
+  const { sortedRows, sortHeader } = useTableSort<
+    MarketRecordItem,
+    RecordSortKey
+  >({
+    rows,
+    initialKey: "createdAt",
+    compare: (a, b, key) => {
+      if (key === "amountPaise") {
+        return compareNumbers(a.amountPaise, b.amountPaise);
       }
-      return sortDir === "asc" ? cmp : -cmp;
-    });
-    return copy;
-  }, [rows, sortBy, sortDir]);
-
-  const sortHeader = (key: RecordSortKey, label: string): DataTableHeader => {
-    const active = sortBy === key;
-    return {
-      key,
-      content: (
-        <button
-          type="button"
-          className={active ? "sortHeaderBtn active" : "sortHeaderBtn"}
-          onClick={() => toggleSort(key)}
-        >
-          <span>{label}</span>
-          <span className="sortIndicator" aria-hidden="true">
-            {!active ? "↕" : sortDir === "asc" ? "▲" : "▼"}
-          </span>
-        </button>
-      ),
-    };
-  };
+      if (key === "winningPaise") {
+        return compareNumbers(a.winningPaise ?? -1, b.winningPaise ?? -1);
+      }
+      if (key === "createdAt") return compareDates(a.createdAt, b.createdAt);
+      return compareText(a[key], b[key]);
+    },
+  });
 
   const openEdit = (row: MarketRecordItem): void => {
     setEditing(row);
@@ -157,7 +102,7 @@ export function MarketRecordsPage({
       );
       setEditing(null);
       onChanged("Market record updated.");
-      await loadRecords();
+      await reload();
     } catch (cause) {
       onError(cause);
     } finally {
@@ -167,17 +112,13 @@ export function MarketRecordsPage({
 
   return (
     <Panel title="General Markets Record">
-      <form className="inlineSearchBar" onSubmit={handleSearch}>
-        <input
-          type="search"
-          placeholder="Search by ID, market, user, phone, number..."
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-        />
-        <Button type="submit" disabled={loading}>
-          {loading ? "…" : "🔍 Search"}
-        </Button>
-      </form>
+      <InlineSearchForm
+        value={searchInput}
+        onChange={setSearchInput}
+        onSubmit={handleSearch}
+        placeholder="Search by ID, market, user, phone, number..."
+        loading={loading}
+      />
 
       <DataTable
         headers={[
@@ -204,11 +145,11 @@ export function MarketRecordsPage({
             <td>{row.userPhone}</td>
             <td>{row.session || ""}</td>
             <td>{row.numberLabel}</td>
-            <td>{formatPlainAmount(row.amountPaise)}</td>
+            <td>{formatPaise(row.amountPaise)}</td>
             <td>
               {row.winningPaise === null
                 ? "NULL"
-                : formatPlainAmount(row.winningPaise)}
+                : formatPaise(row.winningPaise)}
             </td>
             <td>
               <Badge
