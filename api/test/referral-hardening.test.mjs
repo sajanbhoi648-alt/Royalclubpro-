@@ -72,6 +72,11 @@ test("a valid referral code in lower case links the member and pays once", async
   assert.equal(member.referred_by, referrerId);
   assert.equal(balance(referrerId), 5000);
   assert.equal(bonusCount(referrerId), 1);
+  assert.equal(
+    db.prepare("SELECT total_bonus_paise FROM users WHERE id = ?").get(referrerId).total_bonus_paise,
+    5000,
+    "bonus credit also counts in total_bonus_paise",
+  );
   const row = db
     .prepare("SELECT reference_id FROM transactions WHERE user_id = ? AND kind = 'bonus'")
     .get(referrerId);

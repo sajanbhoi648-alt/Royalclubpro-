@@ -909,7 +909,26 @@ adminRouter.patch("/admin/users/:id", requireAdmin, requirePermission("users.man
 });
 
 adminRouter.delete("/admin/users/:id", requireAdmin, requirePermission("users.manage"), (req, res) => {
-  db.prepare("DELETE FROM users WHERE id = ?").run(req.params.id);
+  const id = String(req.params.id);
+  // Remove the player and all rows that belong to the player in one step.
+  db.transaction(() => {
+    for (const table of [
+      "user_sessions",
+      "transactions",
+      "bids",
+      "deposits",
+      "withdrawals",
+      "notifications",
+      "support_tickets",
+      "fcm_tokens",
+      "user_status_logs",
+      "idempotency_keys",
+    ]) {
+      db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(id);
+    }
+    db.prepare("UPDATE users SET referred_by = NULL WHERE referred_by = ?").run(id);
+    db.prepare("DELETE FROM users WHERE id = ?").run(id);
+  })();
   res.status(204).end();
 });
 
@@ -991,10 +1010,6 @@ adminRouter.patch("/admin/deposits/:id/review", requireAdmin, requirePermission(
     const bonus = Math.round((row.amount_paise * percent) / 100);
     if (previousPaid === 0 && percent > 0 && bonus > 0) {
       credit(row.user_id, bonus, "bonus", `First deposit bonus (${percent}%)`, row.id);
-      db.prepare("UPDATE users SET total_bonus_paise = total_bonus_paise + ? WHERE id = ?").run(
-        bonus,
-        row.user_id,
-      );
     }
   }
   db.prepare("UPDATE deposits SET status = ?, paid_at = ? WHERE id = ?").run(

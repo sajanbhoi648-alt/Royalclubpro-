@@ -657,10 +657,6 @@ function creditPay0Deposit(depositId, utr) {
           `First deposit bonus (${percent}%)`,
           row.id,
         );
-        db.prepare("UPDATE users SET total_bonus_paise = total_bonus_paise + ? WHERE id = ?").run(
-          bonus,
-          row.user_id,
-        );
       }
     }
   })();
@@ -1186,6 +1182,13 @@ export function credit(userId, amountPaise, kind, particulars, referenceId = "")
   const before = user.balance_paise;
   const after = before + amountPaise;
   db.prepare("UPDATE users SET balance_paise = ? WHERE id = ?").run(after, userId);
+  // Every bonus credit also counts in total_bonus_paise.
+  if (kind === "bonus") {
+    db.prepare("UPDATE users SET total_bonus_paise = total_bonus_paise + ? WHERE id = ?").run(
+      amountPaise,
+      userId,
+    );
+  }
   db.prepare(
     `INSERT INTO transactions (id, user_id, amount_paise, previous_balance_paise, balance_after_paise,
       kind, direction, reference_id, particulars, created_at) VALUES (?, ?, ?, ?, ?, ?, 'credit', ?, ?, ?)`,

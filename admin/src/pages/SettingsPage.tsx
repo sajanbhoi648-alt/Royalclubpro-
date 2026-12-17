@@ -71,7 +71,11 @@ export function SettingsPage({ onChanged, onError }: ActionProps): ReactNode {
   };
 
   const setPaise = (
-    field: "minDepositPaise" | "minWithdrawalPaise" | "maxWithdrawalPaise",
+    field:
+      | "minDepositPaise"
+      | "minWithdrawalPaise"
+      | "maxWithdrawalPaise"
+      | "referralBonusPaise",
     value: string
   ): void =>
     setSettings((current) =>
@@ -119,6 +123,13 @@ export function SettingsPage({ onChanged, onError }: ActionProps): ReactNode {
           label="Withdrawal closes at"
           value={settings.withdrawalEnd}
           onChange={(next) => setSettings({ ...settings, withdrawalEnd: next })}
+        />
+        <Input
+          label="Referral bonus (₹)"
+          type="number"
+          min="0"
+          value={settings.referralBonusPaise / 100}
+          onChange={(event) => setPaise("referralBonusPaise", event.target.value)}
         />
         <Input
           label="First deposit bonus (%)"
