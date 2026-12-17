@@ -64,23 +64,41 @@ test("limiter blocks after max hits and frees the key after reset", () => {
   assert.equal(consume("unit-key", 2, 60_000).allowed, true);
 });
 
-test("member login is blocked after 10 wrong tries for one phone", async () => {
-  for (let i = 0; i < 10; i += 1) {
+test("member account locks for 15 minutes after 5 wrong passwords", async () => {
+  for (let i = 0; i < 4; i += 1) {
     const res = await post("/auth/login", { phone: "9000000001", password: "wrong" });
     assert.equal(res.status, 401, `try ${i + 1}`);
   }
+  const fifth = await post("/auth/login", { phone: "9000000001", password: "wrong" });
+  assert.equal(fifth.status, 423);
+  assert.match((await fifth.json()).error, /locked for 15 minutes/);
   const blocked = await post("/auth/login", { phone: "9000000001", password: userPass });
-  assert.equal(blocked.status, 429);
-  const body = await blocked.json();
-  assert.match(body.error, /Too many login attempts/);
+  assert.equal(blocked.status, 423);
+  assert.match((await blocked.json()).error, /locked for 15 minutes/);
+  const row = db.prepare("SELECT login_locked_until FROM users WHERE phone = ?").get("9000000001");
+  const left = new Date(row.login_locked_until).getTime() - Date.now();
+  assert.ok(left > 13 * 60 * 1000 && left <= 15 * 60 * 1000, "lock should be about 15 minutes");
+  // Simulate the lock time passing.
+  db.prepare("UPDATE users SET login_locked_until = ? WHERE phone = ?").run(
+    new Date(Date.now() - 1000).toISOString(),
+    "9000000001",
+  );
+  assert.equal((await post("/auth/login", { phone: "9000000001", password: userPass })).status, 200);
 });
 
-test("member login success resets the phone counter", async () => {
-  for (let i = 0; i < 9; i += 1) {
+test("member login success resets the failed password counter and MPIN lock", async () => {
+  db.prepare(
+    "UPDATE users SET failed_login_attempts = 0, login_locked_until = NULL, mpin_locked_until = ? WHERE phone = ?",
+  ).run(new Date().toISOString(), "9000000001");
+  for (let i = 0; i < 4; i += 1) {
     assert.equal((await post("/auth/login", { phone: "9000000001", password: "wrong" })).status, 401);
   }
   assert.equal((await post("/auth/login", { phone: "9000000001", password: userPass })).status, 200);
+  const row = db.prepare("SELECT failed_login_attempts, mpin_locked_until FROM users WHERE phone = ?").get("9000000001");
+  assert.equal(row.failed_login_attempts, 0);
+  assert.equal(row.mpin_locked_until, null);
   assert.equal((await post("/auth/login", { phone: "9000000001", password: "wrong" })).status, 401);
+  assert.equal((await post("/auth/login", { phone: "9000000001", password: userPass })).status, 200);
 });
 
 test("member login is blocked after 30 tries from one IP", async () => {

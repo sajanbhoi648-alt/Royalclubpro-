@@ -54,6 +54,12 @@ export function legacyAppRoutes(req, res, next) {
     } else if (action === "logout") {
       req.url = "/auth/logout";
       req.body = {};
+    } else if (action === "verify_mpin") {
+      req.url = "/auth/mpin/verify";
+      req.body = { mpin: body.mpin };
+    } else if (action === "set_mpin") {
+      req.url = "/auth/mpin/set";
+      req.body = { mpin: body.mpin };
     } else {
       return next();
     }

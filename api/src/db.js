@@ -326,6 +326,12 @@ addColumn("users", "city", "TEXT");
 addColumn("users", "state", "TEXT");
 addColumn("users", "pan", "TEXT");
 addColumn("users", "email_verified", "INTEGER DEFAULT 0");
+// Password and MPIN lockouts are saved on the server so a reinstall cannot reset them.
+addColumn("users", "failed_login_attempts", "INTEGER DEFAULT 0");
+addColumn("users", "login_locked_until", "TEXT");
+addColumn("users", "mpin_hash", "TEXT");
+addColumn("users", "mpin_failed_attempts", "INTEGER DEFAULT 0");
+addColumn("users", "mpin_locked_until", "TEXT");
 // FAQ translations for the five app languages (JSON keyed by language code).
 addColumn("faqs", "translations", "TEXT");
 // Banner title translations for the five app languages.

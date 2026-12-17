@@ -2060,13 +2060,36 @@ class MainViewModel @JvmOverloads constructor(
                             onSuccess()
                         }
                         is ApiResult.Error -> {
-                            // Check the PIN saved on this phone first. The API has
-                            // no MPIN route, so a server error must not lock the app.
+                            val serverMsg = when (val err = res.error) {
+                                is ApiError.Unauthorized -> err.message
+                                is ApiError.ValidationError -> err.message
+                                is ApiError.Forbidden -> err.message
+                                is ApiError.ServerError -> err.message
+                                is ApiError.BackendNotConfigured -> err.message
+                                ApiError.NetworkOffline -> ""
+                            }
+                            // The server saves the MPIN lock too. Follow its lock at once.
+                            if (serverMsg.contains("MPIN is locked", ignoreCase = true) ||
+                                serverMsg.contains("MPIN locked", ignoreCase = true)
+                            ) {
+                                forceLockoutOnMpinExhaustion()
+                                return@launch
+                            }
+                            if (serverMsg.contains("Incorrect MPIN", ignoreCase = true)) {
+                                handleMpinVerificationFailure(res.error)
+                                return@launch
+                            }
+                            // Offline or an account without a server MPIN yet:
+                            // check the PIN saved on this phone.
                             val localUser = resolvedUserId ?: stored.sessionUserId.orEmpty()
                             when (val local = sessionVault.verifyStoredMpin(localUser, mpin)) {
                                 MpinVerifyOutcome.Verified -> {
                                     val member = stored.member?.toDomain()
                                     if (member != null) {
+                                        // First login after this update: copy the phone MPIN to the server.
+                                        if (serverMsg.contains("MPIN is not set", ignoreCase = true)) {
+                                            repository.updateMpin(mpin)
+                                        }
                                         sessionVault.resetMpinFailures()
                                         _state.update {
                                             it.copy(

@@ -53,6 +53,22 @@ export const appRouter = Router();
 
 const findByPhone = (phone) => db.prepare("SELECT * FROM users WHERE phone = ?").get(phone);
 
+const MAX_PASSWORD_ATTEMPTS = 5;
+const PASSWORD_LOCK_MS = 15 * 60 * 1000;
+const MAX_MPIN_ATTEMPTS = 5;
+
+/** 1234, 1111 and other easy 4-digit PINs are not allowed. */
+function isEasyMpin(mpin) {
+  if (!/^\d{4}$/.test(mpin)) return false;
+  if (new Set(mpin).size === 1) return true;
+  const digits = [...mpin].map(Number);
+  const ascending = digits.every((d, i) => i === 0 || d === digits[i - 1] + 1);
+  const descending = digits.every((d, i) => i === 0 || d === digits[i - 1] - 1);
+  return ascending || descending;
+}
+
+const minutesLeft = (iso) => Math.max(1, Math.ceil((new Date(iso).getTime() - Date.now()) / 60000));
+
 /** Device details sent by the app, used for one-device login and login alerts. */
 function deviceMeta(req) {
   const body = req.body && typeof req.body === "object" ? req.body : {};
@@ -109,16 +125,93 @@ appRouter.post("/auth/login", (req, res) => {
   const phoneLimit = `login-phone:${phone}`;
   enforceLimit(ipLimit, 30, 15 * 60 * 1000, "Too many login attempts.");
   enforceLimit(phoneLimit, 10, 15 * 60 * 1000, "Too many login attempts.");
-  const user = findByPhone(phone);
+  let user = findByPhone(phone);
+  if (user?.login_locked_until && new Date(user.login_locked_until).getTime() > Date.now()) {
+    throw new HttpError(
+      423,
+      `Account locked for 15 minutes after wrong password. Try again in ${minutesLeft(user.login_locked_until)} minute(s), or reset your password.`,
+    );
+  }
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    if (user) {
+      const fails = Number(user.failed_login_attempts ?? 0) + 1;
+      if (fails >= MAX_PASSWORD_ATTEMPTS) {
+        const until = new Date(Date.now() + PASSWORD_LOCK_MS).toISOString();
+        db.prepare(
+          "UPDATE users SET failed_login_attempts = ?, login_locked_until = ? WHERE id = ?",
+        ).run(fails, until, user.id);
+        throw new HttpError(
+          423,
+          "Account locked for 15 minutes after 5 wrong password attempts. Try again later or reset your password.",
+        );
+      }
+      db.prepare("UPDATE users SET failed_login_attempts = ? WHERE id = ?").run(fails, user.id);
+      throw new HttpError(
+        401,
+        `Invalid phone number or password. ${MAX_PASSWORD_ATTEMPTS - fails} attempt(s) left before account lock.`,
+      );
+    }
     throw new HttpError(401, "Invalid phone number or password.");
   }
   if (user.disabled) throw new HttpError(403, user.block_reason || "Your account is blocked.");
+  // A correct password clears the password lock and also unlocks MPIN.
+  db.prepare(
+    `UPDATE users SET failed_login_attempts = 0, login_locked_until = NULL,
+      mpin_failed_attempts = 0, mpin_locked_until = NULL WHERE id = ?`,
+  ).run(user.id);
+  user = findByPhone(phone);
   resetLimit(phoneLimit);
   const meta = deviceMeta(req);
   const tokens = createUserSession(res, user.id, meta);
   warnAboutNewLogin(user, meta);
   const payload = userPublic(user);
+  res.json({ ...payload, user: payload, ...tokens, requiresOtp: false });
+});
+
+// Saves a new 4-digit MPIN hash on the server and clears the old MPIN lock.
+appRouter.post("/auth/mpin/set", requireUser, (req, res) => {
+  const mpin = String(req.body?.mpin ?? "").trim();
+  if (!/^\d{4}$/.test(mpin)) throw bad("Enter a 4-digit numeric MPIN.");
+  if (isEasyMpin(mpin)) {
+    throw bad("This MPIN is too easy to guess. Avoid 1234, 1111 and similar.");
+  }
+  db.prepare(
+    `UPDATE users SET mpin_hash = ?, mpin_failed_attempts = 0, mpin_locked_until = NULL WHERE id = ?`,
+  ).run(bcrypt.hashSync(mpin, 10), req.user._id);
+  res.json({ success: true, message: "4-digit MPIN saved." });
+});
+
+// Checks the MPIN on the server. Five wrong tries lock MPIN on the server too.
+appRouter.post("/auth/mpin/verify", requireUser, (req, res) => {
+  const row = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+  if (!row) throw new HttpError(401, "Authentication required.");
+  // MPIN lock has no timer: only a password login clears it.
+  if (row.mpin_locked_until) {
+    throw new HttpError(423, "MPIN is locked after 5 failed attempts. Sign in with password to unlock.");
+  }
+  const mpin = String(req.body?.mpin ?? "").trim();
+  if (!/^\d{4}$/.test(mpin)) throw bad("Enter a 4-digit numeric MPIN.");
+  if (!row.mpin_hash) {
+    throw new HttpError(400, "MPIN is not set for this account. Set MPIN in the app first.");
+  }
+  if (!bcrypt.compareSync(mpin, row.mpin_hash)) {
+    const fails = Number(row.mpin_failed_attempts ?? 0) + 1;
+    if (fails >= MAX_MPIN_ATTEMPTS) {
+      db.prepare(
+        "UPDATE users SET mpin_failed_attempts = ?, mpin_locked_until = ? WHERE id = ?",
+      ).run(fails, new Date().toISOString(), row.id);
+      throw new HttpError(423, "MPIN is locked after 5 failed attempts. Sign in with password to unlock.");
+    }
+    db.prepare("UPDATE users SET mpin_failed_attempts = ? WHERE id = ?").run(fails, row.id);
+    throw new HttpError(
+      401,
+      `Incorrect MPIN. ${MAX_MPIN_ATTEMPTS - fails} attempt(s) remaining before lock.`,
+    );
+  }
+  db.prepare("UPDATE users SET mpin_failed_attempts = 0 WHERE id = ?").run(row.id);
+  const meta = deviceMeta(req);
+  const tokens = createUserSession(res, row.id, meta);
+  const payload = userPublic(row);
   res.json({ ...payload, user: payload, ...tokens, requiresOtp: false });
 });
 

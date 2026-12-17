@@ -1210,13 +1210,6 @@ fun RoyalClubProApp(
                                     maxAttempts = uiState.mpinMaxAttempts,
                                     activeError = uiState.activeError,
                                     onDismissError = viewModel::clearError,
-                                    onBack = {
-                                        if (!navController.popBackStack()) {
-                                            navController.navigate(AppRoute.LoginRoute) {
-                                                launchSingleTop = true
-                                            }
-                                        }
-                                    },
                                     onVerifyMpin = { mpin ->
                                         viewModel.submitMpin(mpin, isSetupMode = false) {
                                             continueAfterMpinWithFingerprintPrompt()
@@ -1226,9 +1219,6 @@ fun RoyalClubProApp(
                                         viewModel.onBiometricHardwareSuccess {
                                             navigateToDashboardClearingAuth()
                                         }
-                                    },
-                                    onNavigateMpinKeypad = {
-                                        navController.navigate(AppRoute.MpinRoute(isSetupMode = false))
                                     },
                                     onNavigatePasswordLogin = {
                                         navController.navigate(AppRoute.LoginRoute) {
