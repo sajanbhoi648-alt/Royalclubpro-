@@ -110,6 +110,8 @@ fun MenuTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         com.example.ui.components.RoyalBackButton(onClick = onBack)
+        Spacer(Modifier.width(4.dp))
+        com.example.ui.components.RcpLogoBadge(size = 30.dp)
         Text(
             text = com.example.ui.i18n.tr(title),
             style = MaterialTheme.typography.titleMedium.copy(

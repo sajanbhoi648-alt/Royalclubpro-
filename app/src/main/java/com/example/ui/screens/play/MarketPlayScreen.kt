@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -159,6 +160,8 @@ fun buildMarketPlayPage(
             verticalAlignment = Alignment.CenterVertically
         ) {
             com.example.ui.components.RoyalBackButton(onClick = onBack)
+            Spacer(Modifier.width(4.dp))
+            com.example.ui.components.RcpLogoBadge(size = 30.dp)
 
             Text(
                 text = tr(selectedMarket?.marketName ?: "MARKET PLAY").uppercase(),

@@ -433,20 +433,7 @@ private fun ChatHeader(
                 Box(modifier = Modifier.padding(horizontal = 4.dp)) {
                     com.example.ui.components.RoyalBackButton(onClick = onBack, testTag = "support_chat_back")
                 }
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(RoyalButtonGradient),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.SupportAgent,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                com.example.ui.components.RcpLogoBadge(size = 40.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

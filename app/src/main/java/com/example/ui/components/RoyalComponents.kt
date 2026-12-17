@@ -56,12 +56,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -71,7 +72,6 @@ import androidx.compose.material.icons.rounded.QrCode
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CloudOff
@@ -332,7 +332,7 @@ enum class RoyalPageBadge {
 
 private fun RoyalPageBadge.iconVector(): ImageVector = when (this) {
     RoyalPageBadge.LOGO -> Icons.Rounded.Home
-    RoyalPageBadge.MARKETS -> Icons.Rounded.ShowChart
+    RoyalPageBadge.MARKETS -> Icons.AutoMirrored.Rounded.ShowChart
     RoyalPageBadge.SCHEDULE -> Icons.Rounded.Schedule
     RoyalPageBadge.RATES -> Icons.Rounded.LocalOffer
     RoyalPageBadge.FUNDS -> Icons.Rounded.AccountBalanceWallet
@@ -345,7 +345,7 @@ private fun RoyalPageBadge.iconVector(): ImageVector = when (this) {
     RoyalPageBadge.NOTIFICATIONS -> Icons.Rounded.NotificationsActive
     RoyalPageBadge.SETTINGS -> Icons.Rounded.Settings
     RoyalPageBadge.SUPPORT -> Icons.Rounded.SupportAgent
-    RoyalPageBadge.HELP -> Icons.Rounded.HelpOutline
+    RoyalPageBadge.HELP -> Icons.AutoMirrored.Rounded.HelpOutline
     RoyalPageBadge.LEGAL -> Icons.Rounded.Gavel
     RoyalPageBadge.SECURITY -> Icons.Rounded.Security
     RoyalPageBadge.LOGIN -> Icons.Rounded.PhoneAndroid
@@ -431,11 +431,8 @@ fun RoyalVipStickyBar(
                     Spacer(Modifier.width(8.dp))
                 }
 
-                if (badge == RoyalPageBadge.LOGO) {
-                    RoyalVipSquareEmblem(size = 34.dp)
-                } else {
-                    RoyalPageBadgeIcon(badge = badge, size = 34.dp)
-                }
+                // The brand crest shows in every page header.
+                RcpLogoBadge(size = 36.dp)
                 Spacer(Modifier.width(9.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -2844,7 +2841,11 @@ fun PeachScreenHeader(
                 contentDescription = if (onBack != null) tr("Back") else tr("Open Menu"),
                 onClick = menuAction
             )
+            Spacer(Modifier.width(4.dp))
         }
+        // Brand crest in the Peach screen headers too.
+        RcpLogoBadge(size = 32.dp)
+        Spacer(Modifier.width(8.dp))
         Text(
             text = tr(title),
             style = MaterialTheme.typography.titleLarge.copy(
@@ -2858,7 +2859,7 @@ fun PeachScreenHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = if (menuAction != null) 2.dp else 14.dp)
+                .padding(start = if (menuAction != null) 2.dp else 8.dp)
         )
         if (!walletDisplay.isNullOrBlank()) {
             Row(

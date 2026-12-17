@@ -458,6 +458,7 @@ fun RoyalClubStartupFallbackScreen(
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 fun RoyalClubProApp(
     startAtNotifications: Boolean = false,

@@ -461,6 +461,7 @@ class MainViewModel @JvmOverloads constructor(
      * Reads the current Firebase token, joins the broadcast topic and saves the
      * token on the server. This keeps background pushes coming after a restart.
      */
+    @Suppress("DEPRECATION")
     private fun syncDevicePushToken() {
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token
@@ -2520,22 +2521,19 @@ class MainViewModel @JvmOverloads constructor(
 
                     // Server history wins, and records only held on the phone are
                     // kept. A failed call never empties a list.
-                    val serverBids = (financeBundle?.bids as? ApiResult.Success)?.data as? List<BidReferenceItem>
+                    val serverBids = (financeBundle?.bids as? ApiResult.Success)?.data
                     val nextBids = serverBids
                         ?.let { mergeHistory(it, current.bidsReference) { bid -> bid.id } }
                         ?: current.bidsReference
                     val serverPassbook = (financeBundle?.passbook as? ApiResult.Success)?.data
-                        as? List<PassbookReferenceItem>
                     val nextPassbook = serverPassbook
                         ?.let { mergeHistory(it, current.passbookReference) { row -> row.id } }
                         ?: current.passbookReference
                     val serverDeposits = (financeBundle?.deposits as? ApiResult.Success)?.data
-                        as? List<DepositRecord>
                     val nextDeposits = serverDeposits
                         ?.let { mergeHistory(it, current.deposits) { row -> row.id } }
                         ?: current.deposits
                     val serverWithdrawals = (financeBundle?.withdrawals as? ApiResult.Success)?.data
-                        as? List<WithdrawalRecord>
                     val nextWithdrawals = serverWithdrawals
                         ?.let { mergeHistory(it, current.withdrawals) { row -> row.id } }
                         ?: current.withdrawals
@@ -3532,6 +3530,7 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     /** Sends the current device token and selected topics to the server again. */
+    @Suppress("DEPRECATION")
     private fun syncPushTokenTopics(prefs: AccountPreferences) {
         if (!RoyalClubApiConfig.isConfigured || !NetworkClientFactory.hasActiveToken()) return
         runCatching {

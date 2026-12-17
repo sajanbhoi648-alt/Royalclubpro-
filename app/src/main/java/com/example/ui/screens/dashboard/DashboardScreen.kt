@@ -188,7 +188,7 @@ private fun findActivityWindow(context: Context): Window? {
     var current: Context? = context
     while (current is ContextWrapper) {
         if (current is Activity) return current.window
-        current = (current as? ContextWrapper)?.baseContext
+        current = current.baseContext
     }
     return null
 }
@@ -754,7 +754,7 @@ private fun HomeTopBar(
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .height(54.dp)
+                .height(60.dp)
                 .testTag("header_brand_card"),
             shape = RoundedCornerShape(16.dp),
             color = Color(0xFF2A3554),
@@ -800,14 +800,14 @@ private fun HomeTopBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(
                                 Brush.verticalGradient(
                                     listOf(HomeGoldLight.copy(alpha = 0.5f), HomeGold.copy(alpha = 0.26f))
                                 )
                             )
-                            .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(11.dp))
+                            .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
                             .clickable(onClick = onOpenMenu)
                             .testTag("header_menu_button"),
                         contentAlignment = Alignment.Center
@@ -816,21 +816,21 @@ private fun HomeTopBar(
                             imageVector = Icons.Rounded.Menu,
                             contentDescription = tr("Open Menu"),
                             tint = Color.White,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(23.dp)
                         )
                     }
                     Spacer(Modifier.width(6.dp))
-                    // Crest sits in a gold ring.
+                    // Crest sits in a gold ring. Larger now so the logo is easy to see.
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
                             .background(goldBrush),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(23.dp)
+                                .size(37.dp)
                                 .clip(CircleShape)
                                 .background(Color.White),
                             contentAlignment = Alignment.Center
@@ -839,7 +839,7 @@ private fun HomeTopBar(
                                 painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.img_launcher_crest),
                                 contentDescription = tr("Royal Club logo"),
                                 modifier = Modifier
-                                    .size(21.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                             )
                         }
@@ -850,7 +850,7 @@ private fun HomeTopBar(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Black,
-                            fontSize = homeText(13.5f),
+                            fontSize = homeText(14.5f),
                             letterSpacing = 0.5.sp,
                             brush = goldBrush
                         ),
