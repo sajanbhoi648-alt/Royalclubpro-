@@ -2,6 +2,7 @@ package com.example.ui.screens.play
 
 import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,9 +43,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.LiveMarketResultSummary
 import com.example.domain.model.MarketDataSanitizer
@@ -409,11 +412,10 @@ fun GameRatesScreen(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = modeIcon(mode.index, mode.category),
+                            Image(
+                                painter = painterResource(id = modeIconRes(mode.index)),
                                 contentDescription = tr(mode.name),
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                         Spacer(Modifier.width(10.dp))

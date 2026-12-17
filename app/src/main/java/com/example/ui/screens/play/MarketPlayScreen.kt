@@ -2,6 +2,7 @@ package com.example.ui.screens.play
 
 import com.example.ui.components.cinematicBackground
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,11 +70,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.domain.model.GameModeCategory
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.GameModeInfo
@@ -310,11 +313,10 @@ private fun PeachModeCard(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = modeIcon(mode.index, mode.category),
+            Image(
+                painter = painterResource(id = modeIconRes(mode.index)),
                 contentDescription = tr(mode.name),
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(38.dp)
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -346,6 +348,28 @@ private fun PeachModeCard(
             )
         }
     }
+}
+
+internal fun modeIconRes(index: Int): Int = when (index) {
+    0 -> R.drawable.ic_game_mode_00
+    1 -> R.drawable.ic_game_mode_01
+    2 -> R.drawable.ic_game_mode_02
+    3 -> R.drawable.ic_game_mode_03
+    4 -> R.drawable.ic_game_mode_04
+    5 -> R.drawable.ic_game_mode_05
+    6 -> R.drawable.ic_game_mode_06
+    7 -> R.drawable.ic_game_mode_07
+    8 -> R.drawable.ic_game_mode_08
+    9 -> R.drawable.ic_game_mode_09
+    10 -> R.drawable.ic_game_mode_10
+    11 -> R.drawable.ic_game_mode_11
+    12 -> R.drawable.ic_game_mode_12
+    13 -> R.drawable.ic_game_mode_13
+    14 -> R.drawable.ic_game_mode_14
+    15 -> R.drawable.ic_game_mode_15
+    16 -> R.drawable.ic_game_mode_16
+    17 -> R.drawable.ic_game_mode_17
+    else -> R.drawable.ic_game_mode_00
 }
 
 internal fun modeIcon(index: Int, category: GameModeCategory): ImageVector {
