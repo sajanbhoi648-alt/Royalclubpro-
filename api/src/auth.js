@@ -108,6 +108,16 @@ export function requirePermission(permission) {
   };
 }
 
+export function requireAnyPermission(...permissions) {
+  return (req, _res, next) => {
+    if (!req.admin) return next(new HttpError(401, "Authentication required."));
+    if (req.admin.permissions && !permissions.some((item) => req.admin.permissions.includes(item))) {
+      return next(new HttpError(403, "You do not have access to this section."));
+    }
+    return next();
+  };
+}
+
 export function createUserSession(res, userId, meta = {}) {
   const accessToken = newToken();
   const refreshToken = newToken();

@@ -13,6 +13,7 @@ import {
   createAdminSession,
   currentAdmin,
   requireAdmin,
+  requireAnyPermission,
   requirePermission,
   userPublic,
 } from "../auth.js";
@@ -76,7 +77,7 @@ adminRouter.post("/admin/password", requireAdmin, (req, res) => {
 
 /* ---------------------------------------------------------------- markets */
 
-adminRouter.get("/admin/markets", requireAdmin, (_req, res) => {
+adminRouter.get("/admin/markets", requireAdmin, requireAnyPermission("markets", "results"), (_req, res) => {
   const rows = db.prepare("SELECT * FROM markets ORDER BY sort_order, name").all();
   res.json(rows.map(marketJson));
 });
@@ -409,7 +410,7 @@ function revertMarketDay(marketId, date) {
   ).run(marketId, date);
 }
 
-adminRouter.get("/admin/results/history", requireAdmin, (req, res) => {
+adminRouter.get("/admin/results/history", requireAdmin, requirePermission("results"), (req, res) => {
   const params = [];
   const where = [];
   if (req.query.date) {
@@ -483,7 +484,7 @@ adminRouter.post("/admin/results/declare", requireAdmin, requirePermission("resu
   res.json({ line, noop: false });
 }));
 
-adminRouter.get("/admin/results/winners-preview", requireAdmin, (req, res) => {
+adminRouter.get("/admin/results/winners-preview", requireAdmin, requirePermission("results"), (req, res) => {
   const marketId = String(req.query.marketId ?? "");
   const date = String(req.query.date ?? today());
   const side = req.query.side === "close" ? "close" : "open";
@@ -661,10 +662,15 @@ adminRouter.get("/admin/sidebar-badges", requireAdmin, (req, res) => {
       : db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get();
     return row.n;
   };
+  const can = (permission) => req.admin.permissions.includes(permission);
   res.json({
-    users: countSince("users", "users"),
-    deposits: db.prepare("SELECT COUNT(*) AS n FROM deposits WHERE status = 'processing'").get().n,
-    withdrawals: db.prepare("SELECT COUNT(*) AS n FROM withdrawals WHERE status = 'pending'").get().n,
+    users: can("users") ? countSince("users", "users") : 0,
+    deposits: can("transactions")
+      ? db.prepare("SELECT COUNT(*) AS n FROM deposits WHERE status = 'processing'").get().n
+      : 0,
+    withdrawals: can("transactions")
+      ? db.prepare("SELECT COUNT(*) AS n FROM withdrawals WHERE status = 'pending'").get().n
+      : 0,
   });
 });
 
@@ -1593,7 +1599,7 @@ adminRouter.delete("/admin/app-releases/:id", requireAdmin, requirePermission("a
 
 /* -------------------------------------------------------- notifications */
 
-adminRouter.get("/admin/notifications/status", requireAdmin, (_req, res) => {
+adminRouter.get("/admin/notifications/status", requireAdmin, requirePermission("notifications"), (_req, res) => {
   res.json(pushStatus());
 });
 
