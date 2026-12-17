@@ -28,7 +28,8 @@ data class ComProfileUpdateRequest(
     @Json(name = "pincode") val pincode: String? = null,
     @Json(name = "city") val city: String? = null,
     @Json(name = "state") val state: String? = null,
-    @Json(name = "pan") val pan: String? = null
+    @Json(name = "pan") val pan: String? = null,
+    @Json(name = "password") val password: String? = null
 )
 
 @JsonClass(generateAdapter = true)

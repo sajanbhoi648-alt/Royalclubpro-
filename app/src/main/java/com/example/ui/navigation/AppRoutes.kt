@@ -14,18 +14,6 @@ sealed interface AppRoute {
     data object SignupRoute : AppRoute
 
     @Serializable
-    data object PhoneLoginRoute : AppRoute
-
-    @Serializable
-    data class OtpVerificationRoute(
-        val contact: String,
-        val flowType: String = "PHONE_LOGIN"
-    ) : AppRoute
-
-    @Serializable
-    data object ForgotPasswordRoute : AppRoute
-
-    @Serializable
     data class MpinRoute(
         val isSetupMode: Boolean = false
     ) : AppRoute

@@ -129,7 +129,8 @@ interface RoyalClubRepository {
         pincode: String = "",
         city: String = "",
         state: String = "",
-        pan: String = ""
+        pan: String = "",
+        password: String = ""
     ): ApiResult<MemberProfile>
     suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit>
     suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig>
@@ -787,7 +788,8 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
         pincode: String,
         city: String,
         state: String,
-        pan: String
+        pan: String,
+        password: String
     ): ApiResult<MemberProfile> {
         return when (
             val res = executeRawBackendCall(isProtectedEndpoint = true) {
@@ -801,7 +803,8 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                         pincode = pincode.ifBlank { null },
                         city = city.ifBlank { null },
                         state = state.ifBlank { null },
-                        pan = pan.ifBlank { null }
+                        pan = pan.ifBlank { null },
+                        password = password.ifBlank { null }
                     )
                 )
             }

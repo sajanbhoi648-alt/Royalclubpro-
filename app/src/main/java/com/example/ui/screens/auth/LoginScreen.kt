@@ -34,8 +34,6 @@ fun LoginScreen(
     onDismissError: () -> Unit,
     onSignIn: (String, String) -> Unit,
     onNavigateSignup: () -> Unit,
-    onNavigatePhoneLogin: () -> Unit,
-    onNavigateForgotPassword: () -> Unit,
     onNavigateMpin: () -> Unit,
     onNavigateBiometric: () -> Unit,
     onNavigateAdminPanel: () -> Unit
@@ -119,22 +117,9 @@ fun LoginScreen(
         Spacer(Modifier.height(6.dp))
 
         AuthTextLink(
-            text = tr("Forgot mpin ?"),
-            onClick = onNavigateForgotPassword,
-            modifier = Modifier.testTag("forgot_password_button")
-        )
-
-        AuthTextLink(
             text = tr("Sign-Up"),
             onClick = onNavigateSignup,
             modifier = Modifier.testTag("go_to_signup_button")
-        )
-
-        AuthTextLink(
-            text = tr("Login with OTP"),
-            onClick = onNavigatePhoneLogin,
-            color = AuthLabelGrey,
-            modifier = Modifier.testTag("go_to_phone_otp_button")
         )
     }
 }

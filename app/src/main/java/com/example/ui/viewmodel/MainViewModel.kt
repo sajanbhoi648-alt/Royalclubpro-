@@ -2932,6 +2932,7 @@ class MainViewModel @JvmOverloads constructor(
         city: String,
         state: String,
         pan: String,
+        password: String,
         onSaved: () -> Unit
     ) {
         viewModelScope.launch {
@@ -2945,7 +2946,8 @@ class MainViewModel @JvmOverloads constructor(
                     pincode = pincode.trim(),
                     city = city.trim(),
                     state = state.trim(),
-                    pan = pan.trim().uppercase()
+                    pan = pan.trim().uppercase(),
+                    password = password
                 )
             ) {
                 is ApiResult.Success -> {

@@ -225,6 +225,15 @@ const updateMe = (req, res) => {
   const city = String(req.body?.city ?? "").trim();
   const state = String(req.body?.state ?? "").trim();
   const pan = String(req.body?.pan ?? req.body?.panNumber ?? "").trim().toUpperCase();
+  const password = String(req.body?.password ?? "");
+  if (password) {
+    if (password.length < 6) throw bad("Password must be at least 6 characters.");
+    if (password.length > 72) throw bad("Password is too long.");
+    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+      bcrypt.hashSync(password, 10),
+      req.user._id,
+    );
+  }
   if (name) db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, req.user._id);
   if (email) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad("Enter a valid email address.");

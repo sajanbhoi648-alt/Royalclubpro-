@@ -125,11 +125,8 @@ import com.example.ui.screens.admin.AdminPanelScreen
 import com.example.ui.screens.announcements.AnnouncementCenterScreen
 import com.example.ui.screens.auth.BiometricScreen
 import com.example.ui.screens.auth.FastSignupScreen
-import com.example.ui.screens.auth.ForgotPasswordScreen
 import com.example.ui.screens.auth.LoginScreen
 import com.example.ui.screens.auth.MpinScreen
-import com.example.ui.screens.auth.OtpVerificationScreen
-import com.example.ui.screens.auth.PhoneLoginScreen
 import com.example.ui.screens.auth.SplashScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.funds.AddBankDetailsScreen
@@ -260,8 +257,6 @@ class MainActivity : FragmentActivity() {
                                 onDismissError = { safeFallbackLoginMode = false },
                                 onSignIn = { _, _ -> safeFallbackLoginMode = false },
                                 onNavigateSignup = { safeFallbackLoginMode = false },
-                                onNavigatePhoneLogin = { safeFallbackLoginMode = false },
-                                onNavigateForgotPassword = { safeFallbackLoginMode = false },
                                 onNavigateMpin = { safeFallbackLoginMode = false },
                                 onNavigateBiometric = { safeFallbackLoginMode = false },
                                 onNavigateAdminPanel = { safeFallbackLoginMode = false }
@@ -466,7 +461,6 @@ fun RoyalClubProApp(
     viewModel: MainViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val authSuccessEvent by viewModel.authActionSuccessEvent.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -939,14 +933,6 @@ fun RoyalClubProApp(
                                         viewModel.clearError()
                                         navController.navigate(AppRoute.SignupRoute)
                                     },
-                                    onNavigatePhoneLogin = {
-                                        viewModel.clearError()
-                                        navController.navigate(AppRoute.PhoneLoginRoute)
-                                    },
-                                    onNavigateForgotPassword = {
-                                        viewModel.clearError()
-                                        navController.navigate(AppRoute.ForgotPasswordRoute)
-                                    },
                                     onNavigateMpin = {
                                         viewModel.clearError()
                                         navController.navigate(AppRoute.MpinRoute(isSetupMode = false))
@@ -983,7 +969,7 @@ fun RoyalClubProApp(
                                     onVerifyOtp = { contact, otp, onVerified ->
                                         viewModel.verifyOtp(contact, otp, "SIGNUP") { onVerified() }
                                     },
-                                    onSaveProfile = { fullName, email, phone, address, pincode, city, state, pan, onSaved ->
+                                    onSaveProfile = { fullName, email, phone, address, pincode, city, state, pan, password, onSaved ->
                                         viewModel.saveSignupProfile(
                                             fullName = fullName,
                                             email = email,
@@ -993,6 +979,7 @@ fun RoyalClubProApp(
                                             city = city,
                                             state = state,
                                             pan = pan,
+                                            password = password,
                                             onSaved = onSaved
                                         )
                                     },
@@ -1006,106 +993,6 @@ fun RoyalClubProApp(
                                     onFinish = { navigateToDashboardClearingAuth() },
                                     onOpenTerms = { navController.navigate(AppRoute.TermsRoute) },
                                     onOpenPrivacy = { navController.navigate(AppRoute.PrivacyPolicyRoute) }
-                                )
-                            }
-
-                            composable<AppRoute.PhoneLoginRoute> {
-                                PhoneLoginScreen(
-                                    isLoading = uiState.isLoading,
-                                    otpCooldownSeconds = uiState.otpCooldownSeconds,
-                                    otpSentContact = uiState.otpSentContact,
-                                    activeError = uiState.activeError,
-                                    onDismissError = viewModel::clearError,
-                                    onBack = {
-                                        viewModel.clearError()
-                                        navController.popBackStack()
-                                    },
-                                    onSendOtp = { code, phone ->
-                                        viewModel.requestPhoneOtp(code, phone) { sentContact ->
-                                            navController.navigate(
-                                                AppRoute.OtpVerificationRoute(
-                                                    contact = sentContact,
-                                                    flowType = "PHONE_LOGIN"
-                                                )
-                                            ) {
-                                                launchSingleTop = true
-                                            }
-                                        }
-                                    },
-                                    onVerifyOtp = { contact, otp ->
-                                        viewModel.verifyOtp(contact, otp, "PHONE_LOGIN") {
-                                            navigateToDashboardClearingAuth()
-                                        }
-                                    }
-                                )
-                            }
-
-                            composable<AppRoute.OtpVerificationRoute> { entry ->
-                                val args = remember(entry) {
-                                    runCatching { entry.toRoute<AppRoute.OtpVerificationRoute>() }
-                                        .getOrElse {
-                                            AppRoute.OtpVerificationRoute(contact = "", flowType = "PHONE_LOGIN")
-                                        }
-                                }
-                                OtpVerificationScreen(
-                                    contact = args.contact,
-                                    flowType = args.flowType,
-                                    isLoading = uiState.isLoading,
-                                    otpCooldownSeconds = uiState.otpCooldownSeconds,
-                                    activeError = uiState.activeError,
-                                    onDismissError = viewModel::clearError,
-                                    onBack = {
-                                        viewModel.clearError()
-                                        navController.popBackStack()
-                                    },
-                                    onVerifyOtp = { otp ->
-                                        viewModel.verifyOtp(args.contact, otp, args.flowType) {
-                                            if (args.flowType == "VERIFY_PHONE") {
-                                                navController.popBackStack()
-                                            } else {
-                                                navigateToDashboardClearingAuth()
-                                            }
-                                        }
-                                    },
-                                    onResendOtp = {
-                                        if (args.flowType == "VERIFY_PHONE") {
-                                            viewModel.requestMemberPhoneVerificationOtp(args.contact) {}
-                                        } else {
-                                            viewModel.requestPhoneOtp("", args.contact) {}
-                                        }
-                                    }
-                                )
-                            }
-
-                            composable<AppRoute.ForgotPasswordRoute> {
-                                ForgotPasswordScreen(
-                                    isLoading = uiState.isLoading,
-                                    resetOtpCooldownSeconds = uiState.resetOtpCooldownSeconds,
-                                    resetOtpSentContact = uiState.resetOtpSentContact,
-                                    activeError = uiState.activeError,
-                                    successMessage = authSuccessEvent,
-                                    onDismissError = viewModel::clearError,
-                                    onBack = {
-                                        viewModel.clearError()
-                                        viewModel.consumeAuthActionSuccess()
-                                        navController.popBackStack()
-                                    },
-                                    onSendResetCode = { contact ->
-                                        viewModel.requestPasswordResetOtp(contact)
-                                    },
-                                    onResetPassword = { phoneOrEmail, otp, newPwd, confirmPwd ->
-                                        viewModel.resetPasswordWithOtp(
-                                            phoneOrEmail = phoneOrEmail,
-                                            otp = otp,
-                                            newPassword = newPwd,
-                                            confirmPassword = confirmPwd
-                                        ) {
-                                            navController.navigate(AppRoute.LoginRoute) {
-                                                popUpTo<AppRoute.LoginRoute> { inclusive = true }
-                                                launchSingleTop = true
-                                            }
-                                        }
-                                    }
                                 )
                             }
 

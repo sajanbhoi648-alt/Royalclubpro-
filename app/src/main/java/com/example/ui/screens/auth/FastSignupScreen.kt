@@ -45,6 +45,8 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -84,6 +87,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -145,6 +150,7 @@ fun FastSignupScreen(
         city: String,
         state: String,
         pan: String,
+        password: String,
         onSaved: () -> Unit
     ) -> Unit,
     onSubmitMpin: (mpin: String, onSuccess: () -> Unit) -> Unit,
@@ -167,6 +173,9 @@ fun FastSignupScreen(
     var city by rememberSaveable { mutableStateOf("") }
     var state by rememberSaveable { mutableStateOf("") }
     var pan by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
 
     var mpin by rememberSaveable { mutableStateOf("") }
@@ -321,11 +330,18 @@ fun FastSignupScreen(
                                     pan = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(10)
                                     profileError = null
                                 },
+                                password = password,
+                                onPasswordChange = { password = it; profileError = null },
+                                confirmPassword = confirmPassword,
+                                onConfirmPasswordChange = { confirmPassword = it; profileError = null },
+                                passwordVisible = passwordVisible,
+                                onTogglePasswordVisible = { passwordVisible = !passwordVisible },
                                 errorMessage = profileError,
                                 isLoading = isLoading,
                                 onContinue = {
                                     val validationError = validateProfile(
-                                        fullName, email, address, pincode, city, state, pan
+                                        fullName, email, address, pincode, city, state, pan,
+                                        password, confirmPassword
                                     )
                                     if (validationError != null) {
                                         profileError = validationError
@@ -339,7 +355,8 @@ fun FastSignupScreen(
                                             pincode,
                                             city,
                                             state,
-                                            pan
+                                            pan,
+                                            password
                                         ) {
                                             mpin = ""
                                             confirmMpin = ""
@@ -611,6 +628,8 @@ private fun SignupField(
     placeholder: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingContent: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
@@ -661,6 +680,7 @@ private fun SignupField(
                         onValueChange = onValueChange,
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        visualTransformation = visualTransformation,
                         textStyle = TextStyle(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -670,6 +690,9 @@ private fun SignupField(
                         keyboardOptions = keyboardOptions,
                         keyboardActions = keyboardActions
                     )
+                }
+                if (trailingContent != null) {
+                    trailingContent()
                 }
             }
         }
@@ -1141,7 +1164,9 @@ private fun validateProfile(
     pincode: String,
     city: String,
     state: String,
-    pan: String
+    pan: String,
+    password: String,
+    confirmPassword: String
 ): String? {
     return when {
         fullName.trim().length < 3 -> "Enter your full name."
@@ -1151,6 +1176,8 @@ private fun validateProfile(
         city.trim().length < 2 -> "Enter your city."
         state.trim().length < 2 -> "Enter your state."
         pan.isNotBlank() && !PAN_REGEX.matches(pan.trim()) -> "Enter a valid PAN (for example ABCDE1234F)."
+        password.length < 6 -> "Password must be at least 6 characters."
+        password != confirmPassword -> "Passwords do not match."
         else -> null
     }
 }
@@ -1171,6 +1198,12 @@ private fun FastSignupProfileStep(
     onStateChange: (String) -> Unit,
     pan: String,
     onPanChange: (String) -> Unit,
+    password: String,
+    onPasswordChange: (String) -> Unit,
+    confirmPassword: String,
+    onConfirmPasswordChange: (String) -> Unit,
+    passwordVisible: Boolean,
+    onTogglePasswordVisible: () -> Unit,
     errorMessage: String?,
     isLoading: Boolean,
     onContinue: () -> Unit
@@ -1290,13 +1323,69 @@ private fun FastSignupProfileStep(
                     icon = Icons.Rounded.CreditCard,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Characters,
-                        imeAction = ImeAction.Done
+                        imeAction = ImeAction.Next
                     ),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("signup_profile_pan")
                 )
             }
+            SignupField(
+                value = password,
+                onValueChange = onPasswordChange,
+                label = "Password",
+                placeholder = "At least 6 characters",
+                icon = Icons.Outlined.Lock,
+                visualTransformation = if (passwordVisible) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                trailingContent = {
+                    IconButton(
+                        onClick = onTogglePasswordVisible,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (passwordVisible) {
+                                Icons.Outlined.VisibilityOff
+                            } else {
+                                Icons.Outlined.Visibility
+                            },
+                            contentDescription = if (passwordVisible) {
+                                tr("Hide password")
+                            } else {
+                                tr("Show password")
+                            },
+                            tint = SecondaryText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Next
+                ),
+                modifier = Modifier.testTag("signup_profile_password")
+            )
+            SignupField(
+                value = confirmPassword,
+                onValueChange = onConfirmPasswordChange,
+                label = "Confirm password",
+                placeholder = "Re-enter password",
+                icon = Icons.Outlined.Lock,
+                visualTransformation = if (passwordVisible) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { onContinue() }),
+                modifier = Modifier.testTag("signup_profile_confirm_password")
+            )
         }
 
         if (errorMessage != null) {
