@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.util.Log
+import androidx.biometric.BiometricManager
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -204,6 +205,7 @@ data class RoyalClubUiState(
     val maintenanceMode: Boolean = false,
     val maintenanceMessage: String = "Scheduled maintenance in progress. Please try again shortly.",
     val updateDownloadUrl: String = "",
+    val updateSha256: String = "",
     // Support links from the admin panel Settings page.
     val supportWhatsappUrl: String = "https://wa.me/919172264511?text=Hello%20Royal%20Club%20Pro",
     val supportTelegramUrl: String = "https://t.me/RoyalClubMatka",
@@ -217,6 +219,7 @@ data class RoyalClubUiState(
     val firebaseUserId: String? = null,
     val isAdminAuthenticated: Boolean = false,
     val adminProfile: AdminProfile? = null,
+    val isAdminBiometricAvailable: Boolean = false,
     val otpCooldownSeconds: Int = 0,
     val otpSentContact: String? = null,
     val resetOtpCooldownSeconds: Int = 0,
@@ -367,6 +370,17 @@ class MainViewModel @JvmOverloads constructor(
                 }.onFailure { err ->
                     if (err is CancellationException) throw err
                     Log.w(VIEWMODEL_TAG, "sessionExpiredEvents collect error: ${err.message}")
+                }
+            }
+        }
+
+        viewModelScope.launch(safeCoroutineHandler) {
+            NetworkClientFactory.adminSessionExpiredEvents.collect {
+                runCatching {
+                    lockAdminSession(clearStoredSession = true)
+                }.onFailure { err ->
+                    if (err is CancellationException) throw err
+                    Log.w(VIEWMODEL_TAG, "adminSessionExpiredEvents collect error: ${err.message}")
                 }
             }
         }
@@ -534,19 +548,26 @@ class MainViewModel @JvmOverloads constructor(
                 }
             }
 
-            // Restore admin token if backend configured
-            if (RoyalClubApiConfig.isConfigured && !stored.adminToken.isNullOrBlank()) {
-                NetworkClientFactory.setAdminToken(stored.adminToken)
+            // Never auto-login as admin. Keep the encrypted admin session only for a
+            // fresh biometric unlock; otherwise clear it and require admin login.
+            NetworkClientFactory.clearAdminToken()
+            if (RoyalClubApiConfig.isConfigured &&
+                !stored.adminToken.isNullOrBlank() &&
+                stored.adminProfile != null &&
+                isDeviceBiometricReady()
+            ) {
                 _state.update {
                     it.copy(
-                        isAdminAuthenticated = true,
-                        adminProfile = stored.adminProfile?.toDomain()
+                        isAdminAuthenticated = false,
+                        adminProfile = null,
+                        isAdminBiometricAvailable = true
                     )
                 }
-                refreshAdminConsoleData()
-            } else if (!stored.adminToken.isNullOrBlank()) {
-                sessionVault.clearAdminSession()
-                NetworkClientFactory.clearAdminToken()
+            } else {
+                if (!stored.adminToken.isNullOrBlank()) {
+                    sessionVault.clearAdminSession()
+                }
+                _state.update { it.copy(isAdminBiometricAvailable = false) }
             }
 
             // Restore member session strictly from verified backend tokens or Firebase Auth
@@ -1277,12 +1298,18 @@ class MainViewModel @JvmOverloads constructor(
             _state.update { it.copy(isLoading = true, activeError = null) }
             when (val res = repository.adminLogin(adminEmail.trim(), password)) {
                 is ApiResult.Success -> {
-                    sessionVault.saveAdminSession(res.data.accessToken, res.data.admin)
+                    val bioReady = isDeviceBiometricReady()
+                    if (bioReady) {
+                        sessionVault.saveAdminSession(res.data.accessToken, res.data.admin)
+                    } else {
+                        sessionVault.clearAdminSession()
+                    }
                     _state.update {
                         it.copy(
                             isLoading = false,
                             isAdminAuthenticated = true,
                             adminProfile = res.data.admin,
+                            isAdminBiometricAvailable = bioReady,
                             transientMessage = tr("Admin session authorized.")
                         )
                     }
@@ -1305,7 +1332,76 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Loads the saved admin session only after a fresh biometric prompt.
+     * The token is never restored automatically on app start.
+     */
+    fun unlockAdminWithBiometric(onAuthenticated: () -> Unit) {
+        viewModelScope.launch {
+            val stored = runCatching { sessionVault.readSession() }.getOrNull()
+            val token = stored?.adminToken
+            val profile = stored?.adminProfile?.toDomain()
+            if (stored == null || token.isNullOrBlank() || profile == null || !isDeviceBiometricReady()) {
+                lockAdminSession(clearStoredSession = true)
+                _state.update {
+                    it.copy(
+                        activeError = ApiError.Unauthorized(
+                            tr("Admin session expired. Sign in with your admin password.")
+                        )
+                    )
+                }
+                return@launch
+            }
+            NetworkClientFactory.setAdminToken(token)
+            _state.update {
+                it.copy(
+                    isAdminAuthenticated = true,
+                    adminProfile = profile,
+                    isAdminBiometricAvailable = true,
+                    activeError = null
+                )
+            }
+            refreshAdminConsoleData()
+            onAuthenticated()
+        }
+    }
+
+    /** Drops admin access from memory when the admin leaves the panel or the app goes to background. */
+    fun lockAdminSession(clearStoredSession: Boolean = false) {
+        adminRefreshJob?.cancel()
+        adminRefreshJob = null
+        NetworkClientFactory.clearAdminToken()
+        if (clearStoredSession) {
+            viewModelScope.launch(safeCoroutineHandler) {
+                runCatching { sessionVault.clearAdminSession() }
+            }
+        }
+        _state.update {
+            it.copy(
+                isAdminAuthenticated = false,
+                adminProfile = null,
+                adminUsers = emptyList(),
+                adminAuditLogs = emptyList(),
+                adminPaymentGateways = emptyList(),
+                isAdminBiometricAvailable = if (clearStoredSession) false else it.isAdminBiometricAvailable
+            )
+        }
+    }
+
+    private fun isDeviceBiometricReady(): Boolean {
+        return try {
+            val manager = BiometricManager.from(getApplication())
+            manager.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     fun adminSignOut() {
+        adminRefreshJob?.cancel()
+        adminRefreshJob = null
         viewModelScope.launch {
             if (RoyalClubApiConfig.isConfigured && NetworkClientFactory.hasActiveAdminToken()) {
                 repository.adminLogout()
@@ -1319,6 +1415,8 @@ class MainViewModel @JvmOverloads constructor(
                 adminProfile = null,
                 adminUsers = emptyList(),
                 adminAuditLogs = emptyList(),
+                adminPaymentGateways = emptyList(),
+                isAdminBiometricAvailable = false,
                 transientMessage = tr("Signed out of Admin Console.")
             )
         }
@@ -2561,7 +2659,8 @@ class MainViewModel @JvmOverloads constructor(
                         (remoteConfig?.maintenanceMode != null && remoteConfig.maintenanceMode != current.maintenanceMode) ||
                         (remoteConfig?.noticeBoardHtml != null && remoteConfig.noticeBoardHtml != current.noticeBoardHtml) ||
                         (remoteConfig?.withdrawTerms != null && remoteConfig.withdrawTerms != current.withdrawTerms) ||
-                        (updateInfo?.downloadUrl != null && updateInfo.downloadUrl != current.updateDownloadUrl)
+                        (updateInfo?.downloadUrl != null && updateInfo.downloadUrl != current.updateDownloadUrl) ||
+                        (updateInfo?.sha256 != null && updateInfo.sha256 != current.updateSha256)
                     autoSyncOk = error == null
 
                     current.copy(
@@ -2594,6 +2693,7 @@ class MainViewModel @JvmOverloads constructor(
                         maintenanceMode = remoteConfig?.maintenanceMode ?: current.maintenanceMode,
                         maintenanceMessage = remoteConfig?.maintenanceMessage ?: current.maintenanceMessage,
                         updateDownloadUrl = updateInfo?.downloadUrl ?: current.updateDownloadUrl,
+                        updateSha256 = updateInfo?.sha256 ?: current.updateSha256,
                         supportWhatsappUrl = nextWhatsappUrl,
                         supportTelegramUrl = nextTelegramUrl,
                         activeError = error,

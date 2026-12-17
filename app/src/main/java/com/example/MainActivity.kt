@@ -210,11 +210,13 @@ private sealed interface StartupBootState {
 }
 
 class MainActivity : FragmentActivity() {
+    private var mainViewModelRef: MainViewModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Screenshots and screen recording are allowed.
+        // Block screenshots, screen recording and recent-app previews for this account app.
         runCatching {
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
         configureAppCheck(this, intent)
         runCatching { enableEdgeToEdge() }
@@ -313,6 +315,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         AppVisibilityTracker.isVisible = false
+        mainViewModelRef?.lockAdminSession()
         super.onStop()
     }
 
@@ -320,6 +323,7 @@ class MainActivity : FragmentActivity() {
         return try {
             ensureFirebaseInitialized(appContext)
             val mainViewModel = ViewModelProvider(this)[MainViewModel::class.java]
+            mainViewModelRef = mainViewModel
             StartupBootState.Ready(mainViewModel)
         } catch (t: Throwable) {
             Log.e(MAIN_ACTIVITY_TAG, "Startup initialization failed, rendering fallback UI", t)
@@ -694,6 +698,10 @@ fun RoyalClubProApp(
             coroutineScope.launch { drawerState.close() }
         } else if (supportChatOpen) {
             viewModel.leaveSupportChat()
+        } else if (currentDestination?.hasRoute<AppRoute.AdminPanelRoute>() == true) {
+            viewModel.lockAdminSession()
+            lastBackHandledAt = System.currentTimeMillis()
+            if (!safePopBackStack()) navigateToDashboardClearingAuth()
         } else if (isHomeDestination || !uiState.isAuthenticated) {
             // Home screen (or login): the next back press asks to quit.
             showExitConfirmDialog = true
@@ -1685,6 +1693,7 @@ fun RoyalClubProApp(
                                     isLoading = uiState.isLoading,
                                     backendConfigured = uiState.backendConfigured,
                                     activeError = uiState.activeError,
+                                    biometricAvailable = uiState.isAdminBiometricAvailable,
                                     onDismissError = viewModel::clearError,
                                     onBack = {
                                         viewModel.clearError()
@@ -1697,6 +1706,14 @@ fun RoyalClubProApp(
                                                 launchSingleTop = true
                                             }
                                         }
+                                    },
+                                    onBiometricUnlock = {
+                                        viewModel.unlockAdminWithBiometric {
+                                            navController.navigate(AppRoute.AdminPanelRoute) {
+                                                popUpTo<AppRoute.AdminLoginRoute> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -1704,7 +1721,10 @@ fun RoyalClubProApp(
                             composable<AppRoute.AdminPanelRoute> {
                                 AdminPanelScreen(
                                     uiState = uiState,
-                                    onBack = { navController.popBackStack() },
+                                    onBack = {
+                                        viewModel.lockAdminSession()
+                                        navController.popBackStack()
+                                    },
                                     onRequireAdminLogin = {
                                         viewModel.clearError()
                                         navController.navigate(AppRoute.AdminLoginRoute) {
@@ -1859,13 +1879,14 @@ fun RoyalClubProApp(
                         }
                         ConfirmActionKind.OPEN_APP_UPDATE -> {
                             val url = uiState.updateDownloadUrl
+                            val sha256 = uiState.updateSha256
                             viewModel.dismissSystemPopup()
                             if (url.isNotBlank()) {
-                                // Download inside the app, then hand the APK to the phone installer.
+                                // Download inside the app, verify its checksum, then hand the APK to the phone installer.
                                 viewModel.showTransientMessage(tr("Downloading update..."))
                                 coroutineScope.launch {
                                     AppUpdateInstaller
-                                        .downloadAndInstall(popupContext.applicationContext, url)
+                                        .downloadAndInstall(popupContext.applicationContext, url, sha256)
                                         .onSuccess {
                                             viewModel.showTransientMessage(tr("Opening installer..."))
                                         }

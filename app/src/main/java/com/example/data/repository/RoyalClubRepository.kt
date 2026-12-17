@@ -964,7 +964,8 @@ override suspend fun signup(
                             versionName = dto.versionName.orEmpty(),
                             releaseNotes = dto.releaseNotes.orEmpty(),
                             downloadUrl = absolute,
-                            forceUpdate = dto.forceUpdate
+                            forceUpdate = dto.forceUpdate,
+                            sha256 = dto.sha256.orEmpty()
                         )
                     )
                 }

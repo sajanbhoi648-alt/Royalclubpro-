@@ -1,5 +1,9 @@
 package com.example.ui.screens.admin
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -29,10 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -41,6 +48,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import com.example.domain.model.ApiError
 
 /**
@@ -53,12 +62,51 @@ fun AdminLoginScreen(
     activeError: ApiError?,
     onDismissError: () -> Unit,
     onBack: () -> Unit,
-    onSignInAdmin: (identifier: String, password: String) -> Unit
+    onSignInAdmin: (identifier: String, password: String) -> Unit,
+    onBiometricUnlock: (() -> Unit)? = null,
+    biometricAvailable: Boolean = false
 ) {
+    val context = LocalContext.current
     var identifier by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var infoMessage by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun launchAdminBiometric() {
+        val activity = findFragmentActivity(context)
+        if (activity == null) {
+            infoMessage = "Biometric unlock is not available here. Use your admin password."
+            return
+        }
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(context),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    infoMessage = null
+                    onBiometricUnlock?.invoke()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    infoMessage = errString.toString()
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    infoMessage = "Biometric check failed. Try again or use password."
+                }
+            }
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("ROYAL CLUB PRO Admin Unlock")
+            .setSubtitle("Use strong biometric or admin password")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .setNegativeButtonText("Use Password")
+            .build()
+        prompt.authenticate(promptInfo)
+    }
 
     Box(
         modifier = Modifier
@@ -196,8 +244,28 @@ fun AdminLoginScreen(
                         onClick = { onSignInAdmin(identifier, password) },
                         modifier = Modifier.testTag("admin_sign_in_button")
                     )
+
+                    if (biometricAvailable && onBiometricUnlock != null) {
+                        Spacer(Modifier.height(10.dp))
+                        AdminOutlineButton(
+                            text = "Unlock with Biometric",
+                            icon = Icons.Rounded.Fingerprint,
+                            fullWidth = true,
+                            onClick = { launchAdminBiometric() },
+                            modifier = Modifier.testTag("admin_biometric_unlock_button")
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+private fun findFragmentActivity(context: Context): FragmentActivity? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is FragmentActivity) return current
+        current = current.baseContext
+    }
+    return null
 }

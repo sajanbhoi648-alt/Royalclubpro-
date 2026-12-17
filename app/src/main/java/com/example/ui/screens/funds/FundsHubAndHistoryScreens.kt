@@ -235,7 +235,7 @@ fun WithdrawalScreen(
     var amount by rememberSaveable { mutableStateOf("") }
     // The OTP goes to this address. It is saved on the account after the first send.
     var otpEmail by rememberSaveable { mutableStateOf(member?.email.orEmpty()) }
-    var otp by rememberSaveable { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
     val upiAvailable = uiState.upiWithdrawEnabled
     var selectedMethod by rememberSaveable {
         mutableStateOf(if (uiState.upiWithdrawEnabled && saved.upiIdOrPhone.isNotBlank()) "UPI" else "Bank")

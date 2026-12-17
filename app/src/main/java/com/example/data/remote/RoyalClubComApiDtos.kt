@@ -123,7 +123,8 @@ data class ComAppReleaseDto(
     @Json(name = "versionCode") val versionCode: Int = 0,
     @Json(name = "versionName") val versionName: String? = null,
     @Json(name = "releaseNotes") val releaseNotes: String? = null,
-    @Json(name = "forceUpdate") val forceUpdate: Boolean = false
+    @Json(name = "forceUpdate") val forceUpdate: Boolean = false,
+    @Json(name = "sha256") val sha256: String? = null
 )
 
 @JsonClass(generateAdapter = true)

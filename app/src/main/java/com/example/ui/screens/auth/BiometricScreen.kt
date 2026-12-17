@@ -115,7 +115,7 @@ fun BiometricScreen(
     }
 
     val isBiometricReady = capabilityCode == BiometricManager.BIOMETRIC_SUCCESS
-    var mpinInput by rememberSaveable { mutableStateOf("") }
+    var mpinInput by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isErrorStatus by remember { mutableStateOf(false) }
 

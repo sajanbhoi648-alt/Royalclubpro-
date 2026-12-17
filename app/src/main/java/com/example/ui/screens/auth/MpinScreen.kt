@@ -27,7 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,9 +69,9 @@ fun MpinScreen(
     isSetupSaved: Boolean = false,
     onGoToLogin: () -> Unit = {}
 ) {
-    var mpin by rememberSaveable { mutableStateOf("") }
-    var confirmMpin by rememberSaveable { mutableStateOf("") }
-    var mismatch by rememberSaveable { mutableStateOf(false) }
+    var mpin by remember { mutableStateOf("") }
+    var confirmMpin by remember { mutableStateOf("") }
+    var mismatch by remember { mutableStateOf(false) }
 
     val canAttemptUnlock = isSetupMode || (hasPersistedUnlockSession && !isLockedOut)
     val canSubmit = mpin.length == MPIN_LENGTH &&

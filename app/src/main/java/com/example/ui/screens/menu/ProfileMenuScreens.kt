@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import com.example.ui.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -156,8 +157,8 @@ fun ChangeMpinMenuScreen(
     onBack: () -> Unit,
     onSave: (oldMpin: String, newMpin: String) -> Unit
 ) {
-    var oldMpin by rememberSaveable { mutableStateOf("") }
-    var newMpin by rememberSaveable { mutableStateOf("") }
+    var oldMpin by remember { mutableStateOf("") }
+    var newMpin by remember { mutableStateOf("") }
     val canSave = oldMpin.length == 4 && newMpin.length == 4
 
     Column(

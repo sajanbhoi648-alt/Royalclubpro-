@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -23,15 +24,25 @@ object AppUpdateInstaller {
             .build()
     }
 
-    suspend fun downloadAndInstall(context: Context, url: String): Result<Unit> =
+    suspend fun downloadAndInstall(
+        context: Context,
+        url: String,
+        expectedSha256: String
+    ): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 if (url.isBlank()) error("Update link is empty.")
+                val parsedUrl = url.trim().toHttpUrlOrNull() ?: error("Update link is invalid.")
+                if (!parsedUrl.isHttps) error("Update link must use HTTPS.")
+                val expectedHash = expectedSha256.trim().lowercase()
+                if (!isValidSha256Hex(expectedHash)) {
+                    error("Update checksum is missing or invalid.")
+                }
                 val dir = File(context.cacheDir, "updates").apply { mkdirs() }
                 dir.listFiles()?.forEach { stale -> stale.delete() }
                 val target = File(dir, "royalclub-update.apk")
                 val request = Request.Builder()
-                    .url(url)
+                    .url(parsedUrl)
                     .header("Accept", "application/vnd.android.package-archive")
                     .build()
                 httpClient.newCall(request).execute().use { response ->
@@ -42,6 +53,10 @@ object AppUpdateInstaller {
                     }
                 }
                 if (target.length() <= 0L) error("The downloaded file is empty.")
+                if (!matchesSha256(target, expectedHash)) {
+                    target.delete()
+                    error("Update checksum mismatch. The download was discarded.")
+                }
                 withContext(Dispatchers.Main) { openInstaller(context, target) }
             }
         }

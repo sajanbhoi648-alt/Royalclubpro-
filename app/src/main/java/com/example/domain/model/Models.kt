@@ -495,7 +495,8 @@ data class AppUpdateInfo(
     val versionName: String,
     val releaseNotes: String,
     val downloadUrl: String,
-    val forceUpdate: Boolean
+    val forceUpdate: Boolean,
+    val sha256: String = ""
 )
 
 data class AccountPreferences(
