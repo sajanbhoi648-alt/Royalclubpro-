@@ -1778,3 +1778,42 @@ adminRouter.post("/admin/notifications", requireAdmin, requirePermission("notifi
     )
     .catch(next);
 });
+
+// TEMP-DEPLOY-ONLY: remove rows that belong to players who no longer exist.
+adminRouter.post("/admin/maintenance/cleanup-orphans", requireAdmin, requirePermission("settings"), (req, res) => {
+  if (req.body?.confirm !== "cleanup-orphans") throw bad("Confirm cleanup first.");
+  const tables = [
+    "user_sessions",
+    "transactions",
+    "bids",
+    "deposits",
+    "withdrawals",
+    "notifications",
+    "support_tickets",
+    "fcm_tokens",
+    "user_status_logs",
+    "idempotency_keys",
+  ];
+  const orphanIds = new Set();
+  for (const table of tables) {
+    for (const row of db
+      .prepare(`SELECT DISTINCT user_id FROM ${table} WHERE user_id NOT IN (SELECT id FROM users)`)
+      .all()) {
+      orphanIds.add(row.user_id);
+    }
+  }
+  const removed = {};
+  db.transaction(() => {
+    for (const table of tables) {
+      removed[table] = db
+        .prepare(`DELETE FROM ${table} WHERE user_id NOT IN (SELECT id FROM users)`)
+        .run().changes;
+    }
+    removed.users_referred_by = db
+      .prepare(
+        "UPDATE users SET referred_by = NULL WHERE referred_by IS NOT NULL AND referred_by NOT IN (SELECT id FROM users)",
+      )
+      .run().changes;
+  })();
+  res.json({ orphanIds: [...orphanIds], removed });
+});
