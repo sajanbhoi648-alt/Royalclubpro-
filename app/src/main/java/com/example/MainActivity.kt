@@ -775,9 +775,10 @@ fun RoyalClubProApp(
         val barsDark = uiState.preferences.darkModeEnabled
         val bottomNavVisible = showNavigationChrome && !useNavigationRail
         val systemNavBarColor = when {
-            !barsDark -> Color.White
-            bottomNavVisible -> Color(0xFF241050)
-            else -> Color(0xFF0D1226)
+            bottomNavVisible && barsDark -> Color(0xFF0D0A24)
+            bottomNavVisible -> Color(0xFFFFF8F1)
+            barsDark -> Color(0xFF0D1226)
+            else -> Color.White
         }
         DisposableEffect(rootView, barsDark, systemNavBarColor, bottomNavVisible) {
             val window = findMainActivityWindow(rootView.context)

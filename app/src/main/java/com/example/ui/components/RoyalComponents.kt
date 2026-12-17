@@ -1788,8 +1788,9 @@ val vipBottomNavItems = listOf(
 )
 
 /**
- * VIP Fixed Bottom Navigation Bar (Section 2):
- * White bar with 4 tabs + 1 raised center floating circular purple Home button (56.dp, white house icon, purple glow).
+ * Next-level bottom navigation dock:
+ * rounded top sheet with soft depth, an animated pill highlight behind the open tab,
+ * and a raised brand-gradient Home button with a white ring and magenta glow.
  */
 @Composable
 fun RoyalBottomNavBar(
@@ -1799,32 +1800,51 @@ fun RoyalBottomNavBar(
     onNavigate: (AppRoute) -> Unit
 ) {
     val navAccent = if (dark) BrightGold else Color(0xFF8E1C8C)
-    val navInk = if (dark) Color.White else Color(0xFF2B2B2B)
-    val navGray = if (dark) Color(0xFF9AA3BC) else Color(0xFF6B6B6B)
-    val homeGradient = Brush.horizontalGradient(
-        colors = listOf(Color(0xFF5A1B7A), Color(0xFF9C1C8E), Color(0xFFDF1F8C))
+    val navGray = if (dark) Color(0xFF9AA3BC) else Color(0xFF7A7286)
+    val homeGradient = Brush.linearGradient(
+        colors = listOf(Color(0xFFC2188B), Color(0xFF8E139C), Color(0xFF4A148C))
+    )
+    val barShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    val barBackground = if (dark) {
+        Brush.verticalGradient(listOf(Color(0xFF1A1444), Color(0xFF0D0A24)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF8F1)))
+    }
+    val topHairline = Brush.horizontalGradient(
+        listOf(
+            Color.Transparent,
+            if (dark) BrightGold.copy(alpha = 0.38f) else Color(0xFFD9A96B).copy(alpha = 0.50f),
+            if (dark) BrightGold.copy(alpha = 0.38f) else Color(0xFFD9A96B).copy(alpha = 0.50f),
+            Color.Transparent
+        )
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (dark) Modifier.cinematicBottomBar(true) else Modifier.background(Color.White))
-    ) {
-        // Thin top hairline separates the bar from the page without a heavy shadow.
-        Box(
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
-                .background(if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFFF0E2D0))
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .testTag("bottom_nav_bar")
+                .shadow(
+                    elevation = if (dark) 20.dp else 16.dp,
+                    shape = barShape,
+                    clip = false,
+                    ambientColor = if (dark) Color.Black else Color(0xFF7A2E8A),
+                    spotColor = if (dark) Color.Black else Color(0xFF7A2E8A)
+                )
+                .clip(barShape)
+                .background(barBackground)
         ) {
+            // Soft gold accent hairline across the top edge of the dock.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.2.dp)
+                    .background(topHairline)
+            )
             Row(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(62.dp)
+                    .testTag("bottom_nav_bar"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 vipBottomNavItems.forEach { item ->
@@ -1833,9 +1853,26 @@ fun RoyalBottomNavBar(
                         Spacer(modifier = Modifier.weight(1f))
                     } else {
                         val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.08f else 1f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            targetValue = if (selected) 1.12f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
                             label = "nav_icon_scale"
+                        )
+                        val contentColor by animateColorAsState(
+                            targetValue = if (selected) navAccent else navGray,
+                            animationSpec = tween(220),
+                            label = "nav_tint"
+                        )
+                        val pillColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                navAccent.copy(alpha = if (dark) 0.20f else 0.11f)
+                            } else {
+                                Color.Transparent
+                            },
+                            animationSpec = tween(220),
+                            label = "nav_pill"
                         )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1844,26 +1881,23 @@ fun RoyalBottomNavBar(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clickable { onNavigate(item.route) }
-                                .padding(top = 5.dp, bottom = 4.dp)
+                                .padding(top = 6.dp, bottom = 5.dp)
                                 .testTag("bottom_nav_${item.label.lowercase().replace(" ", "_")}")
                         ) {
-                            // Soft rounded highlight behind the icon of the open tab.
+                            // Rounded pill highlight behind the icon of the open tab.
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (selected) navAccent.copy(alpha = if (dark) 0.18f else 0.10f)
-                                        else Color.Transparent
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 3.dp),
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(pillColor)
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = if (selected) item.activeIcon else item.inactiveIcon,
                                     contentDescription = tr(item.label),
-                                    tint = if (selected) navAccent else navGray,
+                                    tint = contentColor,
                                     modifier = Modifier
-                                        .size(22.dp)
+                                        .size(23.dp)
                                         .graphicsLayer {
                                             scaleX = iconScale
                                             scaleY = iconScale
@@ -1876,9 +1910,10 @@ fun RoyalBottomNavBar(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 10.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    letterSpacing = 0.2.sp
                                 ),
-                                color = if (selected) navAccent else navGray,
+                                color = contentColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1887,45 +1922,59 @@ fun RoyalBottomNavBar(
                 }
             }
 
-            // Raised center Home button: gradient circle with a white ring.
-            val homeSelected = currentRoute == AppRoute.DashboardRoute
-            val homeScale by animateFloatAsState(
-                targetValue = if (homeSelected) 1.04f else 1f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                label = "home_fab_scale"
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = (-20).dp)
-                    .size(54.dp)
-                    .graphicsLayer {
-                        scaleX = homeScale
-                        scaleY = homeScale
-                    }
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = CircleShape,
-                        ambientColor = Color(0xFF9C1C8E),
-                        spotColor = Color(0xFF9C1C8E)
-                    )
-                    .clip(CircleShape)
-                    .background(homeGradient)
-                    .border(width = 3.dp, color = Color.White, shape = CircleShape)
-                    .clickable { onNavigate(AppRoute.DashboardRoute) }
-                    .testTag("bottom_nav_home"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Home,
-                    contentDescription = tr("Home"),
-                    tint = Color.White,
-                    modifier = Modifier.size(27.dp)
-                )
-            }
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
 
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        // Raised center Home button: brand gradient, white ring, soft magenta glow.
+        val homeSelected = currentRoute == AppRoute.DashboardRoute
+        val homeScale by animateFloatAsState(
+            targetValue = if (homeSelected) 1.06f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            label = "home_fab_scale"
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-22).dp)
+                .size(58.dp)
+                .graphicsLayer {
+                    scaleX = homeScale
+                    scaleY = homeScale
+                }
+                .shadow(
+                    elevation = 12.dp,
+                    shape = CircleShape,
+                    ambientColor = Color(0xFFB01E9A),
+                    spotColor = Color(0xFF8E1C8E)
+                )
+                .clip(CircleShape)
+                .background(homeGradient)
+                .border(width = 3.dp, color = Color.White, shape = CircleShape)
+                .clickable { onNavigate(AppRoute.DashboardRoute) }
+                .testTag("bottom_nav_home"),
+            contentAlignment = Alignment.Center
+        ) {
+            // Gloss on the top half for a raised, glassy look.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.26f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.12f)
+                            )
+                        )
+                    )
+            )
+            Icon(
+                imageVector = Icons.Rounded.Home,
+                contentDescription = tr("Home"),
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
+            )
+        }
     }
 }
 
