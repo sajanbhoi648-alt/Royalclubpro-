@@ -431,8 +431,11 @@ fun RoyalVipStickyBar(
                     Spacer(Modifier.width(8.dp))
                 }
 
-                // The brand crest shows in every page header.
-                RcpLogoBadge(size = 36.dp)
+                if (badge == RoyalPageBadge.LOGO) {
+                    RoyalVipSquareEmblem(size = 34.dp)
+                } else {
+                    RoyalPageBadgeIcon(badge = badge, size = 34.dp)
+                }
                 Spacer(Modifier.width(9.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -2841,11 +2844,7 @@ fun PeachScreenHeader(
                 contentDescription = if (onBack != null) tr("Back") else tr("Open Menu"),
                 onClick = menuAction
             )
-            Spacer(Modifier.width(4.dp))
         }
-        // Brand crest in the Peach screen headers too.
-        RcpLogoBadge(size = 32.dp)
-        Spacer(Modifier.width(8.dp))
         Text(
             text = tr(title),
             style = MaterialTheme.typography.titleLarge.copy(
@@ -2859,7 +2858,7 @@ fun PeachScreenHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = if (menuAction != null) 2.dp else 8.dp)
+                .padding(start = if (menuAction != null) 2.dp else 14.dp)
         )
         if (!walletDisplay.isNullOrBlank()) {
             Row(

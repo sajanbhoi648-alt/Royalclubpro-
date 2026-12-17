@@ -754,7 +754,7 @@ private fun HomeTopBar(
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .height(60.dp)
+                .height(54.dp)
                 .testTag("header_brand_card"),
             shape = RoundedCornerShape(16.dp),
             color = Color(0xFF2A3554),
@@ -800,14 +800,14 @@ private fun HomeTopBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
                             .background(
                                 Brush.verticalGradient(
                                     listOf(HomeGoldLight.copy(alpha = 0.5f), HomeGold.copy(alpha = 0.26f))
                                 )
                             )
-                            .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
+                            .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(11.dp))
                             .clickable(onClick = onOpenMenu)
                             .testTag("header_menu_button"),
                         contentAlignment = Alignment.Center
@@ -816,21 +816,21 @@ private fun HomeTopBar(
                             imageVector = Icons.Rounded.Menu,
                             contentDescription = tr("Open Menu"),
                             tint = Color.White,
-                            modifier = Modifier.size(23.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                     Spacer(Modifier.width(6.dp))
-                    // Crest sits in a gold ring. Larger now so the logo is easy to see.
+                    // Crest sits in a gold ring.
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(26.dp)
                             .clip(CircleShape)
                             .background(goldBrush),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(37.dp)
+                                .size(23.dp)
                                 .clip(CircleShape)
                                 .background(Color.White),
                             contentAlignment = Alignment.Center
@@ -839,7 +839,7 @@ private fun HomeTopBar(
                                 painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.img_launcher_crest),
                                 contentDescription = tr("Royal Club logo"),
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(21.dp)
                                     .clip(CircleShape)
                             )
                         }
@@ -850,7 +850,7 @@ private fun HomeTopBar(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Black,
-                            fontSize = homeText(14.5f),
+                            fontSize = homeText(13.5f),
                             letterSpacing = 0.5.sp,
                             brush = goldBrush
                         ),

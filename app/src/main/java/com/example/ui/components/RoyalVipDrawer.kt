@@ -183,7 +183,7 @@ fun RoyalVipDrawerContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        RoyalVipSquareEmblem(size = 44.dp)
+                        RoyalVipSquareEmblem(size = 36.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "ROYAL CLUB PRO",
