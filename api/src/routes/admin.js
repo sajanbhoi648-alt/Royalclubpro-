@@ -903,7 +903,13 @@ adminRouter.patch("/admin/users/:id", requireAdmin, requirePermission("users.man
     db.prepare("UPDATE users SET name = ? WHERE id = ?").run(String(body.name), row.id);
   }
   if (body.email !== undefined) {
-    db.prepare("UPDATE users SET email = ? WHERE id = ?").run(String(body.email), row.id);
+    const email = String(body.email ?? "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email)) throw bad("Enter a valid email address.");
+    const clash = db
+      .prepare("SELECT id FROM users WHERE lower(email) = lower(?) AND id != ?")
+      .get(email, row.id);
+    if (clash) throw bad("This email is already used by another account.");
+    db.prepare("UPDATE users SET email = ?, email_verified = 1 WHERE id = ?").run(email, row.id);
   }
   res.json(userPublic(db.prepare("SELECT * FROM users WHERE id = ?").get(row.id)));
 });

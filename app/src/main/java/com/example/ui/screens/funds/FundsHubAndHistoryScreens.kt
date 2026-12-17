@@ -226,6 +226,8 @@ fun WithdrawalScreen(
     onOpenNotifications: () -> Unit = {},
     onRequestWithdrawal: (amount: Double, destination: String, method: String, otp: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onSendWithdrawOtp: (amount: Double, email: String) -> Unit = { _, _ -> },
+    onSendEmailOtp: (email: String, onSent: () -> Unit) -> Unit = { _, _ -> },
+    onVerifyEmailOtp: (email: String, otp: String, onVerified: () -> Unit) -> Unit = { _, _, _ -> },
     onDismissError: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -233,8 +235,11 @@ fun WithdrawalScreen(
     val member = uiState.memberProfile
     var showTermsModal by rememberSaveable { mutableStateOf(true) }
     var amount by rememberSaveable { mutableStateOf("") }
-    // The OTP goes to this address. It is saved on the account after the first send.
-    var otpEmail by rememberSaveable { mutableStateOf(member?.email.orEmpty()) }
+    // Email is verified once and locked. Only admin can change it later.
+    val emailLocked = member?.isEmailVerified == true
+    var emailInput by rememberSaveable { mutableStateOf(member?.email.orEmpty()) }
+    var emailOtpSent by rememberSaveable { mutableStateOf(false) }
+    var emailCode by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     val upiAvailable = uiState.upiWithdrawEnabled
     var selectedMethod by rememberSaveable {
@@ -475,48 +480,159 @@ fun WithdrawalScreen(
                     }
                 }
 
-                // The code goes to this email address.
-                PeachInputRow(
-                    value = otpEmail,
-                    onValueChange = { otpEmail = it.trim() },
-                    placeholder = tr("Your email for OTP"),
-                    icon = Icons.Outlined.Email,
-                    keyboardType = KeyboardType.Email,
-                    testTag = "withdraw_email_input"
-                )
-
-                PeachInputRow(
-                    value = otp,
-                    onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-                    placeholder = tr("Email OTP"),
-                    icon = Icons.Outlined.Payments,
-                    keyboardType = KeyboardType.Number,
-                    testTag = "withdraw_otp_input"
-                )
-
-                val sendingWithdrawOtp = uiState.isSendingWithdrawOtp
-                Text(
-                    text = if (sendingWithdrawOtp) tr("SENDING OTP...") else tr("SEND OTP TO MY EMAIL"),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    ),
-                    color = if (sendingWithdrawOtp) PeachMutedInk else PeachInk,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = !sendingWithdrawOtp) {
-                            onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, otpEmail)
+                if (emailLocked) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = PeachCardBg,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Email,
+                                contentDescription = null,
+                                tint = PeachInk,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = member?.email.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    ),
+                                    color = PeachInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = tr("Email is locked. Only admin can change it."),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PeachMutedInk
+                                )
+                            }
                         }
-                        .padding(vertical = 10.dp)
-                        .testTag("withdraw_send_otp_button")
-                )
+                    }
+
+                    PeachInputRow(
+                        value = otp,
+                        onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                        placeholder = tr("Email OTP"),
+                        icon = Icons.Outlined.Payments,
+                        keyboardType = KeyboardType.Number,
+                        testTag = "withdraw_otp_input"
+                    )
+
+                    val sendingWithdrawOtp = uiState.isSendingWithdrawOtp
+                    Text(
+                        text = if (sendingWithdrawOtp) tr("SENDING OTP...") else tr("SEND OTP TO MY EMAIL"),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        ),
+                        color = if (sendingWithdrawOtp) PeachMutedInk else PeachInk,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = !sendingWithdrawOtp) {
+                                onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, member?.email.orEmpty())
+                            }
+                            .padding(vertical = 10.dp)
+                            .testTag("withdraw_send_otp_button")
+                    )
+                } else {
+                    Text(
+                        text = tr("Verify your email once. The withdrawal OTP goes to this email. Only admin can change it later."),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontSize = 12.5.sp,
+                            lineHeight = 17.sp
+                        ),
+                        color = PeachMutedInk
+                    )
+                    PeachInputRow(
+                        value = emailInput,
+                        onValueChange = { emailInput = it.trim() },
+                        placeholder = tr("Your email for OTP"),
+                        icon = Icons.Outlined.Email,
+                        keyboardType = KeyboardType.Email,
+                        testTag = "withdraw_email_input"
+                    )
+                    if (!emailOtpSent) {
+                        Text(
+                            text = tr("SEND EMAIL OTP"),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            ),
+                            color = PeachInk,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = !uiState.isLoading) {
+                                    onSendEmailOtp(emailInput) { emailOtpSent = true }
+                                }
+                                .padding(vertical = 10.dp)
+                                .testTag("withdraw_send_email_otp_button")
+                        )
+                    } else {
+                        PeachInputRow(
+                            value = emailCode,
+                            onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
+                            placeholder = tr("Email verification OTP"),
+                            icon = Icons.Outlined.Payments,
+                            keyboardType = KeyboardType.Number,
+                            testTag = "withdraw_email_verify_otp_input"
+                        )
+                        Text(
+                            text = tr("VERIFY EMAIL"),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            ),
+                            color = PeachInk,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = !uiState.isLoading) {
+                                    onVerifyEmailOtp(emailInput, emailCode) {
+                                        emailOtpSent = false
+                                        emailCode = ""
+                                    }
+                                }
+                                .padding(vertical = 10.dp)
+                                .testTag("withdraw_verify_email_button")
+                        )
+                        Text(
+                            text = tr("Resend OTP"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PeachMutedInk,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = !uiState.isLoading) {
+                                    onSendEmailOtp(emailInput) {}
+                                }
+                                .padding(vertical = 6.dp)
+                                .testTag("withdraw_resend_email_otp_button")
+                        )
+                    }
+                }
 
                 RoyalPrimaryButton(
                     text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
-                    enabled = !withdrawPaused,
+                    enabled = !withdrawPaused && emailLocked,
                     onClick = {
                         val parsed = amount.toDoubleOrNull() ?: 0.0
                         val destination = if (activeMethod == "UPI") {

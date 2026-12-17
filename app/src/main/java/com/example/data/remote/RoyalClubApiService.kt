@@ -297,6 +297,12 @@ interface RoyalClubApiService {
     @PATCH("me")
     suspend fun comUpdateProfile(@Body body: ComProfileUpdateRequest): Response<ResponseBody>
 
+    @POST("me/email/otp")
+    suspend fun comSendEmailOtp(@Body body: EmailOtpRequestDto): Response<ResponseBody>
+
+    @POST("me/email/verify")
+    suspend fun comVerifyEmailOtp(@Body body: EmailVerifyRequestDto): Response<ResponseBody>
+
     @GET("markets")
     suspend fun comMarkets(): Response<List<ComMarketDto>>
 

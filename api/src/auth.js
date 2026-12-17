@@ -46,6 +46,7 @@ export function userPublic(row) {
     name: row.name,
     phone: row.phone,
     email: row.email,
+    emailVerified: Boolean(row.email_verified),
     address: row.address ?? "",
     pincode: row.pincode ?? "",
     city: row.city ?? "",

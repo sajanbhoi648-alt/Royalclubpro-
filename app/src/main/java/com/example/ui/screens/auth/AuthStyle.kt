@@ -9,9 +9,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -34,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,11 +51,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -71,7 +76,27 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.example.R
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
+import com.example.ui.theme.BrightGold
+import com.example.ui.theme.CardBackground
+import com.example.ui.theme.HomeActionGradient
+import com.example.ui.theme.HomeBrandBright
+import com.example.ui.theme.HomeBrandDeep
+import com.example.ui.theme.HomeBrandMid
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldDeep
+import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeGoldScript
+import com.example.ui.theme.HomeInk
+import com.example.ui.theme.HomeMutedInk
+import com.example.ui.theme.HomeNavyDeep
+import com.example.ui.theme.HomeNavyLight
+import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachWash
+import com.example.ui.theme.HomeStripNavy
+import com.example.ui.theme.PacificoFontFamily
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.SoftBackground
 import com.example.ui.theme.dk
 import com.example.ui.theme.DarkCardColor
 import com.example.ui.theme.DarkCardAlt
@@ -376,12 +401,12 @@ internal fun IndiaFlagMark(modifier: Modifier = Modifier) {
     ) {
         val band = size.height / 3f
         drawRect(Color(0xFFFF9933), size = Size(size.width, band))
-        drawRect(Color.White, topLeft = Offset(0f, band), size = Size(size.width, band))
-        drawRect(Color(0xFF138808), topLeft = Offset(0f, band * 2f), size = Size(size.width, band))
+        drawRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(0f, band), size = Size(size.width, band))
+        drawRect(Color(0xFF138808), topLeft = androidx.compose.ui.geometry.Offset(0f, band * 2f), size = Size(size.width, band))
         drawCircle(
             color = Color(0xFF000080),
             radius = band * 0.28f,
-            center = Offset(size.width / 2f, size.height / 2f),
+            center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f),
             style = Stroke(width = 1f)
         )
     }
@@ -458,5 +483,331 @@ internal fun AuthCodeBoxes(
             cursorBrush = SolidColor(Color.Transparent),
             textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp)
         )
+    }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Home-matched auth chrome (Login, Signup)                                   */
+/* ------------------------------------------------------------------------- */
+
+/** Home-style canvas: peach wash in light mode, cinematic night in dark mode. */
+@Composable
+internal fun AuthHomeBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    AuthLightStatusBarIcons()
+    val dark = LocalDarkMode.current
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(
+                if (dark) Modifier.cinematicBackground()
+                else Modifier.background(HomePeachWash)
+            ),
+        content = content
+    )
+}
+
+/** Gold wordmark hero, the same look as the Home brand banner. */
+@Composable
+internal fun AuthHomeBrandHero(
+    tagline: String,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val goldBrush = Brush.linearGradient(listOf(HomeGoldDeep, HomeGold, HomeGoldDeep))
+    val crestBrush = Brush.linearGradient(listOf(HomeGoldLight, HomeGold, HomeGoldDeep))
+    val crestSize = if (compact) 54 else 78
+    val titleSize = if (compact) 18 else 25
+    val scriptSize = if (compact) 13 else 16
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(crestSize.dp)
+                .clip(CircleShape)
+                .background(crestBrush)
+                .border(1.5.dp, HomeGoldDeep, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size((crestSize - 7).dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_launcher_crest),
+                    contentDescription = tr("App logo"),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size((crestSize - 11).dp)
+                        .clip(CircleShape)
+                )
+            }
+        }
+        Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "★",
+                style = TextStyle(
+                    fontSize = (titleSize * 0.8f).sp,
+                    color = HomeGold,
+                    shadow = Shadow(
+                        color = HomeGoldDeep,
+                        offset = androidx.compose.ui.geometry.Offset(0f, 2f),
+                        blurRadius = 2f
+                    )
+                )
+            )
+            Text(
+                text = "ROYAL CLUB PRO",
+                style = TextStyle(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = titleSize.sp,
+                    letterSpacing = 0.2.sp,
+                    brush = goldBrush,
+                    shadow = Shadow(
+                        color = HomeGoldDeep.copy(alpha = 0.85f),
+                        offset = androidx.compose.ui.geometry.Offset(0f, 2.5f),
+                        blurRadius = 1.5f
+                    )
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = "★",
+                style = TextStyle(fontSize = (titleSize * 0.8f).sp, color = HomeGold)
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(top = 1.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .height(2.dp)
+                    .width(if (compact) 18.dp else 26.dp)
+                    .clip(CircleShape)
+                    .background(HomeGoldScript.copy(alpha = 0.45f))
+            )
+            Text(
+                text = tr(tagline),
+                style = TextStyle(
+                    fontFamily = PacificoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = scriptSize.sp,
+                    letterSpacing = 0.2.sp
+                ),
+                color = HomeGoldScript,
+                maxLines = 1
+            )
+            Box(
+                modifier = Modifier
+                    .height(2.dp)
+                    .width(if (compact) 18.dp else 26.dp)
+                    .clip(CircleShape)
+                    .background(HomeGoldScript.copy(alpha = 0.45f))
+            )
+        }
+    }
+}
+
+/** White pill strip with a gradient badge, like the Home announcement pill. */
+@Composable
+internal fun AuthHomePill(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    val dark = LocalDarkMode.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(50))
+            .border(width = 1.5.dp, brush = HomeActionGradient, shape = RoundedCornerShape(50))
+            .clip(RoundedCornerShape(50))
+            .background(if (dark) HomeNavyLight else Color.White)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(HomeActionGradient),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.VerifiedUser,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = tr(text),
+            style = TextStyle(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.1.sp
+            ),
+            color = if (dark) Color.White else HomeInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Home-styled white card used on Login and Signup. */
+@Composable
+internal fun AuthHomeCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = CardBackground,
+        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.35f)),
+        shadowElevation = 6.dp,
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            content = content
+        )
+    }
+}
+
+/** Home-styled input row with a gradient icon badge. */
+@Composable
+internal fun AuthHomeInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    trailingContent: (@Composable () -> Unit)? = null
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = SoftBackground,
+        border = BorderStroke(1.dp, HomeOutline),
+        modifier = modifier.fillMaxWidth().height(58.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(HomeActionGradient),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = tr(placeholder),
+                        style = TextStyle(
+                            fontFamily = MontserratFontFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = HomeMutedInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontFamily = MontserratFontFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = HomeInk
+                    ),
+                    cursorBrush = SolidColor(HomeBrandMid),
+                    visualTransformation = visualTransformation,
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions
+                )
+            }
+            trailingContent?.invoke()
+        }
+    }
+}
+
+/** Gradient primary button in the Home action style. */
+@Composable
+internal fun AuthHomeButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    isLoading: Boolean = false
+) {
+    val active = enabled && !isLoading
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .alpha(if (active) 1f else 0.5f)
+            .shadow(elevation = 8.dp, shape = shape, ambientColor = HomeBrandMid, spotColor = HomeBrandMid)
+            .clip(shape)
+            .background(HomeActionGradient)
+            .clickable(enabled = active, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = Color.White,
+                strokeWidth = 2.dp
+            )
+        } else {
+            Text(
+                text = tr(text),
+                style = TextStyle(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    letterSpacing = 0.6.sp
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }

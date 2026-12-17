@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import android.content.pm.PackageManager
@@ -127,6 +129,7 @@ import com.example.ui.screens.auth.BiometricScreen
 import com.example.ui.screens.auth.FastSignupScreen
 import com.example.ui.screens.auth.LoginScreen
 import com.example.ui.screens.auth.MpinScreen
+import com.example.ui.screens.auth.SetPasswordScreen
 import com.example.ui.screens.auth.SplashScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.funds.AddBankDetailsScreen
@@ -201,6 +204,15 @@ private fun findMainActivityWindow(context: Context): android.view.Window? {
     return (current as? Activity)?.window
 }
 
+private fun findFragmentActivity(context: Context): FragmentActivity? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is FragmentActivity) return current
+        current = current.baseContext
+    }
+    return current as? FragmentActivity
+}
+
 private sealed interface StartupBootState {
     data class Ready(val viewModel: MainViewModel) : StartupBootState
     data class Failed(val errorMessage: String) : StartupBootState
@@ -257,6 +269,7 @@ class MainActivity : FragmentActivity() {
                                 onDismissError = { safeFallbackLoginMode = false },
                                 onSignIn = { _, _ -> safeFallbackLoginMode = false },
                                 onNavigateSignup = { safeFallbackLoginMode = false },
+                                onNavigateSetPassword = { safeFallbackLoginMode = false },
                                 onNavigateMpin = { safeFallbackLoginMode = false },
                                 onNavigateBiometric = { safeFallbackLoginMode = false },
                                 onNavigateAdminPanel = { safeFallbackLoginMode = false }
@@ -461,6 +474,7 @@ fun RoyalClubProApp(
     viewModel: MainViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val authSuccessEvent by viewModel.authActionSuccessEvent.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -627,6 +641,87 @@ fun RoyalClubProApp(
         navController.navigate(AppRoute.DashboardRoute) {
             popUpTo(0) { inclusive = true }
             launchSingleTop = true
+        }
+    }
+
+    // Turning fingerprint login on from any switch asks the phone for
+    // fingerprint confirmation first. Turning it off needs no prompt.
+    fun changeFingerprintLogin(enabled: Boolean) {
+        if (!enabled) {
+            viewModel.setBiometricEnabled(false)
+            return
+        }
+        val activity = findFragmentActivity(context)
+        val biometricReady = BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+        if (activity == null || !biometricReady) {
+            viewModel.setBiometricEnabled(true)
+            return
+        }
+        try {
+            val prompt = BiometricPrompt(
+                activity,
+                ContextCompat.getMainExecutor(context),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        viewModel.setBiometricEnabled(true)
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        // User cancelled or closed the prompt: keep fingerprint login off.
+                    }
+                }
+            )
+            prompt.authenticate(
+                BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(tr("Enable fingerprint login"))
+                    .setSubtitle(tr("Scan your fingerprint to confirm"))
+                    .setNegativeButtonText(tr("Not now"))
+                    .build()
+            )
+        } catch (_: Throwable) {
+            viewModel.setBiometricEnabled(true)
+        }
+    }
+
+    // After MPIN unlock (or MPIN setup), ask for fingerprint once so the next
+    // login can use fingerprint. Skip silently when the phone cannot support it.
+    fun continueAfterMpinWithFingerprintPrompt() {
+        val activity = findFragmentActivity(context)
+        val biometricReady = BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+        if (uiState.preferences.biometricEnabled || activity == null || !biometricReady) {
+            navigateToDashboardClearingAuth()
+            return
+        }
+        try {
+            val prompt = BiometricPrompt(
+                activity,
+                ContextCompat.getMainExecutor(context),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        viewModel.setBiometricEnabled(true)
+                        navigateToDashboardClearingAuth()
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        navigateToDashboardClearingAuth()
+                    }
+                }
+            )
+            prompt.authenticate(
+                BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(tr("Enable fingerprint login"))
+                    .setSubtitle(tr("Scan your fingerprint to log in quickly next time"))
+                    .setNegativeButtonText(tr("Not now"))
+                    .build()
+            )
+        } catch (_: Throwable) {
+            navigateToDashboardClearingAuth()
         }
     }
 
@@ -926,12 +1021,25 @@ fun RoyalClubProApp(
                                     onDismissError = viewModel::clearError,
                                     onSignIn = { identifier, password ->
                                         viewModel.signInWithEmail(identifier, password) {
-                                            navigateToDashboardClearingAuth()
+                                            // ID/password login is only for a fresh install or cleared data.
+                                            // After it, set MPIN so the next login uses MPIN/fingerprint.
+                                            if (viewModel.uiState.value.preferences.mpinConfigured) {
+                                                navigateToDashboardClearingAuth()
+                                            } else {
+                                                navController.navigate(AppRoute.MpinRoute(isSetupMode = true)) {
+                                                    popUpTo(0) { inclusive = true }
+                                                    launchSingleTop = true
+                                                }
+                                            }
                                         }
                                     },
                                     onNavigateSignup = {
                                         viewModel.clearError()
                                         navController.navigate(AppRoute.SignupRoute)
+                                    },
+                                    onNavigateSetPassword = {
+                                        viewModel.clearError()
+                                        navController.navigate(AppRoute.SetPasswordRoute)
                                     },
                                     onNavigateMpin = {
                                         viewModel.clearError()
@@ -969,7 +1077,13 @@ fun RoyalClubProApp(
                                     onVerifyOtp = { contact, otp, onVerified ->
                                         viewModel.verifyOtp(contact, otp, "SIGNUP") { onVerified() }
                                     },
-                                    onSaveProfile = { fullName, email, phone, address, pincode, city, state, pan, password, onSaved ->
+                                    onSendEmailOtp = { email, onSent ->
+                                        viewModel.sendSignupEmailOtp(email) { onSent() }
+                                    },
+                                    onVerifyEmailOtp = { email, otp, onVerified ->
+                                        viewModel.verifySignupEmailOtp(email, otp) { onVerified() }
+                                    },
+                                    onSaveProfile = { fullName, email, phone, address, pincode, city, state, inviteCode, password, onSaved ->
                                         viewModel.saveSignupProfile(
                                             fullName = fullName,
                                             email = email,
@@ -978,7 +1092,7 @@ fun RoyalClubProApp(
                                             pincode = pincode,
                                             city = city,
                                             state = state,
-                                            pan = pan,
+                                            inviteCode = inviteCode,
                                             password = password,
                                             onSaved = onSaved
                                         )
@@ -989,10 +1103,44 @@ fun RoyalClubProApp(
                                             onSuccess()
                                         }
                                     },
-                                    onBiometricChange = viewModel::setBiometricEnabled,
+                                    onBiometricChange = { enabled -> changeFingerprintLogin(enabled) },
                                     onFinish = { navigateToDashboardClearingAuth() },
                                     onOpenTerms = { navController.navigate(AppRoute.TermsRoute) },
-                                    onOpenPrivacy = { navController.navigate(AppRoute.PrivacyPolicyRoute) }
+                                    onOpenPrivacy = { navController.navigate(AppRoute.PrivacyPolicyRoute) },
+                                    appLanguage = uiState.preferences.appLanguage,
+                                    onSelectLanguage = viewModel::setAppLanguage
+                                )
+                            }
+
+                            composable<AppRoute.SetPasswordRoute> {
+                                SetPasswordScreen(
+                                    isLoading = uiState.isLoading,
+                                    resetOtpCooldownSeconds = uiState.resetOtpCooldownSeconds,
+                                    resetOtpSentContact = uiState.resetOtpSentContact,
+                                    activeError = uiState.activeError,
+                                    successMessage = authSuccessEvent,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        viewModel.consumeAuthActionSuccess()
+                                        navController.popBackStack()
+                                    },
+                                    onSendResetCode = { contact ->
+                                        viewModel.requestPasswordResetOtp(contact)
+                                    },
+                                    onResetPassword = { phoneOrEmail, otp, newPwd, confirmPwd ->
+                                        viewModel.resetPasswordWithOtp(
+                                            phoneOrEmail = phoneOrEmail,
+                                            otp = otp,
+                                            newPassword = newPwd,
+                                            confirmPassword = confirmPwd
+                                        ) {
+                                            navController.navigate(AppRoute.LoginRoute) {
+                                                popUpTo<AppRoute.LoginRoute> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    }
                                 )
                             }
 
@@ -1026,9 +1174,10 @@ fun RoyalClubProApp(
                                     onSubmitMpin = { mpin ->
                                         viewModel.submitMpin(mpin, args.isSetupMode) {
                                             if (args.isSetupMode) {
+                                                viewModel.dismissSystemPopup()
                                                 mpinSetupSaved = true
                                             } else {
-                                                navigateToDashboardClearingAuth()
+                                                continueAfterMpinWithFingerprintPrompt()
                                             }
                                         }
                                     },
@@ -1036,10 +1185,7 @@ fun RoyalClubProApp(
                                     onGoToLogin = {
                                         mpinSetupSaved = false
                                         viewModel.clearError()
-                                        navController.navigate(AppRoute.LoginRoute) {
-                                            popUpTo(0) { inclusive = true }
-                                            launchSingleTop = true
-                                        }
+                                        continueAfterMpinWithFingerprintPrompt()
                                     },
                                     onNavigateBiometric = {
                                         navController.navigate(AppRoute.BiometricRoute)
@@ -1073,7 +1219,7 @@ fun RoyalClubProApp(
                                     },
                                     onVerifyMpin = { mpin ->
                                         viewModel.submitMpin(mpin, isSetupMode = false) {
-                                            navigateToDashboardClearingAuth()
+                                            continueAfterMpinWithFingerprintPrompt()
                                         }
                                     },
                                     onAuthenticated = {
@@ -1397,6 +1543,12 @@ fun RoyalClubProApp(
                                     onOpenNotifications = { navController.navigate(AppRoute.NotificationsRoute) },
                                     onRequestWithdrawal = viewModel::submitWithdrawal,
                                     onSendWithdrawOtp = viewModel::sendWithdrawOtp,
+                                    onSendEmailOtp = { email, onSent ->
+                                        viewModel.sendSignupEmailOtp(email) { onSent() }
+                                    },
+                                    onVerifyEmailOtp = { email, otp, onVerified ->
+                                        viewModel.verifySignupEmailOtp(email, otp) { onVerified() }
+                                    },
                                     onDismissError = viewModel::clearError
                                 )
                             }
@@ -1486,7 +1638,7 @@ fun RoyalClubProApp(
                                     language = uiState.preferences.appLanguage,
                                     onToggleMainNotification = viewModel::setAnnouncementsPush,
                                     onToggleMarketNotification = viewModel::setMarketPush,
-                                    onToggleBiometric = viewModel::setBiometricEnabled,
+                                    onToggleBiometric = { enabled -> changeFingerprintLogin(enabled) },
                                     onSelectLanguage = viewModel::setAppLanguage
                                 )
                             }

@@ -369,7 +369,7 @@ fun MpinScreen(
                     Spacer(Modifier.height(18.dp))
 
                     AuthRedButton(
-                        text = tr("GO TO LOGIN"),
+                        text = tr("CONTINUE"),
                         onClick = onGoToLogin,
                         modifier = Modifier.testTag("mpin_success_login_button")
                     )

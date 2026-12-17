@@ -1441,6 +1441,75 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    fun sendSignupEmailOtp(email: String, onSent: () -> Unit) {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+            when (val res = repository.sendEmailOtp(email.trim())) {
+                is ApiResult.Success -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            systemPopup = SystemPopup.Success(
+                                badge = tr("OTP SENT"),
+                                title = tr("Check your email"),
+                                message = res.data,
+                                detailLines = listOf("OTP valid for" to "10 minutes")
+                            )
+                        )
+                    }
+                    onSent()
+                }
+                is ApiResult.Error -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Email OTP Failed")
+                        )
+                    }
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun verifySignupEmailOtp(email: String, otp: String, onVerified: () -> Unit) {
+        if (otp.trim().length != 6) {
+            _state.update {
+                it.copy(activeError = ApiError.ValidationError(tr("Enter the 6-digit verification code.")))
+            }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+            when (val res = repository.verifyEmailOtp(email.trim(), otp.trim())) {
+                is ApiResult.Success -> {
+                    val profile = res.data
+                    _state.update { current ->
+                        current.copy(
+                            isLoading = false,
+                            memberProfile = current.memberProfile?.copy(
+                                email = profile.email,
+                                isEmailVerified = true
+                            ) ?: profile
+                        )
+                    }
+                    onVerified()
+                }
+                is ApiResult.Error -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "Email Verification Failed")
+                        )
+                    }
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
     fun requestPhoneOtp(countryCode: String, phone: String, onOtpSent: (String) -> Unit) {
         if (_state.value.otpCooldownSeconds > 0) {
             val msg = tr("Please wait {0}s before requesting another OTP.", _state.value.otpCooldownSeconds)
@@ -2931,7 +3000,7 @@ class MainViewModel @JvmOverloads constructor(
         pincode: String,
         city: String,
         state: String,
-        pan: String,
+        inviteCode: String,
         password: String,
         onSaved: () -> Unit
     ) {
@@ -2946,8 +3015,9 @@ class MainViewModel @JvmOverloads constructor(
                     pincode = pincode.trim(),
                     city = city.trim(),
                     state = state.trim(),
-                    pan = pan.trim().uppercase(),
-                    password = password
+                    pan = "",
+                    password = password,
+                    referralCode = inviteCode.trim().uppercase()
                 )
             ) {
                 is ApiResult.Success -> {
@@ -4691,12 +4761,13 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
-        val target = email.trim().ifBlank { _state.value.memberProfile?.email.orEmpty() }
-        if (target.isBlank() || !target.contains("@") || !target.substringAfter("@").contains(".")) {
+        val profile = _state.value.memberProfile
+        val target = profile?.email.orEmpty().trim()
+        if (profile?.isEmailVerified != true || target.isBlank()) {
             _state.update {
                 it.copy(systemPopup = SystemPopup.ValidationError(
-                    "Email Required",
-                    "Enter your email address. The OTP goes to that email."
+                    "Email Verification Required",
+                    "Verify your email first. Only admin can change your withdrawal email."
                 ))
             }
             return

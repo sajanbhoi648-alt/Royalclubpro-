@@ -13,6 +13,7 @@ import { HttpError, bad, today } from "../http.js";
 import { idempotent } from "../idempotency.js";
 import { saveDeviceToken, sendPush } from "../fcm.js";
 import { emailEnabled, sendLoginAlertEmail } from "../email.js";
+import { clearEmailOtp, decodeEmail, issueEmailOtp, verifyEmailOtp } from "../emailOtp.js";
 import {
   emailOtpConfigured,
   hasPendingOtp,
@@ -235,9 +236,12 @@ const updateMe = (req, res) => {
     );
   }
   if (name) db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, req.user._id);
-  if (email) {
+  const stored = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+  if (!stored) throw new HttpError(401, "Authentication required.");
+  if (email && email.toLowerCase() !== String(stored.email || "").toLowerCase()) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad("Enter a valid email address.");
-    db.prepare("UPDATE users SET email = ? WHERE id = ?").run(email, req.user._id);
+    if (stored.email_verified) throw new HttpError(403, "Email is locked. Only admin can change it.");
+    throw bad("Verify your email with OTP first.");
   }
   if (address) {
     if (address.length > 240) throw bad("Address is too long.");
@@ -266,12 +270,76 @@ const updateMe = (req, res) => {
     if (clash) throw bad("This phone number is already used by another account.");
     db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone, req.user._id);
   }
+  // Invite code from signup. A member can use one code only.
+  const inviteRaw = req.body?.referralCode ?? req.body?.inviteCode;
+  if (inviteRaw !== undefined && inviteRaw !== null && String(inviteRaw).trim() && !stored.referred_by) {
+    const wantedCode = normalizeReferralCode(inviteRaw);
+    let referrer = wantedCode
+      ? db.prepare("SELECT * FROM users WHERE referral_code = ? AND disabled = 0").get(wantedCode)
+      : null;
+    if (!referrer) throw bad("Enter a valid invite code.");
+    if (referrer.id === stored.id) throw bad("You cannot use your own invite code.");
+    const last10 = (value) => String(value ?? "").replace(/\D/g, "").slice(-10);
+    if (last10(referrer.phone) === last10(stored.phone)) throw bad("You cannot use your own invite code.");
+    db.prepare("UPDATE users SET referred_by = ? WHERE id = ?").run(referrer.id, stored.id);
+    const settings = getSettings();
+    if (settings.referralBonusPaise > 0) {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const paidToday = db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM transactions
+           WHERE user_id = ? AND kind = 'bonus' AND particulars = 'Referral bonus' AND created_at >= ?`,
+        )
+        .get(referrer.id, since).n;
+      if (paidToday < MAX_REFERRAL_BONUS_PER_DAY) {
+        credit(referrer.id, settings.referralBonusPaise, "bonus", "Referral bonus", stored.id);
+      }
+    }
+  }
   const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
   res.json({ ...userPublic(updated), stats: userStats(updated.id) });
 };
 
 appRouter.patch("/me", requireUser, updateMe);
 appRouter.put("/me", requireUser, updateMe);
+
+// Confirms the member's email with an OTP before it is locked for withdrawals.
+appRouter.post("/me/email/otp", requireUser, async (req, res, next) => {
+  try {
+    const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+    if (!user) throw new HttpError(401, "Authentication required.");
+    const email = decodeEmail(req.body?.email);
+    if (user.email_verified && email.toLowerCase() !== String(user.email || "").toLowerCase()) {
+      throw new HttpError(403, "Email is locked. Only admin can change it.");
+    }
+    const clash = db
+      .prepare("SELECT id FROM users WHERE lower(email) = lower(?) AND id != ?")
+      .get(email, user.id);
+    if (clash) throw new HttpError(409, "This email is already used by another account.");
+    const info = await issueEmailOtp({ userId: user.id, email, name: user.name });
+    res.json({ sent: true, email: info.email, message: `OTP sent to ${info.email}` });
+  } catch (error) {
+    next(error);
+  }
+});
+
+appRouter.post("/me/email/verify", requireUser, (req, res) => {
+  const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+  if (!user) throw new HttpError(401, "Authentication required.");
+  const email = decodeEmail(req.body?.email);
+  if (user.email_verified && email.toLowerCase() !== String(user.email || "").toLowerCase()) {
+    throw new HttpError(403, "Email is locked. Only admin can change it.");
+  }
+  const clash = db
+    .prepare("SELECT id FROM users WHERE lower(email) = lower(?) AND id != ?")
+    .get(email, user.id);
+  if (clash) throw new HttpError(409, "This email is already used by another account.");
+  verifyEmailOtp(user.id, email, req.body?.otp);
+  db.prepare("UPDATE users SET email = ?, email_verified = 1 WHERE id = ?").run(email, user.id);
+  clearEmailOtp(user.id);
+  const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(user.id);
+  res.json(userPublic(updated));
+});
 
 function userStats(userId) {
   const bids = db
@@ -895,16 +963,11 @@ appRouter.post("/withdrawals/otp", requireUser, async (req, res, next) => {
     if (!user) throw new HttpError(401, "Authentication required.");
     if (user.balance_paise < amountPaise) throw bad("Wallet balance is too low.");
 
-    // The app may send a new email in the same request. It is saved for next time.
-    let email = String(user.email || "").trim();
-    const asked = String(req.body?.email || "").trim();
-    if (asked && /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(asked)) {
-      if (asked.toLowerCase() !== email.toLowerCase()) {
-        db.prepare("UPDATE users SET email = ? WHERE id = ?").run(asked, user.id);
-      }
-      email = asked;
+    // The withdrawal email is locked once verified. Only admin can change it.
+    const email = String(user.email || "").trim();
+    if (!email || !user.email_verified) {
+      throw bad("Verify your email first. Only admin can change your withdrawal email.");
     }
-    if (!email) throw bad("Add your email address first. The OTP is sent to your email.");
     if (!emailOtpConfigured()) {
       throw new HttpError(503, "Email OTP is not set up on the server yet. Please contact support.");
     }

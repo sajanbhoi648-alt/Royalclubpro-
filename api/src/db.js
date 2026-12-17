@@ -325,6 +325,7 @@ addColumn("users", "pincode", "TEXT");
 addColumn("users", "city", "TEXT");
 addColumn("users", "state", "TEXT");
 addColumn("users", "pan", "TEXT");
+addColumn("users", "email_verified", "INTEGER DEFAULT 0");
 // FAQ translations for the five app languages (JSON keyed by language code).
 addColumn("faqs", "translations", "TEXT");
 // Banner title translations for the five app languages.

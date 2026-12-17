@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocationCity
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Pin
@@ -51,12 +52,15 @@ import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -98,6 +102,15 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.cinematicBackground
 import com.example.ui.i18n.tr
 import com.example.ui.theme.BrightGold
+import com.example.ui.theme.HomeActionGradient
+import com.example.ui.theme.HomeBrandDeep
+import com.example.ui.theme.HomeBrandMid
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeInk
+import com.example.ui.theme.HomeMutedInk
+import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachWash
+import com.example.ui.theme.LocalDarkMode
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
@@ -126,6 +139,7 @@ private const val OTP_LENGTH = 6
 private val EMAIL_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 private val PINCODE_REGEX = Regex("^[1-9][0-9]{5}$")
 private val PAN_REGEX = Regex("^[A-Z]{5}[0-9]{4}[A-Z]$")
+private val INVITE_CODE_REGEX = Regex("^RC[A-Z0-9]{6}$")
 
 /**
  * Fast signup flow: Mobile -> OTP -> Profile -> MPIN -> Complete.
@@ -141,6 +155,8 @@ fun FastSignupScreen(
     onBack: () -> Unit,
     onRequestOtp: (phone: String, onSent: () -> Unit) -> Unit,
     onVerifyOtp: (contact: String, otp: String, onVerified: () -> Unit) -> Unit,
+    onSendEmailOtp: (email: String, onSent: () -> Unit) -> Unit,
+    onVerifyEmailOtp: (email: String, otp: String, onVerified: () -> Unit) -> Unit,
     onSaveProfile: (
         fullName: String,
         email: String,
@@ -149,7 +165,7 @@ fun FastSignupScreen(
         pincode: String,
         city: String,
         state: String,
-        pan: String,
+        inviteCode: String,
         password: String,
         onSaved: () -> Unit
     ) -> Unit,
@@ -157,7 +173,9 @@ fun FastSignupScreen(
     onBiometricChange: (Boolean) -> Unit,
     onFinish: () -> Unit,
     onOpenTerms: () -> Unit,
-    onOpenPrivacy: () -> Unit
+    onOpenPrivacy: () -> Unit,
+    appLanguage: String = "English",
+    onSelectLanguage: (String) -> Unit = {}
 ) {
     var stepName by rememberSaveable { mutableStateOf(FastSignupStep.MOBILE.name) }
     val step = runCatching { FastSignupStep.valueOf(stepName) }.getOrDefault(FastSignupStep.MOBILE)
@@ -168,11 +186,13 @@ fun FastSignupScreen(
 
     var fullName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
-    var address by rememberSaveable { mutableStateOf("") }
     var pincode by rememberSaveable { mutableStateOf("") }
     var city by rememberSaveable { mutableStateOf("") }
     var state by rememberSaveable { mutableStateOf("") }
-    var pan by rememberSaveable { mutableStateOf("") }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
+    var emailVerified by rememberSaveable { mutableStateOf(false) }
+    var emailOtpSent by rememberSaveable { mutableStateOf(false) }
+    var emailOtp by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -212,11 +232,15 @@ fun FastSignupScreen(
     }
 
     AuthLightStatusBarIcons()
+    val darkMode = LocalDarkMode.current
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .then(
+                if (darkMode) Modifier.cinematicBackground()
+                else Modifier.background(HomePeachWash)
+            )
             .systemBarsPadding()
             .imePadding()
             .testTag("screen_signup")
@@ -225,8 +249,6 @@ fun FastSignupScreen(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AuthBrandTopBar(onBack = handleStepBack)
-
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -242,8 +264,19 @@ fun FastSignupScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (step != FastSignupStep.COMPLETE) {
+                        AuthHomeBrandHero(
+                            tagline = when (step) {
+                                FastSignupStep.MOBILE -> "~ Create your account ~"
+                                FastSignupStep.OTP -> "~ Verify your number ~"
+                                FastSignupStep.PROFILE -> "~ Complete your profile ~"
+                                FastSignupStep.MPIN -> "~ Secure your MPIN ~"
+                                FastSignupStep.COMPLETE -> "~ Welcome aboard ~"
+                            },
+                            compact = true
+                        )
+                        Spacer(Modifier.height(10.dp))
                         FastSignupStepper(step)
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(14.dp))
                     }
 
                     if (activeError != null) {
@@ -316,18 +349,49 @@ fun FastSignupScreen(
                                 fullName = fullName,
                                 onFullNameChange = { fullName = it; profileError = null },
                                 email = email,
-                                onEmailChange = { email = it; profileError = null },
-                                address = address,
-                                onAddressChange = { address = it; profileError = null },
+                                onEmailChange = {
+                                    email = it
+                                    emailVerified = false
+                                    emailOtpSent = false
+                                    emailOtp = ""
+                                    profileError = null
+                                },
+                                emailVerified = emailVerified,
+                                emailOtpSent = emailOtpSent,
+                                emailOtp = emailOtp,
+                                onEmailOtpChange = { emailOtp = it.filter(Char::isDigit).take(6); profileError = null },
+                                onSendEmailOtp = {
+                                    if (!isLoading) {
+                                        if (!EMAIL_REGEX.matches(email.trim())) {
+                                            profileError = "Enter a valid email address."
+                                        } else {
+                                            profileError = null
+                                            onSendEmailOtp(email.trim()) {
+                                                emailOtp = ""
+                                                emailOtpSent = true
+                                            }
+                                        }
+                                    }
+                                },
+                                onVerifyEmailOtp = {
+                                    if (!isLoading) {
+                                        profileError = null
+                                        onVerifyEmailOtp(email.trim(), emailOtp) {
+                                            emailVerified = true
+                                        }
+                                    }
+                                },
+                                language = appLanguage,
+                                onSelectLanguage = onSelectLanguage,
                                 pincode = pincode,
                                 onPincodeChange = { pincode = it.filter(Char::isDigit).take(6); profileError = null },
                                 city = city,
                                 onCityChange = { city = it; profileError = null },
                                 state = state,
                                 onStateChange = { state = it; profileError = null },
-                                pan = pan,
-                                onPanChange = {
-                                    pan = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(10)
+                                inviteCode = inviteCode,
+                                onInviteCodeChange = {
+                                    inviteCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(8)
                                     profileError = null
                                 },
                                 password = password,
@@ -340,8 +404,8 @@ fun FastSignupScreen(
                                 isLoading = isLoading,
                                 onContinue = {
                                     val validationError = validateProfile(
-                                        fullName, email, address, pincode, city, state, pan,
-                                        password, confirmPassword
+                                        fullName, email, pincode, city, state, inviteCode,
+                                        emailVerified, password, confirmPassword
                                     )
                                     if (validationError != null) {
                                         profileError = validationError
@@ -351,11 +415,11 @@ fun FastSignupScreen(
                                             fullName,
                                             email,
                                             phone.filter(Char::isDigit).takeLast(10),
-                                            address,
+                                            "",
                                             pincode,
                                             city,
                                             state,
-                                            pan,
+                                            inviteCode,
                                             password
                                         ) {
                                             mpin = ""
@@ -464,11 +528,11 @@ private fun FastSignupStepper(activeStep: FastSignupStep) {
                         .size(30.dp)
                         .clip(CircleShape)
                         .background(
-                            if (done || active) RoyalButtonGradient else SolidColor(SoftBackground)
+                            if (done || active) HomeActionGradient else SolidColor(SoftBackground)
                         )
                         .border(
                             width = 1.dp,
-                            color = if (done || active) Color.Transparent else WarmOutline,
+                            color = if (done || active) HomeGold.copy(alpha = 0.65f) else HomeOutline,
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -495,7 +559,7 @@ private fun FastSignupStepper(activeStep: FastSignupStep) {
                         fontSize = 10.5.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                     ),
-                    color = if (active || done) MainText else SecondaryText,
+                    color = if (active || done) HomeInk else HomeMutedInk,
                     maxLines = 1
                 )
             }
@@ -506,7 +570,7 @@ private fun FastSignupStepper(activeStep: FastSignupStep) {
                         .weight(0.6f)
                         .height(2.dp)
                         .clip(RoundedCornerShape(1.dp))
-                        .background(if (index < activeIndex) RoyalGold else WarmOutline)
+                        .background(if (index < activeIndex) HomeGold else HomeOutline)
                 )
             }
         }
@@ -520,10 +584,10 @@ private fun SignupCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         color = CardBackground,
-        border = BorderStroke(1.dp, WarmOutline),
-        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.38f)),
+        shadowElevation = 6.dp,
         tonalElevation = 0.dp
     ) {
         Column(
@@ -555,11 +619,11 @@ private fun SignupPrimaryButton(
                 elevation = 10.dp,
                 shape = shape,
                 clip = false,
-                ambientColor = PrimaryPurple.copy(alpha = 0.28f),
-                spotColor = PrimaryPurple.copy(alpha = 0.28f)
+                ambientColor = HomeBrandMid.copy(alpha = 0.35f),
+                spotColor = HomeBrandMid.copy(alpha = 0.35f)
             )
             .clip(shape)
-            .background(RoyalButtonGradient)
+            .background(HomeActionGradient)
             .clickable(enabled = active, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -607,16 +671,152 @@ private fun GradientIconBadge(
         modifier = modifier
             .size(size.dp)
             .clip(CircleShape)
-            .background(GoldContainer)
-            .border(1.5.dp, RoyalGold, CircleShape),
+            .background(HomeActionGradient)
+            .border(1.5.dp, HomeGold.copy(alpha = 0.7f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = PurpleInk,
+            tint = Color.White,
             modifier = Modifier.size((size * 0.5f).dp)
         )
+    }
+}
+
+@Composable
+private fun SignupLinkButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = SoftBackground,
+        border = BorderStroke(1.dp, WarmOutline),
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Text(
+            text = tr(text),
+            style = TextStyle(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = if (enabled) HomeBrandMid else SecondaryText,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 11.dp)
+        )
+    }
+}
+
+@Composable
+private fun SignupLanguageField(
+    language: String,
+    onSelectLanguage: (String) -> Unit
+) {
+    val languages = listOf("English", "हिन्दी", "ಕನ್ನಡ", "తెలుగు", "मराठी", "ગુજરાતી")
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth().testTag("signup_profile_language")) {
+        Text(
+            text = tr("Select your language"),
+            style = TextStyle(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.3.sp
+            ),
+            color = HomeMutedInk,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+        )
+        Box {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = SoftBackground,
+                border = BorderStroke(1.dp, HomeOutline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { expanded = true }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(HomeActionGradient),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Translate,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = language,
+                        style = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HomeInk
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ExpandMore,
+                        contentDescription = tr("Select your language"),
+                        tint = HomeMutedInk,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                languages.forEach { lang ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = lang,
+                                style = TextStyle(
+                                    fontSize = 14.5.sp,
+                                    fontWeight = if (lang == language) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = HomeInk
+                            )
+                        },
+                        trailingIcon = if (lang == language) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = HomeBrandMid,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            onSelectLanguage(lang)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -641,36 +841,44 @@ private fun SignupField(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.3.sp
             ),
-            color = SecondaryText,
+            color = HomeMutedInk,
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
         )
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = SoftBackground,
-            border = BorderStroke(1.dp, WarmOutline),
+            border = BorderStroke(1.dp, HomeOutline),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(58.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = RoyalGold,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(HomeActionGradient),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
                             text = tr(placeholder),
                             style = TextStyle(fontSize = 14.5.sp),
-                            color = SecondaryText.copy(alpha = 0.8f),
+                            color = HomeMutedInk.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -684,9 +892,9 @@ private fun SignupField(
                         textStyle = TextStyle(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MainText
+                            color = HomeInk
                         ),
-                        cursorBrush = SolidColor(RoyalGold),
+                        cursorBrush = SolidColor(HomeBrandMid),
                         keyboardOptions = keyboardOptions,
                         keyboardActions = keyboardActions
                     )
@@ -715,79 +923,58 @@ private fun FastSignupMobileStep(
     onOpenPrivacy: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(138.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(RoyalButtonGradient)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 34.dp, y = (-26).dp)
-                    .size(120.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
-                    .background(BrightGold.copy(alpha = 0.16f))
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .offset(x = (-24).dp, y = 28.dp)
-                    .size(96.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(HomeActionGradient)
+                    .border(2.dp, HomeGold.copy(alpha = 0.75f), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = tr("FAST SIGNUP"),
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp
-                        ),
-                        color = BrightGold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = tr("Verify your mobile number"),
-                        style = TextStyle(
-                            fontFamily = MontserratFontFamily,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            lineHeight = 25.sp
-                        ),
-                        color = Color.White
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = tr("4 easy steps. Safe and quick."),
-                        style = TextStyle(fontSize = 12.5.sp),
-                        color = Color.White.copy(alpha = 0.82f)
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(1.5.dp, BrightGold.copy(alpha = 0.7f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.VerifiedUser,
-                        contentDescription = null,
-                        tint = BrightGold,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.VerifiedUser,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("FAST SIGNUP"),
+                    style = TextStyle(
+                        fontFamily = MontserratFontFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.5.sp
+                    ),
+                    color = HomeBrandDeep
+                )
+                Text(
+                    text = tr("Verify your mobile number"),
+                    style = TextStyle(
+                        fontFamily = MontserratFontFamily,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 24.sp
+                    ),
+                    color = HomeInk
+                )
+                Text(
+                    text = tr("4 easy steps. Safe and quick."),
+                    style = TextStyle(
+                        fontFamily = MontserratFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = HomeMutedInk
+                )
             }
         }
 
@@ -795,13 +982,13 @@ private fun FastSignupMobileStep(
             Text(
                 text = tr("Mobile number"),
                 style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                color = SecondaryText,
+                color = HomeMutedInk,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
             )
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = SoftBackground,
-                border = BorderStroke(1.dp, WarmOutline),
+                border = BorderStroke(1.dp, HomeOutline),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(58.dp)
@@ -821,13 +1008,13 @@ private fun FastSignupMobileStep(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = MainText
+                        color = HomeInk
                     )
                     Box(
                         modifier = Modifier
                             .width(1.dp)
                             .height(22.dp)
-                            .background(WarmOutline)
+                            .background(HomeOutline)
                     )
                     Box(modifier = Modifier.weight(1f)) {
                         BasicTextField(
@@ -837,10 +1024,10 @@ private fun FastSignupMobileStep(
                             textStyle = TextStyle(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MainText,
+                                color = HomeInk,
                                 fontFeatureSettings = "tnum"
                             ),
-                            cursorBrush = SolidColor(RoyalGold),
+                            cursorBrush = SolidColor(HomeBrandMid),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Phone,
                                 imeAction = ImeAction.Done
@@ -1160,22 +1347,23 @@ private fun FastSignupOtpBoxes(
 private fun validateProfile(
     fullName: String,
     email: String,
-    address: String,
     pincode: String,
     city: String,
     state: String,
-    pan: String,
+    inviteCode: String,
+    emailVerified: Boolean,
     password: String,
     confirmPassword: String
 ): String? {
     return when {
         fullName.trim().length < 3 -> "Enter your full name."
         !EMAIL_REGEX.matches(email.trim()) -> "Enter a valid email address."
-        address.trim().length < 5 -> "Enter your full address."
+        !emailVerified -> "Verify your email with OTP first."
         !PINCODE_REGEX.matches(pincode.trim()) -> "Enter a valid 6-digit PIN code."
         city.trim().length < 2 -> "Enter your city."
         state.trim().length < 2 -> "Enter your state."
-        pan.isNotBlank() && !PAN_REGEX.matches(pan.trim()) -> "Enter a valid PAN (for example ABCDE1234F)."
+        inviteCode.isNotBlank() && !INVITE_CODE_REGEX.matches(inviteCode.trim()) ->
+            "Enter a valid invite code (for example RC123456)."
         password.length < 6 -> "Password must be at least 6 characters."
         password != confirmPassword -> "Passwords do not match."
         else -> null
@@ -1188,16 +1376,22 @@ private fun FastSignupProfileStep(
     onFullNameChange: (String) -> Unit,
     email: String,
     onEmailChange: (String) -> Unit,
-    address: String,
-    onAddressChange: (String) -> Unit,
+    language: String,
+    onSelectLanguage: (String) -> Unit,
     pincode: String,
     onPincodeChange: (String) -> Unit,
     city: String,
     onCityChange: (String) -> Unit,
     state: String,
     onStateChange: (String) -> Unit,
-    pan: String,
-    onPanChange: (String) -> Unit,
+    emailVerified: Boolean,
+    emailOtpSent: Boolean,
+    emailOtp: String,
+    onEmailOtpChange: (String) -> Unit,
+    onSendEmailOtp: () -> Unit,
+    onVerifyEmailOtp: () -> Unit,
+    inviteCode: String,
+    onInviteCodeChange: (String) -> Unit,
     password: String,
     onPasswordChange: (String) -> Unit,
     confirmPassword: String,
@@ -1249,26 +1443,76 @@ private fun FastSignupProfileStep(
             SignupField(
                 value = email,
                 onValueChange = onEmailChange,
-                label = "Email",
+                label = "Email (for withdrawals)",
                 placeholder = "you@example.com",
                 icon = Icons.Outlined.Email,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Next
                 ),
+                trailingContent = if (emailVerified) {
+                    {
+                        Icon(
+                            imageVector = Icons.Rounded.VerifiedUser,
+                            contentDescription = null,
+                            tint = RoyalGold,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                } else {
+                    null
+                },
                 modifier = Modifier.testTag("signup_profile_email")
             )
-            SignupField(
-                value = address,
-                onValueChange = onAddressChange,
-                label = "Address",
-                placeholder = "House no., street, area",
-                icon = Icons.Outlined.Home,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Next
-                ),
-                modifier = Modifier.testTag("signup_profile_address")
+            if (emailVerified) {
+                Text(
+                    text = tr("Email verified and locked. Only admin can change it."),
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                    color = SecondaryText,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            } else if (!emailOtpSent) {
+                SignupLinkButton(
+                    text = "Verify email with OTP",
+                    onClick = onSendEmailOtp,
+                    enabled = !isLoading,
+                    modifier = Modifier.testTag("signup_send_email_otp")
+                )
+            } else {
+                SignupField(
+                    value = emailOtp,
+                    onValueChange = onEmailOtpChange,
+                    label = "Email OTP",
+                    placeholder = "6-digit code sent to your email",
+                    icon = Icons.Outlined.Email,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.NumberPassword,
+                        imeAction = ImeAction.Done
+                    ),
+                    modifier = Modifier.testTag("signup_profile_email_otp")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SignupLinkButton(
+                        text = "Verify email",
+                        onClick = onVerifyEmailOtp,
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f).testTag("signup_verify_email_otp")
+                    )
+                    SignupLinkButton(
+                        text = "Resend OTP",
+                        onClick = onSendEmailOtp,
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f).testTag("signup_resend_email_otp")
+                    )
+                }
+            }
+            SignupLanguageField(
+                language = language,
+                onSelectLanguage = onSelectLanguage
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SignupField(
@@ -1300,36 +1544,18 @@ private fun FastSignupProfileStep(
                         .testTag("signup_profile_city")
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SignupField(
-                    value = state,
-                    onValueChange = onStateChange,
-                    label = "State",
-                    placeholder = "State",
-                    icon = Icons.Outlined.Place,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("signup_profile_state")
-                )
-                SignupField(
-                    value = pan,
-                    onValueChange = onPanChange,
-                    label = "PAN (optional)",
-                    placeholder = "ABCDE1234F",
-                    icon = Icons.Rounded.CreditCard,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Characters,
-                        imeAction = ImeAction.Next
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("signup_profile_pan")
-                )
-            }
+            SignupField(
+                value = state,
+                onValueChange = onStateChange,
+                label = "State",
+                placeholder = "State",
+                icon = Icons.Outlined.Place,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
+                modifier = Modifier.testTag("signup_profile_state")
+            )
             SignupField(
                 value = password,
                 onValueChange = onPasswordChange,
@@ -1385,6 +1611,19 @@ private fun FastSignupProfileStep(
                 ),
                 keyboardActions = KeyboardActions(onDone = { onContinue() }),
                 modifier = Modifier.testTag("signup_profile_confirm_password")
+            )
+            SignupField(
+                value = inviteCode,
+                onValueChange = onInviteCodeChange,
+                label = "Invite code (optional)",
+                placeholder = "e.g. RC123456",
+                icon = Icons.Outlined.Shield,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { onContinue() }),
+                modifier = Modifier.testTag("signup_profile_invite_code")
             )
         }
 

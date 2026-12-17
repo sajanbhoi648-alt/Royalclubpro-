@@ -30,6 +30,7 @@ import {
   BlockUserModal,
   ChangePasswordModal,
   DeleteUserModal,
+  EditEmailModal,
   UserProfileView,
   WalletAdjustmentModal,
   WithdrawDetailsSection,
@@ -93,6 +94,7 @@ export function UsersPage({
   const [blockTarget, setBlockTarget] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
+  const [emailTarget, setEmailTarget] = useState<User | null>(null);
   const [walletAction, setWalletAction] = useState<WalletActionState | null>(null);
 
   const buildBaseQuery = useCallback(
@@ -342,6 +344,9 @@ export function UsersPage({
                         >
                           {user.disabled ? "Unblock" : "Block"}
                         </Button>
+                        <Button onClick={() => setEmailTarget(user)}>
+                          Edit email
+                        </Button>
                         <Button onClick={() => setPasswordTarget(user)}>
                           Change password
                         </Button>
@@ -398,6 +403,15 @@ export function UsersPage({
         <ChangePasswordModal
           user={passwordTarget}
           onClose={() => setPasswordTarget(null)}
+          onChanged={onChanged}
+          onError={onError}
+        />
+      )}
+
+      {emailTarget && (
+        <EditEmailModal
+          user={emailTarget}
+          onClose={() => setEmailTarget(null)}
           onChanged={onChanged}
           onError={onError}
         />

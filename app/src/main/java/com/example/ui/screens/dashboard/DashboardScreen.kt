@@ -1034,7 +1034,7 @@ private fun HomeBrandBanner() {
     ) {
         // Size the wordmark from the screen width so it always fills the banner
         // evenly on small and large phones.
-        val titleSize = (maxWidth.value * 0.085f).coerceIn(22f, 31f).sp
+        val titleSize = (maxWidth.value * 0.068f).coerceIn(20f, 27f).sp
         val starSize = titleSize * 0.88f
         val scriptSize = (titleSize.value * 0.55f).coerceIn(13f, 17f).sp
 
@@ -1081,13 +1081,13 @@ private fun HomeBrandBanner() {
                 ) {
                     // Deep gold layer under the bright one: the embossed look of the reference banner.
                     Text(
-                        text = "ROYAL CLUB",
+                        text = "ROYAL CLUB PRO",
                         style = titleStyle.copy(color = Color(0xFFB07A12)),
                         maxLines = 1,
                         modifier = Modifier.offset(y = 1.5.dp)
                     )
                     Text(
-                        text = "ROYAL CLUB",
+                        text = "ROYAL CLUB PRO",
                         style = titleStyle.copy(
                             color = HomeGold,
                             shadow = Shadow(
@@ -1114,7 +1114,7 @@ private fun HomeBrandBanner() {
                         .background(HomeGoldScript.copy(alpha = 0.45f))
                 )
                 Text(
-                    text = tr("~ Welcome to Matka ~"),
+                    text = tr("~ India's trusted Matka app ~"),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = PacificoFontFamily,
                         fontWeight = FontWeight.Bold,

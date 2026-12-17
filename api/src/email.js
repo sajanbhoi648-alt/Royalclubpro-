@@ -86,3 +86,16 @@ export async function sendLoginAlertEmail({ to, name, device, ip, at }) {
   );
   await sendMail({ to, subject: "Royal Club Pro: new sign-in on your account", html });
 }
+
+/** Sends the 6 digit code used to verify a member's email address. */
+export async function sendEmailVerifyOtpEmail({ to, otp, name }) {
+  const html = frame(
+    "Verify your email",
+    `<div style="font-size:13px;color:#3a3a3a;margin-bottom:12px">Hello ${name || "Member"}, apni email verify karne ke liye ye code daalo.</div>
+     <div style="font-size:32px;letter-spacing:8px;font-weight:800;color:#24379E;text-align:center;padding:14px 0">${otp}</div>
+     <table style="width:100%;border-collapse:collapse">
+       ${row("Valid for", "10 minutes")}
+     </table>`,
+  );
+  await sendMail({ to, subject: `Royal Club Pro email verification code: ${otp}`, html });
+}

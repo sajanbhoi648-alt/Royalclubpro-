@@ -247,7 +247,7 @@ object RenflairResponseParser {
             memberSince = obj.str("member_since", "memberSince", "created_at") ?: "Verified Member",
             statusLabel = obj.str("status_label", "statusLabel", "account_status") ?: "Active Membership",
             securityScore = obj.intVal("security_score", "securityScore") ?: 85,
-            isEmailVerified = obj.bool("is_email_verified", "email_verified", "isEmailVerified") ?: email.isNotBlank(),
+            isEmailVerified = obj.bool("is_email_verified", "email_verified", "isEmailVerified", "emailVerified") ?: false,
             isPhoneVerified = obj.bool("is_phone_verified", "phone_verified", "isPhoneVerified") ?: phone.isNotBlank(),
             referenceBadgeValue = walletVal?.let {
                 if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()

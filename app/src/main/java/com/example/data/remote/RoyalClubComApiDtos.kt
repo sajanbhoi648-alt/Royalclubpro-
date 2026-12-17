@@ -29,7 +29,19 @@ data class ComProfileUpdateRequest(
     @Json(name = "city") val city: String? = null,
     @Json(name = "state") val state: String? = null,
     @Json(name = "pan") val pan: String? = null,
-    @Json(name = "password") val password: String? = null
+    @Json(name = "password") val password: String? = null,
+    @Json(name = "referral_code") val referralCode: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class EmailOtpRequestDto(
+    @Json(name = "email") val email: String
+)
+
+@JsonClass(generateAdapter = true)
+data class EmailVerifyRequestDto(
+    @Json(name = "email") val email: String,
+    @Json(name = "otp") val otp: String
 )
 
 @JsonClass(generateAdapter = true)

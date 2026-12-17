@@ -145,6 +145,10 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       if (flowType === "SIGNUP" && findByPhone(phone)) {
         throw new HttpError(409, "This mobile number is already registered. Please login.");
       }
+      // Password reset is only for existing members.
+      if (action === "forgot_password" && !findByPhone(phone)) {
+        throw new HttpError(404, "No account found with this mobile number. Please sign up.");
+      }
       enforceLimit(`otp-request-ip:${ip}`, 10, 15 * 60 * 1000, "Too many OTP requests.");
       const existing = challenges.get(phone);
       if (existing && Date.now() - existing.sentAt < RESEND_COOLDOWN_MS) {

@@ -1,1 +1,0 @@
-import{j as t}from"./react-vendor-ZWtrYPBj.js";import"./index-BBWkL1PC.js";import{T as o}from"./TransactionHistoryView-LP_X1bRq.js";import"./vendor-CniVzeOf.js";import"./icons-CPESq1TA.js";import"./Badge-C2gcRGgs.js";import"./Pager-Dpoh7PD9.js";import"./SummaryStrip-CroIDCaZ.js";function c(r){return t.jsx(o,{type:"all",...r})}export{c as TransactionsPage};

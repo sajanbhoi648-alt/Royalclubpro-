@@ -3,6 +3,7 @@ export { AdminSidebar } from "./AdminSidebar";
 export { BlockUserModal } from "./BlockUserModal";
 export { ChangePasswordModal } from "./ChangePasswordModal";
 export { DeleteUserModal } from "./DeleteUserModal";
+export { EditEmailModal } from "./EditEmailModal";
 export { MarketEditor } from "./MarketEditor";
 export { MarketFormFields, type MarketFormValues } from "./MarketFormFields";
 export { MarketRow } from "./MarketRow";

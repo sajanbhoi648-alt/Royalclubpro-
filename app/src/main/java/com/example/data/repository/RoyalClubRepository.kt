@@ -31,6 +31,8 @@ import com.example.data.remote.EmailLoginRequestDto
 import com.example.data.remote.FcmTokenSyncDto
 import com.example.data.remote.NetworkClientFactory
 import com.example.data.remote.OtpAuthRequestDto
+import com.example.data.remote.EmailVerifyRequestDto
+import com.example.data.remote.EmailOtpRequestDto
 import com.example.data.remote.PayoutDetailsDto
 import com.example.data.remote.PlaceBidLineDto
 import com.example.data.remote.PlaceBidsRequestDto
@@ -130,8 +132,11 @@ interface RoyalClubRepository {
         city: String = "",
         state: String = "",
         pan: String = "",
-        password: String = ""
+        password: String = "",
+        referralCode: String = ""
     ): ApiResult<MemberProfile>
+    suspend fun sendEmailOtp(email: String): ApiResult<String>
+    suspend fun verifyEmailOtp(email: String, otp: String): ApiResult<MemberProfile>
     suspend fun syncAccountSettings(preferences: AccountPreferences): ApiResult<Unit>
     suspend fun fetchAppConfig(): ApiResult<AppRemoteConfig>
     suspend fun savePayoutDetails(details: PayoutDetails): ApiResult<PayoutDetails>
@@ -789,7 +794,8 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
         city: String,
         state: String,
         pan: String,
-        password: String
+        password: String,
+        referralCode: String
     ): ApiResult<MemberProfile> {
         return when (
             val res = executeRawBackendCall(isProtectedEndpoint = true) {
@@ -804,7 +810,8 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                         city = city.ifBlank { null },
                         state = state.ifBlank { null },
                         pan = pan.ifBlank { null },
-                        password = password.ifBlank { null }
+                        password = password.ifBlank { null },
+                        referralCode = referralCode.ifBlank { null }
                     )
                 )
             }
@@ -819,6 +826,51 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                     val msg = withContext(Dispatchers.Default) {
                         RenflairResponseParser.extractMessage(res.data)
                     } ?: "Unable to update profile."
+                    ApiResult.Error(ApiError.ValidationError(msg))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun sendEmailOtp(email: String): ApiResult<String> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = true) {
+                it.comSendEmailOtp(EmailOtpRequestDto(email = email))
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = withContext(Dispatchers.Default) {
+                    RenflairResponseParser.parseMessageOutcome(res.data, tr("OTP sent to your email."))
+                }
+                if (outcome.isSuccess) {
+                    ApiResult.Success(outcome.message ?: tr("OTP sent to your email."))
+                } else {
+                    ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Unable to send email OTP."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun verifyEmailOtp(email: String, otp: String): ApiResult<MemberProfile> {
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = true) {
+                it.comVerifyEmailOtp(EmailVerifyRequestDto(email = email, otp = otp))
+            }
+        ) {
+            is ApiResult.Success -> {
+                val parsed = withContext(Dispatchers.Default) {
+                    RenflairResponseParser.parseSessionProfile(res.data)
+                }
+                if (parsed != null) {
+                    ApiResult.Success(parsed.first)
+                } else {
+                    val msg = withContext(Dispatchers.Default) {
+                        RenflairResponseParser.extractMessage(res.data)
+                    } ?: "Unable to verify email."
                     ApiResult.Error(ApiError.ValidationError(msg))
                 }
             }
