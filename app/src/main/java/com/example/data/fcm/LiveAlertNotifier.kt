@@ -3,6 +3,7 @@ package com.example.data.fcm
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -61,6 +62,10 @@ object LiveAlertNotifier {
 
             val builder = NotificationCompat.Builder(appContext, NotificationChannelHelper.LIVE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_crown)
+                // Full new app logo on the right side of every notification.
+                .setLargeIcon(
+                    BitmapFactory.decodeResource(appContext.resources, R.drawable.ic_notification_logo)
+                )
                 .setColor(ContextCompat.getColor(appContext, R.color.royal_purple_primary))
                 .setContentTitle(title)
                 .setContentText(body)
