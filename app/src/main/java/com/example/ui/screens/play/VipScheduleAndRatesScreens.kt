@@ -2,7 +2,6 @@ package com.example.ui.screens.play
 
 import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,11 +42,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.domain.model.GameModeDirectory
 import com.example.domain.model.LiveMarketResultSummary
 import com.example.domain.model.MarketDataSanitizer
@@ -69,7 +65,6 @@ import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.HomePlayGradient
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
@@ -396,26 +391,29 @@ fun GameRatesScreen(
                             .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Same round purple play icon as the website Game Rates rows.
+                        // Same round purple badge and per-game icon as the Market Play game cards.
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
                                 .shadow(
-                                    elevation = 4.dp,
+                                    elevation = 3.dp,
                                     shape = CircleShape,
-                                    ambientColor = Color(0x478E139C),
-                                    spotColor = Color(0x478E139C)
+                                    ambientColor = Color(0x557F037D),
+                                    spotColor = Color(0x557F037D)
                                 )
                                 .clip(CircleShape)
-                                .background(HomePlayGradient),
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFF7F037D), Color(0xFFA4089B))
+                                    )
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_rate_play),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(15.dp)
-                                    .offset(x = 1.5.dp)
+                            Icon(
+                                imageVector = modeIcon(mode.index, mode.category),
+                                contentDescription = tr(mode.name),
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         Spacer(Modifier.width(10.dp))
