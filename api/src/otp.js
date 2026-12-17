@@ -5,10 +5,11 @@
 import { Router } from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { db, getSettings, newId, now } from "./db.js";
+import { db, newId, now } from "./db.js";
 import { createUserSession, userPublic } from "./auth.js";
 import { HttpError, bad } from "./http.js";
 import { clientIp, enforceLimit } from "./rateLimit.js";
+import { uniqueReferralCode } from "./referrals.js";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 30 * 1000;
@@ -93,9 +94,8 @@ function issueChallenge(phone, flowType) {
 const findByPhone = (phone) => db.prepare("SELECT * FROM users WHERE phone = ?").get(phone);
 
 function createUserForPhone(phone) {
-  const settings = getSettings();
   const id = newId();
-  const referralCode = `RC${phone.slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
+  const referralCode = uniqueReferralCode(db);
   db.prepare(
     `INSERT INTO users (id, phone, email, name, password_hash, referral_code, balance_paise, created_at)
      VALUES (?, ?, NULL, ?, ?, ?, 0, ?)`,
@@ -108,9 +108,6 @@ function createUserForPhone(phone) {
     referralCode,
     now(),
   );
-  if (settings.referralBonusPaise > 0) {
-    // No referrer on an OTP signup, nothing to credit.
-  }
   return db.prepare("SELECT * FROM users WHERE id = ?").get(id);
 }
 

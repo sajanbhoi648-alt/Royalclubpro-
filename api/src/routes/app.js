@@ -25,6 +25,12 @@ import { canonicalPanna, splitSangam } from "../panna.js";
 import { parseTranslations, translateAll } from "../translate.js";
 import { clientIp, enforceLimit, resetLimit } from "../rateLimit.js";
 import {
+  MAX_REFERRAL_BONUS_PER_DAY,
+  maskPhone,
+  normalizeReferralCode,
+  uniqueReferralCode,
+} from "../referrals.js";
+import {
   MAX_BIDS_PER_SLIP,
   MAX_BID_PAISE,
   MAX_DEPOSIT_PAISE,
@@ -147,13 +153,20 @@ appRouter.post("/auth/signup", (req, res) => {
   const name = String(req.body?.name ?? "").trim();
   if (phone.length < 6) throw bad("Enter a valid phone number.");
   if (password.length < 6) throw bad("Password must be at least 6 characters.");
+  enforceLimit(`signup-ip:${clientIp(req)}`, 10, 15 * 60 * 1000, "Too many signup attempts.");
   if (findByPhone(phone)) throw bad("This phone number is already registered.");
   const settings = getSettings();
   const id = newId();
-  const referralCode = `RC${phone.slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
-  const referrer = req.body?.referralCode
-    ? db.prepare("SELECT * FROM users WHERE referral_code = ?").get(String(req.body.referralCode).trim())
+  const referralCode = uniqueReferralCode(db);
+  // An unknown, disabled or same-number referrer is ignored. The signup still works.
+  const wantedCode = normalizeReferralCode(req.body?.referralCode);
+  let referrer = wantedCode
+    ? db.prepare("SELECT * FROM users WHERE referral_code = ? AND disabled = 0").get(wantedCode)
     : null;
+  if (referrer) {
+    const last10 = (value) => String(value ?? "").replace(/\D/g, "").slice(-10);
+    if (last10(referrer.phone) === last10(phone)) referrer = null;
+  }
   db.prepare(
     `INSERT INTO users (id, phone, email, name, password_hash, referral_code, referred_by,
       balance_paise, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
@@ -168,7 +181,17 @@ appRouter.post("/auth/signup", (req, res) => {
     now(),
   );
   if (referrer && settings.referralBonusPaise > 0) {
-    credit(referrer.id, settings.referralBonusPaise, "bonus", "Referral bonus", "referral");
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const paidToday = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM transactions
+         WHERE user_id = ? AND kind = 'bonus' AND particulars = 'Referral bonus' AND created_at >= ?`,
+      )
+      .get(referrer.id, since).n;
+    if (paidToday < MAX_REFERRAL_BONUS_PER_DAY) {
+      // The new member id is the reference, so one member can pay bonus only once.
+      credit(referrer.id, settings.referralBonusPaise, "bonus", "Referral bonus", id);
+    }
   }
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(id);
   const tokens = createUserSession(res, id, deviceMeta(req));
@@ -1149,7 +1172,7 @@ appRouter.get("/referrals/stats", requireUser, (req, res) => {
     referredUsers: members.map((row) => ({
       _id: row.id,
       name: row.name,
-      phone: row.phone,
+      phone: maskPhone(row.phone),
       disabled: Boolean(row.disabled),
       createdAt: row.created_at,
     })),

@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import bcrypt from "bcryptjs";
+import { newReferralCode, normalizeReferralCode } from "./referrals.js";
 
 export const newId = () => crypto.randomBytes(12).toString("hex");
 export const now = () => new Date().toISOString();
@@ -325,6 +326,26 @@ addColumn("banners", "translations", "TEXT");
 // Notification title and body translations for the five app languages.
 addColumn("notifications", "title_translations", "TEXT");
 addColumn("notifications", "body_translations", "TEXT");
+
+// Referral codes must be unique. Old databases can hold duplicate or bad codes
+// from the old generator, so give those users a new code before adding the index.
+function ensureUniqueReferralCodes() {
+  const rows = db.prepare("SELECT id, referral_code FROM users ORDER BY created_at, id").all();
+  const used = new Set();
+  const update = db.prepare("UPDATE users SET referral_code = ? WHERE id = ?");
+  for (const row of rows) {
+    let code = normalizeReferralCode(row.referral_code);
+    if (!code || used.has(code)) {
+      do {
+        code = newReferralCode();
+      } while (used.has(code));
+    }
+    used.add(code);
+    if (code !== row.referral_code) update.run(code, row.id);
+  }
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code)");
+}
+ensureUniqueReferralCodes();
 
 export function getSettings() {
   const row = db.prepare("SELECT json FROM settings WHERE id = 1").get();
