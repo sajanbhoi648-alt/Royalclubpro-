@@ -6,7 +6,7 @@
   <FilesMatch "\.apk$">
     Header set Content-Type "application/vnd.android.package-archive"
     Header set Content-Disposition "attachment"
-    Header set Cache-Control "public, max-age=3600"
+    Header set Cache-Control "public, max-age=300"
     Header set Accept-Ranges "bytes"
   </FilesMatch>
   <FilesMatch "\.(css|js)$">
