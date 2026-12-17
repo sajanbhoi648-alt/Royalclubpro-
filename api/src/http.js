@@ -25,6 +25,16 @@ export function cors(req, res, next) {
   return next();
 }
 
+// Every API response gets strict headers. The API only sends JSON, files and
+// errors, so it never needs to load scripts or be shown inside a frame.
+const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+export function securityHeaders(_req, res, next) {
+  res.setHeader("Content-Security-Policy", API_CSP);
+  res.setHeader("X-Frame-Options", "DENY");
+  next();
+}
+
 export function parseCookies(header) {
   const out = {};
   if (!header) return out;

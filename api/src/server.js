@@ -1,5 +1,5 @@
 import express from "express";
-import { cors, HttpError } from "./http.js";
+import { cors, HttpError, securityHeaders } from "./http.js";
 import { seed } from "./db.js";
 import { adminRouter } from "./routes/admin.js";
 import { appRouter } from "./routes/app.js";
@@ -10,6 +10,7 @@ import { otpRouter } from "./otp.js";
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", true);
+app.use(securityHeaders);
 app.use(cors);
 app.use(express.json({ limit: process.env.JSON_LIMIT || "12mb" }));
 // Payment gateway webhooks arrive as a normal HTML form post.
