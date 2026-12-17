@@ -175,11 +175,13 @@ publicRouter.get("/app-update/latest", (req, res) => {
 publicRouter.get("/app-releases/:id/download", (req, res, next) => {
   const row = db.prepare("SELECT * FROM app_releases WHERE id = ?").get(req.params.id);
   if (!row) return next();
-  const filePath = path.join(process.env.DATA_DIR || path.join(process.cwd(), "data"), "apk", row.file_name);
-  if (!fs.existsSync(filePath)) {
+  const apkDir = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), "data"), "apk");
+  const filePath = path.resolve(apkDir, String(row.file_name || ""));
+  if (path.dirname(filePath) !== apkDir || !fs.existsSync(filePath)) {
     return res.status(404).json({ error: "APK file is missing on the server." });
   }
+  const downloadName = String(row.file_name).replace(/["\r\n]/g, "");
   res.setHeader("Content-Type", "application/vnd.android.package-archive");
-  res.setHeader("Content-Disposition", `attachment; filename="${row.file_name}"`);
+  res.setHeader("Content-Disposition", `attachment; filename="${downloadName}"`);
   return fs.createReadStream(filePath).pipe(res);
 });

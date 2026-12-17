@@ -1580,47 +1580,126 @@ adminRouter.get("/admin/app-releases", requireAdmin, requirePermission("appUpdat
   res.json(db.prepare("SELECT * FROM app_releases ORDER BY version_code DESC").all().map(appReleaseJson));
 });
 
+const DEFAULT_APK_MAX_BYTES = 200 * 1024 * 1024;
+const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+
+function apkMaxBytes() {
+  const value = Number(process.env.MAX_APK_BYTES);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_APK_MAX_BYTES;
+}
+
+// Only a plain .apk file name is allowed. No folders, no "..", no other extension.
+function safeApkName(value) {
+  const name = String(value ?? "app.apk").trim();
+  if (name.includes("..")) return null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.apk$/i.test(name)) return null;
+  return name;
+}
+
 adminRouter.post("/admin/app-releases/upload", requireAdmin, requirePermission("appUpdate"), (req, res) => {
   const versionCode = asInt(req.query.versionCode, 0);
   const versionName = String(req.query.versionName ?? "").trim();
-  const fileName = String(req.query.fileName ?? "app.apk").replace(/[^\w.-]+/g, "_");
   if (!versionCode || !versionName) throw bad("Version code and name are required.");
-  const apkDir = path.join(process.env.DATA_DIR || path.join(process.cwd(), "data"), "apk");
+  const fileName = safeApkName(req.query.fileName);
+  if (!fileName) throw bad("File name must be a simple .apk name.");
+  const apkDir = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), "data"), "apk");
   fs.mkdirSync(apkDir, { recursive: true });
-  const target = path.join(apkDir, fileName);
-  const chunks = [];
-  req.on("data", (chunk) => chunks.push(chunk));
-  req.on("end", () => {
-    const buffer = Buffer.concat(chunks);
-    fs.writeFileSync(target, buffer);
-    const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
-    const id = newId();
-    db.prepare("UPDATE app_releases SET active = 0").run();
-    db.prepare(
-      `INSERT INTO app_releases (id, version_code, version_name, release_notes, file_name,
-        file_size_bytes, sha256, force_update, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    ).run(
-      id,
-      versionCode,
-      versionName,
-      String(req.query.releaseNotes ?? ""),
-      fileName,
-      buffer.length,
-      sha256,
-      req.query.forceUpdate === "true" ? 1 : 0,
-      now(),
-    );
-    res.status(201).json({
-      ...appReleaseJson(db.prepare("SELECT * FROM app_releases WHERE id = ?").get(id)),
-      firebaseLive: pushConfigured(),
-    });
-    if (pushConfigured()) {
-      sendPush({
-        title: `New app update v${versionName}`,
-        body: String(req.query.releaseNotes ?? "") || "Tap to install the new version.",
-        data: { navigate_to: "app_update", version: versionName },
-      }).catch(() => {});
+  const target = path.resolve(apkDir, fileName);
+  if (path.dirname(target) !== apkDir) throw bad("File name must be a simple .apk name.");
+  const maxBytes = apkMaxBytes();
+  const declared = Number(req.headers["content-length"]);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new HttpError(413, "APK is too large.");
+  }
+
+  // Stream to a temp file so a big upload never sits in memory. The file and the
+  // database row are kept only when the whole upload is valid.
+  const temp = path.join(apkDir, `.upload-${newId()}.part`);
+  const out = fs.createWriteStream(temp);
+  const hash = crypto.createHash("sha256");
+  let size = 0;
+  let magic = Buffer.alloc(0);
+  let settled = false;
+
+  const stop = (status, message) => {
+    if (settled) return;
+    settled = true;
+    // Remove the temp file only after the stream has closed its file handle.
+    const finish = () => {
+      fs.rm(temp, { force: true }, () => {
+        if (!res.headersSent) res.status(status).json({ error: message });
+      });
+    };
+    if (out.closed) finish();
+    else {
+      out.once("close", finish);
+      out.destroy();
     }
+    req.resume();
+  };
+
+  req.on("data", (chunk) => {
+    if (settled) return;
+    size += chunk.length;
+    if (size > maxBytes) {
+      stop(413, "APK is too large.");
+      return;
+    }
+    if (magic.length < 4) magic = Buffer.concat([magic, chunk.subarray(0, 4 - magic.length)]);
+    hash.update(chunk);
+    if (!out.write(chunk)) req.pause();
+  });
+  out.on("drain", () => {
+    if (!settled) req.resume();
+  });
+  out.on("error", () => stop(500, "Could not save the APK on the server."));
+  req.on("error", () => stop(400, "Upload failed."));
+  req.on("aborted", () => stop(400, "Upload was cancelled."));
+  req.on("end", () => {
+    if (settled) return;
+    if (magic.length < 4 || !magic.equals(ZIP_MAGIC)) {
+      stop(400, "File is not a valid Android APK.");
+      return;
+    }
+    out.end(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        fs.renameSync(temp, target);
+      } catch {
+        fs.rm(temp, { force: true }, () => {});
+        if (!res.headersSent) res.status(500).json({ error: "Could not save the APK on the server." });
+        return;
+      }
+      const sha256 = hash.digest("hex");
+      const id = newId();
+      db.prepare("UPDATE app_releases SET active = 0").run();
+      db.prepare(
+        `INSERT INTO app_releases (id, version_code, version_name, release_notes, file_name,
+          file_size_bytes, sha256, force_update, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      ).run(
+        id,
+        versionCode,
+        versionName,
+        String(req.query.releaseNotes ?? ""),
+        fileName,
+        size,
+        sha256,
+        req.query.forceUpdate === "true" ? 1 : 0,
+        now(),
+      );
+      res.status(201).json({
+        ...appReleaseJson(db.prepare("SELECT * FROM app_releases WHERE id = ?").get(id)),
+        firebaseLive: pushConfigured(),
+      });
+      if (pushConfigured()) {
+        sendPush({
+          title: `New app update v${versionName}`,
+          body: String(req.query.releaseNotes ?? "") || "Tap to install the new version.",
+          data: { navigate_to: "app_update", version: versionName },
+        }).catch(() => {});
+      }
+    });
   });
 });
 
