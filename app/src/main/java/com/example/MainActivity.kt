@@ -555,10 +555,23 @@ fun RoyalClubProApp(
         uiState.isSessionChecking,
         uiState.isAuthenticated,
         uiState.isAdminAuthenticated,
-        uiState.pendingQuickUnlock
+        uiState.pendingQuickUnlock,
+        uiState.pendingMpinVerify,
+        uiState.mpinSetOnServer
     ) {
         val dest = navBackStackEntry?.destination ?: return@LaunchedEffect
         if (uiState.isSessionChecking) return@LaunchedEffect
+
+        // MPIN verify/setup screen is the gate after password login.
+        if (dest.hasRoute<AppRoute.MpinRoute>()) {
+            if (!uiState.isAuthenticated && !uiState.pendingQuickUnlock) {
+                navController.navigate(AppRoute.LoginRoute) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            return@LaunchedEffect
+        }
 
         val isMpinSetup = dest.hasRoute<AppRoute.MpinRoute>() &&
             runCatching { navBackStackEntry?.toRoute<AppRoute.MpinRoute>()?.isSetupMode == true }
@@ -594,12 +607,14 @@ fun RoyalClubProApp(
                 dest.hasRoute<AppRoute.ModeDetailRoute>() ||
                 isMpinSetup
 
-        if (isProtectedMemberRoute && !uiState.isAuthenticated) {
-            val targetRoute = if (uiState.pendingQuickUnlock) {
-                if (uiState.preferences.biometricEnabled) AppRoute.BiometricRoute
-                else AppRoute.MpinRoute(isSetupMode = false)
-            } else {
-                AppRoute.LoginRoute
+        if (isProtectedMemberRoute && (!uiState.isAuthenticated || uiState.pendingMpinVerify)) {
+            val targetRoute = when {
+                uiState.pendingMpinVerify -> AppRoute.MpinRoute(isSetupMode = !uiState.mpinSetOnServer)
+                uiState.pendingQuickUnlock -> {
+                    if (uiState.preferences.biometricEnabled) AppRoute.BiometricRoute
+                    else AppRoute.MpinRoute(isSetupMode = false)
+                }
+                else -> AppRoute.LoginRoute
             }
             navController.navigate(targetRoute) {
                 popUpTo(0) { inclusive = true }
@@ -783,6 +798,14 @@ fun RoyalClubProApp(
             coroutineScope.launch { drawerState.close() }
         } else if (supportChatOpen) {
             viewModel.leaveSupportChat()
+        } else if (currentDestination?.hasRoute<AppRoute.MpinRoute>() == true && uiState.pendingMpinVerify) {
+            // Back from the MPIN verify screen goes to login, never to the dashboard.
+            lastBackHandledAt = System.currentTimeMillis()
+            viewModel.cancelPendingMpinVerification()
+            navController.navigate(AppRoute.LoginRoute) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
         } else if (currentDestination?.hasRoute<AppRoute.AdminPanelRoute>() == true) {
             viewModel.lockAdminSession()
             lastBackHandledAt = System.currentTimeMillis()
@@ -1021,14 +1044,16 @@ fun RoyalClubProApp(
                                     onDismissError = viewModel::clearError,
                                     onSignIn = { identifier, password ->
                                         viewModel.signInWithEmail(identifier, password) {
-                                            // ID/password login is only for a fresh install or cleared data.
-                                            // After it, set MPIN so the next login uses MPIN/fingerprint.
-                                            if (viewModel.uiState.value.preferences.mpinConfigured ||
-                                                viewModel.uiState.value.mpinLockedOut
-                                            ) {
+                                            // ID/password login is for a fresh install or cleared data.
+                                            // Existing accounts verify their MPIN; only a new
+                                            // account without a server MPIN creates one.
+                                            val state = viewModel.uiState.value
+                                            if (state.preferences.mpinConfigured || state.mpinLockedOut) {
                                                 navigateToDashboardClearingAuth()
                                             } else {
-                                                navController.navigate(AppRoute.MpinRoute(isSetupMode = true)) {
+                                                navController.navigate(
+                                                    AppRoute.MpinRoute(isSetupMode = !state.mpinSetOnServer)
+                                                ) {
                                                     popUpTo(0) { inclusive = true }
                                                     launchSingleTop = true
                                                 }
@@ -1167,7 +1192,13 @@ fun RoyalClubProApp(
                                     onDismissError = viewModel::clearError,
                                     onBack = {
                                         viewModel.clearError()
-                                        if (!navController.popBackStack()) {
+                                        if (uiState.pendingMpinVerify) {
+                                            viewModel.cancelPendingMpinVerification()
+                                            navController.navigate(AppRoute.LoginRoute) {
+                                                popUpTo(0) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        } else if (!navController.popBackStack()) {
                                             navController.navigate(AppRoute.LoginRoute) {
                                                 launchSingleTop = true
                                             }
@@ -1194,6 +1225,7 @@ fun RoyalClubProApp(
                                     },
                                     onNavigatePasswordLogin = {
                                         viewModel.clearError()
+                                        if (uiState.pendingMpinVerify) viewModel.cancelPendingMpinVerification()
                                         navController.navigate(AppRoute.LoginRoute) {
                                             popUpTo(0) { inclusive = true }
                                             launchSingleTop = true

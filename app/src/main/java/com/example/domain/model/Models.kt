@@ -120,7 +120,8 @@ data class AuthSession(
     val requiresOtp: Boolean = false,
     val walletBalance: Double? = null,
     val mpinLocked: Boolean = false,
-    val mpinLockedUntil: String? = null
+    val mpinLockedUntil: String? = null,
+    val mpinSet: Boolean = true
 )
 
 data class MarketChartEntry(

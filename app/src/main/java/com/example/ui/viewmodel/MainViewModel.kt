@@ -228,6 +228,10 @@ data class RoyalClubUiState(
     val mpinFailedAttempts: Int = 0,
     val mpinMaxAttempts: Int = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
     val mpinLockedOut: Boolean = false,
+    // False only for an old account that has no MPIN on the server yet.
+    val mpinSetOnServer: Boolean = true,
+    // True after password login until MPIN verify (or setup) finishes.
+    val pendingMpinVerify: Boolean = false,
     // True when the server rejected the token (401). The sheet stays until LOGIN is pressed.
     val sessionExpired: Boolean = false,
     val paymentGateways: List<PaymentGatewayOption> = emptyList(),
@@ -1272,6 +1276,8 @@ class MainViewModel @JvmOverloads constructor(
                             walletBalance = session.walletBalance ?: it.walletBalance,
                             mpinFailedAttempts = 0,
                             mpinLockedOut = session.mpinLocked,
+                            mpinSetOnServer = session.mpinSet,
+                            pendingMpinVerify = !it.preferences.mpinConfigured && !session.mpinLocked,
                             transientMessage = if (session.mpinLocked) {
                                 tr("MPIN is locked for a short time. You are signed in with password.")
                             } else {
@@ -1961,6 +1967,7 @@ class MainViewModel @JvmOverloads constructor(
                                     isLoading = false,
                                     mpinFailedAttempts = 0,
                                     mpinLockedOut = false,
+                                    pendingMpinVerify = false,
                                     systemPopup = SystemPopup.Success(
                                         badge = tr("PASSWORD / PIN UPDATED"),
                                         title = tr("Security PIN Updated"),
@@ -2000,6 +2007,7 @@ class MainViewModel @JvmOverloads constructor(
                                         isLoading = false,
                                         mpinFailedAttempts = 0,
                                         mpinLockedOut = false,
+                                        pendingMpinVerify = false,
                                         systemPopup = SystemPopup.Success(
                                             badge = tr("PASSWORD / PIN UPDATED"),
                                             title = tr("Security PIN Updated"),
@@ -2028,6 +2036,7 @@ class MainViewModel @JvmOverloads constructor(
                             isLoading = false,
                             mpinFailedAttempts = 0,
                             mpinLockedOut = false,
+                            pendingMpinVerify = false,
                             systemPopup = SystemPopup.Success(
                                 badge = tr("PASSWORD / PIN UPDATED"),
                                 title = tr("Security PIN Updated"),
@@ -2089,6 +2098,11 @@ class MainViewModel @JvmOverloads constructor(
                                 userId = session.member.memberId,
                                 member = session.member
                             )
+                            // Save the verified MPIN on this phone so the next app
+                            // open can quick-unlock with MPIN or fingerprint.
+                            val localUser = resolvedUserId ?: session.member.memberId
+                            sessionVault.saveMpinForUser(localUser, mpin)
+                            preferencesStore.setMpinConfigured(true)
                             sessionVault.resetMpinFailures()
                             _state.update {
                                 it.copy(
@@ -2099,7 +2113,9 @@ class MainViewModel @JvmOverloads constructor(
                                     memberProfile = session.member,
                                     walletBalance = session.walletBalance ?: it.walletBalance,
                                     mpinFailedAttempts = 0,
-                                    mpinLockedOut = false
+                                    mpinLockedOut = false,
+                                    mpinSetOnServer = true,
+                                    pendingMpinVerify = false
                                 )
                             }
                             refreshDashboardData()
@@ -2146,7 +2162,8 @@ class MainViewModel @JvmOverloads constructor(
                                                 isLoading = false,
                                                 memberProfile = member,
                                                 mpinFailedAttempts = 0,
-                                                mpinLockedOut = false
+                                                mpinLockedOut = false,
+                                                pendingMpinVerify = false
                                             )
                                         }
                                         refreshDashboardData()
@@ -2181,7 +2198,8 @@ class MainViewModel @JvmOverloads constructor(
                                     isLoading = false,
                                     pendingQuickUnlock = false,
                                     mpinFailedAttempts = 0,
-                                    mpinLockedOut = false
+                                    mpinLockedOut = false,
+                                    pendingMpinVerify = false
                                 )
                             }
                             onGoogleFirebaseAuthenticated(firebaseUser, forceUnlock = true)
@@ -5260,6 +5278,39 @@ class MainViewModel @JvmOverloads constructor(
                 isOnline = networkMonitor.isOnline.value,
                 backendConfigured = RoyalClubApiConfig.isConfigured,
                 activeError = ApiError.Unauthorized(reason)
+            )
+        }
+    }
+
+    /** Leaves the pending MPIN verify screen: the password session is dropped, so a fresh password login is needed. */
+    fun cancelPendingMpinVerification() {
+        val refreshToken = NetworkClientFactory.currentRefreshToken()
+        dashboardRefreshJob?.cancel()
+        dashboardAutoRefreshJob?.cancel()
+        supportUnreadPollJob?.cancel()
+        autoSyncRingJob?.cancel()
+        autoSyncDoneOnce = false
+        pendingRetryAction = null
+        backendFinanceLoaded = false
+        stopFirestoreListenersBeforeSignOut()
+        NetworkClientFactory.clearAllTokens()
+        WinCelebrationStore.setActiveUser(getApplication(), null)
+        viewModelScope.launch {
+            if (RoyalClubApiConfig.isConfigured) {
+                runCatching { repository.logout(refreshToken) }
+            }
+            sessionVault.clearAll()
+            preferencesStore.clearSession()
+        }
+        _state.update {
+            RoyalClubUiState(
+                isSessionChecking = false,
+                isAuthenticated = false,
+                hasPersistedUnlockSession = false,
+                pendingQuickUnlock = false,
+                pendingMpinVerify = false,
+                isOnline = networkMonitor.isOnline.value,
+                backendConfigured = RoyalClubApiConfig.isConfigured
             )
         }
     }
