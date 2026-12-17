@@ -84,8 +84,27 @@ test("User profile: owner create, partial update, cross-user isolation, and ghos
       email: "alice@example.com",
       phone: "+91 9876543210",
       tier: "ROYAL_PLATINUM",
-      walletBalance: 100977.5,
+      walletBalance: 0,
       appLanguage: "हिन्दी",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // New account cannot start with money
+  const carolDb = testEnv.authenticatedContext("carol_uid_999", {
+    email: "carol@example.com",
+    email_verified: true,
+  }).firestore();
+  await assertFails(
+    carolDb.collection("users").doc("carol_uid_999").set({
+      userId: "carol_uid_999",
+      memberId: "RCP-7777",
+      fullName: "Carol",
+      email: "carol@example.com",
+      phone: "9999999990",
+      tier: "ROYAL_PLATINUM",
+      walletBalance: 500,
       createdAt: created,
       updatedAt: created,
     })
@@ -117,8 +136,8 @@ test("User profile: owner create, partial update, cross-user isolation, and ghos
     })
   );
 
-  // Partial wallet balance update succeeds
-  await assertSucceeds(
+  // Client wallet balance update is rejected
+  await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       walletBalance: 101477.5,
       updatedAt: pastDate(500),
@@ -157,8 +176,8 @@ test("User subcollections (bids, passbook, deposits, withdrawals, supportTickets
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const created = pastDate(10000);
 
-  // Bid create & list
-  await assertSucceeds(
+  // Bid create by client is rejected (server only); list still works
+  await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("bids").doc("BID-101").set({
       userId: ALICE_UID,
       marketName: "KALYAN",
@@ -195,8 +214,8 @@ test("User subcollections (bids, passbook, deposits, withdrawals, supportTickets
   await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("bids").get());
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("bids").get());
 
-  // Passbook create & immutability
-  await assertSucceeds(
+  // Passbook create by client is rejected (server only); update stays denied
+  await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("passbook").doc("TXN-101").set({
       userId: ALICE_UID,
       title: "Bid",
@@ -221,8 +240,8 @@ test("User subcollections (bids, passbook, deposits, withdrawals, supportTickets
     })
   );
 
-  // Deposit & Withdrawal
-  await assertSucceeds(
+  // Deposit create by client is rejected (server only); withdrawal mirror is unchanged
+  await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("deposits").doc("DEP-101").set({
       userId: ALICE_UID,
       method: "UPI",

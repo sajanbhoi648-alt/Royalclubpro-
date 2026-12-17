@@ -177,10 +177,11 @@ service cloud.firestore {
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'memberId', 'fullName', 'email', 'phone',
-                         'tier', 'walletBalance',                          'upiIdOrPhone', 'accountHolderName',
+                         'tier', 'walletBalance', 'upiIdOrPhone', 'accountHolderName',
                          'bankAccountNumber', 'ifscCode', 'bankName', 'appLanguage',
                          'createdAt', 'updatedAt'
                        ]) &&
+                       incoming().walletBalance == 0 &&
                        isValidUserAccount(incoming());
 
       allow update: if isValidId(userId) &&
@@ -189,20 +190,17 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt && (
                          isAdmin() ||
-                         (isOwner(userId) && (
-                           incoming().diff(existing()).affectedKeys().hasOnly([
+                         (isOwner(userId) &&
+                           incoming().walletBalance == existing().walletBalance &&
+                           (incoming().diff(existing()).affectedKeys().hasOnly([
                              'fullName', 'email', 'phone', 'updatedAt'
-                           ]) ||
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'walletBalance', 'updatedAt'
                            ]) ||
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'upiIdOrPhone', 'accountHolderName', 'bankAccountNumber', 'ifscCode', 'bankName', 'updatedAt'
                            ]) ||
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'appLanguage', 'updatedAt'
-                           ])
-                         ))
+                           ])))
                        );
 
       allow delete: if false;
@@ -211,21 +209,8 @@ service cloud.firestore {
         allow get: if isValidId(userId) && isValidId(bidId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
-        allow create: if isValidId(userId) && isValidId(bidId) &&
-                         isOwner(userId) &&
-                         incoming().userId == request.auth.uid &&
-                         incoming().statusLabel == 'PLACED' &&
-                         incoming().keys().hasAll([
-                           'userId', 'marketName', 'sessionLabel', 'referenceValue',
-                           'dateLabel', 'statusLabel', 'gameType', 'numberValue',
-                           'amount', 'multiplier', 'createdAt', 'updatedAt'
-                         ]) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'marketName', 'sessionLabel', 'referenceValue',
-                           'dateLabel', 'statusLabel', 'gameType', 'numberValue',
-                           'amount', 'multiplier', 'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidUserBid(incoming());
+        // Bids are written by the server only. A client can never create a bid.
+        allow create: if false;
 
         allow update: if isValidId(userId) && isValidId(bidId) &&
                          isAdmin() &&
@@ -241,22 +226,8 @@ service cloud.firestore {
         allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
-        allow create: if isValidId(userId) && isValidId(entryId) &&
-                         isOwner(userId) &&
-                         incoming().userId == request.auth.uid &&
-                         incoming().keys().hasAll([
-                           'userId', 'title', 'referenceCode', 'dateTimeLabel',
-                           'categoryLabel', 'transactionType', 'gameType', 'session',
-                           'numberValue', 'debit', 'amount', 'balanceBefore', 'balanceAfter',
-                           'createdAt', 'updatedAt'
-                         ]) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'title', 'referenceCode', 'dateTimeLabel',
-                           'categoryLabel', 'transactionType', 'gameType', 'session',
-                           'numberValue', 'debit', 'amount', 'balanceBefore', 'balanceAfter',
-                           'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidPassbookEntry(incoming());
+        // Passbook entries are written by the server only.
+        allow create: if false;
 
         allow update, delete: if false;
       }
@@ -265,18 +236,8 @@ service cloud.firestore {
         allow get: if isValidId(userId) && isValidId(depositId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
-        allow create: if isValidId(userId) && isValidId(depositId) &&
-                         isOwner(userId) &&
-                         incoming().userId == request.auth.uid &&
-                         incoming().keys().hasAll([
-                           'userId', 'method', 'amount', 'status', 'timestampLabel',
-                           'createdAt', 'updatedAt'
-                         ]) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'method', 'amount', 'status', 'timestampLabel',
-                           'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidDepositEntry(incoming());
+        // Deposits are created by the server only. A client can never create a deposit.
+        allow create: if false;
 
         allow update: if isValidId(userId) && isValidId(depositId) &&
                          isAdmin() &&

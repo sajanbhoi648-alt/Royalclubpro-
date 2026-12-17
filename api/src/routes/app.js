@@ -1107,7 +1107,12 @@ appRouter.post("/notifications/fcm-token", requireUser, (req, res) => {
 });
 
 appRouter.post("/notifications/:id/read", requireUser, (req, res) => {
-  db.prepare("UPDATE notifications SET read = 1 WHERE id = ?").run(req.params.id);
+  // Only the owner's own notifications can be marked. Broadcast rows (user_id NULL)
+  // are shared, so a member must never change them.
+  db.prepare("UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?").run(
+    req.params.id,
+    req.user._id,
+  );
   res.status(204).end();
 });
 

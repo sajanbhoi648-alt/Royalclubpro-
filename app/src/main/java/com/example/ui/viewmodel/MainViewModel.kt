@@ -4597,13 +4597,9 @@ class MainViewModel @JvmOverloads constructor(
             viewModelScope.launch {
                 firestoreRepo.recordWithdrawal(activeFirebaseUid, after, record, ledger)
                     .onFailure { err ->
-                        val apiErr = ApiError.ServerError(500, err.unwrapFirestoreMessage("Failed to sync withdrawal"))
-                        _state.update {
-                            it.copy(
-                                activeError = apiErr,
-                                systemPopup = apiErrorToPopup(apiErr, "Withdrawal Sync Failed")
-                            )
-                        }
+                        // Firestore is only a mirror. The withdrawal is already saved on the
+                        // server, and client ledger writes are blocked by Firestore rules.
+                        Log.w("RoyalClubWithdraw", "Firestore mirror failed: ${err.message}")
                     }
             }
         }
