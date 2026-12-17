@@ -9,7 +9,7 @@ import {
   requireUser,
   userPublic,
 } from "../auth.js";
-import { HttpError, asInt, bad, today } from "../http.js";
+import { HttpError, bad, today } from "../http.js";
 import { idempotent } from "../idempotency.js";
 import { saveDeviceToken, sendPush } from "../fcm.js";
 import { emailEnabled, sendLoginAlertEmail } from "../email.js";
@@ -24,6 +24,15 @@ import { bidJson, marketJson, passbookJson, transactionJson } from "../serialize
 import { canonicalPanna, splitSangam } from "../panna.js";
 import { parseTranslations, translateAll } from "../translate.js";
 import { clientIp, enforceLimit, resetLimit } from "../rateLimit.js";
+import {
+  MAX_BIDS_PER_SLIP,
+  MAX_BID_PAISE,
+  MAX_DEPOSIT_PAISE,
+  MAX_WITHDRAWAL_PAISE,
+  inr,
+  readAmountPaise,
+  validAmount,
+} from "../amounts.js";
 import {
   checkPay0Order,
   createPay0Order,
@@ -345,6 +354,9 @@ appRouter.post("/bids", requireUser, idempotent("bids", (req, res) => {
   if (date !== clock.date) throw bad("Bids can be placed only for today.");
   const list = Array.isArray(body.bids) ? body.bids : [body];
   if (list.length === 0) throw bad("Add at least one bid.");
+  if (list.length > MAX_BIDS_PER_SLIP) {
+    throw bad(`A slip can hold at most ${MAX_BIDS_PER_SLIP} bids.`);
+  }
   const rateCard = JSON.parse(market.rate_card);
   const clean = [];
   const slipId = newId();
@@ -374,15 +386,16 @@ appRouter.post("/bids", requireUser, idempotent("bids", (req, res) => {
     const number = cleanBidNumber(game, rawNumber, itemSession);
     if (!number) throw bad("Check the number format for this game.");
     // amountPaise is in paise; amount (app) is in rupees.
-    const amountPaise =
-      item?.amountPaise !== undefined && item?.amountPaise !== null
-        ? asInt(item.amountPaise)
-        : Math.round(Number(item?.amount ?? 0) * 100);
+    const amountPaise = readAmountPaise(item);
+    if (!validAmount(amountPaise)) throw bad("Enter a valid bid amount.");
     if (amountPaise < market.min_paise) {
       throw bad(`Minimum bid is ₹${(market.min_paise / 100).toFixed(0)}.`);
     }
     if (amountPaise > market.max_paise) {
       throw bad(`Maximum bid is ₹${(market.max_paise / 100).toFixed(0)}.`);
+    }
+    if (amountPaise > MAX_BID_PAISE) {
+      throw bad(`Maximum bid is ${inr(MAX_BID_PAISE)}.`);
     }
     const rate = rateCard[game] ?? defaultRateCard[game] ?? { numerator: 1, denominator: 1 };
     clean.push({ game, number, amountPaise, rate, session: itemSession });
@@ -543,12 +556,12 @@ appRouter.get("/deposits", requireUser, (req, res) => {
 appRouter.post("/deposits", requireUser, idempotent("deposits", (req, res) => {
   const settings = getSettings();
   // The app sends amount in rupees; amountPaise stays in paise.
-  const amountPaise = asInt(
-    req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
-  );
+  const amountPaise = readAmountPaise(req.body);
+  if (!validAmount(amountPaise)) throw bad("Enter a valid amount.");
   if (amountPaise < settings.minDepositPaise) {
     throw bad(`Minimum deposit is ₹${(settings.minDepositPaise / 100).toFixed(0)}.`);
   }
+  if (amountPaise > MAX_DEPOSIT_PAISE) throw bad(`Maximum deposit is ${inr(MAX_DEPOSIT_PAISE)}.`);
   const id = newId();
   db.prepare(
     "INSERT INTO deposits (id, user_id, amount_paise, provider, status, created_at) VALUES (?, ?, ?, ?, 'processing', ?)",
@@ -681,15 +694,15 @@ appRouter.get("/payments/gateway-health", async (_req, res) => {
 
 appRouter.post("/payments/orders", requireUser, idempotent("payment-orders", async (req, res, next) => {
   try {
-    if (!pay0Enabled()) {
-      throw bad("Online payment is not available right now. Please try again later.");
-    }
     const settings = getSettings();
-    const amountPaise = asInt(
-      req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
-    );
+    const amountPaise = readAmountPaise(req.body);
+    if (!validAmount(amountPaise)) throw bad("Enter a valid amount.");
     if (amountPaise < settings.minDepositPaise) {
       throw bad(`Minimum deposit is ₹${(settings.minDepositPaise / 100).toFixed(0)}.`);
+    }
+    if (amountPaise > MAX_DEPOSIT_PAISE) throw bad(`Maximum deposit is ${inr(MAX_DEPOSIT_PAISE)}.`);
+    if (!pay0Enabled()) {
+      throw bad("Online payment is not available right now. Please try again later.");
     }
     const id = newId();
     db.prepare(
@@ -811,14 +824,16 @@ appRouter.post("/withdrawals/otp", requireUser, async (req, res, next) => {
         `Withdrawal requests are accepted between ${to12Hour(settings.withdrawalStart)} and ${to12Hour(settings.withdrawalEnd)}.`,
       );
     }
-    const amountPaise = asInt(
-      req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
-    );
+    const amountPaise = readAmountPaise(req.body);
+    if (!validAmount(amountPaise)) throw bad("Enter a valid amount.");
     if (amountPaise < settings.minWithdrawalPaise) {
       throw bad(`Minimum withdrawal is ₹${(settings.minWithdrawalPaise / 100).toFixed(0)}.`);
     }
     if (amountPaise > settings.maxWithdrawalPaise) {
       throw bad(`Maximum withdrawal is ₹${(settings.maxWithdrawalPaise / 100).toFixed(0)}.`);
+    }
+    if (amountPaise > MAX_WITHDRAWAL_PAISE) {
+      throw bad(`Maximum withdrawal is ${inr(MAX_WITHDRAWAL_PAISE)}.`);
     }
     const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
     if (!user) throw new HttpError(401, "Authentication required.");
@@ -857,14 +872,16 @@ appRouter.post("/withdrawals", requireUser, idempotent("withdrawals", (req, res)
       `Withdrawal requests are accepted between ${to12Hour(settings.withdrawalStart)} and ${to12Hour(settings.withdrawalEnd)}.`,
     );
   }
-  const amountPaise = asInt(
-    req.body?.amountPaise ?? Math.round(Number(req.body?.amount ?? 0) * 100),
-  );
+  const amountPaise = readAmountPaise(req.body);
+  if (!validAmount(amountPaise)) throw bad("Enter a valid amount.");
   if (amountPaise < settings.minWithdrawalPaise) {
     throw bad(`Minimum withdrawal is ₹${(settings.minWithdrawalPaise / 100).toFixed(0)}.`);
   }
   if (amountPaise > settings.maxWithdrawalPaise) {
     throw bad(`Maximum withdrawal is ₹${(settings.maxWithdrawalPaise / 100).toFixed(0)}.`);
+  }
+  if (amountPaise > MAX_WITHDRAWAL_PAISE) {
+    throw bad(`Maximum withdrawal is ${inr(MAX_WITHDRAWAL_PAISE)}.`);
   }
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
   if (user.balance_paise < amountPaise) throw bad("Wallet balance is too low.");

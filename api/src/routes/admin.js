@@ -35,6 +35,14 @@ import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
 import { parseTranslations, translateAll, translateFaq } from "../translate.js";
 import { clientIp, enforceLimit, resetLimit } from "../rateLimit.js";
+import {
+  MAX_BID_PAISE,
+  MAX_DEPOSIT_PAISE,
+  MAX_WALLET_ADJUST_PAISE,
+  MAX_WITHDRAWAL_PAISE,
+  MIN_MARKET_BID_PAISE,
+  inr,
+} from "../amounts.js";
 
 export const adminRouter = Router();
 
@@ -131,6 +139,15 @@ adminRouter.patch("/admin/markets/:id", requireAdmin, requirePermission("markets
   const row = db.prepare("SELECT * FROM markets WHERE id = ?").get(req.params.id);
   if (!row) throw new HttpError(404, "Market not found.");
   const body = req.body ?? {};
+  const minPaise = body.limits?.minPaise !== undefined ? asInt(body.limits.minPaise) : row.min_paise;
+  const maxPaise = body.limits?.maxPaise !== undefined ? asInt(body.limits.maxPaise) : row.max_paise;
+  if (minPaise < MIN_MARKET_BID_PAISE) {
+    throw bad(`Minimum bid must be at least ${inr(MIN_MARKET_BID_PAISE)}.`);
+  }
+  if (maxPaise > MAX_BID_PAISE) {
+    throw bad(`Maximum bid cannot be more than ${inr(MAX_BID_PAISE)}.`);
+  }
+  if (maxPaise < minPaise) throw bad("Maximum bid must be at least the minimum bid.");
   const fields = {
     name: body.name !== undefined ? String(body.name).trim() : row.name,
     slug: body.slug !== undefined ? String(body.slug).trim() : row.slug,
@@ -147,8 +164,8 @@ adminRouter.patch("/admin/markets/:id", requireAdmin, requirePermission("markets
     panna_chart_url: body.pannaChartUrl !== undefined ? String(body.pannaChartUrl) : row.panna_chart_url,
     rate_card:
       body.rateCard !== undefined ? JSON.stringify(body.rateCard) : row.rate_card,
-    min_paise: body.limits?.minPaise !== undefined ? asInt(body.limits.minPaise) : row.min_paise,
-    max_paise: body.limits?.maxPaise !== undefined ? asInt(body.limits.maxPaise) : row.max_paise,
+    min_paise: minPaise,
+    max_paise: maxPaise,
     sort_order: body.sortOrder !== undefined ? asInt(body.sortOrder) : row.sort_order,
   };
   db.prepare(
@@ -901,6 +918,9 @@ adminRouter.post("/admin/users/:id/wallet", requireAdmin, requirePermission("use
   if (!row) throw new HttpError(404, "Player not found.");
   const amount = asInt(req.body?.amountPaise ?? 0);
   if (amount === 0) throw bad("Enter an amount.");
+  if (Math.abs(amount) > MAX_WALLET_ADJUST_PAISE) {
+    throw bad(`Maximum wallet adjustment is ${inr(MAX_WALLET_ADJUST_PAISE)}.`);
+  }
   const referenceId = String(req.body?.referenceId ?? "");
   const balance =
     amount > 0
@@ -1422,6 +1442,25 @@ adminRouter.put("/admin/settings", requireAdmin, requirePermission("settings"), 
     for (const key of Object.keys(current)) {
       if (key === "noticeTickerTranslations") continue;
       if (body[key] !== undefined) allowed[key] = body[key];
+    }
+    const moneyBounds = {
+      minDepositPaise: { min: 100, max: MAX_DEPOSIT_PAISE, label: "Minimum deposit" },
+      minWithdrawalPaise: { min: 100, max: MAX_WITHDRAWAL_PAISE, label: "Minimum withdrawal" },
+      maxWithdrawalPaise: { min: 100, max: MAX_WITHDRAWAL_PAISE, label: "Maximum withdrawal" },
+      referralBonusPaise: { min: 0, max: MAX_WALLET_ADJUST_PAISE, label: "Referral bonus" },
+    };
+    for (const [key, bounds] of Object.entries(moneyBounds)) {
+      if (allowed[key] === undefined) continue;
+      const value = Number(allowed[key]);
+      if (!Number.isFinite(value) || value < bounds.min || value > bounds.max) {
+        throw bad(`${bounds.label} must be between ${inr(bounds.min)} and ${inr(bounds.max)}.`);
+      }
+      allowed[key] = Math.trunc(value);
+    }
+    const nextMinWithdrawal = allowed.minWithdrawalPaise ?? current.minWithdrawalPaise;
+    const nextMaxWithdrawal = allowed.maxWithdrawalPaise ?? current.maxWithdrawalPaise;
+    if (nextMinWithdrawal > nextMaxWithdrawal) {
+      throw bad("Maximum withdrawal must be at least the minimum withdrawal.");
     }
     if (allowed.noticeTickerText !== undefined) {
       const nextText = String(allowed.noticeTickerText ?? "");
