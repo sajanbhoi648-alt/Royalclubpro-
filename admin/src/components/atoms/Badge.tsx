@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type BadgeTone = "active" | "off" | "pending";
+type BadgeTone = "active" | "off" | "pending";
 
 export function Badge({
   tone = "active",

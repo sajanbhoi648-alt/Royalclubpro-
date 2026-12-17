@@ -1,5 +1,5 @@
 export { BackIcon } from "./BackIcon";
-export { Badge, type BadgeTone } from "./Badge";
+export { Badge } from "./Badge";
 export { BrandLogo } from "./BrandLogo";
 export { CloseIcon } from "./CloseIcon";
 export {

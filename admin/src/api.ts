@@ -35,7 +35,7 @@ export interface User {
   createdAt: string;
 }
 
-export interface BankDetails {
+interface BankDetails {
   accountHolder: string;
   bankName: string;
   accountNumber: string;
@@ -68,7 +68,7 @@ export interface WithdrawDetailsResponse {
   pageSize: number;
 }
 
-export interface UserStatusLogItem {
+interface UserStatusLogItem {
   _id: string;
   action: "block" | "unblock";
   reason: string;
@@ -76,7 +76,7 @@ export interface UserStatusLogItem {
   createdAt: string;
 }
 
-export interface UserPaymentOrderItem {
+interface UserPaymentOrderItem {
   _id: string;
   providerOrderId: string;
   amountPaise: number;
@@ -84,7 +84,7 @@ export interface UserPaymentOrderItem {
   createdAt: string;
 }
 
-export interface UserReferralMember {
+interface UserReferralMember {
   _id: string;
   name?: string;
   phone?: string;
@@ -92,14 +92,14 @@ export interface UserReferralMember {
   createdAt?: string;
 }
 
-export interface UserReferralSummary {
+interface UserReferralSummary {
   referralCode: string | null;
   referredBy: UserReferralMember | null;
   referredCount: number;
   referredUsers: UserReferralMember[];
 }
 
-export interface UserWithdrawalItem {
+interface UserWithdrawalItem {
   _id: string;
   amountPaise: number;
   method: "bank" | "upi";
@@ -110,7 +110,7 @@ export interface UserWithdrawalItem {
   createdAt: string;
 }
 
-export interface UserBidItem {
+interface UserBidItem {
   _id: string;
   marketName: string;
   date: string;
@@ -122,7 +122,7 @@ export interface UserBidItem {
   createdAt: string;
 }
 
-export interface UserTransactionItem {
+interface UserTransactionItem {
   _id: string;
   amountPaise: number;
   balanceAfterPaise: number;
@@ -236,7 +236,7 @@ export interface ProfitSummary {
   profitPaise: number;
 }
 
-export const adminPermissions = [
+const adminPermissions = [
   "dashboard",
   "users",
   "users.manage",
@@ -259,7 +259,7 @@ export const adminPermissions = [
 ] as const;
 export type AdminPermission = (typeof adminPermissions)[number];
 
-export interface PermissionOption {
+interface PermissionOption {
   id: AdminPermission;
   label: string;
 }
@@ -425,7 +425,7 @@ export interface ResultWinnerPreview {
   requiresOpenPanna: boolean;
 }
 
-export interface PanaChartCell {
+interface PanaChartCell {
   panna: string;
   amountPaise: number;
 }
@@ -517,7 +517,7 @@ export interface TransactionListResponse {
   todayTotalPaise: number;
 }
 
-export interface WithdrawalPaymentDetails {
+interface WithdrawalPaymentDetails {
   accountHolder?: string;
   bankName?: string;
   accountNumber?: string;
