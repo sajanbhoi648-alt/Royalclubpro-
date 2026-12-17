@@ -1855,35 +1855,11 @@ fun RoyalBottomNavBar(
             label = "nav_icon_breath"
         )
 
-        val shadowTint = if (dark) Color.Black else Color(0xFF3A0F5A)
-
-        // Wide soft shadow that spreads upward over the page, like a floating dock.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(30.dp)
-                .offset(y = (-30).dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.Transparent,
-                            shadowTint.copy(alpha = if (dark) 0.10f else 0.04f),
-                            shadowTint.copy(alpha = if (dark) 0.45f else 0.16f)
-                        )
-                    )
-                )
-        )
+        val innerShade = if (dark) Color.Black else Color(0xFF3A0F5A)
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = if (dark) 28.dp else 24.dp,
-                    shape = barShape,
-                    clip = false,
-                    ambientColor = shadowTint,
-                    spotColor = shadowTint
-                )
                 .clip(barShape)
                 .background(barBackground)
                 .border(
@@ -1908,6 +1884,21 @@ fun RoyalBottomNavBar(
                     .height(62.dp)
                     .testTag("bottom_nav_bar")
             ) {
+                // Inner shadow inside the bar only: soft shade under the top edge for depth.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .height(9.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    innerShade.copy(alpha = if (dark) 0.38f else 0.10f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
                 // Sliding active pill sits behind the tabs and animates with a spring.
                 Box(
                     modifier = Modifier
@@ -1997,7 +1988,7 @@ fun RoyalBottomNavBar(
                 .offset(y = (-22).dp)
                 .size(58.dp)
                 .shadow(
-                    elevation = 14.dp,
+                    elevation = 10.dp,
                     shape = CircleShape,
                     ambientColor = Color(0xFFB01E9A),
                     spotColor = Color(0xFF8E1C8E)
