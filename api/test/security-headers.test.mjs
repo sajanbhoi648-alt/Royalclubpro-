@@ -55,6 +55,10 @@ test.after(() => {
 
 function assertHeaders(response) {
   assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(
+    response.headers.get("strict-transport-security"),
+    "max-age=31536000; includeSubDomains",
+  );
   const csp = response.headers.get("content-security-policy") || "";
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /frame-ancestors 'none'/);

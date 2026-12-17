@@ -32,6 +32,7 @@ const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; fo
 export function securityHeaders(_req, res, next) {
   res.setHeader("Content-Security-Policy", API_CSP);
   res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   next();
 }
 
