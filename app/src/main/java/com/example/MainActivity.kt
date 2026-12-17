@@ -775,8 +775,8 @@ fun RoyalClubProApp(
         val barsDark = uiState.preferences.darkModeEnabled
         val bottomNavVisible = showNavigationChrome && !useNavigationRail
         val systemNavBarColor = when {
-            bottomNavVisible && barsDark -> Color(0xFF141A2A)
-            bottomNavVisible -> Color.White
+            bottomNavVisible && barsDark -> Color(0xFF0D0A24)
+            bottomNavVisible -> Color(0xFFFFF8F1)
             barsDark -> Color(0xFF0D1226)
             else -> Color.White
         }
