@@ -3,6 +3,7 @@
 
 import crypto from "node:crypto";
 import { HttpError } from "./http.js";
+import { enforceLimit } from "./rateLimit.js";
 import { emailEnabled, sendWithdrawOtpEmail } from "./email.js";
 
 const TTL_MS = 10 * 60 * 1000;
@@ -31,6 +32,7 @@ export const emailOtpConfigured = () => emailEnabled();
 
 /** Sends a fresh code. Throws a readable error when email is not set up. */
 export async function issueWithdrawOtp({ userId, email, name, amountPaise }) {
+  enforceLimit(`withdraw-otp-user:${userId}`, 5, 60 * 60 * 1000, "Too many OTP requests.");
   const nowMs = Date.now();
   const existing = challenges.get(userId);
   if (existing && nowMs - existing.sentAt < RESEND_MS) {

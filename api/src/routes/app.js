@@ -23,6 +23,7 @@ import { closeBidsOpen, istClock, marketState, minutesOf } from "../marketTime.j
 import { bidJson, marketJson, passbookJson, transactionJson } from "../serialize.js";
 import { canonicalPanna, splitSangam } from "../panna.js";
 import { parseTranslations, translateAll } from "../translate.js";
+import { clientIp, enforceLimit, resetLimit } from "../rateLimit.js";
 import {
   checkPay0Order,
   createPay0Order,
@@ -88,11 +89,16 @@ appRouter.post("/auth/login", (req, res) => {
   const phone = String(req.body?.phone ?? "").trim();
   const password = String(req.body?.password ?? "");
   if (!phone || !password) throw bad("Enter your phone number and password.");
+  const ipLimit = `login-ip:${clientIp(req)}`;
+  const phoneLimit = `login-phone:${phone}`;
+  enforceLimit(ipLimit, 30, 15 * 60 * 1000, "Too many login attempts.");
+  enforceLimit(phoneLimit, 10, 15 * 60 * 1000, "Too many login attempts.");
   const user = findByPhone(phone);
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
     throw new HttpError(401, "Invalid phone number or password.");
   }
   if (user.disabled) throw new HttpError(403, user.block_reason || "Your account is blocked.");
+  resetLimit(phoneLimit);
   const meta = deviceMeta(req);
   const tokens = createUserSession(res, user.id, meta);
   warnAboutNewLogin(user, meta);

@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { db, getSettings, newId, now } from "./db.js";
 import { createUserSession, userPublic } from "./auth.js";
 import { HttpError, bad } from "./http.js";
+import { clientIp, enforceLimit } from "./rateLimit.js";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 30 * 1000;
@@ -140,12 +141,15 @@ otpRouter.post([...PATHS], async (req, res, next) => {
     const flowType = String(body.flow_type ?? "PHONE_LOGIN");
 
     if (!phone || phone.length < 10) throw bad("Enter a valid mobile number.");
+    const ip = clientIp(req);
 
     if (action === "request_otp" || action === "send_otp" || action === "forgot_password") {
+      enforceLimit(`otp-request-ip:${ip}`, 10, 15 * 60 * 1000, "Too many OTP requests.");
       const existing = challenges.get(phone);
       if (existing && Date.now() - existing.sentAt < RESEND_COOLDOWN_MS) {
         throw new HttpError(429, "Please wait a few seconds before asking for another OTP.");
       }
+      enforceLimit(`otp-request-phone:${phone}`, 5, 60 * 60 * 1000, "Too many OTP requests for this number.");
       if (sendInFlight.has(phone)) {
         throw new HttpError(429, "An OTP request is already in progress. Please wait.");
       }
@@ -174,6 +178,7 @@ otpRouter.post([...PATHS], async (req, res, next) => {
     }
 
     if (action === "verify_otp" || action === "reset_password") {
+      enforceLimit(`otp-verify-ip:${ip}`, 30, 15 * 60 * 1000, "Too many OTP attempts.");
       const entry = challenges.get(phone);
       if (!entry) throw new HttpError(401, "OTP session expired. Please request a new OTP.");
       if (Date.now() > entry.expiresAt) {

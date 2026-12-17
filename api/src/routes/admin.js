@@ -34,6 +34,7 @@ import { credit, debit } from "./app.js";
 import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
 import { parseTranslations, translateAll, translateFaq } from "../translate.js";
+import { clientIp, enforceLimit, resetLimit } from "../rateLimit.js";
 
 export const adminRouter = Router();
 
@@ -44,11 +45,16 @@ adminRouter.post("/admin/login", (req, res) => {
   const password = String(req.body?.password ?? "");
   if (!email || !password) throw bad("Enter email and password.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad("Invalid email address");
+  const ipLimit = `admin-login-ip:${clientIp(req)}`;
+  const emailLimit = `admin-login-email:${email}`;
+  enforceLimit(ipLimit, 10, 15 * 60 * 1000, "Too many admin login attempts.");
+  enforceLimit(emailLimit, 5, 15 * 60 * 1000, "Too many admin login attempts.");
   const admin = db.prepare("SELECT * FROM admins WHERE email = ?").get(email);
   if (!admin || !checkPassword(password, admin.password_hash)) {
     throw new HttpError(401, "Invalid credentials.");
   }
   if (admin.disabled) throw new HttpError(403, "This admin account is disabled.");
+  resetLimit(emailLimit);
   createAdminSession(res, admin.id);
   const publicAdmin = adminPublic(admin);
   res.json({ email: publicAdmin.email, permissions: publicAdmin.permissions });
