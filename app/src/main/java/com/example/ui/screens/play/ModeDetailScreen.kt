@@ -846,31 +846,20 @@ private fun BidSlipDialog(
                 .heightIn(max = 640.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Header: market name + date, full width and never cut.
-                Column(
+                // Header: market name + date.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(HomeActionGradient)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = tr("BID SLIP"),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.5.sp,
-                            letterSpacing = 1.2.sp
-                        ),
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "${tr(marketName).uppercase()}  ·  $dateLabel",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 17.sp,
+                            fontSize = 16.5.sp,
                             lineHeight = 21.sp
                         ),
                         color = Color.White,
@@ -880,116 +869,124 @@ private fun BidSlipDialog(
                     )
                 }
 
-                // Scrollable details: full list, totals and note.
+                // Keep slip details in place. Only the bid rows below can scroll.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
+                    // Table headings: Number | Points | Session / Type
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            tr("Number"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = SecondaryText,
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier.weight(0.9f)
-                        )
-                        Text(
-                            tr("Points"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            text = tr("Number"),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            ),
                             color = SecondaryText,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(0.7f)
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
-                            tr("Session / Type"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            text = tr("Points"),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            ),
                             color = SecondaryText,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1.4f)
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = tr("Session / Type"),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            ),
+                            color = SecondaryText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1.5f)
                         )
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(2.dp))
 
                     if (bids.isEmpty()) {
                         Text(
                             text = tr("No bids added."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = SecondaryText,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
                         )
                     } else {
-                        bids.forEach { bid ->
-                            Row(
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            bids.forEach { bid ->
+                                Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 3.dp)
-                                    .background(SoftBackground, RoundedCornerShape(10.dp))
+                                    .background(SoftBackground, RoundedCornerShape(9.dp))
                                     .padding(horizontal = 8.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = bid.number,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                    style = MaterialTheme.typography.bodyMedium.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 15.sp,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = MainText,
-                                    textAlign = TextAlign.Start,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(0.9f)
-                                )
-                                Text(
-                                    text = "₹${bid.amount}",
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
+                                        fontSize = 13.5.sp,
                                         fontFeatureSettings = "tnum"
                                     ),
                                     color = MainText,
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
-                                    modifier = Modifier.weight(0.7f)
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Column(
-                                    modifier = Modifier.weight(1.4f),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = trGameLabel(bid.typeLabel),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 11.5.sp,
-                                            lineHeight = 14.sp
-                                        ),
-                                        color = MainText,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = tr(bid.session),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            lineHeight = 12.sp
-                                        ),
-                                        color = SecondaryText,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1
-                                    )
-                                }
+                                Text(
+                                    text = bid.amount.toString(),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.5.sp,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = MainText,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${tr(bid.session)} • ${trGameLabel(bid.typeLabel)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
+                                        letterSpacing = 0.2.sp
+                                    ),
+                                    color = PurpleInk,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1.5f)
+                                        .padding(horizontal = 2.dp)
+                                )
+                            }
                             }
                         }
                     }
@@ -1000,23 +997,29 @@ private fun BidSlipDialog(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        SlipStatBox(tr("Total Bids"), bids.size.toString(), Modifier.weight(1f))
-                        SlipStatBox(tr("Total Bid Amount"), "₹$totalAmount", Modifier.weight(1f))
+                        SlipTotal(tr("Total Bids"), bids.size.toString(), Modifier.weight(1f))
+                        SlipTotal(tr("Total Bid Amount"), totalAmount.toString(), Modifier.weight(1f))
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
 
-                    SlipLine(
-                        label = tr("Wallet Balance Before Deduction"),
-                        value = String.format(Locale.US, "₹%.2f", walletBefore)
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    SlipLine(
-                        label = tr("Wallet Balance After Deduction"),
-                        value = String.format(Locale.US, "₹%.2f", walletBefore - totalAmount)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SlipTotal(
+                            tr("Wallet Balance Before Deduction"),
+                            String.format(Locale.US, "%.2f", walletBefore),
+                            Modifier.weight(1f)
+                        )
+                        SlipTotal(
+                            tr("Wallet Balance After Deduction"),
+                            String.format(Locale.US, "%.2f", walletBefore - totalAmount),
+                            Modifier.weight(1f)
+                        )
+                    }
 
                     Spacer(Modifier.height(10.dp))
 
@@ -1035,27 +1038,27 @@ private fun BidSlipDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
                         onClick = onSubmit,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                         contentPadding = PaddingValues(0.dp),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp, focusedElevation = 0.dp, hoveredElevation = 0.dp, disabledElevation = 0.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).shadow(elevation = 3.dp, shape = RoundedCornerShape(8.dp), ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(RoundedCornerShape(8.dp)).background(HomeActionGradient)
+                        modifier = Modifier.weight(1f).height(46.dp).shadow(elevation = 3.dp, shape = RoundedCornerShape(12.dp), ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(RoundedCornerShape(12.dp)).background(HomeActionGradient)
                     ) {
-                        Text(tr("SUBMIT"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(tr("SUBMIT"), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     }
                     Button(
                         onClick = onCancel,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3F5FC), contentColor = Color(0xFF4A4A5A)),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).shadow(elevation = 2.dp, shape = RoundedCornerShape(8.dp))
+                        modifier = Modifier.weight(1f).height(46.dp)
                     ) {
-                        Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
             }
@@ -1064,65 +1067,30 @@ private fun BidSlipDialog(
 }
 
 @Composable
-private fun SlipStatBox(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .background(SoftBackground, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 10.5.sp,
-                lineHeight = 13.sp
-            ),
-            color = SecondaryText,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
-                fontFeatureSettings = "tnum"
-            ),
-            color = MainText,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun SlipLine(label: String, value: String) {
+private fun SlipTotal(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.sp,
-                lineHeight = 15.sp,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.SemiBold
             ),
             color = SecondaryText,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 16.sp,
+                fontSize = 14.5.sp,
                 fontFeatureSettings = "tnum"
             ),
             color = MainText,
