@@ -515,7 +515,7 @@ data class AccountPreferences(
     val marketPushEnabled: Boolean = true,
     val darkModeEnabled: Boolean = false,
     val notificationPermissionPrompted: Boolean = false,
-    val appLanguage: String = "हिन्दी",
+    val appLanguage: String = "English",
     val fcmTokenPreview: String = "Pending FCM Registration",
     val localAvatarUri: String? = null,
     val lastMemberId: String? = null

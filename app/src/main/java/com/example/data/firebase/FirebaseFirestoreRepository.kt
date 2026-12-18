@@ -59,7 +59,7 @@ data class FirestoreUserDoc(
     val bankAccountNumber: String = "",
     val ifscCode: String = "",
     val bankName: String = "",
-    val appLanguage: String = "हिन्दी",
+    val appLanguage: String = "English",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -545,7 +545,7 @@ class FirebaseFirestoreRepository(
                     "bankAccountNumber" to "",
                     "ifscCode" to "",
                     "bankName" to "",
-                    "appLanguage" to "हिन्दी",
+                    "appLanguage" to "English",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )

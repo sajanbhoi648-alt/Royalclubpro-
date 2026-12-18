@@ -212,7 +212,7 @@ class SessionPreferencesStore(private val context: Context) {
                 marketPushEnabled = prefs[Keys.MARKET_PUSH] ?: true,
                 darkModeEnabled = prefs[Keys.DARK_MODE] ?: false,
                 notificationPermissionPrompted = prefs[Keys.NOTIF_PERMISSION_PROMPTED] ?: false,
-                appLanguage = prefs[Keys.APP_LANGUAGE] ?: "हिन्दी",
+                appLanguage = prefs[Keys.APP_LANGUAGE] ?: "English",
                 fcmTokenPreview = prefs[Keys.FCM_TOKEN_PREVIEW] ?: "Pending FCM Registration",
                 localAvatarUri = prefs[Keys.LOCAL_AVATAR_URI],
                 lastMemberId = prefs[Keys.LAST_MEMBER_ID]
