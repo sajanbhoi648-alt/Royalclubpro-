@@ -982,9 +982,9 @@ private fun AmountInputWithPresets(
             onValueChange = { onAmountChange(it.filter(Char::isDigit).take(6)) },
             placeholder = "0",
             prefix = "₹",
-            fontSize = 16,
-            height = 44,
-            containerColor = PurpleContainer.copy(alpha = 0.55f),
+            fontSize = 18,
+            height = 50,
+            containerColor = Color(0xFFF5F0FF),
             modifier = Modifier
                 .weight(1f)
                 .testTag("mode_amount_input")
@@ -1008,15 +1008,15 @@ private fun CompactField(
     height: Int = 46,
     containerColor: Color = SoftBackground
 ) {
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
             .height(height.dp)
-            .shadow(elevation = 1.dp, shape = shape)
+            .shadow(elevation = 2.dp, shape = shape)
             .clip(shape)
             .background(containerColor)
-            .border(1.dp, WarmOutline, shape)
-            .padding(horizontal = 10.dp),
+            .border(1.dp, HomeGold.copy(alpha = 0.45f), shape)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (prefix != null) {
@@ -1078,10 +1078,10 @@ private fun QuickStakePresetRow(
             val selected = selectedAmount == amt
             Box(
                 modifier = Modifier
-                    .shadow(elevation = 2.dp, shape = CircleShape)
+                    .shadow(elevation = if (selected) 4.dp else 2.dp, shape = CircleShape, ambientColor = if (selected) Color(0xFF8E1C8C) else Color.Transparent, spotColor = if (selected) Color(0xFF8E1C8C) else Color.Transparent)
                     .clip(CircleShape)
-                    .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color(0xFFF7E3B4), Color(0xFFF7E3B4))))
-                    .border(1.dp, if (selected) Color.Transparent else HomeGold.copy(alpha = 0.5f), CircleShape)
+                    .background(if (selected) Brush.linearGradient(listOf(Color(0xFFB81C86), Color(0xFF8E1C8C))) else Brush.linearGradient(listOf(Color(0xFFFFF6E0), Color(0xFFFFF6E0))))
+                    .border(1.dp, if (selected) Color.Transparent else HomeGold.copy(alpha = 0.6f), CircleShape)
                     .clickable { onSelect(amt) }
                     .testTag("stake_preset_$amt")
             ) {

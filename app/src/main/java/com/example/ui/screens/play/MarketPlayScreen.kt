@@ -207,10 +207,19 @@ fun buildMarketPlayPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("market_play_scroll_list"),
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item(key = "play_hero", span = { GridItemSpan(2) }) {
+                    PlayHeroCard(
+                        marketName = selectedMarket.marketName,
+                        openTime = selectedMarket.openTime,
+                        closeTime = selectedMarket.closeTime,
+                        playable = marketPlayable,
+                        totalModes = modes.size
+                    )
+                }
                 items(
                     items = modes,
                     key = { it.index },
@@ -234,58 +243,75 @@ fun buildMarketPlayPage(
 }
 
 @Composable
+private fun PlayHeroCard(
+    marketName: String,
+    openTime: String,
+    closeTime: String,
+    playable: Boolean,
+    totalModes: Int
+) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF2A3554),
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth().testTag("play_hero_card")
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF3B4A72), Color(0xFF2A3554), Color(0xFF1A2238))))
+                .padding(16.dp)
+        ) {
+            Text(text = tr("PLAY ZONE").uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp, letterSpacing = 1.2.sp), color = com.example.ui.theme.HomeGoldLight)
+            Spacer(Modifier.height(4.dp))
+            Text(text = tr(marketName), style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Black), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.shadow(3.dp, RoundedCornerShape(99.dp), ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(RoundedCornerShape(99.dp)).background(Brush.linearGradient(listOf(Color(0xFFB81C86), Color(0xFF8E1C8C)))).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (playable) Color(0xFF69F0AE) else Color.White))
+                    Text(text = (if (playable) tr("LIVE") else tr("CLOSED")) + " · $totalModes " + tr("GAMES"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.5.sp), color = Color.White)
+                }
+                Text(text = "${tr("Open")} $openTime · ${tr("Close")} $closeTime", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = Color(0xFFD9DEEC), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
 private fun PeachModeCard(
     mode: GameModeInfo,
     blocked: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Same shadow as the Home market cards: white Surface, 12dp corners, 2dp elevation.
     androidx.compose.material3.Surface(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (blocked) 0.45f else 1f)
             .clickable(onClick = onClick)
             .testTag("game_mode_card_${mode.index}"),
-        shape = RoundedCornerShape(12.dp),
-        color = com.example.ui.theme.CardBackground,
-        border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.4f)),
-        shadowElevation = 2.dp
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.55f)),
+        shadowElevation = 4.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 11.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .shadow(elevation = 3.dp, shape = CircleShape, ambientColor = Color(0x55B81C86), spotColor = Color(0x55B81C86))
-                .clip(CircleShape)
-                .background(com.example.ui.theme.HomeIconGradient),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(id = modeIconRes(mode.index)),
-                contentDescription = tr(mode.name),
-                modifier = Modifier.size(38.dp)
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = tr(mode.name),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 16.sp
-            ),
-            color = Color(0xFF1F1F1F),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.linearGradient(listOf(Color(0xFF8E1C8C), com.example.ui.theme.HomeGold))))
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier.size(62.dp).border(3.dp, Color(0xFFF7E3B4), CircleShape).shadow(elevation = 6.dp, shape = CircleShape, ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(CircleShape).background(com.example.ui.theme.HomeIconGradient),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(painter = painterResource(id = modeIconRes(mode.index)), contentDescription = tr(mode.name), modifier = Modifier.size(42.dp))
+                }
+                Spacer(Modifier.height(9.dp))
+                Text(text = tr(mode.name), style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 17.sp), color = Color(0xFF1F1A3D), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                Text(text = "%02d · ".format(mode.index + 1) + tr("PLAY") + " ›", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp), color = Color(0xFF8E1C8C))
+            }
         }
     }
 }

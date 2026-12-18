@@ -72,13 +72,11 @@ internal fun PlayHomeHeader(
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(60.dp),
+            shape = RoundedCornerShape(20.dp),
             color = Color(0xFF2A3554),
-            shadowElevation = 2.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, HomeGold.copy(alpha = 0.6f))
+            shadowElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, HomeGold.copy(alpha = 0.7f))
         ) {
             Row(
                 modifier = Modifier
@@ -89,8 +87,8 @@ internal fun PlayHomeHeader(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .shadow(elevation = 2.dp, shape = RoundedCornerShape(11.dp))
+                        .size(40.dp)
+                        .shadow(elevation = 3.dp, shape = RoundedCornerShape(12.dp), ambientColor = HomeGold, spotColor = HomeGold)
                         .clip(RoundedCornerShape(11.dp))
                         .background(
                             Brush.verticalGradient(

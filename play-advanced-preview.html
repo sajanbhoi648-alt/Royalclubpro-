@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Royal Club Pro — Play Advanced Design Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#FFF7ED;font-family:Inter,system-ui,sans-serif;color:#1F1A3D}
+.wrap{max-width:1180px;margin:auto;padding:28px 18px 60px}
+h1{font-size:28px;margin:0 0 6px}.sub{color:#6B7280;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px}
+.phone{background:#FFF7ED;border:1px solid #F1D9A8;border-radius:28px;padding:14px;box-shadow:0 18px 40px rgba(90,40,0,.12)}
+.header{background:linear-gradient(135deg,#3B4A72,#2A3554 55%,#1A2238);border:1px solid rgba(233,201,120,.7);border-radius:20px;height:60px;display:flex;align-items:center;gap:8px;padding:0 10px;color:#fff;box-shadow:0 6px 18px rgba(26,34,56,.35)}
+.back{width:40px;height:40px;border-radius:12px;border:1px solid #E9C978;background:linear-gradient(180deg,rgba(233,201,120,.45),rgba(233,201,120,.18));display:grid;place-items:center;font-size:20px}
+.badge{background:linear-gradient(135deg,#B81C86,#8E1C8C);border-radius:99px;padding:5px 9px;font-size:9px;font-weight:900;letter-spacing:.6px}
+.title{font-weight:900;font-size:15px;letter-spacing:.4px;background:linear-gradient(90deg,#F7E3B4,#E9B94A);-webkit-background-clip:text;color:transparent;flex:1}
+.wallet{background:rgba(255,255,255,.14);border:1px solid rgba(233,201,120,.55);border-radius:12px;padding:8px 10px;font-weight:800;font-size:13px}
+.hero{margin-top:12px;background:linear-gradient(135deg,#2A3554,#1A2238);border-radius:20px;padding:16px;color:#fff;border:1px solid rgba(233,201,120,.6)}
+.hero small{color:#E9C978;font-weight:900;letter-spacing:1px}.hero h2{margin:4px 0 6px;font-size:22px}
+.pill{display:inline-block;background:linear-gradient(135deg,#B81C86,#8E1C8C);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:900}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.card{background:#fff;border:1px solid rgba(233,201,120,.55);border-top:4px solid transparent;border-image:linear-gradient(90deg,#8E1C8C,#E9B94A) 1;border-radius:18px;padding:14px 8px;text-align:center;box-shadow:0 6px 16px rgba(90,40,0,.10)}
+.icon{width:62px;height:62px;margin:auto;border-radius:50%;background:linear-gradient(135deg,#A4089B,#7F037D);border:3px solid #F7E3B4;display:grid;place-items:center;font-size:26px;box-shadow:0 0 0 6px rgba(142,28,140,.12),0 8px 16px rgba(142,28,140,.35)}
+.card b{display:block;margin-top:8px;font-size:14px}.card span{font-size:10px;color:#8E1C8C;font-weight:900;letter-spacing:.5px}
+.panel{background:#fff;border:1px solid rgba(233,201,120,.55);border-radius:18px;padding:14px;box-shadow:0 8px 20px rgba(90,40,0,.10);margin-top:12px}
+.seg{display:flex;background:#F3F5FC;border-radius:99px;padding:4px}.seg span{flex:1;text-align:center;padding:8px;border-radius:99px;font-weight:800;font-size:13px;color:#6B7280}.seg .on{background:linear-gradient(135deg,#B81C86,#8E1C8C);color:#fff;box-shadow:0 4px 12px rgba(142,28,140,.45)}
+.amount{display:flex;gap:8px;align-items:center;margin-top:12px}.amount input{flex:1;height:48px;border:2px solid #E9C978;border-radius:14px;background:#F5F0FF;padding:0 12px;font-size:18px;font-weight:900}
+.presets{display:flex;gap:8px;margin-top:10px}.presets span{border:1px solid #E9C978;background:#FFF6E0;border-radius:99px;padding:7px 12px;font-weight:800;font-size:12px}.presets .on{background:linear-gradient(135deg,#B81C86,#8E1C8C);color:#fff;border-color:transparent}
+.digits{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.d{background:#F3F5FC;border:1px solid #E5E8F2;border-radius:14px;padding:6px;display:flex;gap:6px;align-items:center}.d i{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#A4089B,#7F037D);color:#fff;display:grid;place-items:center;font-weight:900;font-style:normal}.d b{flex:1;background:#fff;border-radius:9px;padding:8px;text-align:center}
+.row{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px dashed #EEE}.row b{color:#2A1A6B}
+.bar{margin:14px -14px -14px;background:#fff;border-top:1px solid #F1D9A8;border-radius:0 0 28px 28px;padding:12px 14px;display:flex;align-items:center;gap:16px}
+.submit{margin-left:auto;background:linear-gradient(135deg,#B81C86,#8E1C8C);color:#fff;border:0;border-radius:14px;padding:14px 28px;font-weight:900;letter-spacing:1px;box-shadow:0 6px 18px rgba(142,28,140,.5)}
+.note{font-size:12px;color:#6B7280;line-height:1.5}
+</style></head><body><div class="wrap">
+<h1>Play — Advanced Design (Features Same)</h1><p class="sub">Same Play features. Only look is premium: deeper navy-gold header, glowing purple icons, larger cards, segmented Open / Close, bigger amount box.</p>
+<div class="grid">
+<div class="phone"><div class="header"><div class="back">‹</div><span class="badge">PLAY</span><span class="title">ANMOL MORNING</span><span class="wallet">👛 ₹5,200</span><span>🔔</span></div>
+<div class="hero"><small>PLAY ZONE</small><h2>Anmol Morning</h2><span class="pill">● LIVE · 18 GAMES</span><p style="margin:8px 0 0;color:#D9DEEC;font-size:13px">Open 09:00 AM · Close 02:00 PM</p></div>
+<div class="cards"><div class="card"><div class="icon">🎯</div><b>Single Digit</b><span>01 · PLAY ›</span></div><div class="card"><div class="icon">🔗</div><b>Jodi</b><span>02 · PLAY ›</span></div><div class="card"><div class="icon">⊞</div><b>Single Panna</b><span>03 · PLAY ›</span></div><div class="card"><div class="icon">✨</div><b>Motor Panna</b><span>04 · PLAY ›</span></div></div></div>
+<div class="phone"><div class="header"><div class="back">‹</div><span class="badge">PLAY</span><span class="title">SINGLE DIGIT</span><span class="wallet">👛 ₹5,200</span><span>🔔</span></div>
+<div class="panel"><div class="seg"><span class="on">Open</span><span>Close</span></div><div class="amount"><b>AMOUNT</b><input value="10"></div><div class="presets"><span>₹10</span><span class="on">₹50</span><span>₹100</span><span>₹500</span></div>
+<div class="digits"><div class="d"><i>0</i><b>₹10</b></div><div class="d"><i>1</i><b>₹50</b></div><div class="d"><i>2</i><b>—</b></div><div class="d"><i>3</i><b>—</b></div></div></div>
+<div class="panel"><b>Selected Bids (2)</b><div class="row"><span>Number</span><span>Points</span><span>Session / Type</span></div><div class="row"><b>5</b><span>₹50</span><span style="color:#8E1C8C;font-weight:900">OPEN • SINGLE</span></div><div class="row"><b>0</b><span>₹10</span><span style="color:#8E1C8C;font-weight:900">OPEN • SINGLE</span></div></div>
+<div class="bar"><span>Bids <b>2</b></span><span>Points <b>₹60</b></span><button class="submit">SUBMIT</button></div></div>
+</div><p class="note">Note: No feature change. Same modes, same Open/Close, same amount, same bid slip. Sirf sizes, glow, spacing aur typography advance kiye hain.</p>
+</div></body></html>

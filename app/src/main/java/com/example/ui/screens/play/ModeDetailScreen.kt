@@ -713,15 +713,16 @@ fun buildDedicatedModeDetailScreen(
             // 5. Sticky Bottom Summary Bar
             Surface(
                 color = Color.White,
-                shadowElevation = 10.dp,
-                border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
@@ -793,16 +794,11 @@ fun buildDedicatedModeDetailScreen(
                             disabledElevation = 0.dp
                         ),
                         modifier = Modifier
-                            .width(150.dp)
-                            .height(48.dp)
-                            .shadow(
-                                elevation = 3.dp,
-                                shape = RoundedCornerShape(8.dp),
-                                ambientColor = Color(0xFF8E1C8C),
-                                spotColor = Color(0xFF8E1C8C)
-                            )
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(HomePlayGradient)
+                            .width(160.dp)
+                            .height(52.dp)
+                            .shadow(elevation = 6.dp, shape = RoundedCornerShape(14.dp), ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFFB81C86), Color(0xFF8E1C8C))))
                             .testTag("place_bid_submit_button")
                     ) {
                         Text(
@@ -1120,9 +1116,9 @@ private fun SessionChip(
     Box(
         modifier = Modifier
             .alpha(if (enabled) 1f else 0.45f)
-            .shadow(elevation = 2.dp, shape = CircleShape)
+            .shadow(elevation = if (selected) 4.dp else 1.dp, shape = CircleShape, ambientColor = if (selected) Color(0xFF8E1C8C) else Color.Transparent, spotColor = if (selected) Color(0xFF8E1C8C) else Color.Transparent)
             .clip(CircleShape)
-            .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color.White, Color.White)))
+            .background(Brush.linearGradient(if (selected) listOf(Color(0xFFB81C86), Color(0xFF8E1C8C)) else listOf(Color(0xFFF3F5FC), Color(0xFFF3F5FC))))
             .border(1.dp, if (selected) Color.Transparent else HomeGold.copy(alpha = 0.6f), CircleShape)
             .clickable(onClick = onClick)
             .testTag("session_toggle_${label.lowercase()}"),
@@ -1130,13 +1126,11 @@ private fun SessionChip(
     ) {
         Text(
             text = tr(label),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold
-            ),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Black else FontWeight.Bold, fontSize = 13.sp),
             color = if (selected) Color.White else Color(0xFF3A2A14),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
     }
 }
@@ -1147,13 +1141,12 @@ private fun PlayPanelCard(
     contentPadding: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    // Same shadow as the Home market cards: white Surface, 12dp corners, 2dp elevation.
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(18.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.35f)),
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.55f)),
+        shadowElevation = 6.dp
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
