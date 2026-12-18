@@ -74,7 +74,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -176,7 +178,7 @@ fun RoyalVipDrawerContent(
             // The menu needs about 700dp at normal font size, and text grows with fontScale.
             val fitDensity = LocalDensity.current
             // Large system fonts are capped so long labels like "Terms & Conditions" do not cut off.
-            val fitFontScale = fitDensity.fontScale.coerceAtMost(1.15f)
+            val fitFontScale = fitDensity.fontScale.coerceAtMost(1.35f)
             val neededDp = 700f * (0.82f + 0.18f * fitFontScale.coerceAtLeast(1f))
             val fit = (maxHeight.value / neededDp).coerceIn(0.66f, 1f)
             CompositionLocalProvider(
@@ -338,7 +340,7 @@ fun RoyalVipDrawerContent(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
+                                FitText(
                                     text = resolvedName,
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = MontserratFontFamily,
@@ -347,10 +349,9 @@ fun RoyalVipDrawerContent(
                                         lineHeight = 17.sp
                                     ),
                                     color = ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                                Text(
+                                FitText(
                                     text = resolvedPhone,
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontFamily = InterFontFamily,
@@ -360,8 +361,7 @@ fun RoyalVipDrawerContent(
                                         fontFeatureSettings = "tnum"
                                     ),
                                     color = muted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             if (walletDisplay.isNotBlank()) {
@@ -676,7 +676,7 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 10.sp,
+                fontSize = 10.5.sp,
                 letterSpacing = 1.1.sp
             ),
             color = if (dark) HomeGoldLight else HomeBrandDeep
@@ -778,21 +778,19 @@ private fun MenuRow(
                     modifier = Modifier.size(15.dp)
                 )
             }
-            Text(
+            FitText(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp
                 ),
                 color = when {
                     destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
                     selected -> if (dark) Color.White else MenuBaseDeep
                     else -> if (dark) Color.White else MenuRowInk
                 },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             if (badgeCount > 0) {
@@ -836,6 +834,35 @@ private fun MenuRow(
                     )
             )
         }
+    }
+}
+
+/** One-line text that shrinks just enough to fit its width, so labels never cut off. */
+@Composable
+private fun FitText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier) {
+        val measurer = rememberTextMeasurer()
+        val available = constraints.maxWidth
+        val factor = remember(text, available, style.fontSize, style.fontWeight, style.fontFamily) {
+            if (available <= 0) 1f else {
+                val width = measurer.measure(text, style).size.width
+                if (width > available) ((available - 2f) / width).coerceAtLeast(0.3f) else 1f
+            }
+        }
+        Text(
+            text = text,
+            style = style.copy(fontSize = style.fontSize * factor),
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
