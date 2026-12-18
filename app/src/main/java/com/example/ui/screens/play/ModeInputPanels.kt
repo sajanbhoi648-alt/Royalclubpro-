@@ -704,6 +704,32 @@ internal fun ModeBidInputPanel(
                     }
                     if (generated.isEmpty()) {
                         onShowValidationError(tr("Enter valid digits matching {0} format.", mode.name))
+                    } else if (mode.index == 13 || mode.index == 14) {
+                        // Panna Family and Cycle Patti hold mixed pannas. The server
+                        // takes each panna by its own type, so send one batch per type.
+                        val typeLabel = tr(mode.name).uppercase()
+                        val byType = listOf(
+                            "sp" to generated.filter { it.toSet().size == 3 },
+                            "dp" to generated.filter { it.toSet().size == 2 },
+                            "tp" to generated.filter { it.toSet().size == 1 }
+                        )
+                        var added = false
+                        byType.forEach { (key, numbers) ->
+                            if (numbers.isNotEmpty()) {
+                                added = true
+                                onAddBatchBids(
+                                    numbers,
+                                    parsedAmount,
+                                    typeLabel,
+                                    mode.multiplierFor(key, mode.multiplier),
+                                    key,
+                                    null
+                                )
+                            }
+                        }
+                        if (!added) {
+                            onShowValidationError(tr("Enter valid digits matching {0} format.", mode.name))
+                        }
                     } else {
                         onAddBatchBids(
                             generated,

@@ -250,6 +250,54 @@ class ModeBidAddAllModesTest {
     }
 
     @Test
+    fun mode13PannaFamilySendsServerGameTypePerPanna() {
+        val drafts = mutableStateListOf<DraftBidItem>()
+        val errors = mutableListOf<String>()
+        render(13, drafts, errors)
+        typeIntoField(0, "112")
+        clickTag("add_bid_gold_button")
+        composeRule.waitForIdle()
+        assertTrue("Panna Family: validation error $errors", errors.isEmpty())
+        assertTrue("Panna Family: no bids added", drafts.isNotEmpty())
+        drafts.forEach { bid ->
+            val expectedKey = when (bid.number.toSet().size) {
+                3 -> "sp"
+                2 -> "dp"
+                else -> "tp"
+            }
+            assertTrue(
+                "Panna Family: ${bid.number} sent as ${bid.gameKey}, expected $expectedKey",
+                bid.gameKey == expectedKey
+            )
+        }
+        assertTrue("Panna Family: expected at least one double panna bid", drafts.any { it.gameKey == "dp" })
+    }
+
+    @Test
+    fun mode14CyclePattiSendsServerGameTypePerPanna() {
+        val drafts = mutableStateListOf<DraftBidItem>()
+        val errors = mutableListOf<String>()
+        render(14, drafts, errors)
+        typeIntoField(0, "14")
+        clickTag("add_bid_gold_button")
+        composeRule.waitForIdle()
+        assertTrue("Cycle Patti: validation error $errors", errors.isEmpty())
+        assertTrue("Cycle Patti: no bids added", drafts.isNotEmpty())
+        drafts.forEach { bid ->
+            val expectedKey = when (bid.number.toSet().size) {
+                3 -> "sp"
+                2 -> "dp"
+                else -> "tp"
+            }
+            assertTrue(
+                "Cycle Patti: ${bid.number} sent as ${bid.gameKey}, expected $expectedKey",
+                bid.gameKey == expectedKey
+            )
+        }
+        assertTrue("Cycle Patti: expected at least one double panna bid", drafts.any { it.gameKey == "dp" })
+    }
+
+    @Test
     fun mode15JodiFamilyAddsBids() {
         checkMode(15) {
             typeIntoField(0, "14")
