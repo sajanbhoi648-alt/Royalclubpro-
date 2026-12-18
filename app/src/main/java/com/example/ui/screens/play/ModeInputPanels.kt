@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -180,6 +181,7 @@ internal fun ModeBidInputPanel(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .shadow(elevation = 2.dp, shape = RoundedCornerShape(11.dp))
                                     .clip(RoundedCornerShape(11.dp))
                                     .background(Color(0xFFF3F5FC))
                                     .border(1.dp, Color(0xFFE5E8F2), RoundedCornerShape(11.dp))
@@ -278,6 +280,7 @@ internal fun ModeBidInputPanel(
                             shape = RoundedCornerShape(12.dp),
                             color = if (existing != null) PrimaryPurple else SoftBackground,
                             border = BorderStroke(1.dp, if (existing != null) PrimaryPurple else WarmOutline),
+                            shadowElevation = 2.dp,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -473,6 +476,7 @@ internal fun ModeBidInputPanel(
                                 else -> WarmOutline
                             }
                         ),
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .height(40.dp)
                             .clip(RoundedCornerShape(10.dp))
@@ -534,6 +538,7 @@ internal fun ModeBidInputPanel(
                         shape = RoundedCornerShape(10.dp),
                         color = if (active != null) PrimaryPurple else SoftBackground,
                         border = BorderStroke(1.dp, if (active != null) PrimaryPurple else WarmOutline),
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .clickable {
@@ -600,6 +605,7 @@ internal fun ModeBidInputPanel(
                         shape = RoundedCornerShape(10.dp),
                         color = if (selected) RoyalGold else SoftBackground,
                         border = BorderStroke(1.dp, if (selected) RoyalGold else WarmOutline),
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
@@ -796,6 +802,7 @@ internal fun ModeBidInputPanel(
                             shape = RoundedCornerShape(10.dp),
                             color = if (active != null) PrimaryPurple else RoseContainer.copy(alpha = 0.65f),
                             border = BorderStroke(1.dp, if (active != null) PrimaryPurple else RoseError.copy(alpha = 0.35f)),
+                            shadowElevation = 2.dp,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(42.dp)
@@ -1005,6 +1012,7 @@ private fun CompactField(
     Row(
         modifier = modifier
             .height(height.dp)
+            .shadow(elevation = 1.dp, shape = shape)
             .clip(shape)
             .background(containerColor)
             .border(1.dp, WarmOutline, shape)
@@ -1070,6 +1078,7 @@ private fun QuickStakePresetRow(
             val selected = selectedAmount == amt
             Box(
                 modifier = Modifier
+                    .shadow(elevation = 2.dp, shape = CircleShape)
                     .clip(CircleShape)
                     .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color(0xFFF7E3B4), Color(0xFFF7E3B4))))
                     .border(1.dp, if (selected) Color.Transparent else HomeGold.copy(alpha = 0.5f), CircleShape)
@@ -1103,6 +1112,7 @@ private fun QuickFillPill(
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(10.dp))
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color(0xFFF3F5FC), Color(0xFFF3F5FC))))
             .border(1.dp, if (selected) Color.Transparent else Color(0xFFE5E8F2), RoundedCornerShape(10.dp))
@@ -1143,6 +1153,12 @@ private fun GoldAddBidButton(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
+            .shadow(
+                elevation = 3.dp,
+                shape = RoundedCornerShape(12.dp),
+                ambientColor = Color(0xFF8E1C8C),
+                spotColor = Color(0xFF8E1C8C)
+            )
             .clip(RoundedCornerShape(12.dp))
             .background(HomeActionGradient)
             .testTag("add_bid_gold_button")
@@ -1184,9 +1200,9 @@ private fun QuickPickField(
         if (expanded && suggestions.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Surface(
-                shape = RoundedCornerShape(11.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = Color.White,
-                shadowElevation = 4.dp,
+                shadowElevation = 2.dp,
                 border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {

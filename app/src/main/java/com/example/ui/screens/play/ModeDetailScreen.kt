@@ -315,6 +315,7 @@ fun buildDedicatedModeDetailScreen(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
+                                .shadow(elevation = 1.dp, shape = RoundedCornerShape(8.dp))
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFFF3F5FC))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -520,6 +521,7 @@ fun buildDedicatedModeDetailScreen(
                         )
                         Box(
                             modifier = Modifier
+                                .shadow(elevation = 2.dp, shape = CircleShape)
                                 .clip(CircleShape)
                                 .background(HomeIconGradient)
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -538,6 +540,7 @@ fun buildDedicatedModeDetailScreen(
                         if (draftBids.isNotEmpty()) {
                             Row(
                                 modifier = Modifier
+                                    .shadow(elevation = 2.dp, shape = RoundedCornerShape(99.dp))
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(Brush.horizontalGradient(listOf(Color(0xFFF7E3B4), Color(0xFFE9C878))))
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -595,6 +598,7 @@ fun buildDedicatedModeDetailScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(end = 5.dp)
+                                        .shadow(elevation = 2.dp, shape = RoundedCornerShape(7.dp))
                                         .clip(RoundedCornerShape(7.dp))
                                         .background(Color(0xFFF1F0FA))
                                         .padding(vertical = 6.dp, horizontal = 4.dp),
@@ -632,6 +636,7 @@ fun buildDedicatedModeDetailScreen(
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
+                                            .shadow(elevation = 2.dp, shape = RoundedCornerShape(8.dp))
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(Brush.horizontalGradient(listOf(Color(0xFFF9E7BC), Color(0xFFF3D28A))))
                                             .padding(horizontal = 6.dp, vertical = 3.dp)
@@ -787,6 +792,12 @@ fun buildDedicatedModeDetailScreen(
                         modifier = Modifier
                             .width(150.dp)
                             .height(48.dp)
+                            .shadow(
+                                elevation = 3.dp,
+                                shape = RoundedCornerShape(8.dp),
+                                ambientColor = Color(0xFF8E1C8C),
+                                spotColor = Color(0xFF8E1C8C)
+                            )
                             .clip(RoundedCornerShape(8.dp))
                             .background(HomePlayGradient)
                             .testTag("place_bid_submit_button")
@@ -939,7 +950,7 @@ private fun BidSlipDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                             contentPadding = PaddingValues(0.dp),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp, focusedElevation = 0.dp, hoveredElevation = 0.dp, disabledElevation = 0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(8.dp)).background(HomeActionGradient)
+                            modifier = Modifier.weight(1f).height(48.dp).shadow(elevation = 3.dp, shape = RoundedCornerShape(8.dp), ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(RoundedCornerShape(8.dp)).background(HomeActionGradient)
                         ) {
                             Text(tr("SUBMIT"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                         }
@@ -948,7 +959,7 @@ private fun BidSlipDialog(
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3F5FC), contentColor = Color(0xFF4A4A5A)),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
+                            modifier = Modifier.weight(1f).height(48.dp).shadow(elevation = 2.dp, shape = RoundedCornerShape(8.dp))
                         ) {
                             Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
@@ -990,6 +1001,7 @@ private fun SessionChip(
     Box(
         modifier = Modifier
             .alpha(if (enabled) 1f else 0.45f)
+            .shadow(elevation = 2.dp, shape = CircleShape)
             .clip(CircleShape)
             .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color.White, Color.White)))
             .border(1.dp, if (selected) Color.Transparent else HomeGold.copy(alpha = 0.6f), CircleShape)

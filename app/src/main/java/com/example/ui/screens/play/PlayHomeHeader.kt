@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -89,6 +90,7 @@ internal fun PlayHomeHeader(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
+                        .shadow(elevation = 2.dp, shape = RoundedCornerShape(11.dp))
                         .clip(RoundedCornerShape(11.dp))
                         .background(
                             Brush.verticalGradient(
@@ -165,6 +167,7 @@ internal fun PlayHomeHeader(
                 Row(
                     modifier = Modifier
                         .height(32.dp)
+                        .shadow(elevation = 2.dp, shape = RoundedCornerShape(9.dp))
                         .clip(RoundedCornerShape(9.dp))
                         .background(Color.White.copy(alpha = 0.12f))
                         .border(1.dp, HomeGold.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
