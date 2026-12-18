@@ -176,14 +176,14 @@ fun RoyalVipDrawerContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 4.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 3.dp, bottom = 2.dp)
             ) {
                 // Same navy + gold brand card as the Home screen top bar.
                 DrawerReveal(visible = isOpen, index = 0) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(40.dp),
                         shape = RoundedCornerShape(16.dp),
                         color = Color(0xFF2A3554),
                         shadowElevation = 8.dp,
@@ -207,14 +207,14 @@ fun RoyalVipDrawerContent(
                                 // Menu title with its own menu icon, same pattern as the page headers.
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
+                                        .size(24.dp)
                                         .clip(CircleShape)
                                         .background(goldBrush),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(25.dp)
+                                            .size(21.dp)
                                             .clip(CircleShape)
                                             .background(Color.White),
                                         contentAlignment = Alignment.Center
@@ -223,7 +223,7 @@ fun RoyalVipDrawerContent(
                                             imageVector = Icons.Rounded.Menu,
                                             contentDescription = null,
                                             tint = HomeBrandMid,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                 }
@@ -251,7 +251,7 @@ fun RoyalVipDrawerContent(
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(28.dp)
                                         .graphicsLayer {
                                             scaleX = closeScale
                                             scaleY = closeScale
@@ -275,7 +275,7 @@ fun RoyalVipDrawerContent(
                                         imageVector = Icons.Rounded.Close,
                                         contentDescription = tr("Close menu"),
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -283,99 +283,90 @@ fun RoyalVipDrawerContent(
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(5.dp))
 
                 // Member card
                 DrawerReveal(visible = isOpen, index = 1) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = cardBg,
                         border = BorderStroke(1.dp, cardBorder),
                         shadowElevation = 3.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { onNavigate(AppRoute.ProfileRoute) }
                             .testTag("drawer_profile_header")
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(9.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        // Compact single row: avatar, name + phone, wallet on the right.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(HomeActionGradient),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(HomeActionGradient),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = initials,
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = MontserratFontFamily,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 16.sp
-                                        ),
-                                        color = Color.White
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = resolvedName,
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = MontserratFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                            lineHeight = 19.sp
-                                        ),
-                                        color = ink,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = resolvedPhone,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = InterFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            lineHeight = 15.sp,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = muted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = tr("Open profile"),
-                                    tint = muted,
-                                    modifier = Modifier.size(20.dp)
+                                Text(
+                                    text = initials,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = MontserratFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = resolvedName,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = MontserratFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        lineHeight = 17.sp
+                                    ),
+                                    color = ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = resolvedPhone,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        lineHeight = 14.sp,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             if (walletDisplay.isNotBlank()) {
-                                Spacer(Modifier.height(9.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(11.dp),
                                     color = if (dark) Color(0xFF232C49) else Color(0xFFFDF1E1),
                                     border = BorderStroke(
                                         1.dp,
                                         if (dark) Color.White.copy(alpha = 0.10f) else HomeOutline.copy(alpha = 0.85f)
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
+                                    )
                                 ) {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(24.dp)
+                                                .size(19.dp)
                                                 .clip(CircleShape)
                                                 .background(HomeIconGradient),
                                             contentAlignment = Alignment.Center
@@ -384,30 +375,34 @@ fun RoyalVipDrawerContent(
                                                 imageVector = Icons.Outlined.AccountBalanceWallet,
                                                 contentDescription = tr("Wallet balance"),
                                                 tint = Color.White,
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(11.dp)
                                             )
                                         }
-                                        Text(
-                                            text = tr("Wallet Balance"),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = InterFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 11.5.sp
-                                            ),
-                                            color = muted,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            text = walletDisplay,
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontFamily = MontserratFontFamily,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 13.sp,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = if (dark) Color.White else MenuBaseDeep,
-                                            maxLines = 1
-                                        )
+                                        Column {
+                                            Text(
+                                                text = tr("Wallet"),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = InterFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 8.5.sp,
+                                                    lineHeight = 10.sp
+                                                ),
+                                                color = muted,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = walletDisplay,
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontFamily = MontserratFontFamily,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 12.5.sp,
+                                                    lineHeight = 15.sp,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = if (dark) Color.White else MenuBaseDeep,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -417,13 +412,13 @@ fun RoyalVipDrawerContent(
             }
 
             // ---- Grouped menu cards --------------------------------------
+            // No scroll: every menu item fits on one screen.
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 DrawerReveal(visible = isOpen, index = 2) { MenuSectionHeader(tr("ACCOUNT"), dark) }
                 DrawerReveal(visible = isOpen, index = 3) {
@@ -591,12 +586,13 @@ fun RoyalVipDrawerContent(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp
                             ),
                             color = if (dark) Color(0xFFB9C2D8) else MenuRowMuted,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 6.dp)
+                                .padding(top = 1.dp, bottom = 2.dp)
                                 .testTag("drawer_version_text"),
                             textAlign = TextAlign.Center
                         )
@@ -649,13 +645,13 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 7.dp, bottom = 2.dp),
+            .padding(start = 4.dp, top = 4.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(width = 3.5.dp, height = 13.dp)
+                .size(width = 3.dp, height = 11.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(HomeActionGradient)
         )
@@ -664,8 +660,8 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 10.5.sp,
-                letterSpacing = 1.2.sp
+                fontSize = 10.sp,
+                letterSpacing = 1.1.sp
             ),
             color = if (dark) HomeGoldLight else HomeBrandDeep
         )
@@ -675,16 +671,16 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
 @Composable
 private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(15.dp),
         color = if (dark) HomeNavyLight else Color.White,
         border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
-        shadowElevation = 3.dp,
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 5.dp, vertical = 4.dp),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
             content = content
         )
@@ -738,10 +734,10 @@ private fun MenuRow(
                     indication = null,
                     onClick = onClick
                 )
-                .padding(horizontal = 8.dp, vertical = 7.dp)
+                .padding(horizontal = 7.dp, vertical = 4.dp)
                 .testTag(testTag),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val iconChipModifier = when {
                 destructive -> Modifier.background(if (dark) Color(0xFF57303A) else Color(0xFFFFE1DC))
@@ -750,7 +746,7 @@ private fun MenuRow(
             }
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(25.dp)
                     .clip(CircleShape)
                     .then(iconChipModifier),
                 contentAlignment = Alignment.Center
@@ -763,7 +759,7 @@ private fun MenuRow(
                     } else {
                         Color.White
                     },
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
             Text(
@@ -771,8 +767,8 @@ private fun MenuRow(
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp
                 ),
                 color = when {
                     destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
@@ -786,8 +782,8 @@ private fun MenuRow(
             if (badgeCount > 0) {
                 Box(
                     modifier = Modifier
-                        .height(20.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(9.dp))
                         .background(MenuLogoutRed)
                         .padding(horizontal = 7.dp),
                     contentAlignment = Alignment.Center
@@ -809,7 +805,7 @@ private fun MenuRow(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = if (dark) Color(0xFFB9C2D8) else HomeMutedInk.copy(alpha = 0.7f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -817,7 +813,7 @@ private fun MenuRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 51.dp, end = 8.dp)
+                    .padding(start = 42.dp, end = 8.dp)
                     .height(1.dp)
                     .background(
                         if (dark) Color.White.copy(alpha = 0.08f) else HomeOutline.copy(alpha = 0.55f)
