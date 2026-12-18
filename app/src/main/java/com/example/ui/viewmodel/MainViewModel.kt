@@ -585,13 +585,16 @@ class MainViewModel @JvmOverloads constructor(
                     }
                     when (profileRes) {
                         is ApiResult.Success -> {
-                            val hasLock = (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
+                            val verifyPending = prefs.mpinVerifyPending
+                            val hasLock = (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut && !verifyPending
                             _state.update {
                                 it.copy(
                                     isSessionChecking = false,
                                     isAuthenticated = !hasLock,
                                     hasPersistedUnlockSession = true,
                                     pendingQuickUnlock = hasLock,
+                                    pendingMpinVerify = verifyPending,
+                                    mpinSetOnServer = prefs.mpinSetOnServer,
                                     memberProfile = profileRes.data,
                                     walletBalance = parseBalanceValue(profileRes.data.referenceBadgeValue) ?: it.walletBalance,
                                     mpinFailedAttempts = stored.mpinFailedAttempts,
@@ -599,7 +602,7 @@ class MainViewModel @JvmOverloads constructor(
                                     lastSyncedLabel = "Session Restored"
                                 )
                             }
-                            if (!hasLock) {
+                            if (!hasLock && !verifyPending) {
                                 refreshDashboardData()
                                 startDashboardAutoRefresh()
                             }
@@ -705,20 +708,23 @@ class MainViewModel @JvmOverloads constructor(
     ) {
         val cachedMember = stored.member?.toDomain()
         val hasValidSnapshot = cachedMember != null && !stored.accessToken.isNullOrBlank()
-        val hasLock = hasValidSnapshot && (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut
+        val verifyPending = prefs.mpinVerifyPending
+        val hasLock = hasValidSnapshot && (prefs.mpinConfigured || prefs.biometricEnabled) && !stored.mpinLockedOut && !verifyPending
         _state.update {
             it.copy(
                 isSessionChecking = false,
                 isAuthenticated = hasValidSnapshot && !hasLock,
                 hasPersistedUnlockSession = hasValidSnapshot,
                 pendingQuickUnlock = hasLock,
+                pendingMpinVerify = hasValidSnapshot && verifyPending,
+                mpinSetOnServer = prefs.mpinSetOnServer,
                 memberProfile = cachedMember,
                 mpinFailedAttempts = stored.mpinFailedAttempts,
                 mpinLockedOut = stored.mpinLockedOut,
                 lastSyncedLabel = if (hasValidSnapshot) "Syncing live session..." else it.lastSyncedLabel
             )
         }
-        if (triggerBackgroundRefresh && hasValidSnapshot && !hasLock) {
+        if (triggerBackgroundRefresh && hasValidSnapshot && !hasLock && !verifyPending) {
             refreshDashboardData()
             startDashboardAutoRefresh()
         }
@@ -1265,6 +1271,13 @@ class MainViewModel @JvmOverloads constructor(
                         member = session.member
                     )
                     preferencesStore.updateLastMemberId(session.member.memberId)
+                    val currentPrefs = runCatching { preferencesStore.preferencesFlow.first() }
+                        .getOrNull() ?: _state.value.preferences
+                    val pendingVerify = !currentPrefs.mpinConfigured && !session.mpinLocked
+                    // Save the gate on disk before the screen opens, so a kill or
+                    // crash cannot bypass MPIN verify and open the dashboard.
+                    preferencesStore.setMpinVerifyPending(pendingVerify)
+                    preferencesStore.setMpinSetOnServer(session.mpinSet)
                     _state.update {
                         it.copy(
                             isAuthenticated = true,
@@ -1277,7 +1290,7 @@ class MainViewModel @JvmOverloads constructor(
                             mpinFailedAttempts = 0,
                             mpinLockedOut = session.mpinLocked,
                             mpinSetOnServer = session.mpinSet,
-                            pendingMpinVerify = !it.preferences.mpinConfigured && !session.mpinLocked,
+                            pendingMpinVerify = pendingVerify,
                             transientMessage = if (session.mpinLocked) {
                                 tr("MPIN is locked for a short time. You are signed in with password.")
                             } else {
@@ -1962,6 +1975,8 @@ class MainViewModel @JvmOverloads constructor(
                         is ApiResult.Success -> {
                             sessionVault.saveMpinForUser(resolvedUserId, mpin)
                             preferencesStore.setMpinConfigured(true)
+                            preferencesStore.setMpinVerifyPending(false)
+                            preferencesStore.setMpinSetOnServer(true)
                             _state.update {
                                 it.copy(
                                     isLoading = false,
@@ -2002,6 +2017,7 @@ class MainViewModel @JvmOverloads constructor(
                                 // Offline: keep the PIN on this phone and sync it on the next login.
                                 sessionVault.saveMpinForUser(resolvedUserId, mpin)
                                 preferencesStore.setMpinConfigured(true)
+                                preferencesStore.setMpinVerifyPending(false)
                                 _state.update {
                                     it.copy(
                                         isLoading = false,
@@ -2031,6 +2047,7 @@ class MainViewModel @JvmOverloads constructor(
                 } else if (firebaseUser != null) {
                     sessionVault.saveMpinForUser(firebaseUser.uid, mpin)
                     preferencesStore.setMpinConfigured(true)
+                    preferencesStore.setMpinVerifyPending(false)
                     _state.update {
                         it.copy(
                             isLoading = false,
@@ -2103,6 +2120,8 @@ class MainViewModel @JvmOverloads constructor(
                             val localUser = resolvedUserId ?: session.member.memberId
                             sessionVault.saveMpinForUser(localUser, mpin)
                             preferencesStore.setMpinConfigured(true)
+                            preferencesStore.setMpinVerifyPending(false)
+                            preferencesStore.setMpinSetOnServer(true)
                             sessionVault.resetMpinFailures()
                             _state.update {
                                 it.copy(
@@ -2154,6 +2173,8 @@ class MainViewModel @JvmOverloads constructor(
                                             repository.updateMpin(mpin)
                                         }
                                         sessionVault.resetMpinFailures()
+                                        preferencesStore.setMpinVerifyPending(false)
+                                        preferencesStore.setMpinSetOnServer(true)
                                         _state.update {
                                             it.copy(
                                                 isAuthenticated = true,
@@ -2193,6 +2214,7 @@ class MainViewModel @JvmOverloads constructor(
                 } else if (firebaseUser != null) {
                     when (val outcome = sessionVault.verifyStoredMpin(firebaseUser.uid, mpin)) {
                         MpinVerifyOutcome.Verified -> {
+                            preferencesStore.setMpinVerifyPending(false)
                             _state.update {
                                 it.copy(
                                     isLoading = false,

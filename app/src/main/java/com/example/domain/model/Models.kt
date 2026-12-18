@@ -505,6 +505,10 @@ data class AppUpdateInfo(
 data class AccountPreferences(
     val biometricEnabled: Boolean = false,
     val mpinConfigured: Boolean = false,
+    // Saved across app restarts: true between password login and MPIN verify.
+    val mpinVerifyPending: Boolean = false,
+    // Server MPIN status for the pending verify/setup screen after a restart.
+    val mpinSetOnServer: Boolean = true,
     val announcementsPushEnabled: Boolean = true,
     val securityAlertsPushEnabled: Boolean = true,
     val compactDashboardMode: Boolean = false,

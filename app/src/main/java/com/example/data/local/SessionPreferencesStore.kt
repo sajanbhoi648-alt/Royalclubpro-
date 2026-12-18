@@ -180,6 +180,8 @@ class SessionPreferencesStore(private val context: Context) {
     private object Keys {
         val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         val MPIN_CONFIGURED = booleanPreferencesKey("mpin_configured")
+        val MPIN_VERIFY_PENDING = booleanPreferencesKey("mpin_verify_pending")
+        val MPIN_SET_ON_SERVER = booleanPreferencesKey("mpin_set_on_server")
         val ANNOUNCEMENTS_PUSH = booleanPreferencesKey("announcements_push")
         val SECURITY_ALERTS_PUSH = booleanPreferencesKey("security_alerts_push")
         val COMPACT_DASHBOARD = booleanPreferencesKey("compact_dashboard")
@@ -202,6 +204,8 @@ class SessionPreferencesStore(private val context: Context) {
             AccountPreferences(
                 biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false,
                 mpinConfigured = prefs[Keys.MPIN_CONFIGURED] ?: false,
+                mpinVerifyPending = prefs[Keys.MPIN_VERIFY_PENDING] ?: false,
+                mpinSetOnServer = prefs[Keys.MPIN_SET_ON_SERVER] ?: true,
                 announcementsPushEnabled = prefs[Keys.ANNOUNCEMENTS_PUSH] ?: true,
                 securityAlertsPushEnabled = prefs[Keys.SECURITY_ALERTS_PUSH] ?: true,
                 compactDashboardMode = prefs[Keys.COMPACT_DASHBOARD] ?: false,
@@ -281,6 +285,14 @@ class SessionPreferencesStore(private val context: Context) {
         safeEdit { it[Keys.MPIN_CONFIGURED] = configured }
     }
 
+    suspend fun setMpinVerifyPending(pending: Boolean) {
+        safeEdit { it[Keys.MPIN_VERIFY_PENDING] = pending }
+    }
+
+    suspend fun setMpinSetOnServer(onServer: Boolean) {
+        safeEdit { it[Keys.MPIN_SET_ON_SERVER] = onServer }
+    }
+
     suspend fun setAnnouncementsPush(enabled: Boolean) {
         safeEdit { it[Keys.ANNOUNCEMENTS_PUSH] = enabled }
     }
@@ -332,6 +344,8 @@ class SessionPreferencesStore(private val context: Context) {
             prefs.remove(Keys.LAST_MEMBER_ID)
             prefs.remove(Keys.LOCAL_AVATAR_URI)
             prefs[Keys.MPIN_CONFIGURED] = false
+            prefs[Keys.MPIN_VERIFY_PENDING] = false
+            prefs.remove(Keys.MPIN_SET_ON_SERVER)
             prefs[Keys.BIOMETRIC_ENABLED] = false
             val rawCache = prefs[Keys.DASHBOARD_CACHE_JSON]
             if (!rawCache.isNullOrBlank()) {

@@ -1007,7 +1007,12 @@ fun RoyalClubProApp(
                                     pendingQuickUnlock = uiState.pendingQuickUnlock,
                                     preferBiometricUnlock = uiState.preferences.biometricEnabled,
                                     onNavigateDashboard = {
-                                        if (startAtNotifications) {
+                                        if (uiState.pendingMpinVerify) {
+                                            navController.navigate(AppRoute.MpinRoute(isSetupMode = !uiState.mpinSetOnServer)) {
+                                                popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        } else if (startAtNotifications) {
                                             navController.navigate(AppRoute.NotificationsRoute) {
                                                 popUpTo<AppRoute.SplashRoute> { inclusive = true }
                                                 launchSingleTop = true
