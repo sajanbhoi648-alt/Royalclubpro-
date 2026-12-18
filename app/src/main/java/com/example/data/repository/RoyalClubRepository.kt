@@ -117,6 +117,8 @@ interface RoyalClubRepository {
     suspend fun verifyOtp(contact: String, otpCode: String, flowType: String): ApiResult<AuthSession>
     suspend fun requestPasswordReset(contact: String): ApiResult<String>
     suspend fun resetPassword(contact: String, otpCode: String, newPassword: String): ApiResult<String>
+    suspend fun requestMpinReset(contact: String): ApiResult<String>
+    suspend fun resetMpin(contact: String, otpCode: String, newMpin: String): ApiResult<String>
     suspend fun refreshSession(refreshToken: String): ApiResult<AuthSession>
     suspend fun logout(refreshToken: String?): ApiResult<Unit>
     suspend fun verifyMpin(mpin: String): ApiResult<AuthSession>
@@ -670,6 +672,70 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                     ApiResult.Success(outcome.message ?: tr("Password updated."))
                 } else {
                     ApiResult.Error(ApiError.Unauthorized(outcome.message ?: "Password reset failed."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun requestMpinReset(contact: String): ApiResult<String> {
+        val cleanContact = contact.trim()
+        val request = OtpAuthRequestDto(
+            action = "forgot_mpin",
+            contact = cleanContact,
+            phone = cleanContact,
+            flowType = "RESET_MPIN"
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.otpAuthAction(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = RenflairResponseParser.parseMessageOutcome(
+                    res.data,
+                    tr("Verification code sent to {0}.", cleanContact)
+                )
+                if (outcome.isSuccess) {
+                    ApiResult.Success(outcome.message ?: tr("Verification code sent."))
+                } else {
+                    ApiResult.Error(ApiError.ValidationError(outcome.message ?: "Unable to send reset code."))
+                }
+            }
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun resetMpin(
+        contact: String,
+        otpCode: String,
+        newMpin: String
+    ): ApiResult<String> {
+        val cleanContact = contact.trim()
+        val request = OtpAuthRequestDto(
+            action = "reset_mpin",
+            contact = cleanContact,
+            phone = cleanContact,
+            otp = otpCode.trim(),
+            newMpin = newMpin,
+            flowType = "RESET_MPIN"
+        )
+        return when (
+            val res = executeRawBackendCall(isProtectedEndpoint = false) {
+                it.otpAuthAction(request)
+            }
+        ) {
+            is ApiResult.Success -> {
+                val outcome = RenflairResponseParser.parseMessageOutcome(
+                    res.data,
+                    tr("MPIN changed. Login with your new MPIN.")
+                )
+                if (outcome.isSuccess) {
+                    ApiResult.Success(outcome.message ?: tr("MPIN changed. Login with your new MPIN."))
+                } else {
+                    ApiResult.Error(ApiError.Unauthorized(outcome.message ?: "MPIN reset failed."))
                 }
             }
             is ApiResult.Error -> res

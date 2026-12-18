@@ -129,6 +129,7 @@ import com.example.ui.screens.auth.BiometricScreen
 import com.example.ui.screens.auth.FastSignupScreen
 import com.example.ui.screens.auth.LoginScreen
 import com.example.ui.screens.auth.MpinScreen
+import com.example.ui.screens.auth.ResetMpinScreen
 import com.example.ui.screens.auth.SetPasswordScreen
 import com.example.ui.screens.auth.SplashScreen
 import com.example.ui.screens.dashboard.DashboardScreen
@@ -806,6 +807,14 @@ fun RoyalClubProApp(
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
             }
+        } else if (currentDestination?.hasRoute<AppRoute.ResetMpinRoute>() == true) {
+            lastBackHandledAt = System.currentTimeMillis()
+            viewModel.clearMpinResetOtpState()
+            if (!safePopBackStack()) {
+                navController.navigate(AppRoute.MpinRoute(isSetupMode = false)) {
+                    launchSingleTop = true
+                }
+            }
         } else if (currentDestination?.hasRoute<AppRoute.AdminPanelRoute>() == true) {
             viewModel.lockAdminSession()
             lastBackHandledAt = System.currentTimeMillis()
@@ -1176,6 +1185,41 @@ fun RoyalClubProApp(
                                 )
                             }
 
+                            composable<AppRoute.ResetMpinRoute> {
+                                ResetMpinScreen(
+                                    isLoading = uiState.isLoading,
+                                    otpCooldownSeconds = uiState.mpinResetOtpCooldownSeconds,
+                                    otpSentContact = uiState.mpinResetOtpSentContact,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onBack = {
+                                        viewModel.clearError()
+                                        viewModel.clearMpinResetOtpState()
+                                        if (!navController.popBackStack()) {
+                                            navController.navigate(AppRoute.MpinRoute(isSetupMode = false)) {
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    },
+                                    onSendResetCode = { phone ->
+                                        viewModel.requestMpinResetOtp(phone)
+                                    },
+                                    onResetMpin = { phone, otp, newMpin, confirmMpin ->
+                                        viewModel.resetMpinWithOtp(phone, otp, newMpin, confirmMpin) {
+                                            viewModel.clearMpinResetOtpState()
+                                            val hasSession = uiState.hasPersistedUnlockSession || uiState.isAuthenticated
+                                            navController.navigate(
+                                                if (hasSession) AppRoute.MpinRoute(isSetupMode = false)
+                                                else AppRoute.LoginRoute
+                                            ) {
+                                                popUpTo(0) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
                             composable<AppRoute.MpinRoute> { entry ->
                                 val args = remember(entry) {
                                     runCatching { entry.toRoute<AppRoute.MpinRoute>() }
@@ -1228,11 +1272,10 @@ fun RoyalClubProApp(
                                     onNavigateBiometric = {
                                         navController.navigate(AppRoute.BiometricRoute)
                                     },
-                                    onNavigatePasswordLogin = {
+                                    onNavigateForgotMpin = {
                                         viewModel.clearError()
-                                        if (uiState.pendingMpinVerify) viewModel.cancelPendingMpinVerification()
-                                        navController.navigate(AppRoute.LoginRoute) {
-                                            popUpTo(0) { inclusive = true }
+                                        viewModel.clearMpinResetOtpState()
+                                        navController.navigate(AppRoute.ResetMpinRoute) {
                                             launchSingleTop = true
                                         }
                                     },
@@ -1259,9 +1302,10 @@ fun RoyalClubProApp(
                                             navigateToDashboardClearingAuth()
                                         }
                                     },
-                                    onNavigatePasswordLogin = {
-                                        navController.navigate(AppRoute.LoginRoute) {
-                                            popUpTo(0) { inclusive = true }
+                                    onNavigateForgotMpin = {
+                                        viewModel.clearError()
+                                        viewModel.clearMpinResetOtpState()
+                                        navController.navigate(AppRoute.ResetMpinRoute) {
                                             launchSingleTop = true
                                         }
                                     }

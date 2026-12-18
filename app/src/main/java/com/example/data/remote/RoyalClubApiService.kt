@@ -31,7 +31,8 @@ data class OtpAuthRequestDto(
     @Json(name = "contact") val contact: String? = null,
     @Json(name = "otp") val otp: String? = null,
     @Json(name = "flow_type") val flowType: String? = null,
-    @Json(name = "new_password") val newPassword: String? = null
+    @Json(name = "new_password") val newPassword: String? = null,
+    @Json(name = "new_mpin") val newMpin: String? = null
 )
 
 @JsonClass(generateAdapter = true)

@@ -17,6 +17,9 @@ sealed interface AppRoute {
     data object SetPasswordRoute : AppRoute
 
     @Serializable
+    data object ResetMpinRoute : AppRoute
+
+    @Serializable
     data class MpinRoute(
         val isSetupMode: Boolean = false
     ) : AppRoute

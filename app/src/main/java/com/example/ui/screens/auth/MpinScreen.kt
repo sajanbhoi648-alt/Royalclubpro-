@@ -67,7 +67,7 @@ fun MpinScreen(
     onBack: () -> Unit,
     onSubmitMpin: (String) -> Unit,
     onNavigateBiometric: () -> Unit,
-    onNavigatePasswordLogin: () -> Unit,
+    onNavigateForgotMpin: () -> Unit,
     onSignOutSession: () -> Unit,
     isSetupSaved: Boolean = false,
     onGoToLogin: () -> Unit = {}
@@ -346,7 +346,7 @@ fun MpinScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .testTag("mpin_forgot_link")
-                    .clickable(onClick = onNavigatePasswordLogin)
+                    .clickable(onClick = onNavigateForgotMpin)
                     .padding(vertical = 6.dp)
             )
 

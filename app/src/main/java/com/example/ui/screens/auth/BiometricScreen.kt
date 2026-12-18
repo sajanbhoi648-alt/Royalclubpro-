@@ -98,7 +98,7 @@ fun BiometricScreen(
     onDismissError: () -> Unit = {},
     onVerifyMpin: (String) -> Unit,
     onAuthenticated: () -> Unit,
-    onNavigatePasswordLogin: () -> Unit
+    onNavigateForgotMpin: () -> Unit
 ) {
     val context = LocalContext.current
     val biometricManager = remember(context) { BiometricManager.from(context) }
@@ -394,7 +394,7 @@ fun BiometricScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .testTag("bio_forgot_mpin_link")
-                            .clickable(onClick = onNavigatePasswordLogin)
+                            .clickable(onClick = onNavigateForgotMpin)
                             .padding(vertical = 6.dp)
                     )
                 }

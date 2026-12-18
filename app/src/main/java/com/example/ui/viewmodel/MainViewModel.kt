@@ -224,6 +224,8 @@ data class RoyalClubUiState(
     val otpSentContact: String? = null,
     val resetOtpCooldownSeconds: Int = 0,
     val resetOtpSentContact: String? = null,
+    val mpinResetOtpCooldownSeconds: Int = 0,
+    val mpinResetOtpSentContact: String? = null,
     val isSendingWithdrawOtp: Boolean = false,
     val mpinFailedAttempts: Int = 0,
     val mpinMaxAttempts: Int = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
@@ -307,6 +309,7 @@ class MainViewModel @JvmOverloads constructor(
     private var adminRefreshJob: Job? = null
     private var otpCooldownJob: Job? = null
     private var resetOtpCooldownJob: Job? = null
+    private var mpinResetOtpCooldownJob: Job? = null
     // Guards so a fast double tap sends only one OTP request.
     private val otpSendInFlight = AtomicBoolean(false)
     private val withdrawOtpInFlight = AtomicBoolean(false)
@@ -1935,6 +1938,161 @@ class MainViewModel @JvmOverloads constructor(
                 is ApiResult.Loading -> Unit
             }
         }
+    }
+
+    fun clearMpinResetOtpState() {
+        mpinResetOtpCooldownJob?.cancel()
+        _state.update { it.copy(mpinResetOtpCooldownSeconds = 0, mpinResetOtpSentContact = null) }
+    }
+
+    /** Sends an OTP to the registered mobile so the member can set a new MPIN. */
+    fun requestMpinResetOtp(contact: String) {
+        if (_state.value.mpinResetOtpCooldownSeconds > 0) {
+            val msg = tr("Wait {0}s before requesting another reset code.", _state.value.mpinResetOtpCooldownSeconds)
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("OTP Cooldown", msg)
+                )
+            }
+            return
+        }
+        val clean = contact.trim()
+        if (AuthInputValidator.validatePhone(clean) != null) {
+            val msg = tr("Enter a valid registered mobile number.")
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(msg),
+                    systemPopup = SystemPopup.ValidationError("Invalid Mobile", msg)
+                )
+            }
+            return
+        }
+        if (!otpSendInFlight.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+                when (val res = repository.requestMpinReset(clean)) {
+                    is ApiResult.Success -> {
+                        startMpinResetOtpCooldown(clean)
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                mpinResetOtpSentContact = clean,
+                                systemPopup = SystemPopup.Success(
+                                    badge = tr("OTP SENT"),
+                                    title = tr("MPIN Reset Code Sent"),
+                                    message = res.data
+                                )
+                            )
+                        }
+                    }
+                    is ApiResult.Error -> {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                activeError = res.error,
+                                systemPopup = apiErrorToPopup(res.error, "Reset Request Failed") {
+                                    requestMpinResetOtp(contact)
+                                }
+                            )
+                        }
+                    }
+                    is ApiResult.Loading -> Unit
+                }
+            } finally {
+                otpSendInFlight.set(false)
+            }
+        }
+    }
+
+    /** Verifies the OTP on the server, saves the new MPIN there, and updates this phone. */
+    fun resetMpinWithOtp(
+        phone: String,
+        otp: String,
+        newMpin: String,
+        confirmMpin: String,
+        onResetSuccess: () -> Unit
+    ) {
+        val cleanPhone = phone.trim()
+        val errorMsg = when {
+            AuthInputValidator.validatePhone(cleanPhone) != null ->
+                tr("Enter a valid registered mobile number.")
+            otp.trim().length != 6 || otp.trim().any { !it.isDigit() } ->
+                tr("Enter the 6-digit verification code.")
+            AuthInputValidator.validateMpin(newMpin) != null ->
+                tr("Enter a 4-digit numeric MPIN.")
+            isEasyMpinForReset(newMpin) ->
+                tr("This MPIN is too easy to guess. Avoid 1234, 1111 and similar.")
+            newMpin != confirmMpin ->
+                tr("New MPIN and confirmation do not match.")
+            else -> null
+        }
+        if (errorMsg != null) {
+            _state.update {
+                it.copy(
+                    activeError = ApiError.ValidationError(errorMsg),
+                    systemPopup = SystemPopup.ValidationError("Invalid MPIN Reset", errorMsg)
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
+            when (val res = repository.resetMpin(cleanPhone, otp.trim(), newMpin)) {
+                is ApiResult.Success -> {
+                    mpinResetOtpCooldownJob?.cancel()
+                    val stored = sessionVault.readSession()
+                    val uid = stored.sessionUserId
+                        ?: _state.value.memberProfile?.memberId
+                        ?: safeFirebaseUser(getApplication())?.uid
+                    if (!uid.isNullOrBlank()) {
+                        sessionVault.saveMpinForUser(uid, newMpin)
+                        preferencesStore.setMpinConfigured(true)
+                        preferencesStore.setMpinSetOnServer(true)
+                        sessionVault.resetMpinFailures()
+                    }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            mpinFailedAttempts = 0,
+                            mpinLockedOut = false,
+                            mpinResetOtpCooldownSeconds = 0,
+                            mpinResetOtpSentContact = null,
+                            activeError = null,
+                            systemPopup = SystemPopup.Success(
+                                badge = tr("MPIN CHANGED"),
+                                title = tr("MPIN Changed"),
+                                message = res.data
+                            )
+                        )
+                    }
+                    onResetSuccess()
+                }
+                is ApiResult.Error -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            activeError = res.error,
+                            systemPopup = apiErrorToPopup(res.error, "MPIN Reset Failed") {
+                                resetMpinWithOtp(phone, otp, newMpin, confirmMpin, onResetSuccess)
+                            }
+                        )
+                    }
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    private fun isEasyMpinForReset(mpin: String): Boolean {
+        if (!Regex("^\\d{4}$").matches(mpin)) return false
+        if (mpin.toSet().size == 1) return true
+        val digits = mpin.map { it.digitToInt() }
+        val ascending = digits.withIndex().all { (i, d) -> i == 0 || d == digits[i - 1] + 1 }
+        val descending = digits.withIndex().all { (i, d) -> i == 0 || d == digits[i - 1] - 1 }
+        return ascending || descending
     }
 
     fun submitMpin(mpin: String, isSetupMode: Boolean, onSuccess: () -> Unit) {
@@ -5223,6 +5381,17 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    private fun startMpinResetOtpCooldown(contact: String) {
+        mpinResetOtpCooldownJob?.cancel()
+        _state.update { it.copy(mpinResetOtpCooldownSeconds = 60, mpinResetOtpSentContact = contact) }
+        mpinResetOtpCooldownJob = viewModelScope.launch {
+            for (sec in 59 downTo 0) {
+                delay(1_000L)
+                _state.update { it.copy(mpinResetOtpCooldownSeconds = sec) }
+            }
+        }
+    }
+
     private fun startResetOtpCooldown(contact: String) {
         resetOtpCooldownJob?.cancel()
         _state.update { it.copy(resetOtpCooldownSeconds = 60, resetOtpSentContact = contact) }
@@ -5286,6 +5455,7 @@ class MainViewModel @JvmOverloads constructor(
         adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
+        mpinResetOtpCooldownJob?.cancel()
         stopFirestoreListenersBeforeSignOut()
         NetworkClientFactory.clearAllTokens()
         WinCelebrationStore.setActiveUser(getApplication(), null)
@@ -5314,6 +5484,7 @@ class MainViewModel @JvmOverloads constructor(
         autoSyncDoneOnce = false
         pendingRetryAction = null
         backendFinanceLoaded = false
+        mpinResetOtpCooldownJob?.cancel()
         stopFirestoreListenersBeforeSignOut()
         NetworkClientFactory.clearAllTokens()
         WinCelebrationStore.setActiveUser(getApplication(), null)
@@ -5347,6 +5518,7 @@ class MainViewModel @JvmOverloads constructor(
         adminRefreshJob?.cancel()
         otpCooldownJob?.cancel()
         resetOtpCooldownJob?.cancel()
+        mpinResetOtpCooldownJob?.cancel()
         pendingRetryAction = null
         backendFinanceLoaded = false
         stopFirestoreListenersBeforeSignOut()

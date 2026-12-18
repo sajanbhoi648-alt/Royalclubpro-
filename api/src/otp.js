@@ -93,6 +93,16 @@ function issueChallenge(phone, flowType) {
 
 const findByPhone = (phone) => db.prepare("SELECT * FROM users WHERE phone = ?").get(phone);
 
+/** 1234, 1111 and other easy 4-digit PINs are not allowed. */
+function isEasyMpin(mpin) {
+  if (!/^\d{4}$/.test(mpin)) return false;
+  if (new Set(mpin).size === 1) return true;
+  const digits = [...mpin].map(Number);
+  const ascending = digits.every((d, i) => i === 0 || d === digits[i - 1] + 1);
+  const descending = digits.every((d, i) => i === 0 || d === digits[i - 1] - 1);
+  return ascending || descending;
+}
+
 function createUserForPhone(phone) {
   const id = newId();
   const referralCode = uniqueReferralCode(db);
@@ -140,13 +150,18 @@ otpRouter.post([...PATHS], async (req, res, next) => {
     if (!phone || phone.length < 10) throw bad("Enter a valid mobile number.");
     const ip = clientIp(req);
 
-    if (action === "request_otp" || action === "send_otp" || action === "forgot_password") {
+    if (
+      action === "request_otp" ||
+      action === "send_otp" ||
+      action === "forgot_password" ||
+      action === "forgot_mpin"
+    ) {
       // Signup OTP is only for new numbers. Existing members sign in instead.
       if (flowType === "SIGNUP" && findByPhone(phone)) {
         throw new HttpError(409, "This mobile number is already registered. Please login.");
       }
-      // Password reset is only for existing members.
-      if (action === "forgot_password" && !findByPhone(phone)) {
+      // Password and MPIN reset are only for existing members.
+      if ((action === "forgot_password" || action === "forgot_mpin") && !findByPhone(phone)) {
         throw new HttpError(404, "No account found with this mobile number. Please sign up.");
       }
       enforceLimit(`otp-request-ip:${ip}`, 10, 15 * 60 * 1000, "Too many OTP requests.");
@@ -162,7 +177,14 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       let otp;
       try {
         const previous = challenges.get(phone);
-        otp = issueChallenge(phone, action === "forgot_password" ? "RESET_PASSWORD" : flowType);
+        otp = issueChallenge(
+          phone,
+          action === "forgot_password"
+            ? "RESET_PASSWORD"
+            : action === "forgot_mpin"
+              ? "RESET_MPIN"
+              : flowType,
+        );
         try {
           await sendOtpSms(phone, otp);
         } catch (error) {
@@ -182,7 +204,7 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       return;
     }
 
-    if (action === "verify_otp" || action === "reset_password") {
+    if (action === "verify_otp" || action === "reset_password" || action === "reset_mpin") {
       enforceLimit(`otp-verify-ip:${ip}`, 30, 15 * 60 * 1000, "Too many OTP attempts.");
       const entry = challenges.get(phone);
       if (!entry) throw new HttpError(401, "OTP session expired. Please request a new OTP.");
@@ -200,9 +222,27 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       }
       challenges.delete(phone);
 
-      const user = findByPhone(phone) || createUserForPhone(phone);
+      const existingUser = findByPhone(phone);
+      if (action === "reset_mpin" && !existingUser) {
+        throw new HttpError(404, "No account found with this mobile number. Please sign up.");
+      }
+      const user = existingUser || createUserForPhone(phone);
       if (user.disabled) {
         throw new HttpError(403, user.block_reason || "Your account is blocked.");
+      }
+
+      if (action === "reset_mpin") {
+        const newMpin = String(body.new_mpin ?? body.newMpin ?? body.mpin ?? "").trim();
+        if (!/^\d{4}$/.test(newMpin)) throw bad("Enter a 4-digit numeric MPIN.");
+        if (isEasyMpin(newMpin)) {
+          throw bad("This MPIN is too easy to guess. Avoid 1234, 1111 and similar.");
+        }
+        // OTP proves phone ownership, so the new MPIN also clears the MPIN lock.
+        db.prepare(
+          "UPDATE users SET mpin_hash = ?, mpin_failed_attempts = 0, mpin_locked_until = NULL WHERE id = ?",
+        ).run(bcrypt.hashSync(newMpin, 10), user.id);
+        res.json({ success: true, message: "MPIN changed. Login with your new MPIN." });
+        return;
       }
 
       if (action === "reset_password") {
