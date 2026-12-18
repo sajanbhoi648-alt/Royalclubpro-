@@ -489,6 +489,8 @@ fun RoyalClubProApp(
     var showExitConfirmDialog by rememberSaveable { mutableStateOf(false) }
     // A tap that lands right after back must not reopen the page we just left.
     var lastBackHandledAt by remember { mutableStateOf(0L) }
+    // The page opened from the side menu. Back returns to the side menu, not home.
+    var menuOpenedRoute by remember { mutableStateOf<AppRoute?>(null) }
     var chartModalMarketId by rememberSaveable { mutableStateOf<String?>(null) }
     val safeMarkets = remember(uiState.markets) {
         MarketDataSanitizer.sanitizeList(uiState.markets)
@@ -559,6 +561,15 @@ fun RoyalClubProApp(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val backStackEntries by navController.currentBackStack.collectAsStateWithLifecycle()
+
+    // The menu mark stays only while its page is still on the back stack.
+    LaunchedEffect(backStackEntries, menuOpenedRoute) {
+        val origin = menuOpenedRoute
+        if (origin != null && backStackEntries.none { it.destination.hasRoute(origin::class) }) {
+            menuOpenedRoute = null
+        }
+    }
 
     // Strict Route Auth Guard: block unauthenticated access to protected member or admin destinations
     LaunchedEffect(
@@ -784,8 +795,31 @@ fun RoyalClubProApp(
     }
 
     fun navigateFromDrawer(route: AppRoute) {
+        menuOpenedRoute = route
         coroutineScope.launch { drawerState.close() }
         safeNavigateSingleTop(route)
+    }
+
+    fun isMenuOpenedDestination(): Boolean {
+        val origin = menuOpenedRoute ?: return false
+        return currentDestination?.hasRoute(origin::class) == true
+    }
+
+    // Back from a side-menu page opens the side menu again, not the home page.
+    fun returnToMenuDrawer() {
+        lastBackHandledAt = System.currentTimeMillis()
+        if (!safePopBackStack()) navigateToDashboardClearingAuth()
+        menuOpenedRoute = null
+        coroutineScope.launch { drawerState.open() }
+    }
+
+    // Top bar back arrow: a side-menu page returns to the menu, other pages pop as before.
+    fun leaveMenuPageOrPop() {
+        if (isMenuOpenedDestination()) {
+            returnToMenuDrawer()
+        } else if (!safePopBackStack()) {
+            navigateToDashboardClearingAuth()
+        }
     }
 
     // A menu button tap opens the drawer at once, even if a close is still running.
@@ -835,6 +869,8 @@ fun RoyalClubProApp(
         } else if (isRootBackDestination) {
             // Other tabs (My Bids, Passbook, Funds, Support): back goes home first.
             navigateToDashboardClearingAuth()
+        } else if (isMenuOpenedDestination()) {
+            returnToMenuDrawer()
         } else {
             lastBackHandledAt = System.currentTimeMillis()
             if (!safePopBackStack()) navigateToDashboardClearingAuth()
@@ -953,10 +989,7 @@ fun RoyalClubProApp(
                     isOpen = drawerState.targetValue == DrawerValue.Open,
                     onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
                     onNavigate = ::navigateFromDrawer,
-                    onOpenCharts = {
-                        coroutineScope.launch { drawerState.close() }
-                        safeNavigateSingleTop(AppRoute.MarketResultsRoute)
-                    },
+                    onOpenCharts = { navigateFromDrawer(AppRoute.MarketResultsRoute) },
                     onShareApp = {
                         coroutineScope.launch { drawerState.close() }
                         runCatching {
@@ -1421,7 +1454,7 @@ fun RoyalClubProApp(
                                     },
                                     onOpenAddFunds = { navigateMainTab(AppRoute.AddFundsRoute) },
                                     onOpenNotifications = { safeNavigateSingleTop(AppRoute.NotificationsRoute) },
-                                    onBack = { if (!safePopBackStack()) navigateToDashboardClearingAuth() }
+                                    onBack = { leaveMenuPageOrPop() }
                                 )
                             }
 
@@ -1716,7 +1749,7 @@ fun RoyalClubProApp(
                                     member = uiState.memberProfile,
                                     language = uiState.preferences.appLanguage,
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { leaveMenuPageOrPop() }
                                 )
                             }
 
@@ -1726,11 +1759,11 @@ fun RoyalClubProApp(
                                     onBack = {
                                         viewModel.clearError()
                                         viewModel.clearMpinResetOtpState()
-                                        navController.popBackStack()
+                                        leaveMenuPageOrPop()
                                     },
                                     onSave = { oldMpin, newMpin ->
                                         viewModel.changeMpin(oldMpin, newMpin) {
-                                            navController.popBackStack()
+                                            leaveMenuPageOrPop()
                                         }
                                     },
                                     phone = uiState.memberProfile?.phone.orEmpty(),
@@ -1743,7 +1776,7 @@ fun RoyalClubProApp(
                                     onResetMpin = { phone, otp, newMpin, confirmMpin ->
                                         viewModel.resetMpinWithOtp(phone, otp, newMpin, confirmMpin) {
                                             viewModel.clearMpinResetOtpState()
-                                            navController.popBackStack()
+                                            leaveMenuPageOrPop()
                                         }
                                     },
                                     onClearResetState = {
@@ -1756,7 +1789,7 @@ fun RoyalClubProApp(
                             composable<AppRoute.SettingsRoute> {
                                 MenuSettingScreen(
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() },
+                                    onBack = { leaveMenuPageOrPop() },
                                     mainNotification = uiState.preferences.announcementsPushEnabled,
                                     marketNotification = uiState.preferences.marketPushEnabled,
                                     biometricEnabled = uiState.preferences.biometricEnabled,
@@ -1774,14 +1807,14 @@ fun RoyalClubProApp(
                                     notifications = uiState.notifications,
                                     isLoading = uiState.isLoading || uiState.isRefreshing,
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { leaveMenuPageOrPop() }
                                 )
                             }
 
                             composable<AppRoute.HowToPlayRoute> {
                                 HowToPlayMenuScreen(
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() },
+                                    onBack = { leaveMenuPageOrPop() },
                                     initialLanguage = uiState.preferences.appLanguage,
                                     onSelectLanguage = viewModel::setAppLanguage
                                 )
@@ -1792,7 +1825,7 @@ fun RoyalClubProApp(
                                     dark = uiState.preferences.darkModeEnabled,
                                     onBack = {
                                         viewModel.clearUserIdeaState()
-                                        navController.popBackStack()
+                                        leaveMenuPageOrPop()
                                     },
                                     isSubmitting = uiState.ideaSubmitting,
                                     submitSuccess = uiState.ideaSubmitted,
@@ -1808,7 +1841,7 @@ fun RoyalClubProApp(
                                 GamesRatesMenuScreen(
                                     markets = safeMarkets,
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { leaveMenuPageOrPop() }
                                 )
                             }
 
@@ -1854,14 +1887,14 @@ fun RoyalClubProApp(
                             composable<AppRoute.PrivacyPolicyRoute> {
                                 PrivacyPolicyMenuScreen(
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { leaveMenuPageOrPop() }
                                 )
                             }
 
                             composable<AppRoute.TermsRoute> {
                                 TermsMenuScreen(
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { leaveMenuPageOrPop() }
                                 )
                             }
 
