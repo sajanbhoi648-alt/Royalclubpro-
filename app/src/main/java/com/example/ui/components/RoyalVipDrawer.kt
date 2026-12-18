@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -28,10 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -58,6 +57,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.tr
@@ -154,7 +155,7 @@ fun RoyalVipDrawerContent(
             .fillMaxWidth(0.88f),
         drawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (dark) Modifier.cinematicBackground() else Modifier.background(HomePeachWash))
@@ -170,6 +171,19 @@ fun RoyalVipDrawerContent(
                         onDragCancel = { drawerDrag = 0f }
                     )
                 }
+        ) {
+            // Fit the whole menu on short screens and with large system fonts.
+            // The menu needs about 700dp at normal font size, and text grows with fontScale.
+            val fitDensity = LocalDensity.current
+            // Large system fonts are capped so long labels like "Terms & Conditions" do not cut off.
+            val fitFontScale = fitDensity.fontScale.coerceAtMost(1.15f)
+            val neededDp = 700f * (0.82f + 0.18f * fitFontScale.coerceAtLeast(1f))
+            val fit = (maxHeight.value / neededDp).coerceIn(0.66f, 1f)
+            CompositionLocalProvider(
+                LocalDensity provides Density(fitDensity.density * fit, fitFontScale)
+            ) {
+        Column(
+            modifier = Modifier.fillMaxSize()
         ) {
             // ---- Brand bar + member card ---------------------------------
             Column(
@@ -598,6 +612,8 @@ fun RoyalVipDrawerContent(
                         )
                     }
                 }
+            }
+        }
             }
         }
     }
