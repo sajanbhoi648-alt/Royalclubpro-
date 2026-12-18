@@ -69,6 +69,7 @@ fun MpinScreen(
     onNavigateBiometric: () -> Unit,
     onNavigateForgotMpin: () -> Unit,
     onSignOutSession: () -> Unit,
+    isPendingVerify: Boolean = false,
     isSetupSaved: Boolean = false,
     onGoToLogin: () -> Unit = {}
 ) {
@@ -260,7 +261,7 @@ fun MpinScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                text = tr("MPIN Login"),
+                text = if (isPendingVerify) tr("Verify MPIN") else tr("MPIN Login"),
                 style = TextStyle(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -275,7 +276,11 @@ fun MpinScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = tr("Please enter your 4-digit MPIN to login to your account."),
+                text = if (isPendingVerify) {
+                    tr("Enter your 4-digit MPIN to finish login.")
+                } else {
+                    tr("Please enter your 4-digit MPIN to login to your account.")
+                },
                 style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp),
                 color = AuthLabelGrey,
                 textAlign = TextAlign.Center,
@@ -353,7 +358,7 @@ fun MpinScreen(
             Spacer(Modifier.height(18.dp))
 
             AuthRedButton(
-                text = tr("LOGIN"),
+                text = if (isPendingVerify) tr("VERIFY MPIN") else tr("LOGIN"),
                 isLoading = isLoading,
                 enabled = canSubmit,
                 onClick = { onSubmitMpin(mpin) },
@@ -364,17 +369,20 @@ fun MpinScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = tr("Use Fingerprint"),
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                    color = AuthLabelGrey,
-                    modifier = Modifier
-                        .clickable(onClick = onNavigateBiometric)
-                        .padding(vertical = 6.dp)
-                )
+                if (!isPendingVerify) {
+                    Text(
+                        text = tr("Use Fingerprint"),
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                        color = AuthLabelGrey,
+                        modifier = Modifier
+                            .clickable(onClick = onNavigateBiometric)
+                            .padding(vertical = 6.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
                 if (hasPersistedUnlockSession) {
                     Text(
                         text = tr("Switch Account"),

@@ -1237,6 +1237,7 @@ fun RoyalClubProApp(
                                     failedAttempts = uiState.mpinFailedAttempts,
                                     maxAttempts = uiState.mpinMaxAttempts,
                                     isLockedOut = uiState.mpinLockedOut,
+                                    isPendingVerify = uiState.pendingMpinVerify,
                                     activeError = uiState.activeError,
                                     onDismissError = viewModel::clearError,
                                     onBack = {
