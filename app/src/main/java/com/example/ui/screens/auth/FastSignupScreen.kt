@@ -174,6 +174,7 @@ fun FastSignupScreen(
     onFinish: () -> Unit,
     onOpenTerms: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onLookupPincode: (pincode: String, onFound: (city: String, state: String) -> Unit) -> Unit = { _, _ -> },
     appLanguage: String = "English",
     onSelectLanguage: (String) -> Unit = {}
 ) {
@@ -202,6 +203,9 @@ fun FastSignupScreen(
     var confirmMpin by rememberSaveable { mutableStateOf("") }
     var mpinConfirming by rememberSaveable { mutableStateOf(false) }
     var mpinError by remember { mutableStateOf<String?>(null) }
+    var autoCity by rememberSaveable { mutableStateOf("") }
+    var autoState by rememberSaveable { mutableStateOf("") }
+    var autoVerifyOtp by remember { mutableStateOf(false) }
 
     val contact = "+91${phone.filter(Char::isDigit).takeLast(10)}"
 
@@ -235,6 +239,42 @@ fun FastSignupScreen(
         if (activeError != null) {
             if (step == FastSignupStep.OTP) otp = ""
             if (step == FastSignupStep.PROFILE && emailOtpSent) emailOtp = ""
+        }
+    }
+    // Read the OTP from the SMS on this phone while the signup OTP step is open.
+    SmsOtpAutofillEffect(enabled = step == FastSignupStep.MOBILE || step == FastSignupStep.OTP) { code ->
+        if (stepName == FastSignupStep.OTP.name) {
+            otp = code
+            autoVerifyOtp = true
+        }
+    }
+    LaunchedEffect(step) {
+        if (step != FastSignupStep.OTP) autoVerifyOtp = false
+    }
+    LaunchedEffect(autoVerifyOtp, otp, isLoading, step) {
+        if (autoVerifyOtp && step == FastSignupStep.OTP && otp.length == OTP_LENGTH && !isLoading) {
+            autoVerifyOtp = false
+            onVerifyOtp(contact, otp) {
+                stepName = FastSignupStep.PROFILE.name
+            }
+        }
+    }
+    // Fill city and state when the member enters a 6-digit PIN code.
+    LaunchedEffect(pincode) {
+        val pin = pincode.trim()
+        if (step == FastSignupStep.PROFILE && PINCODE_REGEX.matches(pin)) {
+            onLookupPincode(pin) { foundCity, foundState ->
+                if (pincode.trim() == pin) {
+                    if (foundCity.isNotBlank()) {
+                        city = foundCity
+                        autoCity = foundCity
+                    }
+                    if (foundState.isNotBlank()) {
+                        state = foundState
+                        autoState = foundState
+                    }
+                }
+            }
         }
     }
 
@@ -391,7 +431,19 @@ fun FastSignupScreen(
                                 language = appLanguage,
                                 onSelectLanguage = onSelectLanguage,
                                 pincode = pincode,
-                                onPincodeChange = { pincode = it.filter(Char::isDigit).take(6); profileError = null },
+                                onPincodeChange = { next ->
+                                    pincode = next.filter(Char::isDigit).take(6)
+                                    // Clear a city/state that came from the old PIN code.
+                                    if (autoCity.isNotEmpty() && city == autoCity) {
+                                        city = ""
+                                        autoCity = ""
+                                    }
+                                    if (autoState.isNotEmpty() && state == autoState) {
+                                        state = ""
+                                        autoState = ""
+                                    }
+                                    profileError = null
+                                },
                                 city = city,
                                 onCityChange = { city = it; profileError = null },
                                 state = state,

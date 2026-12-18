@@ -1149,6 +1149,9 @@ fun RoyalClubProApp(
                                     onVerifyEmailOtp = { email, otp, onVerified ->
                                         viewModel.verifySignupEmailOtp(email, otp) { onVerified() }
                                     },
+                                    onLookupPincode = { pincode, onFound ->
+                                        viewModel.lookupPincode(pincode, onFound)
+                                    },
                                     onSaveProfile = { fullName, email, phone, address, pincode, city, state, inviteCode, password, onSaved ->
                                         viewModel.saveSignupProfile(
                                             fullName = fullName,

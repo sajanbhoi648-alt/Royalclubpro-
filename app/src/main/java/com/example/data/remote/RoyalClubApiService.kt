@@ -281,6 +281,13 @@ data class AdminAuditDto(
     val timestamp: String
 )
 
+@JsonClass(generateAdapter = true)
+data class PincodeLocationDto(
+    val pincode: String,
+    val city: String,
+    val state: String
+)
+
 interface RoyalClubApiService {
     // --- Live admin API (api.royalclubpro.com/api) ---------------------------
     @POST("auth/login")
@@ -315,6 +322,9 @@ interface RoyalClubApiService {
 
     @GET("settings")
     suspend fun comSettings(): Response<ComSettingsDto>
+
+    @GET("pincode/{pin}")
+    suspend fun lookupPincode(@Path("pin") pin: String): Response<PincodeLocationDto>
     // ------------------------------------------------------------------------
 
     @POST("login.php")

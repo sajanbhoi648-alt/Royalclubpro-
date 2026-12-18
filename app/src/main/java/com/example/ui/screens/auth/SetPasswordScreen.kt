@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,6 +96,15 @@ fun SetPasswordScreen(
     val sentContact = resetOtpSentContact?.takeIf { it.isNotBlank() }
     val otpAlreadySent = sentContact != null
     val contact = sentContact ?: phone
+
+    val currentSentContact by rememberUpdatedState(sentContact)
+    SmsOtpAutofillEffect(enabled = true) { code ->
+        val sent = currentSentContact
+        if (!sent.isNullOrBlank() && !sent.contains("@")) {
+            otp = code
+            if (activeError != null) onDismissError()
+        }
+    }
 
     AuthHomeBackdrop {
         Column(

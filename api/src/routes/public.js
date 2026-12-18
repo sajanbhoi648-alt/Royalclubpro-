@@ -4,6 +4,7 @@ import path from "node:path";
 import { db, getSettings, now, saveSettings } from "../db.js";
 import { appReleaseJson, bannerJson, faqJson, marketJson } from "../serialize.js";
 import { parseTranslations, translateAll, translateFaq } from "../translate.js";
+import { lookupPincode } from "../pincodes.js";
 
 export const publicRouter = Router();
 
@@ -21,6 +22,13 @@ function fillTranslationsInBackground(key, work) {
 
 publicRouter.get("/settings", (_req, res) => {
   res.json({ _id: "settings", ...getSettings() });
+});
+
+// Signup profile: fills city and state from the 6-digit PIN code.
+publicRouter.get("/pincode/:pin", (req, res) => {
+  const found = lookupPincode(req.params.pin);
+  if (!found) return res.status(404).json({ error: "PIN code not found." });
+  return res.json(found);
 });
 
 publicRouter.get("/markets", (_req, res) => {

@@ -1632,6 +1632,17 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    /** Fills city and state in signup from the PIN code. Failure stays silent. */
+    fun lookupPincode(pincode: String, onFound: (city: String, state: String) -> Unit) {
+        viewModelScope.launch {
+            when (val res = repository.lookupPincode(pincode)) {
+                is ApiResult.Success -> onFound(res.data.city, res.data.state)
+                is ApiResult.Error -> Unit
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
     /** Step 1 of the fast signup flow: send the OTP to a new mobile number. */
     fun requestSignupOtp(phone: String, onOtpSent: (String) -> Unit) {
         if (_state.value.otpCooldownSeconds > 0) {

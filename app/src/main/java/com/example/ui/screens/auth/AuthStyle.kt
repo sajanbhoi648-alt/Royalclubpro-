@@ -2,9 +2,17 @@ package com.example.ui.screens.auth
 
 import com.example.ui.components.cinematicBackground
 
+import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.provider.Telephony
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -47,7 +55,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +74,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -73,6 +86,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.R
 import com.example.ui.theme.HomePeachWash
@@ -489,6 +503,92 @@ internal fun AuthCodeBoxes(
             textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp)
         )
     }
+}
+
+private const val SMS_OTP_ASKED_KEY = "sms_otp_permission_asked"
+
+/**
+ * Reads the OTP from a new SMS while an OTP screen is open.
+ * The receive-SMS permission is asked once. If the member says no, the code
+ * can still be typed by hand.
+ */
+@Composable
+internal fun SmsOtpAutofillEffect(
+    enabled: Boolean,
+    length: Int = 6,
+    onOtp: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val currentOnOtp by rememberUpdatedState(onOtp)
+    val prefs = remember(context) {
+        context.applicationContext.getSharedPreferences("royal_club_sms_otp", Context.MODE_PRIVATE)
+    }
+    var granted by remember { mutableStateOf(hasReceiveSmsPermission(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { allowed ->
+        granted = allowed
+        prefs.edit().putBoolean(SMS_OTP_ASKED_KEY, true).apply()
+    }
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        if (hasReceiveSmsPermission(context)) {
+            granted = true
+            return@LaunchedEffect
+        }
+        if (!prefs.getBoolean(SMS_OTP_ASKED_KEY, false)) {
+            permissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+        }
+    }
+    DisposableEffect(enabled, granted) {
+        if (!enabled || !granted) {
+            return@DisposableEffect onDispose {}
+        }
+        val appContext = context.applicationContext
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+                val parts = runCatching {
+                    Telephony.Sms.Intents.getMessagesFromIntent(intent)
+                }.getOrNull() ?: return
+                val body = parts.joinToString(separator = " ") { part ->
+                    part.displayMessageBody ?: part.messageBody.orEmpty()
+                }
+                val code = extractOtpFromSms(body, length) ?: return
+                currentOnOtp(code)
+            }
+        }
+        ContextCompat.registerReceiver(
+            appContext,
+            receiver,
+            IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION),
+            ContextCompat.RECEIVER_EXPORTED
+        )
+        onDispose {
+            runCatching { appContext.unregisterReceiver(receiver) }
+        }
+    }
+}
+
+private fun hasReceiveSmsPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+        PackageManager.PERMISSION_GRANTED
+
+/**
+ * Pulls the OTP out of an SMS body. A code next to words like OTP or code wins,
+ * so a phone number or amount in the same SMS is not picked.
+ */
+internal fun extractOtpFromSms(body: String, length: Int = 6): String? {
+    val text = body.trim()
+    if (text.isEmpty() || length !in 4..8) return null
+    val codes = Regex("(?<!\\d)(\\d{$length})(?!\\d)").findAll(text)
+        .map { it.range.first to it.value }
+        .toList()
+    if (codes.isEmpty()) return null
+    val keyword = Regex("(?i)(otp|o\\.t\\.p|verification code|security code|login code|passcode|code)")
+        .find(text) ?: return codes.first().second
+    val keywordEnd = keyword.range.last
+    return codes.minByOrNull { (start, _) -> kotlin.math.abs(start - keywordEnd) }?.second
 }
 
 /* ------------------------------------------------------------------------- */

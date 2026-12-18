@@ -84,6 +84,7 @@ import com.example.domain.model.PaymentGatewayInput
 import com.example.domain.model.PaymentGatewayOption
 import com.example.domain.model.PaymentOrderResult
 import com.example.domain.model.PayoutDetails
+import com.example.domain.model.PincodeLocation
 import com.example.domain.model.ReferralMemberStats
 import com.example.domain.model.SupportCategory
 import com.example.domain.model.SupportChatAttachment
@@ -170,6 +171,7 @@ interface RoyalClubRepository {
     suspend fun fetchAnnouncements(): ApiResult<List<AnnouncementItem>>
     suspend fun fetchFaqs(): ApiResult<List<FaqItem>>
     suspend fun fetchAppUpdate(): ApiResult<AppUpdateInfo?>
+    suspend fun lookupPincode(pincode: String): ApiResult<PincodeLocation>
     suspend fun fetchMarkets(): ApiResult<List<MarketScheduleItem>>
     suspend fun fetchNotifications(): ApiResult<List<NotificationItem>>
     suspend fun markNotificationRead(id: String): ApiResult<Unit>
@@ -1023,6 +1025,22 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                         }
                         .filter { it.question.isNotBlank() && it.answer.isNotBlank() }
                 }
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun lookupPincode(pincode: String): ApiResult<PincodeLocation> {
+        return when (
+            val res = executeBackendCall(isProtectedEndpoint = false) { it.lookupPincode(pincode) }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                PincodeLocation(
+                    pincode = res.data.pincode,
+                    city = res.data.city,
+                    state = res.data.state
+                )
             )
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
