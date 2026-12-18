@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.ApiError
+import androidx.activity.compose.BackHandler
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.i18n.tr
 import com.example.ui.theme.BrightGold
@@ -81,11 +82,23 @@ fun LoginScreen(
     onNavigateSetPassword: () -> Unit,
     onNavigateMpin: () -> Unit,
     onNavigateBiometric: () -> Unit,
-    onNavigateAdminPanel: () -> Unit
+    onNavigateAdminPanel: () -> Unit,
+    pendingMpinVerify: Boolean = false,
+    linkedAccountLabel: String? = null,
+    mpinFailedAttempts: Int = 0,
+    mpinMaxAttempts: Int = 5,
+    mpinLockedOut: Boolean = false,
+    onSubmitMpin: (String) -> Unit = {},
+    onNavigateForgotMpin: () -> Unit = {},
+    onCancelPendingMpin: () -> Unit = {}
 ) {
     var loginId by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = pendingMpinVerify) {
+        onCancelPendingMpin()
+    }
 
     AuthHomeBackdrop {
         Column(
@@ -114,6 +127,20 @@ fun LoginScreen(
                 )
 
                 AuthHomeCard {
+                    if (pendingMpinVerify) {
+                        InlineMpinVerifyContent(
+                            isLoading = isLoading,
+                            activeError = activeError,
+                            onDismissError = onDismissError,
+                            linkedAccountLabel = linkedAccountLabel,
+                            failedAttempts = mpinFailedAttempts,
+                            maxAttempts = mpinMaxAttempts,
+                            isLockedOut = mpinLockedOut,
+                            onSubmitMpin = onSubmitMpin,
+                            onNavigateForgotMpin = onNavigateForgotMpin,
+                            onCancel = onCancelPendingMpin
+                        )
+                    } else {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -319,6 +346,7 @@ fun LoginScreen(
                             )
                         }
                     }
+                    }
                 }
 
                 Row(
@@ -344,5 +372,178 @@ fun LoginScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun InlineMpinVerifyContent(
+    isLoading: Boolean,
+    activeError: ApiError?,
+    onDismissError: () -> Unit,
+    linkedAccountLabel: String?,
+    failedAttempts: Int,
+    maxAttempts: Int,
+    isLockedOut: Boolean,
+    onSubmitMpin: (String) -> Unit,
+    onNavigateForgotMpin: () -> Unit,
+    onCancel: () -> Unit
+) {
+    var mpin by remember { mutableStateOf("") }
+    val canSubmit = mpin.length == 4 && !isLoading && !isLockedOut
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("login_inline_mpin_panel")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(HomeActionGradient),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("Verify MPIN"),
+                    style = TextStyle(
+                        fontFamily = MontserratFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp
+                    ),
+                    color = HomeInk
+                )
+                Text(
+                    text = tr("Enter your 4-digit MPIN to finish login."),
+                    style = TextStyle(
+                        fontFamily = MontserratFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp
+                    ),
+                    color = HomeMutedInk
+                )
+            }
+        }
+
+        if (!linkedAccountLabel.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = tr("Linked: {0}", linkedAccountLabel),
+                style = TextStyle(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                ),
+                color = HomeMutedInk,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (activeError != null) {
+            Spacer(Modifier.height(12.dp))
+            ApiErrorBanner(
+                error = activeError,
+                onDismiss = onDismissError
+            )
+        }
+
+        if (isLockedOut) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = tr("MPIN locked after {0} failed attempts. Sign in with OTP to unlock.", maxAttempts),
+                style = TextStyle(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp
+                ),
+                color = HomeBrandDeep,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else if (failedAttempts in 1 until maxAttempts) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = tr("Remaining attempts: {0}", maxAttempts - failedAttempts),
+                style = TextStyle(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                ),
+                color = HomeBrandDeep,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        AuthCodeBoxes(
+            value = mpin,
+            length = 4,
+            obscured = true,
+            onValueChange = {
+                mpin = it
+                if (activeError != null) onDismissError()
+            },
+            testTag = "login_inline_mpin_input"
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        Text(
+            text = tr("Forgot MPIN ?"),
+            style = TextStyle(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            ),
+            color = HomeInk,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("login_inline_mpin_forgot")
+                .clickable(onClick = onNavigateForgotMpin)
+                .padding(vertical = 6.dp)
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        AuthHomeButton(
+            text = tr("VERIFY MPIN"),
+            isLoading = isLoading,
+            enabled = canSubmit,
+            onClick = { onSubmitMpin(mpin) },
+            modifier = Modifier.testTag("login_inline_mpin_submit")
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = tr("Cancel and use another account"),
+            style = TextStyle(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp
+            ),
+            color = HomeMutedInk,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("login_inline_mpin_cancel")
+                .clickable(onClick = onCancel)
+                .padding(vertical = 6.dp)
+        )
     }
 }
