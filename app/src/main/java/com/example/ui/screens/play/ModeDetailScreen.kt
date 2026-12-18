@@ -1016,16 +1016,16 @@ private fun PlayPanelCard(
     contentPadding: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier = modifier
-            .shadow(elevation = 2.dp, shape = shape, ambientColor = Color(0x1FB07A2A), spotColor = Color(0x1FB07A2A))
-            .clip(shape)
-            .background(Color.White)
-            .border(1.dp, HomeGold.copy(alpha = 0.35f), shape)
-            .padding(contentPadding),
-        content = content
-    )
+    // Same shadow as the Home market cards: white Surface, 12dp corners, 2dp elevation.
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.35f)),
+        shadowElevation = 2.dp
+    ) {
+        Column(modifier = Modifier.padding(contentPadding), content = content)
+    }
 }
 
 @Composable

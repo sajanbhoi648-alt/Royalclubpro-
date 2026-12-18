@@ -240,20 +240,24 @@ private fun PeachModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
+    // Same shadow as the Home market cards: white Surface, 12dp corners, 2dp elevation.
+    androidx.compose.material3.Surface(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (blocked) 0.45f else 1f)
-            .shadow(elevation = 2.dp, shape = shape, ambientColor = Color(0x33B07A2A), spotColor = Color(0x33B07A2A))
-            .clip(shape)
-            .background(com.example.ui.theme.CardBackground)
-            .border(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.4f), shape)
             .clickable(onClick = onClick)
-            .testTag("game_mode_card_${mode.index}")
-            .padding(vertical = 11.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .testTag("game_mode_card_${mode.index}"),
+        shape = RoundedCornerShape(12.dp),
+        color = com.example.ui.theme.CardBackground,
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.4f)),
+        shadowElevation = 2.dp
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 11.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         Box(
             modifier = Modifier
                 .size(56.dp)
@@ -282,6 +286,7 @@ private fun PeachModeCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+        }
     }
 }
 

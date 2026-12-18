@@ -76,7 +76,7 @@ internal fun PlayHomeHeader(
                 .height(56.dp),
             shape = RoundedCornerShape(16.dp),
             color = Color(0xFF2A3554),
-            shadowElevation = 5.dp,
+            shadowElevation = 2.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, HomeGold.copy(alpha = 0.6f))
         ) {
             Row(
