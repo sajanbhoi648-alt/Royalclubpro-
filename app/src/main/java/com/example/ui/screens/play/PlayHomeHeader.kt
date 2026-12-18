@@ -68,12 +68,12 @@ internal fun PlayHomeHeader(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(56.dp),
             shape = RoundedCornerShape(16.dp),
             color = Color(0xFF2A3554),
             shadowElevation = 5.dp,
@@ -88,14 +88,14 @@ internal fun PlayHomeHeader(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(
                             Brush.verticalGradient(
                                 listOf(HomeGoldLight.copy(alpha = 0.5f), HomeGold.copy(alpha = 0.26f))
                             )
                         )
-                        .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
+                        .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(11.dp))
                         .clickable(onClick = onBack)
                         .testTag("play_header_back"),
                     contentAlignment = Alignment.Center
@@ -104,7 +104,7 @@ internal fun PlayHomeHeader(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = tr("Back"),
                         tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(Modifier.width(6.dp))
@@ -115,14 +115,14 @@ internal fun PlayHomeHeader(
                             .clip(RoundedCornerShape(99.dp))
                             .background(HomeIconGradient)
                             .border(1.dp, HomeGoldLight.copy(alpha = 0.55f), RoundedCornerShape(99.dp))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = tr(badgeText).uppercase(),
                             style = TextStyle(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Black,
-                                fontSize = 8.sp,
+                                fontSize = 9.sp,
                                 letterSpacing = 0.6.sp
                             ),
                             color = Color.White,
@@ -138,7 +138,7 @@ internal fun PlayHomeHeader(
                         style = TextStyle(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Black,
-                            fontSize = if (badgeText.isNullOrBlank()) 13.sp else 12.sp,
+                            fontSize = if (badgeText.isNullOrBlank()) 14.5.sp else 13.5.sp,
                             letterSpacing = 0.5.sp,
                             brush = goldBrush
                         ),
@@ -151,7 +151,7 @@ internal fun PlayHomeHeader(
                             style = TextStyle(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 7.5.sp,
+                                fontSize = 9.5.sp,
                                 letterSpacing = 0.6.sp
                             ),
                             color = HomeGoldLight,
@@ -164,12 +164,12 @@ internal fun PlayHomeHeader(
 
                 Row(
                     modifier = Modifier
-                        .height(28.dp)
+                        .height(32.dp)
                         .clip(RoundedCornerShape(9.dp))
                         .background(Color.White.copy(alpha = 0.12f))
                         .border(1.dp, HomeGold.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
                         .clickable(onClick = onWalletClick)
-                        .padding(horizontal = 7.dp)
+                        .padding(horizontal = 8.dp)
                         .testTag("header_wallet_badge"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -178,14 +178,14 @@ internal fun PlayHomeHeader(
                         imageVector = Icons.Outlined.AccountBalanceWallet,
                         contentDescription = tr("Wallet"),
                         tint = HomeGoldLight,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = walletDisplay,
                         style = TextStyle(
                             fontFamily = RobotoFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.5.sp,
+                            fontSize = 13.sp,
                             fontFeatureSettings = "tnum"
                         ),
                         color = Color.White,
@@ -196,7 +196,7 @@ internal fun PlayHomeHeader(
 
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onNotificationClick)
                         .testTag("header_notification_button"),
@@ -206,7 +206,7 @@ internal fun PlayHomeHeader(
                         imageVector = Icons.Outlined.Notifications,
                         contentDescription = tr("Notifications"),
                         tint = HomeGoldLight,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                     if (unreadCount > 0) {
                         Box(

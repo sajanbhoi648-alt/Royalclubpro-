@@ -240,7 +240,7 @@ private fun PeachModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -251,12 +251,12 @@ private fun PeachModeCard(
             .border(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.4f), shape)
             .clickable(onClick = onClick)
             .testTag("game_mode_card_${mode.index}")
-            .padding(vertical = 9.dp, horizontal = 6.dp),
+            .padding(vertical = 11.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(56.dp)
                 .shadow(elevation = 3.dp, shape = CircleShape, ambientColor = Color(0x55B81C86), spotColor = Color(0x55B81C86))
                 .clip(CircleShape)
                 .background(com.example.ui.theme.HomeIconGradient),
@@ -265,16 +265,16 @@ private fun PeachModeCard(
             Image(
                 painter = painterResource(id = modeIconRes(mode.index)),
                 contentDescription = tr(mode.name),
-                modifier = Modifier.size(31.dp)
+                modifier = Modifier.size(38.dp)
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = tr(mode.name),
             style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                lineHeight = 14.sp
+                lineHeight = 16.sp
             ),
             color = Color(0xFF1F1F1F),
             textAlign = TextAlign.Center,

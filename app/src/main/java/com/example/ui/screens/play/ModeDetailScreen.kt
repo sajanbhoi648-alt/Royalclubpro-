@@ -304,7 +304,7 @@ fun buildDedicatedModeDetailScreen(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
-                    contentPadding = 9.dp
+                    contentPadding = 12.dp
                 ) {
                     // Date/Time Pill + Session Selector
                     Row(
@@ -317,19 +317,19 @@ fun buildDedicatedModeDetailScreen(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFFF3F5FC))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CalendarToday,
                                 contentDescription = null,
-                                tint = SecondaryText,
-                                modifier = Modifier.size(11.dp)
+                                tint = OnPurpleContainer,
+                                modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = tr(dateTimeLabel),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                                 color = SecondaryText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -391,7 +391,7 @@ fun buildDedicatedModeDetailScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 9.5.sp
+                                        fontSize = 11.sp
                                     ),
                                     color = liveColor,
                                     maxLines = 1,
@@ -407,7 +407,7 @@ fun buildDedicatedModeDetailScreen(
                             text = "${tr("Limit")} ₹$minBidRupees–₹$maxBidRupees",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = SecondaryText,
@@ -415,9 +415,9 @@ fun buildDedicatedModeDetailScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(7.dp))
-                    HorizontalDivider(color = WarmDivider.copy(alpha = 0.7f))
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = WarmDivider)
+                    Spacer(Modifier.height(10.dp))
 
                     // Mode-Specific Inputs Panel
                     ModeBidInputPanel(
@@ -497,12 +497,12 @@ fun buildDedicatedModeDetailScreen(
                     )
                 }
 
-                // 3. Selected Bids Card (compact Home style)
+                // 3. Selected Bids Card
                 PlayPanelCard(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
-                    contentPadding = 10.dp
+                    contentPadding = 12.dp
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -514,7 +514,7 @@ fun buildDedicatedModeDetailScreen(
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp
+                                fontSize = 14.sp
                             ),
                             color = MainText
                         )
@@ -522,14 +522,14 @@ fun buildDedicatedModeDetailScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(HomeIconGradient)
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
                                 text = totalBids.toString(),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 10.sp
+                                    fontSize = 11.sp
                                 ),
                                 color = Color.White
                             )
@@ -540,13 +540,13 @@ fun buildDedicatedModeDetailScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(Brush.horizontalGradient(listOf(Color(0xFFF7E3B4), Color(0xFFE9C878))))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     text = tr("Max Win"),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
                                     color = Color(0xFF6B4700)
                                 )
                                 Text(
@@ -554,7 +554,7 @@ fun buildDedicatedModeDetailScreen(
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 14.sp,
                                         fontFeatureSettings = "tnum"
                                     ),
                                     color = Color(0xFF3B2400)
@@ -568,7 +568,7 @@ fun buildDedicatedModeDetailScreen(
                     if (draftBids.isEmpty()) {
                         Text(
                             text = tr("No bids yet. Tap numbers above to add."),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                             color = SecondaryText,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
@@ -576,19 +576,19 @@ fun buildDedicatedModeDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(tr("NUMBER"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp), color = SecondaryText, modifier = Modifier.weight(1f))
-                            Text(tr("POINTS"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp), color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(0.9f))
-                            Text(tr("TYPE"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp), color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1.15f))
-                            Spacer(Modifier.width(26.dp))
+                            Text(tr("NUMBER"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SecondaryText, modifier = Modifier.weight(1f))
+                            Text(tr("POINTS"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(0.9f))
+                            Text(tr("TYPE"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1.15f))
+                            Spacer(Modifier.width(32.dp))
                         }
                         draftBids.forEachIndexed { idx, bid ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 3.dp),
+                                    .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -597,7 +597,7 @@ fun buildDedicatedModeDetailScreen(
                                         .padding(end = 5.dp)
                                         .clip(RoundedCornerShape(7.dp))
                                         .background(Color(0xFFF1F0FA))
-                                        .padding(vertical = 4.dp, horizontal = 3.dp),
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -605,7 +605,7 @@ fun buildDedicatedModeDetailScreen(
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = InterFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.sp,
+                                            fontSize = 14.sp,
                                             fontFeatureSettings = "tnum"
                                         ),
                                         color = Color(0xFF2A1A6B),
@@ -618,7 +618,7 @@ fun buildDedicatedModeDetailScreen(
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 12.sp,
+                                        fontSize = 14.sp,
                                         fontFeatureSettings = "tnum"
                                     ),
                                     color = MainText,
@@ -638,14 +638,14 @@ fun buildDedicatedModeDetailScreen(
                                     ) {
                                         Text(
                                             text = trGameLabel(bid.typeLabel),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
                                             color = Color(0xFF5A3A00),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = tr(bid.session),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.5.sp, fontWeight = FontWeight.Bold),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
                                             color = Color(0xFF7A5310),
                                             maxLines = 1
                                         )
@@ -653,13 +653,13 @@ fun buildDedicatedModeDetailScreen(
                                 }
                                 IconButton(
                                     onClick = { draftBids.removeAt(idx) },
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
                                         contentDescription = tr("Remove {0}", bid.number),
-                                        tint = RoseError.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(16.dp)
+                                        tint = RoseError,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -670,12 +670,12 @@ fun buildDedicatedModeDetailScreen(
                         ) {
                             TextButton(
                                 onClick = { draftBids.clear() },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.testTag("clear_selections_button")
                             ) {
                                 Text(
                                     text = tr("Clear all"),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
                                     color = Color(0xFFB3261E)
                                 )
                             }
@@ -713,14 +713,14 @@ fun buildDedicatedModeDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     Column {
                         Text(
                             text = tr("Bids"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = SecondaryText
                         )
                         Text(
@@ -728,7 +728,7 @@ fun buildDedicatedModeDetailScreen(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
+                                fontSize = 18.sp,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = Color(0xFF1F1A3D)
@@ -737,7 +737,7 @@ fun buildDedicatedModeDetailScreen(
                     Column {
                         Text(
                             text = tr("Points"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = SecondaryText
                         )
                         Text(
@@ -745,7 +745,7 @@ fun buildDedicatedModeDetailScreen(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
+                                fontSize = 18.sp,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = Color(0xFF1F1A3D)
@@ -771,7 +771,7 @@ fun buildDedicatedModeDetailScreen(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
                             contentColor = Color.White
@@ -785,9 +785,9 @@ fun buildDedicatedModeDetailScreen(
                             disabledElevation = 0.dp
                         ),
                         modifier = Modifier
-                            .width(124.dp)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .width(150.dp)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(HomePlayGradient)
                             .testTag("place_bid_submit_button")
                     ) {
@@ -795,8 +795,8 @@ fun buildDedicatedModeDetailScreen(
                             text = tr("SUBMIT"),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.5.sp,
-                                letterSpacing = 0.6.sp
+                                fontSize = 16.sp,
+                                letterSpacing = 0.5.sp
                             ),
                             maxLines = 1
                         )
@@ -830,7 +830,7 @@ private fun BidSlipDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(HomeActionGradient)
-                        .padding(horizontal = 12.dp, vertical = 13.dp),
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -838,7 +838,7 @@ private fun BidSlipDialog(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.sp
+                            fontSize = 18.sp
                         ),
                         color = Color.White,
                         textAlign = TextAlign.Center,
@@ -939,18 +939,18 @@ private fun BidSlipDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                             contentPadding = PaddingValues(0.dp),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp, focusedElevation = 0.dp, hoveredElevation = 0.dp, disabledElevation = 0.dp),
-                            modifier = Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(9.dp)).background(HomeActionGradient)
+                            modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(8.dp)).background(HomeActionGradient)
                         ) {
-                            Text(tr("SUBMIT"), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text(tr("SUBMIT"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                         }
                         Button(
                             onClick = onCancel,
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3F5FC), contentColor = Color(0xFF4A4A5A)),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                            modifier = Modifier.weight(1f).height(42.dp)
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
-                            Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                     }
                 }
@@ -1000,13 +1000,12 @@ private fun SessionChip(
         Text(
             text = tr(label),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                fontSize = 9.5.sp
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold
             ),
             color = if (selected) Color.White else Color(0xFF3A2A14),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
 }
@@ -1014,7 +1013,7 @@ private fun SessionChip(
 @Composable
 private fun PlayPanelCard(
     modifier: Modifier = Modifier,
-    contentPadding: Dp = 10.dp,
+    contentPadding: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
