@@ -8,9 +8,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.IntentSender
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -523,7 +521,7 @@ internal fun SmsOtpAutofillEffect(
     val currentOnOtp by rememberUpdatedState(onOtp)
     val currentEnabled by rememberUpdatedState(enabled)
     val consentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
+        contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val message = result.data?.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
@@ -543,26 +541,26 @@ internal fun SmsOtpAutofillEffect(
         val appContext = context.applicationContext
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                if (intent?.action != SmsRetriever.SMS_RETRIEVED_ACTION) return
-                @Suppress("DEPRECATION")
-                val status = intent.getParcelableExtra<Status>(SmsRetriever.EXTRA_STATUS)
-                when (status?.statusCode) {
-                    CommonStatusCodes.SUCCESS -> {
-                        @Suppress("DEPRECATION")
-                        val consentIntent =
-                            intent.getParcelableExtra<IntentSender>(SmsRetriever.EXTRA_CONSENT_INTENT)
-                        if (consentIntent != null) {
-                            runCatching {
-                                currentLauncher.launch(
-                                    IntentSenderRequest.Builder(consentIntent).build()
-                                )
+                // A bad broadcast must never close the app; manual OTP entry still works.
+                runCatching {
+                    if (intent?.action != SmsRetriever.SMS_RETRIEVED_ACTION) return
+                    @Suppress("DEPRECATION")
+                    val status = intent.getParcelableExtra<Status>(SmsRetriever.EXTRA_STATUS)
+                    when (status?.statusCode) {
+                        CommonStatusCodes.SUCCESS -> {
+                            // Play services sends the consent dialog as a plain Intent.
+                            @Suppress("DEPRECATION")
+                            val consentIntent =
+                                intent.getParcelableExtra<Intent>(SmsRetriever.EXTRA_CONSENT_INTENT)
+                            if (consentIntent != null) {
+                                currentLauncher.launch(consentIntent)
                             }
                         }
-                    }
-                    CommonStatusCodes.TIMEOUT -> {
-                        // The listener lasts about five minutes. Start it again while the screen is open.
-                        if (currentEnabled) {
-                            runCatching { SmsRetriever.getClient(appContext).startSmsUserConsent(null) }
+                        CommonStatusCodes.TIMEOUT -> {
+                            // The listener lasts about five minutes. Start it again while the screen is open.
+                            if (currentEnabled) {
+                                SmsRetriever.getClient(appContext).startSmsUserConsent(null)
+                            }
                         }
                     }
                 }

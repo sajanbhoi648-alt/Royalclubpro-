@@ -92,7 +92,7 @@ fun ResetMpinScreen(
     val contact = sentContact ?: phone
 
     val currentSentContact by rememberUpdatedState(sentContact)
-    SmsOtpAutofillEffect(enabled = true) { code ->
+    SmsOtpAutofillEffect(enabled = otpAlreadySent) { code ->
         val sent = currentSentContact
         if (!sent.isNullOrBlank() && !sent.contains("@")) {
             otp = code
