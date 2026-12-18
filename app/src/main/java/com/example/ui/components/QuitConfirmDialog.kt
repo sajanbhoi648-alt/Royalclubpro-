@@ -41,26 +41,27 @@ fun QuitConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    RoyalPopupDialogFrame(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 380.dp)
+                .widthIn(max = 330.dp)
                 .testTag("quit_confirm_dialog"),
-            shape = RoundedCornerShape(10.dp),
-            color = com.example.ui.theme.CardBackground
+            shape = RoundedCornerShape(16.dp),
+            color = com.example.ui.theme.CardBackground,
+            shadowElevation = 10.dp
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .height(42.dp)
                         .background(QuitRed),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = tr("Quit"),
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1B2A4A)
                     )
@@ -69,31 +70,31 @@ fun QuitConfirmDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.DirectionsRun,
                         contentDescription = tr("Quit app"),
                         tint = QuitRed,
-                        modifier = Modifier.size(96.dp)
+                        modifier = Modifier.size(64.dp)
                     )
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     Text(
                         text = tr("Are you sure you want to quit?"),
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         color = com.example.ui.theme.MainText,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         QuitChoiceButton(
                             text = tr("NO"),
@@ -120,8 +121,8 @@ private fun QuitChoiceButton(
 ) {
     Box(
         modifier = modifier
-            .height(48.dp)
-            .background(QuitRed, RoundedCornerShape(6.dp))
+            .height(44.dp)
+            .background(QuitRed, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

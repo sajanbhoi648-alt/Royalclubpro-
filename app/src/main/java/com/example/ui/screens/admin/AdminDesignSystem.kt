@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.domain.model.ApiError
+import androidx.compose.foundation.layout.heightIn
+import com.example.ui.components.RoyalPopupDialogFrame
 
 /**
  * Exact CSS tokens from the RoyalClub Admin Panel HTML reference.
@@ -493,33 +495,33 @@ fun AdminModalDialog(
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
 
-    Dialog(onDismissRequest = onDismiss) {
+    RoyalPopupDialogFrame(onDismissRequest = onDismiss) {
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(tween(200)) +
                 scaleIn(
-                    initialScale = 0.88f,
+                    initialScale = 0.90f,
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow
                     )
-                ) +
-                slideInVertically(initialOffsetY = { it / 14 }),
-            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f)
+                ),
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.94f)
         ) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 460.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .widthIn(max = 380.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = Color.White,
-                shadowElevation = 12.dp
+                shadowElevation = 10.dp
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 560.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(22.dp)
+                        .padding(18.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -528,9 +530,10 @@ fun AdminModalDialog(
                     ) {
                         Text(
                             text = title,
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AdminColors.TextPrimary
+                            color = AdminColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(
@@ -544,9 +547,9 @@ fun AdminModalDialog(
                         Spacer(Modifier.height(4.dp))
                         Text(text = subtitle, fontSize = 12.5.sp, color = AdminColors.TextMuted)
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                     content()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)

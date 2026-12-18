@@ -210,6 +210,13 @@ import com.example.ui.theme.WarmDivider
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.ConfirmActionKind
 import com.example.ui.viewmodel.SystemPopup
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.DialogProperties
 
 /**
  * Draws a crisp golden crown icon via Compose Canvas.
@@ -1321,6 +1328,38 @@ private val DarkDialogBrush = Brush.linearGradient(
     listOf(Color(0xFF141B38), Color(0xFF1B1548), Color(0xFF26104A))
 )
 
+/**
+ * Shared frame for every pop-up: full window width, safe insets and one centred,
+ * compact card with clear side margins so the pop-up never touches the edges.
+ */
+@Composable
+fun RoyalPopupDialogFrame(
+    onDismissRequest: () -> Unit,
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = dismissOnBackPress,
+            dismissOnClickOutside = dismissOnClickOutside
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+            content = content
+        )
+    }
+}
+
 @Composable
 fun ProModalDialog(
     badge: String,
@@ -1336,68 +1375,66 @@ fun ProModalDialog(
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
 
-    Dialog(onDismissRequest = onDismiss) {
+    RoyalPopupDialogFrame(onDismissRequest = onDismiss) {
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(tween(200)) +
                 scaleIn(
-                    initialScale = 0.88f,
+                    initialScale = 0.90f,
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) +
-                slideInVertically(
-                    initialOffsetY = { it / 12 },
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow
                     )
                 ),
-            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f)
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.94f)
         ) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 440.dp)
-                    .testTag("pro_modal_dialog")
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(if (RoyalThemeMode.dark) DarkDialogBrush else SolidColor(CardBackground)),
-                shape = RoundedCornerShape(24.dp),
-                color = Color.Transparent,
-                shadowElevation = 18.dp,
+                    .widthIn(max = 380.dp)
+                    .testTag("pro_modal_dialog"),
+                shape = RoundedCornerShape(22.dp),
+                color = CardBackground,
+                shadowElevation = 10.dp,
                 border = BorderStroke(1.dp, WarmOutline)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                        .heightIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFFFFF3DC),
-                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.6f))
-                        ) {
-                            Text(
-                                text = tr(badge).uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.8.sp
-                                ),
-                                color = DarkPurple,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
-                            )
+                        Box(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFFFFF3DC),
+                                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.6f))
+                            ) {
+                                Text(
+                                    text = tr(badge).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.6.sp,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = DarkPurple,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
+                        Spacer(Modifier.width(8.dp))
                         Surface(
                             shape = CircleShape,
                             color = SoftBackground,
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .clickable(onClick = onDismiss)
                                 .testTag("pro_modal_close_button")
@@ -1407,35 +1444,39 @@ fun ProModalDialog(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = tr("Close Dialog"),
                                     tint = MainText,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     Text(
                         text = tr(title),
-                        style = MaterialTheme.typography.titleLarge.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 24.sp
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp
                         ),
                         color = MainText,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = tr(description),
-                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp
+                        ),
                         color = SecondaryText
                     )
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     content()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1446,19 +1487,21 @@ fun ProModalDialog(
                                 onClick = onDismiss,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .height(44.dp)
                                     .testTag("pro_modal_cancel_button"),
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(22.dp),
                                 border = BorderStroke(1.dp, WarmOutline),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = CardBackground,
                                     contentColor = SecondaryText
-                                )
+                                ),
+                                contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
                                 Text(
                                     text = tr(cancelText),
                                     color = SecondaryText,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1468,23 +1511,23 @@ fun ProModalDialog(
                             onClick = onConfirm,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(RoyalButtonGradient)
                                 .testTag("pro_modal_confirm_button"),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(22.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.Transparent,
                                 contentColor = Color.White
                             ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
                             Text(
                                 text = tr(confirmText).uppercase(),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.6.sp
-                                ),
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -2444,61 +2487,67 @@ fun RoyalSystemPopupDialog(
         )
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    RoyalPopupDialogFrame(onDismissRequest = onDismiss) {
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(tween(180)) + scaleIn(
                 initialScale = 0.90f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 )
             ),
-            exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.92f)
+            exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.94f)
         ) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 440.dp)
-                    .testTag("royal_system_popup_dialog")
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(if (RoyalThemeMode.dark) DarkDialogBrush else SolidColor(CardBackground)),
-                shape = RoundedCornerShape(24.dp),
-                color = Color.Transparent,
-                shadowElevation = 18.dp,
+                    .widthIn(max = 380.dp)
+                    .testTag("royal_system_popup_dialog"),
+                shape = RoundedCornerShape(22.dp),
+                color = CardBackground,
+                shadowElevation = 10.dp,
                 border = BorderStroke(1.dp, WarmOutline)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                        .heightIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = style.badgeBg,
-                            border = BorderStroke(1.dp, style.badgeBorder)
-                        ) {
-                            Text(
-                                text = style.badge.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.7.sp
-                                ),
-                                color = style.badgeFg,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
-                            )
+                        Box(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = style.badgeBg,
+                                border = BorderStroke(1.dp, style.badgeBorder)
+                            ) {
+                                Text(
+                                    text = style.badge.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.6.sp,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = style.badgeFg,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
+
+                        Spacer(Modifier.width(8.dp))
 
                         Surface(
                             shape = CircleShape,
                             color = SoftBackground,
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .clickable(onClick = onDismiss)
                                 .testTag("system_popup_close_button")
@@ -2508,22 +2557,22 @@ fun RoyalSystemPopupDialog(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = tr("Close Popup"),
                                     tint = MainText,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(style.iconContainerBg),
                             contentAlignment = Alignment.Center
                         ) {
@@ -2531,7 +2580,7 @@ fun RoyalSystemPopupDialog(
                                 imageVector = style.icon,
                                 contentDescription = style.title,
                                 tint = style.iconTint,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
 
@@ -2550,20 +2599,21 @@ fun RoyalSystemPopupDialog(
                         )
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
 
                     Text(
                         text = style.message,
                         style = MaterialTheme.typography.bodySmall.copy(
-                            lineHeight = 19.sp
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp
                         ),
                         color = SecondaryText
                     )
 
                     if (style.details.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = TickerPeach.copy(alpha = 0.55f),
                             border = BorderStroke(1.dp, WarmOutline),
                             modifier = Modifier.fillMaxWidth()
@@ -2571,27 +2621,31 @@ fun RoyalSystemPopupDialog(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 style.details.forEachIndexed { idx, (label, value) ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = tr(label),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = SecondaryText
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                                            color = SecondaryText,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
+                                        Spacer(Modifier.width(6.dp))
                                         Text(
                                             text = tr(value),
                                             style = RoyalNumericStyle.copy(
-                                                fontSize = 12.sp,
+                                                fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.Bold
                                             ),
-                                            color = MainText
+                                            color = MainText,
+                                            maxLines = 1
                                         )
                                     }
                                     if (idx != style.details.lastIndex) {
@@ -2602,7 +2656,7 @@ fun RoyalSystemPopupDialog(
                         }
                     }
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2613,19 +2667,21 @@ fun RoyalSystemPopupDialog(
                                 onClick = onDismiss,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .height(44.dp)
                                     .testTag("system_popup_secondary_button"),
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(22.dp),
                                 border = BorderStroke(1.dp, WarmOutline),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = CardBackground,
                                     contentColor = SecondaryText
-                                )
+                                ),
+                                contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
                                 Text(
                                     text = style.secondaryText,
                                     color = SecondaryText,
                                     fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2645,21 +2701,23 @@ fun RoyalSystemPopupDialog(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(RoyalButtonGradient)
                                 .testTag("system_popup_primary_button"),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(22.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.Transparent,
                                 contentColor = Color.White
                             ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
                             Text(
                                 text = style.primaryText.uppercase(),
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.6.sp,
+                                letterSpacing = 0.5.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

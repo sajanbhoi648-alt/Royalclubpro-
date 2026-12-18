@@ -45,6 +45,7 @@ import com.example.ui.i18n.tr
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseError
+import com.example.ui.components.RoyalPopupDialogFrame
 
 private const val MPIN_LENGTH = 4
 
@@ -168,12 +169,13 @@ fun MpinScreen(
         }
 
         if (isSetupSaved) {
-            Dialog(onDismissRequest = {}) {
+            RoyalPopupDialogFrame(onDismissRequest = {}) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 360.dp)
+                        .widthIn(max = 320.dp)
                         .testTag("mpin_setup_success_dialog"),
+                    shadowElevation = 10.dp,
                     shape = RoundedCornerShape(18.dp),
                     color = AuthPageWhite
                 ) {

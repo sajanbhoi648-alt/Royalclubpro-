@@ -81,6 +81,10 @@ import java.util.Calendar
 import java.util.Locale
 import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.RoyalPopupDialogFrame
 
 
 internal data class WeeklyChartCell(
@@ -105,21 +109,23 @@ fun ChartsSelectionModal(
     onSelectPanna: () -> Unit
 ) {
     val safeMarketName = tr((marketName as String?).orEmpty().trim().ifBlank { "MARKET" })
-    Dialog(onDismissRequest = onDismiss) {
+    RoyalPopupDialogFrame(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(20.dp),
             color = CardBackground,
             border = BorderStroke(1.dp, WarmOutline),
-            shadowElevation = 12.dp,
+            shadowElevation = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 420.dp)
+                .widthIn(max = 360.dp)
                 .testTag("charts_selection_modal")
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(

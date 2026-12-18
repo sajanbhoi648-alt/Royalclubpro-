@@ -182,6 +182,10 @@ import com.example.ui.theme.MainText
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.BrightGold
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.RoyalPopupDialogFrame
 
 
 private fun findActivityWindow(context: Context): Window? {
@@ -1724,24 +1728,27 @@ private fun BiddingClosedDialog(
     val openTime = (market.openTime as String?).orEmpty().trim().ifBlank { "--:--" }
     val closeTime = (market.closeTime as String?).orEmpty().trim().ifBlank { "--:--" }
 
-    Dialog(onDismissRequest = onDismiss) {
+    RoyalPopupDialogFrame(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 360.dp)
+                .widthIn(max = 340.dp)
                 .testTag("bidding_closed_dialog"),
-            shape = RoundedCornerShape(14.dp),
-            color = CardBackground
+            shape = RoundedCornerShape(18.dp),
+            color = CardBackground,
+            shadowElevation = 10.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .size(96.dp)
+                        .size(68.dp)
                         .clip(CircleShape)
                         .background(dk(Color(0xFFFBE3E3), RoseContainer)),
                     contentAlignment = Alignment.Center
@@ -1750,27 +1757,27 @@ private fun BiddingClosedDialog(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = tr("Bidding closed"),
                         tint = Color(0xFFE53935),
-                        modifier = Modifier.size(54.dp)
+                        modifier = Modifier.size(38.dp)
                     )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
 
                 Text(
                     text = tr("Bidding is Closed For Today"),
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFE91E63),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
 
                 Text(
                     text = tr(marketName).uppercase(),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 21.sp,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MainText,
@@ -1780,20 +1787,20 @@ private fun BiddingClosedDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
 
                 ClosedTimingRow(tr("Open Result Time :"), openTime)
                 ClosedTimingRow(tr("Open Bid Last Time :"), openTime)
                 ClosedTimingRow(tr("Close Result Time :"), closeTime)
                 ClosedTimingRow(tr("Close Bid Last Time :"), closeTime)
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFFE00000))
                         .clickable(onClick = onDismiss)
                         .testTag("bidding_closed_ok_button"),
@@ -1801,7 +1808,7 @@ private fun BiddingClosedDialog(
                 ) {
                     Text(
                         text = tr("OK"),
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )

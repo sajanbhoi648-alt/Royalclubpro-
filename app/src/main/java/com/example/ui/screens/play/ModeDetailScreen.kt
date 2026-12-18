@@ -128,6 +128,8 @@ import com.example.ui.i18n.AppLocale
 import com.example.ui.i18n.formatDateInAppLanguage
 import com.example.ui.i18n.tr
 import com.example.ui.i18n.trGameLabel
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 
 /**
  * Interactive Bid Placement Screen (Section 5, SCREEN_MODE_DETAIL = 21) across all 18 Game Modes.
@@ -691,7 +693,7 @@ fun buildDedicatedModeDetailScreen(
 
             }
 
-            if (showSlipConfirm && selectedMarket != null) {
+            if (showSlipConfirm && uiState.systemPopup == null && selectedMarket != null) {
                 BidSlipDialog(
                     marketName = selectedMarket.marketName,
                     dateLabel = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date()),
@@ -831,19 +833,27 @@ private fun BidSlipDialog(
     onCancel: () -> Unit,
     onSubmit: () -> Unit
 ) {
-    Dialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onCancel,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = CardBackground,
-            shadowElevation = 8.dp,
+            shadowElevation = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp)
                 .widthIn(max = 440.dp)
-                .heightIn(max = 640.dp)
+                .heightIn(max = 600.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Header: market name + date.
@@ -1062,6 +1072,7 @@ private fun BidSlipDialog(
                     }
                 }
             }
+        }
         }
     }
 }

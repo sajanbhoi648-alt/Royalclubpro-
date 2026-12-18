@@ -131,6 +131,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.example.ui.theme.dk
+import com.example.ui.components.RoyalPopupDialogFrame
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 
 private const val HISTORY_PAGE_SIZE = 6
 
@@ -1206,57 +1210,99 @@ private fun HistoryPdfErrorDialog(
     onRetry: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = PeachCardBg,
-        title = {
-            Text(
-                text = tr("PDF Not Downloaded"),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = PeachInk
-            )
-        },
-        text = {
-            Text(
-                text = tr(message),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = InterFontFamily),
-                color = PeachInk
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onRetry,
-                modifier = Modifier.testTag("history_pdf_retry_button")
+    RoyalPopupDialogFrame(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 340.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = PeachCardBg,
+            border = BorderStroke(1.dp, PeachCardBorder),
+            shadowElevation = 10.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp)
             ) {
                 Text(
-                    text = tr("TRY AGAIN"),
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    text = tr("PDF Not Downloaded"),
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
                     ),
                     color = PeachInk
                 )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("history_pdf_cancel_button")
-            ) {
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = tr("CANCEL"),
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    text = tr(message),
+                    style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
                     ),
-                    color = PeachMutedInk
+                    color = PeachInk
                 )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .testTag("history_pdf_cancel_button"),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PeachSoftFill,
+                            contentColor = PeachMutedInk
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text(
+                            text = tr("CANCEL"),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .testTag("history_pdf_retry_button"),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PeachGold,
+                            contentColor = Color.White
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text(
+                            text = tr("TRY AGAIN"),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 /** Full-width peach button that saves the shown history as a PDF in Downloads. */

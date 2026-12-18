@@ -106,6 +106,8 @@ import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.viewmodel.RoyalClubUiState
 import com.example.ui.theme.dk
 import com.example.ui.theme.EmeraldContainer
+import androidx.compose.foundation.layout.heightIn
+import com.example.ui.components.RoyalPopupDialogFrame
 
 
 private val PeachCanvasBrush: Brush
@@ -656,17 +658,22 @@ fun WithdrawalScreen(
     }
 
     if (showTermsModal && !withdrawPaused) {
-        Dialog(onDismissRequest = { showTermsModal = false }) {
+        RoyalPopupDialogFrame(onDismissRequest = { showTermsModal = false }) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = PeachCardBg,
                 border = BorderStroke(1.dp, PeachCardOutline),
-                shadowElevation = 10.dp
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 380.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .heightIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
