@@ -2,16 +2,15 @@ package com.example.ui.screens.auth
 
 import com.example.ui.components.cinematicBackground
 
-import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.provider.Telephony
+import android.content.IntentSender
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -89,6 +88,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.R
+import com.google.android.gms.auth.api.phone.SmsRetriever
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Status
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.BrightGold
@@ -505,12 +507,11 @@ internal fun AuthCodeBoxes(
     }
 }
 
-private const val SMS_OTP_ASKED_KEY = "sms_otp_permission_asked"
-
 /**
  * Reads the OTP from a new SMS while an OTP screen is open.
- * The receive-SMS permission is asked once. If the member says no, the code
- * can still be typed by hand.
+ * Uses the Google Play services SMS consent dialog, so the app needs no SMS
+ * permission. The member taps Allow once for the incoming code. If the dialog
+ * is not available, the code can still be typed by hand.
  */
 @Composable
 internal fun SmsOtpAutofillEffect(
@@ -520,48 +521,57 @@ internal fun SmsOtpAutofillEffect(
 ) {
     val context = LocalContext.current
     val currentOnOtp by rememberUpdatedState(onOtp)
-    val prefs = remember(context) {
-        context.applicationContext.getSharedPreferences("royal_club_sms_otp", Context.MODE_PRIVATE)
+    val currentEnabled by rememberUpdatedState(enabled)
+    val consentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val message = result.data?.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
+            val code = extractOtpFromSms(message, length)
+            if (code != null) currentOnOtp(code)
+        }
     }
-    var granted by remember { mutableStateOf(hasReceiveSmsPermission(context)) }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { allowed ->
-        granted = allowed
-        prefs.edit().putBoolean(SMS_OTP_ASKED_KEY, true).apply()
-    }
+    val currentLauncher by rememberUpdatedState(consentLauncher)
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
-        if (hasReceiveSmsPermission(context)) {
-            granted = true
-            return@LaunchedEffect
-        }
-        if (!prefs.getBoolean(SMS_OTP_ASKED_KEY, false)) {
-            permissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
-        }
+        runCatching { SmsRetriever.getClient(context).startSmsUserConsent(null) }
     }
-    DisposableEffect(enabled, granted) {
-        if (!enabled || !granted) {
+    DisposableEffect(enabled) {
+        if (!enabled) {
             return@DisposableEffect onDispose {}
         }
         val appContext = context.applicationContext
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                if (intent?.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-                val parts = runCatching {
-                    Telephony.Sms.Intents.getMessagesFromIntent(intent)
-                }.getOrNull() ?: return
-                val body = parts.joinToString(separator = " ") { part ->
-                    part.displayMessageBody ?: part.messageBody.orEmpty()
+                if (intent?.action != SmsRetriever.SMS_RETRIEVED_ACTION) return
+                @Suppress("DEPRECATION")
+                val status = intent.getParcelableExtra<Status>(SmsRetriever.EXTRA_STATUS)
+                when (status?.statusCode) {
+                    CommonStatusCodes.SUCCESS -> {
+                        @Suppress("DEPRECATION")
+                        val consentIntent =
+                            intent.getParcelableExtra<IntentSender>(SmsRetriever.EXTRA_CONSENT_INTENT)
+                        if (consentIntent != null) {
+                            runCatching {
+                                currentLauncher.launch(
+                                    IntentSenderRequest.Builder(consentIntent).build()
+                                )
+                            }
+                        }
+                    }
+                    CommonStatusCodes.TIMEOUT -> {
+                        // The listener lasts about five minutes. Start it again while the screen is open.
+                        if (currentEnabled) {
+                            runCatching { SmsRetriever.getClient(appContext).startSmsUserConsent(null) }
+                        }
+                    }
                 }
-                val code = extractOtpFromSms(body, length) ?: return
-                currentOnOtp(code)
             }
         }
         ContextCompat.registerReceiver(
             appContext,
             receiver,
-            IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION),
+            IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION),
             ContextCompat.RECEIVER_EXPORTED
         )
         onDispose {
@@ -569,10 +579,6 @@ internal fun SmsOtpAutofillEffect(
         }
     }
 }
-
-private fun hasReceiveSmsPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
-        PackageManager.PERMISSION_GRANTED
 
 /**
  * Pulls the OTP out of an SMS body. A code next to words like OTP or code wins,

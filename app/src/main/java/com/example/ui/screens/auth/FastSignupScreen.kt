@@ -242,7 +242,7 @@ fun FastSignupScreen(
         }
     }
     // Read the OTP from the SMS on this phone while the signup OTP step is open.
-    SmsOtpAutofillEffect(enabled = step == FastSignupStep.MOBILE || step == FastSignupStep.OTP) { code ->
+    SmsOtpAutofillEffect(enabled = step == FastSignupStep.OTP) { code ->
         if (stepName == FastSignupStep.OTP.name) {
             otp = code
             autoVerifyOtp = true
