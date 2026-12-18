@@ -262,8 +262,6 @@ private fun PlayHeroCard(
                 .background(Brush.linearGradient(listOf(Color(0xFF3B4A72), Color(0xFF2A3554), Color(0xFF1A2238))))
                 .padding(16.dp)
         ) {
-            Text(text = tr("PLAY ZONE").uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp, letterSpacing = 1.2.sp), color = com.example.ui.theme.HomeGoldLight)
-            Spacer(Modifier.height(4.dp))
             Text(text = tr(marketName), style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Black), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
