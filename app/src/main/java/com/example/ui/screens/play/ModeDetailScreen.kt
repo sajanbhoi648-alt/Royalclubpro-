@@ -3,10 +3,12 @@ package com.example.ui.screens.play
 import com.example.ui.components.cinematicBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -67,6 +70,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -89,6 +93,10 @@ import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.HomeActionGradient
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeIconGradient
+import com.example.ui.theme.HomePlayGradient
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MagentaGradientEnd
@@ -253,10 +261,10 @@ fun buildDedicatedModeDetailScreen(
             .imePadding()
             .testTag("screen_mode_detail")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.PLAY,
-            title = tr(selectedMarket?.marketName ?: "MARKET"),
-            subtitle = tr("PLACE BET"),
+        PlayHomeHeader(
+            badgeText = "PLAY",
+            title = tr(mode.name),
+            subtitle = "PLACE BET",
             walletDisplay = uiState.walletDisplay,
             unreadCount = uiState.unreadNotificationCount,
             onBack = onBack,
@@ -291,50 +299,12 @@ fun buildDedicatedModeDetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Compact mode banner
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = 760.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(RoyalButtonGradient)
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = tr(mode.name).uppercase(),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = MontserratFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.sp,
-                                lineHeight = 22.sp,
-                                letterSpacing = 0.4.sp
-                            ),
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${tr(selectedMarket?.marketName ?: "MARKET")} • ${tr("PLACE BET")}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.6.sp
-                            ),
-                            color = Color.White.copy(alpha = 0.82f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
                 // 1. Date/Time + Session Toggles + Mode Inputs Card
-                RoyalCard(
+                PlayPanelCard(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp)
+                    contentPadding = 9.dp
                 ) {
                     // Date/Time Pill + Session Selector
                     Row(
@@ -342,30 +312,28 @@ fun buildDedicatedModeDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = PurpleContainer,
-                            modifier = Modifier.weight(1f)
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFF3F5FC))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CalendarToday,
-                                    contentDescription = null,
-                                    tint = OnPurpleContainer,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = tr(dateTimeLabel),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                    color = OnPurpleContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarToday,
+                                contentDescription = null,
+                                tint = SecondaryText,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = tr(dateTimeLabel),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                color = SecondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         Spacer(Modifier.width(8.dp))
@@ -395,37 +363,60 @@ fun buildDedicatedModeDetailScreen(
                         }
                     }
 
-                    liveStatus?.let { status ->
-                        Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(5.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        if (liveStatus != null) {
+                            val liveColor = when {
+                                !selectedMarket.isOpen || liveStatus.phase == MarketLivePhase.CLOSED -> SecondaryText
+                                liveStatus.session == MarketBidSession.CLOSE -> VioletInk
+                                else -> EmeraldSuccess
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(liveColor)
+                                )
+                                Text(
+                                    text = if (selectedMarket.isOpen) liveStatus.label else tr("Closed for today"),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    color = liveColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("session_live_status")
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = if (selectedMarket.isOpen) status.label else tr("Closed for today"),
+                            text = "${tr("Limit")} ₹$minBidRupees–₹$maxBidRupees",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
                             ),
-                            color = when {
-                                !selectedMarket.isOpen || status.phase == MarketLivePhase.CLOSED -> SecondaryText
-                                status.session == MarketBidSession.CLOSE -> VioletInk
-                                else -> EmeraldSuccess
-                            },
-                            modifier = Modifier.testTag("session_live_status")
+                            color = SecondaryText,
+                            maxLines = 1
                         )
                     }
 
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(color = WarmDivider)
-                    Spacer(Modifier.height(10.dp))
-
-                    Text(
-                        text = tr("Bid limit: ₹{0} – ₹{1} per number", minBidRupees, maxBidRupees),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = SecondaryText
-                    )
+                    Spacer(Modifier.height(7.dp))
+                    HorizontalDivider(color = WarmDivider.copy(alpha = 0.7f))
                     Spacer(Modifier.height(8.dp))
 
                     // Mode-Specific Inputs Panel
@@ -506,33 +497,67 @@ fun buildDedicatedModeDetailScreen(
                     )
                 }
 
-                // 3. Live Bid List Table Card
-                RoyalCard(
+                // 3. Selected Bids Card (compact Home style)
+                PlayPanelCard(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp)
+                    contentPadding = 10.dp
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = tr("SELECTED BIDS ({0})", totalBids),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            text = tr("Selected Bids"),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp
+                            ),
                             color = MainText
                         )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(HomeIconGradient)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = totalBids.toString(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
                         if (draftBids.isNotEmpty()) {
-                            TextButton(
-                                onClick = { draftBids.clear() },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.testTag("clear_selections_button")
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(Brush.horizontalGradient(listOf(Color(0xFFF7E3B4), Color(0xFFE9C878))))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = tr("CLEAR SELECTIONS"),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = RoseError
+                                    text = tr("Max Win"),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF6B4700)
+                                )
+                                Text(
+                                    text = "₹$maxWin",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.5.sp,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = Color(0xFF3B2400)
                                 )
                             }
                         }
@@ -542,120 +567,117 @@ fun buildDedicatedModeDetailScreen(
 
                     if (draftBids.isEmpty()) {
                         Text(
-                            text = tr("No selections added yet. Enter numbers above to preview your bid summary."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText
+                            text = tr("No bids yet. Tap numbers above to add."),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            color = SecondaryText,
+                            modifier = Modifier.padding(vertical = 4.dp)
                         )
                     } else {
-                        Text(
-                            text = tr("Only one number wins a session. Max Win shows that one winning payout, not a total."),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                            color = SecondaryText,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = tr("Max Win (one winning bid)"),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = SecondaryText
-                            )
-                                                            Text(
-                                text = "₹$maxWin",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = PurpleInk
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(SoftBackground, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                .padding(horizontal = 2.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(tr("Number"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f))
-                            Text(tr("Amount"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                            Text(tr("Type"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                            Text(tr("Remove"), style = MaterialTheme.typography.labelSmall, color = SecondaryText, textAlign = TextAlign.End)
+                            Text(tr("NUMBER"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp), color = SecondaryText, modifier = Modifier.weight(1f))
+                            Text(tr("POINTS"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp), color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(0.9f))
+                            Text(tr("TYPE"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp), color = SecondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1.15f))
+                            Spacer(Modifier.width(26.dp))
                         }
-
                         draftBids.forEachIndexed { idx, bid ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .padding(vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = bid.number,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = PurpleInk,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 5.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(Color(0xFFF1F0FA))
+                                        .padding(vertical = 4.dp, horizontal = 3.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = bid.number,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 12.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = Color(0xFF2A1A6B),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Text(
                                     text = "₹${bid.amount}",
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
                                         fontFeatureSettings = "tnum"
                                     ),
                                     color = MainText,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(0.9f)
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = GoldContainer,
-                                    modifier = Modifier.weight(1f)
+                                Row(
+                                    modifier = Modifier.weight(1.15f),
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Brush.horizontalGradient(listOf(Color(0xFFF9E7BC), Color(0xFFF3D28A))))
+                                            .padding(horizontal = 6.dp, vertical = 3.dp)
                                     ) {
                                         Text(
                                             text = trGameLabel(bid.typeLabel),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                                            color = OnGoldContainer,
-                                            textAlign = TextAlign.Center,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                            color = Color(0xFF5A3A00),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = tr(bid.session),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
-                                            color = OnGoldContainer.copy(alpha = 0.75f),
-                                            textAlign = TextAlign.Center,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.5.sp, fontWeight = FontWeight.Bold),
+                                            color = Color(0xFF7A5310),
                                             maxLines = 1
                                         )
                                     }
                                 }
                                 IconButton(
                                     onClick = { draftBids.removeAt(idx) },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(26.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
                                         contentDescription = tr("Remove {0}", bid.number),
-                                        tint = RoseError,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = RoseError.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
-                            if (idx != draftBids.lastIndex) {
-                                HorizontalDivider(color = WarmDivider)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = { draftBids.clear() },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.testTag("clear_selections_button")
+                            ) {
+                                Text(
+                                    text = tr("Clear all"),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp),
+                                    color = Color(0xFFB3261E)
+                                )
                             }
                         }
                     }
@@ -682,97 +704,102 @@ fun buildDedicatedModeDetailScreen(
 
             // 5. Sticky Bottom Summary Bar
             Surface(
-                color = CardBackground,
+                color = Color.White,
                 shadowElevation = 10.dp,
-                border = BorderStroke(1.dp, WarmOutline),
+                border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
-                        Column {
-                            Text(
-                                text = tr("Bids"),
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                                color = SecondaryText
-                            )
-                            Text(
-                                text = totalBids.toString(),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp
-                                ),
-                                color = MainText
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = tr("Points"),
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                                color = SecondaryText
-                            )
-                            Text(
-                                text = "₹$totalAmount",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp
-                                ),
-                                color = MainText
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Button(
-                            onClick = {
-                                when {
-                                    !selectedMarket.isOpen -> onMarketClosed(selectedMarket)
-                                    draftBids.isEmpty() -> onShowMessage(tr("Add at least one number selection before placing a bid."))
-                                    closedDraftSession != null -> onShowMessage(
-                                        if (closedDraftSession.session == "CLOSE") {
-                                            tr("Close bids for {0} are not open right now.", tr(selectedMarket.marketName))
-                                        } else {
-                                            tr("Open bids for {0} are closed now. Remove the open-session bids to submit.", tr(selectedMarket.marketName))
-                                        }
-                                    )
-                                    else -> {
-                                        // Close the keyboard so the slip gets the full screen.
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        showSlipConfirm = true
-                                    }
-                                }
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = SlipOrange,
-                                contentColor = Color.White
+                    Column {
+                        Text(
+                            text = tr("Bids"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                            color = SecondaryText
+                        )
+                        Text(
+                            text = totalBids.toString(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                fontFeatureSettings = "tnum"
                             ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                            modifier = Modifier
-                                .width(150.dp)
-                                .height(48.dp)
-                                .testTag("place_bid_submit_button")
-                        ) {
-                            Text(
-                                text = tr("SUBMIT"),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.sp,
-                                    letterSpacing = 0.5.sp
-                                ),
-                                maxLines = 1
-                            )
-                        }
+                            color = Color(0xFF1F1A3D)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = tr("Points"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                            color = SecondaryText
+                        )
+                        Text(
+                            text = "₹$totalAmount",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = Color(0xFF1F1A3D)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Button(
+                        onClick = {
+                            when {
+                                selectedMarket == null || !selectedMarket.isOpen -> if (selectedMarket != null) onMarketClosed(selectedMarket)
+                                draftBids.isEmpty() -> onShowMessage(tr("Add at least one number selection before placing a bid."))
+                                closedDraftSession != null -> onShowMessage(
+                                    if (closedDraftSession.session == "CLOSE") {
+                                        tr("Close bids for {0} are not open right now.", tr(selectedMarket.marketName))
+                                    } else {
+                                        tr("Open bids for {0} are closed now. Remove the open-session bids to submit.", tr(selectedMarket.marketName))
+                                    }
+                                )
+                                else -> {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    showSlipConfirm = true
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(0.dp),
+                        elevation = ButtonDefaults.buttonElevation(
+                            defaultElevation = 0.dp,
+                            pressedElevation = 0.dp,
+                            focusedElevation = 0.dp,
+                            hoveredElevation = 0.dp,
+                            disabledElevation = 0.dp
+                        ),
+                        modifier = Modifier
+                            .width(124.dp)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(HomePlayGradient)
+                            .testTag("place_bid_submit_button")
+                    ) {
+                        Text(
+                            text = tr("SUBMIT"),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.5.sp,
+                                letterSpacing = 0.6.sp
+                            ),
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -802,15 +829,16 @@ private fun BidSlipDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SlipOrange)
-                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                        .background(HomeActionGradient)
+                        .padding(horizontal = 12.dp, vertical = 13.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${tr(marketName).uppercase()} - $dateLabel",
+                        text = "${tr(marketName).uppercase()}  ·  $dateLabel",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp
                         ),
                         color = Color.White,
                         textAlign = TextAlign.Center,
@@ -908,20 +936,21 @@ private fun BidSlipDialog(
                         Button(
                             onClick = onSubmit,
                             shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SlipOrange, contentColor = Color.White),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                            contentPadding = PaddingValues(0.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp, focusedElevation = 0.dp, hoveredElevation = 0.dp, disabledElevation = 0.dp),
+                            modifier = Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(9.dp)).background(HomeActionGradient)
                         ) {
-                            Text(tr("SUBMIT"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(tr("SUBMIT"), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                         }
                         Button(
                             onClick = onCancel,
                             shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SlipOrange, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3F5FC), contentColor = Color(0xFF4A4A5A)),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
+                            modifier = Modifier.weight(1f).height(42.dp)
                         ) {
-                            Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(tr("CANCEL"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
@@ -958,27 +987,46 @@ private fun SessionChip(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = CircleShape,
-        color = if (selected) RoyalGold else SoftBackground,
-        border = BorderStroke(1.dp, if (selected) RoyalGold else WarmOutline),
+    Box(
         modifier = Modifier
             .alpha(if (enabled) 1f else 0.45f)
             .clip(CircleShape)
+            .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color.White, Color.White)))
+            .border(1.dp, if (selected) Color.Transparent else HomeGold.copy(alpha = 0.6f), CircleShape)
             .clickable(onClick = onClick)
-            .testTag("session_toggle_${label.lowercase()}")
+            .testTag("session_toggle_${label.lowercase()}"),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = tr(label),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                fontSize = 9.5.sp
             ),
-            color = if (selected) DarkPurple else SecondaryText,
+            color = if (selected) Color.White else Color(0xFF3A2A14),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
+}
+
+@Composable
+private fun PlayPanelCard(
+    modifier: Modifier = Modifier,
+    contentPadding: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = modifier
+            .shadow(elevation = 2.dp, shape = shape, ambientColor = Color(0x1FB07A2A), spotColor = Color(0x1FB07A2A))
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, HomeGold.copy(alpha = 0.35f), shape)
+            .padding(contentPadding),
+        content = content
+    )
 }
 
 @Composable

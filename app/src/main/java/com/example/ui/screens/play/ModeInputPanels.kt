@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -67,6 +71,10 @@ import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
 import com.example.ui.theme.DarkPurple
 import com.example.ui.theme.GoldContainer
+import com.example.ui.theme.HomeActionGradient
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeIconGradient
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainText
 import com.example.ui.theme.OnGoldContainer
@@ -112,29 +120,31 @@ internal fun ModeBidInputPanel(
     val parsedAmount = amountText.toIntOrNull()?.takeIf { it > 0 } ?: 0
 
     when (mode.index) {
-        // 0: Single Digit -> Quick Stake Preset + Fill All (0-9) + Odd + 2-column 0-9 inputs
+        // 0: Single Digit -> Amount + presets + Even/Odd + compact 2-column 0-9 inputs
         0 -> {
             // The draft list is the only source of truth. A cleared draft must
             // show empty boxes, so an old amount can never come back as a new bid.
-            var presetAmount by rememberSaveable(mode.index) { mutableIntStateOf(10) }
-
-            QuickStakePresetRow(
-                selectedAmount = presetAmount,
-                onSelect = { amt ->
-                    presetAmount = amt
-                    amountText = amt.toString()
-                }
-            )
-            Spacer(Modifier.height(10.dp))
+            AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
+            Spacer(Modifier.height(8.dp))
+            val stake = parsedAmount.takeIf { it > 0 } ?: 10
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 QuickFillPill(
-                    label = tr("Fill All (0-9)"),
+                    label = tr("Even (0,2,4,6,8)"),
                     onClick = {
-                        onSetSingleDigitMap((0..9).associateWith { presetAmount })
+                        val updated = draftBids
+                            .filter { it.session == activeSession }
+                            .mapNotNull { bid ->
+                                val d = bid.number.toIntOrNull() ?: return@mapNotNull null
+                                if (d !in 0..9) null else d to bid.amount
+                            }
+                            .toMap()
+                            .toMutableMap()
+                        listOf(0, 2, 4, 6, 8).forEach { d -> updated[d] = stake }
+                        onSetSingleDigitMap(updated)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -149,20 +159,20 @@ internal fun ModeBidInputPanel(
                             }
                             .toMap()
                             .toMutableMap()
-                        listOf(1, 3, 5, 7, 9).forEach { d -> updated[d] = presetAmount }
+                        listOf(1, 3, 5, 7, 9).forEach { d -> updated[d] = stake }
                         onSetSingleDigitMap(updated)
                     },
                     modifier = Modifier.weight(1f)
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
 
             val pairs = (0..9).chunked(2)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 pairs.forEach { rowDigits ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         rowDigits.forEach { digit ->
                             val existingDraft = draftBids.firstOrNull { it.number == digit.toString() && it.session == activeSession }
@@ -170,16 +180,17 @@ internal fun ModeBidInputPanel(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(SoftBackground)
-                                    .padding(4.dp),
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFF3F5FC))
+                                    .border(1.dp, Color(0xFFE5E8F2), RoundedCornerShape(10.dp))
+                                    .padding(3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .size(27.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(PrimaryPurple),
+                                        .background(HomeIconGradient),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -187,12 +198,13 @@ internal fun ModeBidInputPanel(
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = InterFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 12.sp,
                                             fontFeatureSettings = "tnum"
                                         ),
                                         color = Color.White
                                     )
                                 }
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(3.dp))
                                 CompactField(
                                     value = displayValue,
                                     onValueChange = { next ->
@@ -208,9 +220,9 @@ internal fun ModeBidInputPanel(
                                         onSetSingleDigitMap(map)
                                     },
                                     placeholder = "₹",
-                                    fontSize = 14,
-                                    height = 38,
-                                    containerColor = CardBackground,
+                                    fontSize = 12,
+                                    height = 28,
+                                    containerColor = Color.White,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("single_digit_input_$digit")
@@ -327,60 +339,36 @@ internal fun ModeBidInputPanel(
             }
         }
 
-        // 2: Jodi | 4: Single Panna | 6: Double Panna -> Direct Number Input + Presets + Gold + ADD BID
+        // 2: Jodi | 4: Single Panna | 6: Double Panna -> Number input + Quick Picks dropdown + Amount + ADD BID
         2, 4, 6 -> {
             var numInput by rememberSaveable(mode.index) { mutableStateOf("") }
             val maxLen = if (mode.index == 2) 2 else 3
-            val presets = when (mode.index) {
-                2 -> listOf("00", "11", "46", "88", "99")
-                4 -> listOf("128", "137", "248", "359", "480")
-                else -> listOf("118", "224", "244", "339", "550")
+            val pool = remember(mode.index) {
+                when (mode.index) {
+                    2 -> BidCalculators.allHundredJodis()
+                    4 -> BidCalculators.allSinglePannas()
+                    else -> BidCalculators.allDoublePannas()
+                }
+            }
+            val suggestions = remember(mode.index, numInput) {
+                val q = numInput.trim()
+                if (q.isEmpty()) pool.take(60)
+                else pool.filter { it.startsWith(q) }.let { hits -> if (hits.isEmpty()) pool.filter { it.contains(q) } else hits }.take(60)
             }
 
-            CompactField(
+            QuickPickField(
                 value = numInput,
                 onValueChange = { numInput = it.filter(Char::isDigit).take(maxLen) },
                 placeholder = if (mode.index == 2) tr("Enter 2-Digit Jodi (00-99)") else tr("Enter 3-Digit Panna"),
-                fontSize = 16,
-                height = 48,
+                suggestions = suggestions,
+                onPick = { numInput = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("mode_number_input")
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
             Spacer(Modifier.height(8.dp))
-            Text(tr("Quick Picks"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SecondaryText)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                presets.forEach { sample ->
-                    Surface(
-                        shape = CircleShape,
-                        color = PurpleContainer,
-                        border = BorderStroke(1.dp, PrimaryPurple.copy(alpha = 0.25f)),
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { numInput = sample }
-                    ) {
-                        Text(
-                            text = sample,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = OnPurpleContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
             GoldAddBidButton(
                 onClick = {
                     val valid = when (mode.index) {
@@ -585,12 +573,12 @@ internal fun ModeBidInputPanel(
                 "TP" -> tpMultiplier
                 else -> spMultiplier
             }
-            CompactField(
+            QuickPickField(
                 value = ankText,
                 onValueChange = { ankText = it.filter(Char::isDigit).take(1) },
                 placeholder = tr("Enter Ank Digit (0-9)"),
-                fontSize = 15,
-                height = 46,
+                suggestions = (0..9).map { it.toString() }.filter { it.startsWith(ankText) },
+                onPick = { ankText = it },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(10.dp))
@@ -668,39 +656,36 @@ internal fun ModeBidInputPanel(
                 else -> listOf("12", "46", "38")
             }
 
-            CompactField(
+            val pool = remember(mode.index) {
+                when (mode.index) {
+                    10 -> listOf(
+                        "1234", "1357", "2468", "1245", "1379", "2345", "1235", "4567",
+                        "0123", "7890", "123", "234", "345", "456", "567", "678", "789", "890", "901", "012"
+                    )
+                    11 -> listOf(
+                        "123", "1234", "456", "234", "345", "124", "125", "134", "235",
+                        "12345", "123456", "1357", "2468", "0123", "7890"
+                    )
+                    13 -> BidCalculators.allSinglePannas()
+                    14, 15 -> BidCalculators.allHundredJodis()
+                    else -> emptyList()
+                }
+            }
+            val suggestions = remember(mode.index, poolInput) {
+                val q = poolInput.trim()
+                if (q.isEmpty()) pool.take(60)
+                else pool.filter { it.startsWith(q) }.let { hits -> if (hits.isEmpty()) pool.filter { it.contains(q) } else hits }.take(60)
+            }
+            QuickPickField(
                 value = poolInput,
                 onValueChange = { poolInput = it.filter(Char::isDigit).take(maxChars) },
                 placeholder = labelText,
-                fontSize = 15,
-                height = 48,
+                suggestions = suggestions,
+                onPick = { poolInput = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("mode_motor_input")
             )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                presets.forEach { sample ->
-                    Surface(
-                        shape = CircleShape,
-                        color = PurpleContainer,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { poolInput = sample }
-                    ) {
-                        Text(
-                            text = sample,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = OnPurpleContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
             Spacer(Modifier.height(10.dp))
             AmountInputWithPresets(amountText = amountText, onAmountChange = { amountText = it })
             Spacer(Modifier.height(12.dp))
@@ -948,7 +933,7 @@ private fun AmountInputWithPresets(
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 10.sp,
+                fontSize = 9.5.sp,
                 letterSpacing = 0.8.sp
             ),
             color = SecondaryText
@@ -958,9 +943,9 @@ private fun AmountInputWithPresets(
             onValueChange = { onAmountChange(it.filter(Char::isDigit).take(6)) },
             placeholder = "0",
             prefix = "₹",
-            fontSize = 16,
-            height = 44,
-            containerColor = PurpleContainer.copy(alpha = 0.55f),
+            fontSize = 14,
+            height = 38,
+            containerColor = Color(0xFFF3F5FC),
             modifier = Modifier
                 .weight(1f)
                 .testTag("mode_amount_input")
@@ -984,14 +969,14 @@ private fun CompactField(
     height: Int = 46,
     containerColor: Color = SoftBackground
 ) {
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(10.dp)
     Row(
         modifier = modifier
             .height(height.dp)
             .clip(shape)
             .background(containerColor)
-            .border(1.dp, WarmOutline, shape)
-            .padding(horizontal = 10.dp),
+            .border(1.dp, Color(0xFFE5E8F2), shape)
+            .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (prefix != null) {
@@ -1047,16 +1032,15 @@ private fun QuickStakePresetRow(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         BidCalculators.quickAmounts.forEach { amt ->
             val selected = selectedAmount == amt
-            Surface(
-                shape = CircleShape,
-                color = if (selected) PrimaryPurple else GoldContainer,
-                border = BorderStroke(1.dp, if (selected) PrimaryPurple else RoyalGold.copy(alpha = 0.55f)),
+            Box(
                 modifier = Modifier
                     .clip(CircleShape)
+                    .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color(0xFFF7E3B4), Color(0xFFF7E3B4))))
+                    .border(1.dp, if (selected) Color.Transparent else HomeGold.copy(alpha = 0.5f), CircleShape)
                     .clickable { onSelect(amt) }
                     .testTag("stake_preset_$amt")
             ) {
@@ -1065,11 +1049,11 @@ private fun QuickStakePresetRow(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp,
+                        fontSize = 10.5.sp,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = if (selected) Color.White else OnGoldContainer,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    color = if (selected) Color.White else Color(0xFF6B4700),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
@@ -1084,25 +1068,25 @@ private fun QuickFillPill(
     selected: Boolean = false,
     enabled: Boolean = true
 ) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) PrimaryPurple else PurpleContainer,
-        border = BorderStroke(1.dp, if (selected) PrimaryPurple else PurpleInk.copy(alpha = 0.35f)),
+    Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) HomeIconGradient else Brush.linearGradient(listOf(Color(0xFFF3F5FC), Color(0xFFF3F5FC))))
+            .border(1.dp, if (selected) Color.Transparent else Color(0xFFE5E8F2), RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp
+                fontSize = 10.5.sp
             ),
-            color = if (selected) Color.White else OnPurpleContainer,
+            color = if (selected) Color.White else Color(0xFF4A4A5A),
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
         )
     }
 }
@@ -1111,23 +1095,101 @@ private fun QuickFillPill(
 private fun GoldAddBidButton(onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = RoyalGold,
-            contentColor = DarkPurple
+            containerColor = Color.Transparent,
+            contentColor = Color.White
         ),
-        contentPadding = PaddingValues(vertical = 10.dp),
+        contentPadding = PaddingValues(0.dp),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp,
+            focusedElevation = 0.dp,
+            hoveredElevation = 0.dp,
+            disabledElevation = 0.dp
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(HomeActionGradient)
             .testTag("add_bid_gold_button")
     ) {
-        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
+        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             text = tr("ADD BID"),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, letterSpacing = 0.5.sp)
         )
+    }
+}
+
+@Composable
+private fun QuickPickField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    suggestions: List<String>,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    fontSize: Int = 14,
+    height: Int = 40
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = modifier) {
+        CompactField(
+            value = value,
+            onValueChange = {
+                onValueChange(it)
+                expanded = true
+            },
+            placeholder = placeholder,
+            fontSize = fontSize,
+            height = height,
+            containerColor = Color.White,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (expanded && suggestions.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color.White,
+                shadowElevation = 4.dp,
+                border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 148.dp)
+                ) {
+                    items(suggestions, key = { it }) { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onPick(item)
+                                    expanded = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = item,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = Color(0xFF1F1A3D)
+                            )
+                        }
+                        HorizontalDivider(color = Color(0xFFF0F1F6))
+                    }
+                }
+            }
+        }
     }
 }
 

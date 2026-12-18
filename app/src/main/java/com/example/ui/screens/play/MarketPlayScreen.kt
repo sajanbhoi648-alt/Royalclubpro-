@@ -142,7 +142,12 @@ fun buildMarketPlayPage(
         (liveStatus == null || liveStatus.phase == MarketLivePhase.RUNNING)
     val closeOnlyWindow = !openWindowOpen && closeWindowOpen
     val marketRates = selectedMarket?.rateCard.orEmpty()
-    val modes = remember(marketRates) { modesForMarket(marketRates) }
+    val allModes = remember(marketRates) { modesForMarket(marketRates) }
+    // Close-only window: open-window modes are hidden, the remaining close modes stay.
+    val modes = remember(allModes, closeOnlyWindow) {
+        if (closeOnlyWindow) allModes.filter { !needsOpenWindow(it.index) && it.index != 16 }
+        else allModes
+    }
 
     Column(
         modifier = Modifier
@@ -150,59 +155,14 @@ fun buildMarketPlayPage(
             .cinematicBackground()
             .testTag("screen_market_play")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(60.dp)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            com.example.ui.components.RoyalBackButton(onClick = onBack)
-
-            Text(
-                text = tr(selectedMarket?.marketName ?: "MARKET PLAY").uppercase(),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    letterSpacing = 0.4.sp
-                ),
-                color = com.example.ui.theme.PeachInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 10.dp, end = 6.dp)
-            )
-
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onOpenAddFunds)
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
-                    .testTag("header_wallet_badge"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.AccountBalanceWallet,
-                    contentDescription = tr("Wallet"),
-                    tint = com.example.ui.theme.PeachInk,
-                    modifier = Modifier.size(24.dp)
-                )
-                Text(
-                    text = uiState.walletDisplay,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = com.example.ui.theme.PeachInk,
-                    maxLines = 1
-                )
-            }
-        }
+        PlayHomeHeader(
+            title = selectedMarket?.marketName ?: "MARKET PLAY",
+            walletDisplay = uiState.walletDisplay,
+            unreadCount = uiState.unreadNotificationCount,
+            onBack = onBack,
+            onWalletClick = onOpenAddFunds,
+            onNotificationClick = onOpenNotifications
+        )
 
         if (uiState.isLoading && selectedMarket == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -256,18 +216,11 @@ fun buildMarketPlayPage(
                     key = { it.index },
                     contentType = { "game_mode_card" }
                 ) { mode ->
-                    val modeBlocked = closeOnlyWindow && needsOpenWindow(mode.index)
                     PeachModeCard(
                         mode = mode,
-                        blocked = modeBlocked,
                         onClick = {
-                            when {
-                                !marketPlayable -> onMarketClosed(selectedMarket)
-                                modeBlocked -> onModeBlocked(
-                                    tr("{0} is available only during open bidding. Close bids are running now.", tr(mode.name))
-                                )
-                                else -> onOpenModeDetail(selectedMarket.id, mode.index)
-                            }
+                            if (!marketPlayable) onMarketClosed(selectedMarket)
+                            else onOpenModeDetail(selectedMarket.id, mode.index)
                         }
                     )
                 }
@@ -287,7 +240,7 @@ private fun PeachModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -295,58 +248,40 @@ private fun PeachModeCard(
             .shadow(elevation = 2.dp, shape = shape, ambientColor = Color(0x33B07A2A), spotColor = Color(0x33B07A2A))
             .clip(shape)
             .background(com.example.ui.theme.CardBackground)
-            .border(1.dp, ModeCardBorder, shape)
+            .border(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.4f), shape)
             .clickable(onClick = onClick)
             .testTag("game_mode_card_${mode.index}")
-            .padding(vertical = 11.dp, horizontal = 8.dp),
+            .padding(vertical = 9.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .shadow(elevation = 3.dp, shape = CircleShape, ambientColor = Color(0x557F037D), spotColor = Color(0x557F037D))
+                .size(46.dp)
+                .shadow(elevation = 3.dp, shape = CircleShape, ambientColor = Color(0x55B81C86), spotColor = Color(0x55B81C86))
                 .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(ModeBadgeFill, ModeBadgeFillEnd)
-                    )
-                ),
+                .background(com.example.ui.theme.HomeIconGradient),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = modeIconRes(mode.index)),
                 contentDescription = tr(mode.name),
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(31.dp)
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = tr(mode.name),
             style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 13.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                lineHeight = 16.sp
+                lineHeight = 14.sp
             ),
-            color = com.example.ui.theme.PeachInk,
+            color = Color(0xFF1F1F1F),
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
-        if (blocked) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = tr("OPEN TIME ONLY"),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = Color(0xFFB3261E),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
     }
 }
 

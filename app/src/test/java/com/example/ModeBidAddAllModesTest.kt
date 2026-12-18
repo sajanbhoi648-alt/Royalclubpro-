@@ -155,7 +155,7 @@ class ModeBidAddAllModesTest {
 
     @Test
     fun mode0SingleDigitAddsBids() {
-        checkMode(0) { clickText("Fill All (0-9)") }
+        checkMode(0) { clickText("Even (0,2,4,6,8)") }
     }
 
     @Test
