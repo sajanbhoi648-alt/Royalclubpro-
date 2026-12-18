@@ -209,7 +209,7 @@ fun SetPasswordScreen(
                             placeholder = tr("Registered mobile number"),
                             icon = Icons.Outlined.Person,
                             keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
+                                keyboardType = KeyboardType.Phone,
                                 imeAction = ImeAction.Next
                             ),
                             modifier = Modifier.testTag("set_password_phone_input")

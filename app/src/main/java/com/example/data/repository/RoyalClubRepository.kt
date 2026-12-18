@@ -508,11 +508,12 @@ private suspend fun executeRawBackendCall(
 
 override suspend fun loginWithEmail(identifier: String, password: String): ApiResult<AuthSession> {
     val cleanId = identifier.trim()
-    // The live admin API signs a member in with phone number + password.
-    val phone = cleanId.filter { it.isDigit() || it == '+' }
-    if (phone.length < 6) {
+    // The live admin API signs a member in with 10-digit phone + password.
+    // A +91 or 0 prefix is removed so the server finds the saved number.
+    val phone = AuthInputValidator.normalizeMobile(cleanId)
+    if (phone.length < 10) {
         return ApiResult.Error(
-            ApiError.ValidationError("Enter the phone number linked to your account.")
+            ApiError.ValidationError("Enter the 10-digit mobile number linked to your account.")
         )
     }
     return when (
@@ -553,7 +554,7 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
     }
 
     override suspend fun requestPhoneOtp(countryCode: String, phoneNumber: String, flowType: String): ApiResult<String> {
-        val cleanPhone = phoneNumber.trim()
+        val cleanPhone = AuthInputValidator.normalizeMobile(phoneNumber)
         val fullContact = if (countryCode.isBlank()) cleanPhone else "${countryCode.trim()}$cleanPhone"
         val request = OtpAuthRequestDto(
             action = "request_otp",
@@ -584,7 +585,7 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
     }
 
     override suspend fun verifyOtp(contact: String, otpCode: String, flowType: String): ApiResult<AuthSession> {
-        val cleanContact = contact.trim()
+        val cleanContact = AuthInputValidator.normalizeMobile(contact)
         val cleanOtp = otpCode.trim()
 
         // Always verify on the server. A local OTP check cannot create a server session.
@@ -621,7 +622,7 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
     }
 
     override suspend fun requestPasswordReset(contact: String): ApiResult<String> {
-        val cleanContact = contact.trim()
+        val cleanContact = AuthInputValidator.normalizeMobile(contact)
         val request = OtpAuthRequestDto(
             action = "forgot_password",
             contact = cleanContact,
@@ -654,7 +655,7 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
         otpCode: String,
         newPassword: String
     ): ApiResult<String> {
-        val cleanContact = contact.trim()
+        val cleanContact = AuthInputValidator.normalizeMobile(contact)
         val request = OtpAuthRequestDto(
             action = "reset_password",
             contact = cleanContact,
@@ -685,7 +686,7 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
     }
 
     override suspend fun requestMpinReset(contact: String): ApiResult<String> {
-        val cleanContact = contact.trim()
+        val cleanContact = AuthInputValidator.normalizeMobile(contact)
         val request = OtpAuthRequestDto(
             action = "forgot_mpin",
             contact = cleanContact,
@@ -718,7 +719,7 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
         otpCode: String,
         newMpin: String
     ): ApiResult<String> {
-        val cleanContact = contact.trim()
+        val cleanContact = AuthInputValidator.normalizeMobile(contact)
         val request = OtpAuthRequestDto(
             action = "reset_mpin",
             contact = cleanContact,
@@ -882,7 +883,8 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                         state = state.ifBlank { null },
                         pan = pan.ifBlank { null },
                         password = password.ifBlank { null },
-                        referralCode = referralCode.ifBlank { null }
+                        referralCode = referralCode.ifBlank { null },
+                        referralCodeCamel = referralCode.ifBlank { null }
                     )
                 )
             }

@@ -5,8 +5,6 @@ import com.example.ui.i18n.tr
 import java.util.Locale
 
 object AuthInputValidator {
-    private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
-
     fun normalizeFullName(fullName: String): String =
         fullName.trim().replace(Regex("\\s+"), " ")
 
@@ -37,6 +35,25 @@ object AuthInputValidator {
         return if (digits.length !in 7..15) tr("Enter a valid mobile number.") else null
     }
 
+    /** Last 10 digits of an Indian mobile number; drops a +91 / 0 prefix. */
+    fun normalizeMobile(phone: String): String {
+        val digits = phone.filter(Char::isDigit)
+        return when {
+            digits.length == 12 && digits.startsWith("91") -> digits.takeLast(10)
+            digits.length == 11 && digits.startsWith("0") -> digits.takeLast(10)
+            else -> digits
+        }
+    }
+
+    /** The server keeps member phones as 10 digits. */
+    fun validateMobile(phone: String): String? {
+        return if (normalizeMobile(phone).length != 10) {
+            tr("Enter a valid 10-digit mobile number.")
+        } else {
+            null
+        }
+    }
+
     fun validateOtp(otpCode: String): String? {
         val clean = otpCode.trim()
         return if (clean.length != 6 || clean.any { !it.isDigit() }) {
@@ -53,8 +70,8 @@ object AuthInputValidator {
         confirmPassword: String
     ): String? {
         return when {
-            validatePhone(contact) != null && !EMAIL_REGEX.matches(contact.trim()) ->
-                tr("Enter a valid registered phone number or email address.")
+            validateMobile(contact) != null ->
+                tr("Enter a valid registered mobile number.")
             otpCode.trim().length != 6 || otpCode.trim().any { !it.isDigit() } ->
                 tr("Enter the 6-digit reset verification code.")
             newPassword.length < 6 ->

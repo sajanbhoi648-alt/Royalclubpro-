@@ -1871,9 +1871,9 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
-        val clean = contact.trim()
-        if (AuthInputValidator.validatePhone(clean) != null && !clean.contains("@")) {
-            val msg = "Enter a valid registered phone number or email address."
+        val clean = AuthInputValidator.normalizeMobile(contact)
+        if (AuthInputValidator.validateMobile(clean) != null) {
+            val msg = tr("Enter a valid registered mobile number.")
             _state.update {
                 it.copy(
                     activeError = ApiError.ValidationError(msg),
@@ -1947,7 +1947,7 @@ class MainViewModel @JvmOverloads constructor(
 
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, activeError = null, systemPopup = null) }
-            when (val res = repository.resetPassword(phoneOrEmail.trim(), otp.trim(), newPassword)) {
+            when (val res = repository.resetPassword(AuthInputValidator.normalizeMobile(phoneOrEmail), otp.trim(), newPassword)) {
                 is ApiResult.Success -> {
                     resetOtpCooldownJob?.cancel()
                     _state.update {
@@ -1998,8 +1998,8 @@ class MainViewModel @JvmOverloads constructor(
             }
             return
         }
-        val clean = contact.trim()
-        if (AuthInputValidator.validatePhone(clean) != null) {
+        val clean = AuthInputValidator.normalizeMobile(contact)
+        if (AuthInputValidator.validateMobile(clean) != null) {
             val msg = tr("Enter a valid registered mobile number.")
             _state.update {
                 it.copy(
@@ -2055,9 +2055,9 @@ class MainViewModel @JvmOverloads constructor(
         confirmMpin: String,
         onResetSuccess: () -> Unit
     ) {
-        val cleanPhone = phone.trim()
+        val cleanPhone = AuthInputValidator.normalizeMobile(phone)
         val errorMsg = when {
-            AuthInputValidator.validatePhone(cleanPhone) != null ->
+            AuthInputValidator.validateMobile(cleanPhone) != null ->
                 tr("Enter a valid registered mobile number.")
             otp.trim().length != 6 || otp.trim().any { !it.isDigit() } ->
                 tr("Enter the 6-digit verification code.")
@@ -5620,6 +5620,7 @@ class MainViewModel @JvmOverloads constructor(
     /** Leaves the pending MPIN verify screen: the password session is dropped, so a fresh password login is needed. */
     fun cancelPendingMpinVerification() {
         val refreshToken = NetworkClientFactory.currentRefreshToken()
+        val accessToken = NetworkClientFactory.currentAccessToken()
         dashboardRefreshJob?.cancel()
         dashboardAutoRefreshJob?.cancel()
         supportUnreadPollJob?.cancel()
@@ -5629,14 +5630,17 @@ class MainViewModel @JvmOverloads constructor(
         backendFinanceLoaded = false
         mpinResetOtpCooldownJob?.cancel()
         stopFirestoreListenersBeforeSignOut()
-        NetworkClientFactory.clearAllTokens()
         WinCelebrationStore.setActiveUser(getApplication(), null)
         viewModelScope.launch {
+            // Keep the in-memory token until the server logout call has used it.
+            runCatching { sessionVault.clearAll() }
+            runCatching { preferencesStore.clearSession() }
             if (RoyalClubApiConfig.isConfigured) {
                 runCatching { repository.logout(refreshToken) }
             }
-            sessionVault.clearAll()
-            preferencesStore.clearSession()
+            if (NetworkClientFactory.currentAccessToken() == accessToken) {
+                NetworkClientFactory.clearAllTokens()
+            }
         }
         _state.update {
             RoyalClubUiState(
@@ -5653,6 +5657,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun signOut() {
         val refreshToken = NetworkClientFactory.currentRefreshToken()
+        val accessToken = NetworkClientFactory.currentAccessToken()
         dashboardRefreshJob?.cancel()
         dashboardAutoRefreshJob?.cancel()
         supportUnreadPollJob?.cancel()
@@ -5665,14 +5670,18 @@ class MainViewModel @JvmOverloads constructor(
         pendingRetryAction = null
         backendFinanceLoaded = false
         stopFirestoreListenersBeforeSignOut()
-        NetworkClientFactory.clearAllTokens()
         WinCelebrationStore.setActiveUser(getApplication(), null)
         viewModelScope.launch {
+            // Local session goes first; the in-memory token stays only until the
+            // server logout call has revoked the session there.
+            runCatching { sessionVault.clearAll() }
+            runCatching { preferencesStore.clearSession() }
             if (RoyalClubApiConfig.isConfigured) {
-                repository.logout(refreshToken)
+                runCatching { repository.logout(refreshToken) }
             }
-            sessionVault.clearAll()
-            preferencesStore.clearSession()
+            if (NetworkClientFactory.currentAccessToken() == accessToken) {
+                NetworkClientFactory.clearAllTokens()
+            }
         }
         _state.update {
             RoyalClubUiState(

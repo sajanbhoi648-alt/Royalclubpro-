@@ -30,7 +30,9 @@ data class ComProfileUpdateRequest(
     @Json(name = "state") val state: String? = null,
     @Json(name = "pan") val pan: String? = null,
     @Json(name = "password") val password: String? = null,
-    @Json(name = "referral_code") val referralCode: String? = null
+    @Json(name = "referral_code") val referralCode: String? = null,
+    // The live PATCH /me route reads the camelCase invite key.
+    @Json(name = "referralCode") val referralCodeCamel: String? = null
 )
 
 @JsonClass(generateAdapter = true)
