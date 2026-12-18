@@ -567,7 +567,7 @@ fun RoyalClubProApp(
         if (dest.hasRoute<AppRoute.MpinRoute>()) {
             if (!uiState.isAuthenticated && !uiState.pendingQuickUnlock) {
                 navController.navigate(AppRoute.LoginRoute) {
-                    popUpTo(0) { inclusive = true }
+                    popUpTo(navController.graph.id) { inclusive = true }
                     launchSingleTop = true
                 }
             }
@@ -618,7 +618,7 @@ fun RoyalClubProApp(
                 else -> AppRoute.LoginRoute
             }
             navController.navigate(targetRoute) {
-                popUpTo(0) { inclusive = true }
+                popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
         } else if (dest.hasRoute<AppRoute.AdminPanelRoute>() && !uiState.isAdminAuthenticated) {
@@ -655,7 +655,7 @@ fun RoyalClubProApp(
 
     fun navigateToDashboardClearingAuth() {
         navController.navigate(AppRoute.DashboardRoute) {
-            popUpTo(0) { inclusive = true }
+            popUpTo(navController.graph.id) { inclusive = true }
             launchSingleTop = true
         }
     }
@@ -804,7 +804,7 @@ fun RoyalClubProApp(
             lastBackHandledAt = System.currentTimeMillis()
             viewModel.cancelPendingMpinVerification()
             navController.navigate(AppRoute.LoginRoute) {
-                popUpTo(0) { inclusive = true }
+                popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
         } else if (currentDestination?.hasRoute<AppRoute.ResetMpinRoute>() == true) {
@@ -839,7 +839,7 @@ fun RoyalClubProApp(
             runCatching { safeFirebaseAuth(context.applicationContext)?.signOut() }
             viewModel.signOut()
             navController.navigate(AppRoute.LoginRoute) {
-                popUpTo(0) { inclusive = true }
+                popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
         } else {
@@ -850,7 +850,7 @@ fun RoyalClubProApp(
                 onSignOutComplete = {
                     viewModel.signOut()
                     navController.navigate(AppRoute.LoginRoute) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
@@ -1068,7 +1068,7 @@ fun RoyalClubProApp(
                                                 navController.navigate(
                                                     AppRoute.MpinRoute(isSetupMode = !state.mpinSetOnServer)
                                                 ) {
-                                                    popUpTo(0) { inclusive = true }
+                                                    popUpTo(navController.graph.id) { inclusive = true }
                                                     launchSingleTop = true
                                                 }
                                             }
@@ -1212,7 +1212,7 @@ fun RoyalClubProApp(
                                                 if (hasSession) AppRoute.MpinRoute(isSetupMode = false)
                                                 else AppRoute.LoginRoute
                                             ) {
-                                                popUpTo(0) { inclusive = true }
+                                                popUpTo(navController.graph.id) { inclusive = true }
                                                 launchSingleTop = true
                                             }
                                         }
@@ -1244,7 +1244,7 @@ fun RoyalClubProApp(
                                         if (uiState.pendingMpinVerify) {
                                             viewModel.cancelPendingMpinVerification()
                                             navController.navigate(AppRoute.LoginRoute) {
-                                                popUpTo(0) { inclusive = true }
+                                                popUpTo(navController.graph.id) { inclusive = true }
                                                 launchSingleTop = true
                                             }
                                         } else if (!navController.popBackStack()) {
@@ -2042,7 +2042,7 @@ fun RoyalClubProApp(
                     // Drop the dead token, then open the login page.
                     viewModel.confirmSessionExpiredLogin()
                     navController.navigate(AppRoute.LoginRoute) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 }

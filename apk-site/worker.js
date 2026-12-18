@@ -18,7 +18,7 @@ export default {
               "Content-Type": "application/vnd.android.package-archive",
               "Content-Length": String(size),
               "Accept-Ranges": "bytes",
-              "Content-Disposition": 'attachment; filename="royalclub-3.36.apk"',
+              "Content-Disposition": 'attachment; filename="royalclub-3.37.apk"',
             },
           });
         }
@@ -40,7 +40,7 @@ export default {
             "Content-Length": String(chunk.byteLength),
             "Content-Range": `bytes ${start}-${end}/${size}`,
             "Accept-Ranges": "bytes",
-            "Content-Disposition": 'attachment; filename="royalclub-3.36.apk"',
+            "Content-Disposition": 'attachment; filename="royalclub-3.37.apk"',
             "Cache-Control": "public, max-age=3600",
           },
         });
@@ -51,7 +51,7 @@ export default {
     if (isApk) {
       const headers = new Headers(response.headers);
       headers.set("Accept-Ranges", "bytes");
-      headers.set("Content-Disposition", 'attachment; filename="royalclub-3.36.apk"');
+      headers.set("Content-Disposition", 'attachment; filename="royalclub-3.37.apk"');
       return new Response(response.body, { status: response.status, headers });
     }
     return response;
