@@ -7,7 +7,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -68,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -82,12 +85,15 @@ import com.example.ui.theme.HomeBrandDeep
 import com.example.ui.theme.HomeBrandMid
 import com.example.ui.theme.HomeClosedRed
 import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldDeep
 import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeIconGradient
 import com.example.ui.theme.HomeInk
 import com.example.ui.theme.HomeMutedInk
 import com.example.ui.theme.HomeNavyDeep
 import com.example.ui.theme.HomeNavyLight
 import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachTop
 import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
@@ -132,18 +138,16 @@ fun RoyalVipDrawerContent(
     val resolvedPhone = memberPhone.ifBlank { tr("Signed in") }
     val initials = initialsOf(resolvedName)
     val dark = darkModeEnabled
-    val sheetBg = if (dark) HomeNavyDeep else MenuSheetWhite
-    val headerTop = if (dark) Color(0xFF1D2742) else MenuHeaderTop
-    val headerBottom = if (dark) HomeNavyDeep else MenuHeaderBottom
-    val cardBg = if (dark) HomeNavyLight else Color.White.copy(alpha = 0.92f)
-    val cardBorder = if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline.copy(alpha = 0.7f)
+    val cardBg = if (dark) HomeNavyLight else Color.White
+    val cardBorder = if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline
+    val goldBrush = Brush.linearGradient(listOf(HomeGoldLight, HomeGold, HomeGoldDeep))
     val ink = if (dark) Color.White else HomeInk
     val muted = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     var drawerDrag by remember { mutableFloatStateOf(0f) }
 
     ModalDrawerSheet(
-        drawerContainerColor = if (dark) Color(0xFF070B18) else MenuSheetWhite,
+        drawerContainerColor = if (dark) Color(0xFF070B18) else HomePeachTop,
         modifier = Modifier
             .widthIn(max = 330.dp)
             .fillMaxWidth(0.88f),
@@ -152,7 +156,7 @@ fun RoyalVipDrawerContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (dark) Modifier.cinematicBackground() else Modifier.background(sheetBg))
+                .then(if (dark) Modifier.cinematicBackground() else Modifier.background(HomePeachWash))
                 .navigationBarsPadding()
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
@@ -170,78 +174,109 @@ fun RoyalVipDrawerContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (dark) Modifier
-                        else Modifier.background(Brush.verticalGradient(listOf(headerTop, headerBottom)))
-                    )
                     .statusBarsPadding()
-                    .padding(start = 16.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 4.dp)
             ) {
+                // Same navy + gold brand card as the Home screen top bar.
                 DrawerReveal(visible = isOpen, index = 0) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF2A3554),
+                        shadowElevation = 8.dp,
+                        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.6f))
                     ) {
-                        RoyalVipSquareEmblem(size = 36.dp)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "ROYAL CLUB PRO",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = MontserratFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 13.5.sp,
-                                    letterSpacing = 1.1.sp
-                                ),
-                                color = ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = tr("MEMBER MENU"),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp,
-                                    letterSpacing = 1.2.sp
-                                ),
-                                color = muted,
-                                maxLines = 1
-                            )
-                        }
-                        val closeInteraction = remember { MutableInteractionSource() }
-                        val closePressed by closeInteraction.collectIsPressedAsState()
-                        val closeScale by animateFloatAsState(
-                            targetValue = if (closePressed) 0.9f else 1f,
-                            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-                            label = "drawer_close_scale"
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(11.dp),
-                            color = cardBg,
-                            border = BorderStroke(1.dp, cardBorder),
-                            shadowElevation = 1.dp,
+                        Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .graphicsLayer {
-                                    scaleX = closeScale
-                                    scaleY = closeScale
-                                }
-                                .clip(RoundedCornerShape(11.dp))
-                                .clickable(
-                                    interactionSource = closeInteraction,
-                                    indication = null,
-                                    onClick = onCloseDrawer
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF3B4A72), Color(0xFF2A3554), Color(0xFF1A2238))
+                                    )
                                 )
-                                .testTag("drawer_close_button")
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = tr("Close menu"),
-                                    tint = ink,
-                                    modifier = Modifier.size(19.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(start = 8.dp, end = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(goldBrush),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(25.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = com.example.R.drawable.img_launcher_crest),
+                                            contentDescription = tr("Royal Club logo"),
+                                            modifier = Modifier
+                                                .size(23.dp)
+                                                .clip(CircleShape)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.widthIn(min = 7.dp))
+                                Text(
+                                    text = "ROYAL CLUB PRO",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = MontserratFontFamily,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 13.5.sp,
+                                        letterSpacing = 0.7.sp,
+                                        brush = goldBrush
+                                    ),
+                                    color = HomeGoldLight,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                val closeInteraction = remember { MutableInteractionSource() }
+                                val closePressed by closeInteraction.collectIsPressedAsState()
+                                val closeScale by animateFloatAsState(
+                                    targetValue = if (closePressed) 0.9f else 1f,
+                                    animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+                                    label = "drawer_close_scale"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .graphicsLayer {
+                                            scaleX = closeScale
+                                            scaleY = closeScale
+                                        }
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(HomeGoldLight.copy(alpha = 0.5f), HomeGold.copy(alpha = 0.26f))
+                                            )
+                                        )
+                                        .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
+                                        .clickable(
+                                            interactionSource = closeInteraction,
+                                            indication = null,
+                                            onClick = onCloseDrawer
+                                        )
+                                        .testTag("drawer_close_button"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = tr("Close menu"),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -621,8 +656,8 @@ private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (dark) HomeNavyLight else Color.White,
-        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.12f) else HomeOutline.copy(alpha = 0.6f)),
-        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -686,25 +721,24 @@ private fun MenuRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         val iconChipModifier = when {
-            selected -> Modifier.background(HomeActionGradient)
             destructive -> Modifier.background(if (dark) Color(0xFF57303A) else Color(0xFFFFE1DC))
-            dark -> Modifier.background(Color(0xFF232C49))
-            else -> Modifier.background(HomePeachWash)
+            selected -> Modifier.background(HomeActionGradient)
+            else -> Modifier.background(HomeIconGradient)
         }
         Box(
             modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(9.dp))
+                .size(30.dp)
+                .clip(CircleShape)
                 .then(iconChipModifier),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = when {
-                    selected -> Color.White
-                    destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
-                    else -> if (dark) HomeGoldLight else HomeBrandMid
+                tint = if (destructive) {
+                    if (dark) Color(0xFFFF9E96) else MenuLogoutRed
+                } else {
+                    Color.White
                 },
                 modifier = Modifier.size(17.dp)
             )

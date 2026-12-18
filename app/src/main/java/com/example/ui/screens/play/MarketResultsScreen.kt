@@ -15,11 +15,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,13 +55,26 @@ import com.example.domain.model.ResultDeclarationStatus
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RoyalPageBadge
 import com.example.ui.components.RoyalVipStickyBar
+import com.example.ui.screens.menu.MenuTopBar
+import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBackground
+import com.example.ui.theme.HomeBrandMid
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeIconGradient
+import com.example.ui.theme.HomeInk
+import com.example.ui.theme.HomeMutedInk
+import com.example.ui.theme.HomeNavyLight
+import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachWash
+import com.example.ui.theme.HomeResultInk
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MainBackground
 import com.example.ui.theme.MainText
 import com.example.ui.theme.NavyGradientStart
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalMarketTitleStyle
+import com.example.ui.theme.RoyalThemeMode
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
@@ -108,6 +126,7 @@ fun MarketResultsScreen(
     onOpenNotifications: () -> Unit,
     onBack: () -> Unit
 ) {
+    val dark = RoyalThemeMode.dark
     val dateOptions = remember { buildDateOptions() }
     var selectedDateIndex by rememberSaveable { mutableIntStateOf(0) }
     var dateMenuExpanded by remember { mutableStateOf(false) }
@@ -123,17 +142,51 @@ fun MarketResultsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .then(
+                if (dark) Modifier.cinematicBackground()
+                else Modifier.background(HomePeachWash)
+            )
             .testTag("screen_market_results")
     ) {
-        RoyalVipStickyBar(
-            badge = RoyalPageBadge.RESULTS,
-            title = tr("Bid Result History"),
-            subtitle = tr("MARKET RESULTS"),
-            walletDisplay = uiState.walletDisplay,
-            onBack = onBack,
-            onWalletClick = onOpenAddFunds
-        )
+        MenuTopBar(title = tr("Bid Result History"), icon = Icons.Outlined.BarChart, onBack = onBack, dark = dark) {
+            if (uiState.walletDisplay.isNotBlank()) {
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable(onClick = onOpenAddFunds)
+                        .testTag("header_wallet_badge"),
+                    shape = RoundedCornerShape(11.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountBalanceWallet,
+                            contentDescription = tr("Wallet Balance"),
+                            tint = HomeGoldLight,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = uiState.walletDisplay,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -166,17 +219,18 @@ fun MarketResultsScreen(
                     Text(
                         text = tr("Select Date :"),
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontFamily = com.example.ui.theme.MontserratFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp
                         ),
-                        color = MainText
+                        color = if (dark) Color.White else HomeInk
                     )
 
                     Box {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
-                            color = CardBackground,
-                            border = BorderStroke(1.dp, WarmOutline),
+                            color = if (dark) HomeNavyLight else Color.White,
+                            border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
                             shadowElevation = 2.dp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(22.dp))
@@ -191,7 +245,7 @@ fun MarketResultsScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.CalendarToday,
                                     contentDescription = tr("Select Date"),
-                                    tint = RoyalGold,
+                                    tint = if (dark) HomeGoldLight else HomeBrandMid,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -201,7 +255,7 @@ fun MarketResultsScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = MainText
+                                    color = if (dark) Color.White else HomeInk
                                 )
                             }
                         }
@@ -238,8 +292,8 @@ fun MarketResultsScreen(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = CardBackground,
-                    border = BorderStroke(1.dp, WarmOutline),
+                    color = if (dark) HomeNavyLight else Color.White,
+                    border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
                     shadowElevation = 2.dp,
                     modifier = Modifier
                         .widthIn(max = 820.dp)
@@ -251,10 +305,24 @@ fun MarketResultsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(HomeIconGradient),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.BarChart,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = tr(market.marketName),
@@ -262,8 +330,8 @@ fun MarketResultsScreen(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
-                                color = MainText,
-                                maxLines = 1,
+                                color = if (dark) Color.White else HomeInk,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -273,7 +341,7 @@ fun MarketResultsScreen(
                                     lineHeight = 14.sp,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = SecondaryText,
+                                color = if (dark) Color(0xFFB9C2D8) else HomeMutedInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -284,11 +352,11 @@ fun MarketResultsScreen(
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                lineHeight = 18.sp,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = NavyGradientStart,
+                            color = if (dark) BrightGold else HomeResultInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

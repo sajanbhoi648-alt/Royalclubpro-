@@ -3,6 +3,7 @@ package com.example.ui.screens.menu
 import com.example.ui.components.cinematicBackground
 import com.example.ui.components.pageReveal
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,17 +19,27 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,8 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +65,9 @@ import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.modesForMarket
 import com.example.ui.i18n.AppLocale
 import com.example.ui.i18n.tr
+import com.example.ui.theme.HomeBrandMid
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldLight
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
 
@@ -74,14 +90,15 @@ fun HowToPlayMenuScreen(
             .menuCanvasBg(dark)
             .testTag("screen_how_to_play")
     ) {
-        MenuTopBar(title = tr("How to Play"), onBack = onBack, dark = dark) {
+        MenuTopBar(title = tr("How to Play"), icon = Icons.Outlined.HelpOutline, onBack = onBack, dark = dark) {
             Box {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(menuSoftFill(dark))
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, HomeGold.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
                         .clickable { menuOpen = true }
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -92,12 +109,12 @@ fun HowToPlayMenuScreen(
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         ),
-                        color = menuInk(dark)
+                        color = Color.White
                     )
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = tr("Choose language"),
-                        tint = menuInk(dark),
+                        tint = HomeGoldLight,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -154,7 +171,7 @@ fun HowToPlayMenuScreen(
                 dark = dark
             )
             MenuCard(dark = dark) {
-                MenuCardTitle(title = tr("Good to know"), dark = dark)
+                MenuCardTitle(title = tr("Good to know"), dark = dark, icon = Icons.Outlined.Info)
                 MenuEmptyNote(
                     text = tr("Bids close before the market open time. A market that is closed for the day stops taking bids. Play with care and never spend more than you can afford."),
                     dark = dark
@@ -172,25 +189,13 @@ private fun HowToPlayStep(number: String, title: String, body: String, dark: Boo
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MenuBase),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = number,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White
-                )
-            }
+            MenuGradientBadge(text = number, size = 28)
             Text(
                 text = tr(title),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = MontserratFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.sp
                 ),
                 color = menuInk(dark)
             )
@@ -213,7 +218,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
             .menuCanvasBg(dark)
             .testTag("screen_user_idea")
     ) {
-        MenuTopBar(title = tr("User's Idea"), onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("User's Idea"), icon = Icons.Outlined.Lightbulb, onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -255,7 +260,7 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
                         lineHeight = 20.sp,
                         color = menuInk(dark)
                     ),
-                    cursorBrush = SolidColor(MenuBase),
+                    cursorBrush = SolidColor(HomeBrandMid),
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("user_idea_input"),
@@ -309,7 +314,14 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
     }
 }
 
-/** "Games Rates": expandable sections with each game type and its rate. */
+// Games Rates page colours, taken from the amber rate-sheet design.
+private val RateAmber = Color(0xFFF5A30A)
+private val RateAmberStart = Color(0xFFDD8A0A)
+private val RateAmberEnd = Color(0xFFF9B21B)
+private val RateTableHead = Color(0xFFFFF7EA)
+private val RateCardBorder = Color(0xFFF4DFBF)
+
+/** "Games Rates": amber rate-sheet cards, like the reference design. */
 @Composable
 fun GamesRatesMenuScreen(
     markets: List<MarketScheduleItem>,
@@ -317,11 +329,26 @@ fun GamesRatesMenuScreen(
     onBack: () -> Unit
 ) {
     var gameOpen by rememberSaveable { mutableStateOf(true) }
-    var starlineOpen by rememberSaveable { mutableStateOf(true) }
     val activeRates = remember(markets) {
         markets.firstOrNull { it.rateCard.isNotEmpty() }?.rateCard ?: emptyMap()
     }
     val modes = remember(activeRates) { modesForMarket(activeRates) }
+    // Only the nine game rows from the rate-sheet design; each row keeps its live rate.
+    val rateRows = remember(modes) {
+        listOf(
+            0 to "Single Digit",
+            2 to "Jodi Digit",
+            4 to "Single Pana",
+            6 to "Double Pana",
+            8 to "Triple Pana",
+            12 to "Red Brackets",
+            16 to "Half Sangam A",
+            16 to "Half Sangam B",
+            17 to "Full Sangam Digits"
+        ).mapNotNull { (modeIndex, title) ->
+            modes.getOrNull(modeIndex)?.let { mode -> Triple(modeIndex, title, mode) }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -329,7 +356,7 @@ fun GamesRatesMenuScreen(
             .menuCanvasBg(dark)
             .testTag("screen_games_rates")
     ) {
-        MenuTopBar(title = tr("Games Rates"), onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("Games Rates"), icon = Icons.Outlined.WorkspacePremium, onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -337,100 +364,168 @@ fun GamesRatesMenuScreen(
                 .pageReveal(delayMillis = 70)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             RateSection(
                 title = tr("Game"),
+                subtitle = tr("Game Win Ratio For All Bids"),
+                priceHeader = tr("Game Price"),
                 open = gameOpen,
                 dark = dark,
                 onToggle = { gameOpen = !gameOpen }
             ) {
-                modes.forEach { mode ->
+                rateRows.forEach { (modeIndex, title, mode) ->
                     RateRow(
-                        label = tr(mode.name),
-                        value = mode.rateLabel.replace("1 Ka ", "1 → "),
-                        dark = dark
+                        label = tr(title),
+                        value = ratePriceLabel(mode.rateLabel),
+                        dark = dark,
+                        leading = {
+                            Image(
+                                painter = painterResource(
+                                    id = com.example.ui.screens.play.modeIconRes(modeIndex)
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     )
                 }
-            }
-
-            RateSection(
-                title = tr("Starline"),
-                open = starlineOpen,
-                dark = dark,
-                onToggle = { starlineOpen = !starlineOpen }
-            ) {
-                val starlineMarkets = markets.take(12)
-                if (starlineMarkets.isEmpty()) {
-                    MenuEmptyNote(text = tr("Starline rates load when markets are live."), dark = dark)
-                } else {
-                    starlineMarkets.forEach { market ->
-                        RateRow(
-                            label = tr(market.marketName),
-                            value = "1 → 95  /  1 → 950",
-                            dark = dark
-                        )
-                    }
-                }
+                Spacer(Modifier.height(6.dp))
             }
         }
     }
+}
+
+/** "1 Ka 95" becomes "₹1 Ka ₹95"; thousands get a comma, like ₹1,000. */
+private fun ratePriceLabel(rateLabel: String): String {
+    val raw = rateLabel.removePrefix("1 Ka ").trim()
+    val parts = raw.split(".")
+    val whole = parts.getOrNull(0)?.toLongOrNull()
+    val formatted = if (whole != null) {
+        String.format(java.util.Locale.US, "%,d", whole) +
+            if (parts.size > 1) "." + parts[1] else ""
+    } else {
+        raw
+    }
+    return "₹1 Ka ₹$formatted"
 }
 
 @Composable
 private fun RateSection(
     title: String,
+    subtitle: String,
+    priceHeader: String,
     open: Boolean,
     dark: Boolean,
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    MenuCard(dark = dark) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onToggle)
-                .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = tr(title),
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = MontserratFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                ),
-                color = menuAccent(dark),
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                contentDescription = title,
-                tint = menuMuted(dark),
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        if (open) {
-            Spacer(Modifier.height(6.dp))
-            content()
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = menuSurface(dark),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (dark) Color.White.copy(alpha = 0.14f) else RateCardBorder
+        ),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Amber header with the section name, subtitle and fold arrow.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .background(
+                        Brush.horizontalGradient(listOf(RateAmberStart, RateAmberEnd))
+                    )
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp
+                        ),
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontSize = 13.sp
+                        ),
+                        color = Color.White.copy(alpha = 0.95f)
+                    )
+                }
+                Icon(
+                    imageVector = if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = title,
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            if (open) {
+                // Table head row: Game Type on the left, Game Price on the right.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (dark) Color(0xFF232C49) else RateTableHead)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr("Game Type"),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp
+                        ),
+                        color = menuInk(dark),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = priceHeader,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp
+                        ),
+                        color = menuInk(dark)
+                    )
+                }
+                content()
+            }
         }
     }
 }
 
 @Composable
-private fun RateRow(label: String, value: String, dark: Boolean) {
+private fun RateRow(
+    label: String,
+    value: String,
+    dark: Boolean,
+    leading: @Composable () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        leading()
+        Spacer(Modifier.width(12.dp))
         Text(
             text = tr(label),
-            style = MaterialTheme.typography.bodyMedium.copy(
+            style = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = InterFontFamily,
-                fontSize = 13.sp
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp
             ),
             color = menuInk(dark),
             modifier = Modifier.weight(1f)
@@ -440,17 +535,18 @@ private fun RateRow(label: String, value: String, dark: Boolean) {
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 fontFeatureSettings = "tnum"
             ),
-            color = menuAccent(dark)
+            color = if (dark) com.example.ui.theme.BrightGold else RateAmber
         )
     }
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
             .height(1.dp)
-            .background(menuHairline(dark))
+            .background(if (dark) menuHairline(dark) else Color(0xFFF3E8D6))
     )
 }
 
@@ -534,6 +630,7 @@ private val TermsSections = listOf(
 fun PrivacyPolicyMenuScreen(dark: Boolean, onBack: () -> Unit) {
     LegalMenuScreen(
         title = tr("Privacy Policy"),
+        icon = Icons.Outlined.Info,
         intro = tr("This policy explains what ROYAL CLUB PRO collects, why it collects it, and the control you have over it."),
         sections = PrivacySections,
         dark = dark,
@@ -546,6 +643,7 @@ fun PrivacyPolicyMenuScreen(dark: Boolean, onBack: () -> Unit) {
 fun TermsMenuScreen(dark: Boolean, onBack: () -> Unit) {
     LegalMenuScreen(
         title = tr("Terms & Conditions"),
+        icon = Icons.Outlined.Description,
         intro = tr("Read these terms before you use ROYAL CLUB PRO. Using the app means you accept them."),
         sections = TermsSections,
         dark = dark,
@@ -557,6 +655,7 @@ fun TermsMenuScreen(dark: Boolean, onBack: () -> Unit) {
 @Composable
 private fun LegalMenuScreen(
     title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     intro: String,
     sections: List<LegalSection>,
     dark: Boolean,
@@ -569,7 +668,7 @@ private fun LegalMenuScreen(
             .menuCanvasBg(dark)
             .testTag(testTag)
     ) {
-        MenuTopBar(title = title, onBack = onBack, dark = dark)
+        MenuTopBar(title = title, icon = icon, onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -580,10 +679,35 @@ private fun LegalMenuScreen(
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MenuEmptyNote(text = intro, dark = dark)
+            MenuCard(dark = dark) {
+                MenuEmptyNote(text = intro, dark = dark)
+            }
             sections.forEach { section ->
                 MenuCard(dark = dark) {
-                    MenuCardTitle(title = tr(section.title), dark = dark)
+                    val number = section.title.substringBefore(".").trim()
+                    val heading = section.title.substringAfter(".").trim()
+                    if (number.isNotEmpty() && number.all { it.isDigit() } && heading.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            MenuGradientBadge(text = number, size = 28)
+                            Text(
+                                text = tr(heading),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp
+                                ),
+                                color = menuInk(dark)
+                            )
+                        }
+                    } else {
+                        MenuCardTitle(title = tr(section.title), dark = dark)
+                    }
                     MenuEmptyNote(text = tr(section.body), dark = dark)
                 }
             }

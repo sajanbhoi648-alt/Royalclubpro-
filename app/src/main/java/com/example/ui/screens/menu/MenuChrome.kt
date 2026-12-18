@@ -4,6 +4,8 @@ import com.example.ui.components.cinematicBackground
 import com.example.ui.components.cinematicHeaderBar
 import com.example.ui.components.pageReveal
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,11 +39,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +62,10 @@ import com.example.ui.theme.HomeBrandMid
 import com.example.ui.theme.DarkCanvasBrush
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.HomeClosedRed
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldDeep
+import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeIconGradient
 import com.example.ui.theme.HomeIconGradientMuted
 import com.example.ui.theme.HomeInk
 import com.example.ui.theme.HomeMutedInk
@@ -89,46 +100,120 @@ fun menuHairline(dark: Boolean): Color = if (dark) HomeNavyLight else HomeOutlin
 fun menuSoftFill(dark: Boolean): Color = if (dark) HomeNavyLight else HomePeachTop
 fun menuAccent(dark: Boolean): Color = if (dark) BrightGold else MenuBase
 
-/** Base-colour page header with a back arrow and a centred title. */
+/**
+ * Same header shape as the Home screen top bar: one deep navy card with a gold
+ * border, a gold-ringed crest, the gold brand title and a gold back box.
+ */
 @Composable
 fun MenuTopBar(
     title: String,
+    icon: ImageVector,
     onBack: () -> Unit,
     dark: Boolean,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
+    val goldBrush = Brush.linearGradient(listOf(HomeGoldLight, HomeGold, HomeGoldDeep))
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pageReveal(slideDp = -10, durationMillis = 340)
-            .then(
-                if (dark) Modifier.cinematicHeaderBar(true)
-                else Modifier.background(Brush.verticalGradient(listOf(HomePeachTop, HomePeachBottom)))
-            )
             .statusBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        com.example.ui.components.RoyalBackButton(onClick = onBack)
-        Text(
-            text = com.example.ui.i18n.tr(title),
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = MontserratFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
-            ),
-            color = menuInk(dark),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
+        Surface(
             modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 6.dp)
-        )
-        trailing()
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("menu_top_bar"),
+            shape = RoundedCornerShape(16.dp),
+            color = Color(0xFF2A3554),
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.6f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF3B4A72), Color(0xFF2A3554), Color(0xFF1A2238))
+                        )
+                    )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 7.dp, end = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(HomeGoldLight.copy(alpha = 0.5f), HomeGold.copy(alpha = 0.26f))
+                                )
+                            )
+                            .border(1.dp, HomeGold.copy(alpha = 0.85f), RoundedCornerShape(11.dp))
+                            .clickable(onClick = onBack)
+                            .testTag("top_bar_back_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = com.example.ui.i18n.tr("Back"),
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    // Page-related icon in the gold ring (same ring as the Home crest).
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(goldBrush),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(25.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = HomeBrandMid,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = com.example.ui.i18n.tr(title),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 14.sp,
+                            letterSpacing = 0.4.sp,
+                            brush = goldBrush
+                        ),
+                        color = HomeGoldLight,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    trailing()
+                }
+            }
+        }
     }
 }
 
-/** Clean white section card on the menu canvas. */
+/** Home-style white card: rounded corners, warm outline, soft shadow. */
 @Composable
 fun MenuCard(
     dark: Boolean,
@@ -136,8 +221,10 @@ fun MenuCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = menuSurface(dark),
+        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
+        shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -149,18 +236,64 @@ fun MenuCard(
     }
 }
 
+/** Card title with an optional round purple gradient icon, like the Home cards. */
 @Composable
-fun MenuCardTitle(title: String, dark: Boolean) {
-    Text(
-        text = com.example.ui.i18n.tr(title),
-        style = MaterialTheme.typography.titleSmall.copy(
-            fontFamily = MontserratFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp
-        ),
-        color = if (dark) BrightGold else HomeBrandMid,
-        modifier = Modifier.padding(bottom = 6.dp)
-    )
+fun MenuCardTitle(title: String, dark: Boolean, icon: ImageVector? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(HomeIconGradient),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        Text(
+            text = com.example.ui.i18n.tr(title),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp
+            ),
+            color = menuInk(dark)
+        )
+    }
+}
+
+/** Round purple gradient badge that shows a step number, like Home icon buttons. */
+@Composable
+fun MenuGradientBadge(text: String, size: Int = 28) {
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(HomeIconGradient),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = (size / 2.2).sp
+            ),
+            color = Color.White
+        )
+    }
 }
 
 /** Label on the left, value on the right. */
@@ -297,7 +430,13 @@ fun MenuPrimaryButton(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .shadow(
+                elevation = if (enabled) 3.dp else 0.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = Color(0xFF8E1C8C),
+                spotColor = Color(0xFF8E1C8C)
+            )
+            .clip(RoundedCornerShape(14.dp))
             .background(if (enabled) HomeActionGradient else HomeIconGradientMuted)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center

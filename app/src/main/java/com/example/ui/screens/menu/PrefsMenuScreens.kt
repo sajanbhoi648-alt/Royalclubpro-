@@ -21,7 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -160,7 +163,7 @@ fun MenuSettingScreen(
             .menuCanvasBg(dark)
             .testTag("screen_settings")
     ) {
-        MenuTopBar(title = labels.title, onBack = onBack, dark = dark)
+        MenuTopBar(title = labels.title, icon = Icons.Outlined.Settings, onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -172,7 +175,7 @@ fun MenuSettingScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             MenuCard(dark = dark) {
-                MenuCardTitle(title = labels.notificationTitle, dark = dark)
+                MenuCardTitle(title = labels.notificationTitle, dark = dark, icon = Icons.Outlined.NotificationsNone)
                 MenuToggleRow(
                     title = labels.mainNotification,
                     checked = mainNotification,
@@ -189,7 +192,7 @@ fun MenuSettingScreen(
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = labels.biometricTitle, dark = dark)
+                MenuCardTitle(title = labels.biometricTitle, dark = dark, icon = Icons.Outlined.Fingerprint)
                 MenuToggleRow(
                     title = labels.biometricRow,
                     subtitle = labels.biometricSubtitle,
@@ -201,7 +204,7 @@ fun MenuSettingScreen(
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = labels.languageTitle, dark = dark)
+                MenuCardTitle(title = labels.languageTitle, dark = dark, icon = Icons.Outlined.Language)
                 MenuLanguageOptions.forEachIndexed { index, option ->
                     val selected = sameLanguage(option, language)
                     Row(
@@ -327,7 +330,7 @@ fun NotificationsMenuScreen(
             .menuCanvasBg(dark)
             .testTag("screen_notifications")
     ) {
-        MenuTopBar(title = tr("Notifications"), onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("Notifications"), icon = Icons.Outlined.NotificationsNone, onBack = onBack, dark = dark)
 
         if (isLoading && notifications.isEmpty()) {
             Box(
@@ -361,16 +364,36 @@ fun NotificationsMenuScreen(
             ) {
                 notifications.forEach { item ->
                     MenuCard(dark = dark) {
-                        Text(
-                            text = trServer(item.title),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = MontserratFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            ),
-                            color = menuInk(dark)
-                        )
-                        Spacer(Modifier.height(5.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(com.example.ui.theme.HomeIconGradient),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.NotificationsNone,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = trServer(item.title),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp
+                                ),
+                                color = menuInk(dark)
+                            )
+                        }
+                        Spacer(Modifier.height(7.dp))
                         Text(
                             text = trServer(item.description),
                             style = MaterialTheme.typography.bodyMedium.copy(

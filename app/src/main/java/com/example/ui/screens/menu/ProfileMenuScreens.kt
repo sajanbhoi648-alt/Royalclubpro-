@@ -21,6 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.MemberProfile
 import com.example.ui.theme.HomeBrandMid
+import com.example.ui.theme.HomeIconGradient
 import com.example.ui.theme.HomeNavyLight
 import com.example.ui.theme.HomeOutline
 import com.example.ui.theme.HomePeachTop
@@ -71,7 +77,7 @@ fun MyProfileMenuScreen(
             .menuCanvasBg(dark)
             .testTag("screen_my_profile")
     ) {
-        MenuTopBar(title = tr("My Profile"), onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("My Profile"), icon = Icons.Outlined.Person, onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -88,7 +94,7 @@ fun MyProfileMenuScreen(
                 modifier = Modifier
                     .size(92.dp)
                     .clip(CircleShape)
-                    .background(MenuBase),
+                    .background(HomeIconGradient),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -133,14 +139,14 @@ fun MyProfileMenuScreen(
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = tr("Personal Details"), dark = dark)
+                MenuCardTitle(title = tr("Personal Details"), dark = dark, icon = Icons.Outlined.Person)
                 MenuInfoRow(label = tr("First name"), value = firstName, dark = dark)
                 MenuInfoRow(label = tr("Last name"), value = lastName, dark = dark)
                 MenuInfoRow(label = tr("Language"), value = language, dark = dark, divider = false)
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = tr("Account & Address Details"), dark = dark)
+                MenuCardTitle(title = tr("Account & Address Details"), dark = dark, icon = Icons.Outlined.LocationOn)
                 MenuInfoRow(label = tr("PIN Code"), value = "", dark = dark)
                 MenuInfoRow(label = tr("State"), value = "", dark = dark)
                 MenuInfoRow(label = tr("City"), value = "", dark = dark, divider = false)
@@ -167,7 +173,7 @@ fun ChangeMpinMenuScreen(
             .menuCanvasBg(dark)
             .testTag("screen_change_mpin")
     ) {
-        MenuTopBar(title = tr("Change MPIN"), onBack = onBack, dark = dark)
+        MenuTopBar(title = tr("Change MPIN"), icon = Icons.Outlined.VpnKey, onBack = onBack, dark = dark)
 
         Column(
             modifier = Modifier
@@ -218,7 +224,7 @@ fun MenuInitialBadge(text: String, size: Int, dark: Boolean) {
         modifier = Modifier
             .size(size.dp)
             .clip(CircleShape)
-            .background(if (dark) HomeNavyLight else HomePeachTop)
+            .background(HomeIconGradient)
             .clickable(enabled = false) {},
         contentAlignment = Alignment.Center
     ) {
@@ -229,7 +235,7 @@ fun MenuInitialBadge(text: String, size: Int, dark: Boolean) {
                 fontWeight = FontWeight.Bold,
                 fontSize = (size / 3).sp
             ),
-            color = if (dark) Color.White else MenuBase
+            color = Color.White
         )
     }
 }
