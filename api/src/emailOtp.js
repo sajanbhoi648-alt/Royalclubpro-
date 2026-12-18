@@ -2,6 +2,7 @@
 // for withdrawals. Codes are kept in memory only.
 
 import crypto from "node:crypto";
+import { deleteOtpChallenge, getOtpChallenge, saveOtpChallenge, setOtpChallengeAttempts } from "./db.js";
 import { HttpError } from "./http.js";
 import { enforceLimit } from "./rateLimit.js";
 import { emailEnabled, sendEmailVerifyOtpEmail } from "./email.js";
@@ -11,8 +12,7 @@ const TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 30 * 1000;
 const MAX_ATTEMPTS = 5;
 
-/** userId -> { email, hash, expiresAt, sentAt, attempts } */
-const challenges = new Map();
+const otpScope = (userId) => `email:${userId}`;
 const sendInFlight = new Set();
 
 const hashCode = (code) => crypto.createHash("sha256").update(String(code)).digest("hex");
@@ -36,9 +36,9 @@ export async function issueEmailOtp({ userId, email, name }) {
   enforceLimit(`email-otp-user:${userId}`, 5, 60 * 60 * 1000, "Too many OTP requests.");
   const key = normalizeEmail(email);
   const nowMs = Date.now();
-  const existing = challenges.get(userId);
-  if (existing && nowMs - existing.sentAt < RESEND_MS) {
-    const wait = Math.ceil((RESEND_MS - (nowMs - existing.sentAt)) / 1000);
+  const existing = getOtpChallenge(otpScope(userId));
+  if (existing && nowMs - Number(existing.sent_at) < RESEND_MS) {
+    const wait = Math.ceil((RESEND_MS - (nowMs - Number(existing.sent_at))) / 1000);
     throw new HttpError(429, `Please wait ${wait} seconds before asking for another OTP.`);
   }
   if (sendInFlight.has(userId)) {
@@ -49,12 +49,14 @@ export async function issueEmailOtp({ userId, email, name }) {
     const code = newCode();
     if (process.env.OTP_DEBUG === "1") console.log(`[email-otp] code for ${email} is ${code}`);
     await sendEmailVerifyOtpEmail({ to: email, otp: code, name });
-    challenges.set(userId, {
-      email: key,
+    saveOtpChallenge({
+      scope: otpScope(userId),
+      target: key,
       hash: hashCode(code),
-      expiresAt: nowMs + TTL_MS,
-      sentAt: nowMs,
+      expires_at: nowMs + TTL_MS,
       attempts: 0,
+      sent_at: nowMs,
+      flow_type: "EMAIL_VERIFY",
     });
     return { email: maskEmail(email) };
   } finally {
@@ -63,27 +65,28 @@ export async function issueEmailOtp({ userId, email, name }) {
 }
 
 export function verifyEmailOtp(userId, email, code) {
-  const entry = challenges.get(userId);
+  const scope = otpScope(userId);
+  const entry = getOtpChallenge(scope);
   if (!entry) throw new HttpError(401, "OTP session expired. Please request a new OTP.");
-  if (normalizeEmail(email) !== entry.email) {
+  if (normalizeEmail(email) !== entry.target) {
     throw bad("The email changed. Please request a new OTP.");
   }
-  if (Date.now() > entry.expiresAt) {
-    challenges.delete(userId);
+  if (Date.now() > Number(entry.expires_at)) {
+    deleteOtpChallenge(scope);
     throw new HttpError(401, "OTP expired. Please request a new OTP.");
   }
-  if (entry.attempts >= MAX_ATTEMPTS) {
-    challenges.delete(userId);
+  if (Number(entry.attempts) >= MAX_ATTEMPTS) {
+    deleteOtpChallenge(scope);
     throw new HttpError(429, "Too many wrong OTP attempts. Please request a new OTP.");
   }
   const clean = String(code ?? "").trim();
   if (!clean || hashCode(clean) !== entry.hash) {
-    entry.attempts += 1;
+    setOtpChallengeAttempts(scope, Number(entry.attempts) + 1);
     throw new HttpError(401, "Incorrect OTP.");
   }
-  challenges.delete(userId);
+  deleteOtpChallenge(scope);
 }
 
 export function clearEmailOtp(userId) {
-  challenges.delete(userId);
+  deleteOtpChallenge(otpScope(userId));
 }

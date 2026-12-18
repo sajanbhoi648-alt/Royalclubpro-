@@ -160,7 +160,7 @@ appRouter.post("/auth/login", (req, res) => {
   // A correct password clears only the password failure count. The MPIN lock
   // stays on the server, so a reinstall or password login cannot bypass it.
   db.prepare(
-    "UPDATE users SET failed_login_attempts = 0, login_locked_until = NULL WHERE id = ?",
+    "UPDATE users SET failed_login_attempts = 0, login_locked_until = NULL, signup_complete = 1 WHERE id = ?",
   ).run(user.id);
   user = findByPhone(phone);
   resetLimit(failKey);
@@ -187,7 +187,8 @@ appRouter.post("/auth/mpin/set", requireUser, (req, res) => {
     throw bad("This MPIN is too easy to guess. Avoid 1234, 1111 and similar.");
   }
   db.prepare(
-    `UPDATE users SET mpin_hash = ?, mpin_failed_attempts = 0, mpin_locked_until = NULL WHERE id = ?`,
+    `UPDATE users SET mpin_hash = ?, mpin_failed_attempts = 0, mpin_locked_until = NULL,
+      signup_complete = 1 WHERE id = ?`,
   ).run(bcrypt.hashSync(mpin, 10), req.user._id);
   res.json({ success: true, message: "4-digit MPIN saved." });
 });
@@ -413,6 +414,10 @@ const updateMe = (req, res) => {
         credit(referrer.id, settings.referralBonusPaise, "bonus", "Referral bonus", stored.id);
       }
     }
+  }
+  // The fast signup is complete once the member has a password.
+  if (password) {
+    db.prepare("UPDATE users SET signup_complete = 1 WHERE id = ?").run(req.user._id);
   }
   const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
   res.json({ ...userPublic(updated), stats: userStats(updated.id) });

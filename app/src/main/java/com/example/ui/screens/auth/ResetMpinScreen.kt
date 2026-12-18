@@ -73,13 +73,14 @@ fun ResetMpinScreen(
     isLoading: Boolean,
     otpCooldownSeconds: Int,
     otpSentContact: String?,
+    initialPhone: String = "",
     activeError: ApiError?,
     onDismissError: () -> Unit,
     onBack: () -> Unit,
     onSendResetCode: (phone: String) -> Unit,
     onResetMpin: (phone: String, otp: String, newMpin: String, confirmMpin: String) -> Unit
 ) {
-    var phone by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf(initialPhone.filter(Char::isDigit).takeLast(10)) }
     var otp by remember { mutableStateOf("") }
     var newMpin by remember { mutableStateOf("") }
     var confirmMpin by remember { mutableStateOf("") }

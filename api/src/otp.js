@@ -5,7 +5,7 @@
 import { Router } from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { db, newId, now } from "./db.js";
+import { db, deleteOtpChallenge, getOtpChallenge, newId, now, saveOtpChallenge, setOtpChallengeAttempts } from "./db.js";
 import { createUserSession, userPublic } from "./auth.js";
 import { HttpError, bad } from "./http.js";
 import { clientIp, enforceLimit } from "./rateLimit.js";
@@ -16,8 +16,8 @@ const RESEND_COOLDOWN_MS = 30 * 1000;
 const MAX_ATTEMPTS = 5;
 const SMS_ENDPOINT = process.env.RENFLAIR_SMS_URL || "https://sms.renflair.in/V1.php";
 
-/** phone -> { hash, phone, expiresAt, attempts, sentAt, flowType } */
-const challenges = new Map();
+/** OTP codes are stored in SQLite so a restart or a second worker keeps them. */
+const otpScope = (phone) => `phone:${phone}`;
 // A phone with a send still on its way. Stops a double tap from sending two SMS.
 const sendInFlight = new Set();
 
@@ -80,13 +80,14 @@ function newOtp() {
 
 function issueChallenge(phone, flowType) {
   const otp = newOtp();
-  challenges.set(phone, {
+  saveOtpChallenge({
+    scope: otpScope(phone),
+    target: phone,
     hash: otpKey(otp),
-    phone,
-    expiresAt: Date.now() + OTP_TTL_MS,
+    expires_at: Date.now() + OTP_TTL_MS,
     attempts: 0,
-    sentAt: Date.now(),
-    flowType,
+    sent_at: Date.now(),
+    flow_type: flowType,
   });
   return otp;
 }
@@ -103,12 +104,12 @@ function isEasyMpin(mpin) {
   return ascending || descending;
 }
 
-function createUserForPhone(phone) {
+function createUserForPhone(phone, signupComplete = 1) {
   const id = newId();
   const referralCode = uniqueReferralCode(db);
   db.prepare(
-    `INSERT INTO users (id, phone, email, name, password_hash, referral_code, balance_paise, created_at)
-     VALUES (?, ?, NULL, ?, ?, ?, 0, ?)`,
+    `INSERT INTO users (id, phone, email, name, password_hash, referral_code, balance_paise, created_at, signup_complete)
+     VALUES (?, ?, NULL, ?, ?, ?, 0, ?, ?)`,
   ).run(
     id,
     phone,
@@ -117,6 +118,7 @@ function createUserForPhone(phone) {
     bcrypt.hashSync(crypto.randomBytes(24).toString("hex"), 10),
     referralCode,
     now(),
+    signupComplete,
   );
   return db.prepare("SELECT * FROM users WHERE id = ?").get(id);
 }
@@ -145,7 +147,7 @@ otpRouter.post([...PATHS], async (req, res, next) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const action = String(body.action ?? "verify_otp").toLowerCase();
     const phone = normalizePhone(body.phone || body.contact);
-    const flowType = String(body.flow_type ?? "PHONE_LOGIN");
+    const flowType = String(body.flow_type ?? "PHONE_LOGIN").trim().toUpperCase();
 
     if (!phone || phone.length < 10) throw bad("Enter a valid mobile number.");
     const ip = clientIp(req);
@@ -156,17 +158,19 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       action === "forgot_password" ||
       action === "forgot_mpin"
     ) {
-      // Signup OTP is only for new numbers. Existing members sign in instead.
-      if (flowType === "SIGNUP" && findByPhone(phone)) {
+      // Signup OTP is only for new numbers. An unfinished signup (no password yet)
+      // can ask again so the member is not locked out of their own number.
+      const signupExisting = findByPhone(phone);
+      if (flowType === "SIGNUP" && signupExisting && Number(signupExisting.signup_complete ?? 1) === 1) {
         throw new HttpError(409, "This mobile number is already registered. Please login.");
       }
       // Password and MPIN reset are only for existing members.
-      if ((action === "forgot_password" || action === "forgot_mpin") && !findByPhone(phone)) {
+      if ((action === "forgot_password" || action === "forgot_mpin") && !signupExisting) {
         throw new HttpError(404, "No account found with this mobile number. Please sign up.");
       }
       enforceLimit(`otp-request-ip:${ip}`, 10, 15 * 60 * 1000, "Too many OTP requests.");
-      const existing = challenges.get(phone);
-      if (existing && Date.now() - existing.sentAt < RESEND_COOLDOWN_MS) {
+      const existing = getOtpChallenge(otpScope(phone));
+      if (existing && Date.now() - Number(existing.sent_at) < RESEND_COOLDOWN_MS) {
         throw new HttpError(429, "Please wait a few seconds before asking for another OTP.");
       }
       enforceLimit(`otp-request-phone:${phone}`, 5, 60 * 60 * 1000, "Too many OTP requests for this number.");
@@ -176,7 +180,7 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       sendInFlight.add(phone);
       let otp;
       try {
-        const previous = challenges.get(phone);
+        const previous = getOtpChallenge(otpScope(phone));
         otp = issueChallenge(
           phone,
           action === "forgot_password"
@@ -189,8 +193,8 @@ otpRouter.post([...PATHS], async (req, res, next) => {
           await sendOtpSms(phone, otp);
         } catch (error) {
           // The SMS did not go out: keep the old code (if any) and let the member retry.
-          if (previous) challenges.set(phone, previous);
-          else challenges.delete(phone);
+          if (previous) saveOtpChallenge(previous);
+          else deleteOtpChallenge(otpScope(phone));
           throw error;
         }
       } finally {
@@ -206,29 +210,30 @@ otpRouter.post([...PATHS], async (req, res, next) => {
 
     if (action === "verify_otp" || action === "reset_password" || action === "reset_mpin") {
       enforceLimit(`otp-verify-ip:${ip}`, 30, 15 * 60 * 1000, "Too many OTP attempts.");
-      const entry = challenges.get(phone);
+      const scope = otpScope(phone);
+      const entry = getOtpChallenge(scope);
       if (!entry) throw new HttpError(401, "OTP session expired. Please request a new OTP.");
-      if (Date.now() > entry.expiresAt) {
-        challenges.delete(phone);
+      if (Date.now() > Number(entry.expires_at)) {
+        deleteOtpChallenge(scope);
         throw new HttpError(401, "OTP session expired. Please request a new OTP.");
       }
-      if (entry.attempts >= MAX_ATTEMPTS) {
-        challenges.delete(phone);
+      if (Number(entry.attempts) >= MAX_ATTEMPTS) {
+        deleteOtpChallenge(scope);
         throw new HttpError(429, "Too many incorrect OTP attempts. Please request a new OTP.");
       }
       if (otpKey(body.otp) !== entry.hash) {
-        entry.attempts += 1;
+        setOtpChallengeAttempts(scope, Number(entry.attempts) + 1);
         throw new HttpError(401, "Incorrect OTP Entered");
       }
-      challenges.delete(phone);
+      // The code stays valid until the whole step succeeds, so a rejected
+      // password or easy MPIN can be corrected without asking for a new OTP.
 
       const existingUser = findByPhone(phone);
       if (action === "reset_mpin" && !existingUser) {
         throw new HttpError(404, "No account found with this mobile number. Please sign up.");
       }
-      const user = existingUser || createUserForPhone(phone);
-      if (user.disabled) {
-        throw new HttpError(403, user.block_reason || "Your account is blocked.");
+      if (existingUser?.disabled) {
+        throw new HttpError(403, existingUser.block_reason || "Your account is blocked.");
       }
 
       if (action === "reset_mpin") {
@@ -240,7 +245,8 @@ otpRouter.post([...PATHS], async (req, res, next) => {
         // OTP proves phone ownership, so the new MPIN also clears the MPIN lock.
         db.prepare(
           "UPDATE users SET mpin_hash = ?, mpin_failed_attempts = 0, mpin_locked_until = NULL WHERE id = ?",
-        ).run(bcrypt.hashSync(newMpin, 10), user.id);
+        ).run(bcrypt.hashSync(newMpin, 10), existingUser.id);
+        deleteOtpChallenge(scope);
         res.json({ success: true, message: "MPIN changed. Login with your new MPIN." });
         return;
       }
@@ -248,13 +254,22 @@ otpRouter.post([...PATHS], async (req, res, next) => {
       if (action === "reset_password") {
         const newPassword = String(body.new_password ?? body.newPassword ?? "");
         if (newPassword.length < 6) throw bad("Password must be at least 6 characters.");
-        db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+        db.prepare("UPDATE users SET password_hash = ?, signup_complete = 1 WHERE id = ?").run(
           bcrypt.hashSync(newPassword, 10),
-          user.id,
+          existingUser.id,
         );
+        deleteOtpChallenge(scope);
         res.json({ success: true, message: "Password reset complete. Sign in with your new password." });
         return;
       }
+
+      const isSignupFlow = String(entry.flow_type || "").toUpperCase() === "SIGNUP";
+      if (isSignupFlow && existingUser && Number(existingUser.signup_complete ?? 1) === 1) {
+        deleteOtpChallenge(scope);
+        throw new HttpError(409, "This mobile number is already registered. Please login.");
+      }
+      const user = existingUser || createUserForPhone(phone, isSignupFlow ? 0 : 1);
+      deleteOtpChallenge(scope);
 
       // One-device login: keep the device details the app sent.
       const tokens = createUserSession(res, user.id, {

@@ -958,7 +958,6 @@ class MainViewModel @JvmOverloads constructor(
         titleOverride: String? = null,
         retryAction: (() -> Unit)? = null
     ): SystemPopup {
-        if (error is ApiError.Unauthorized) markSessionExpired()
         pendingRetryAction = retryAction
         return when (error) {
             is ApiError.NetworkOffline -> SystemPopup.NetworkError(
@@ -995,6 +994,25 @@ class MainViewModel @JvmOverloads constructor(
                 badge = tr("VALIDATION")
             )
         }
+    }
+
+    /** 401 on an OTP prompt means a wrong code, not a dead login session. */
+    private fun ApiError.asVerificationError(): ApiError =
+        if (this is ApiError.Unauthorized) ApiError.ValidationError(message) else this
+
+    /** Saves the signup session after the profile and MPIN steps are complete. */
+    private suspend fun persistCompletedSignupSession(userId: String) {
+        val member = _state.value.memberProfile ?: return
+        val accessToken = NetworkClientFactory.currentAccessToken().orEmpty()
+        if (accessToken.isBlank()) return
+        sessionVault.saveMemberSession(
+            accessToken = accessToken,
+            refreshToken = NetworkClientFactory.currentRefreshToken().orEmpty(),
+            authProvider = "BACKEND",
+            userId = userId,
+            member = member
+        )
+        preferencesStore.updateLastMemberId(userId)
     }
 
     private fun apiErrorMessage(error: ApiError): String = when (error) {
@@ -1276,7 +1294,8 @@ class MainViewModel @JvmOverloads constructor(
                     preferencesStore.updateLastMemberId(session.member.memberId)
                     val currentPrefs = runCatching { preferencesStore.preferencesFlow.first() }
                         .getOrNull() ?: _state.value.preferences
-                    val pendingVerify = !currentPrefs.mpinConfigured && !session.mpinLocked
+                    // No MPIN on the server means there is nothing to verify yet.
+                    val pendingVerify = !currentPrefs.mpinConfigured && !session.mpinLocked && session.mpinSet
                     // Save the gate on disk before the screen opens, so a kill or
                     // crash cannot bypass MPIN verify and open the dashboard.
                     preferencesStore.setMpinVerifyPending(pendingVerify)
@@ -1537,11 +1556,12 @@ class MainViewModel @JvmOverloads constructor(
                     onVerified()
                 }
                 is ApiResult.Error -> {
+                    val err = res.error.asVerificationError()
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            activeError = res.error,
-                            systemPopup = apiErrorToPopup(res.error, "Email Verification Failed")
+                            activeError = err,
+                            systemPopup = apiErrorToPopup(err, "Email Verification Failed")
                         )
                     }
                 }
@@ -1763,20 +1783,25 @@ class MainViewModel @JvmOverloads constructor(
                     val resolvedRefreshToken = session.refreshToken.ifBlank { stored.refreshToken.orEmpty() }
 
                     otpCooldownJob?.cancel()
-                    sessionVault.saveMemberSession(
-                        accessToken = resolvedAccessToken,
-                        refreshToken = resolvedRefreshToken,
-                        authProvider = stored.authProvider ?: "BACKEND_OTP",
-                        userId = mergedProfile.memberId,
-                        member = mergedProfile
-                    )
-                    preferencesStore.updateLastMemberId(mergedProfile.memberId)
+                    // Signup is not finished yet. The new session is saved only after
+                    // the profile and MPIN are done, so a closed signup never auto-logs in.
+                    if (flowType != "SIGNUP") {
+                        sessionVault.saveMemberSession(
+                            accessToken = resolvedAccessToken,
+                            refreshToken = resolvedRefreshToken,
+                            authProvider = stored.authProvider ?: "BACKEND_OTP",
+                            userId = mergedProfile.memberId,
+                            member = mergedProfile
+                        )
+                        preferencesStore.updateLastMemberId(mergedProfile.memberId)
+                    }
 
                     val isVerifyOnly = flowType == "VERIFY_PHONE" && _state.value.isAuthenticated
                     _state.update {
                         it.copy(
                             isAuthenticated = true,
-                            hasPersistedUnlockSession = true,
+                            // Signup saves the session only after the MPIN step.
+                            hasPersistedUnlockSession = flowType != "SIGNUP",
                             pendingQuickUnlock = false,
                             isLoading = false,
                             memberProfile = mergedProfile,
@@ -1797,18 +1822,19 @@ class MainViewModel @JvmOverloads constructor(
                             )
                         )
                     }
-                    if (!isVerifyOnly) {
+                    if (!isVerifyOnly && flowType != "SIGNUP") {
                         refreshDashboardData()
                         startDashboardAutoRefresh()
                     }
                     onVerified()
                 }
                 is ApiResult.Error -> {
+                    val err = res.error.asVerificationError()
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            activeError = res.error,
-                            systemPopup = apiErrorToPopup(res.error, "OTP Verification Failed") {
+                            activeError = err,
+                            systemPopup = apiErrorToPopup(err, "OTP Verification Failed") {
                                 verifyOtp(contact, otpCode, flowType, onVerified)
                             }
                         )
@@ -2071,11 +2097,12 @@ class MainViewModel @JvmOverloads constructor(
                     onResetSuccess()
                 }
                 is ApiResult.Error -> {
+                    val err = res.error.asVerificationError()
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            activeError = res.error,
-                            systemPopup = apiErrorToPopup(res.error, "MPIN Reset Failed") {
+                            activeError = err,
+                            systemPopup = apiErrorToPopup(err, "MPIN Reset Failed") {
                                 resetMpinWithOtp(phone, otp, newMpin, confirmMpin, onResetSuccess)
                             }
                         )
@@ -2135,6 +2162,7 @@ class MainViewModel @JvmOverloads constructor(
                             preferencesStore.setMpinConfigured(true)
                             preferencesStore.setMpinVerifyPending(false)
                             preferencesStore.setMpinSetOnServer(true)
+                            persistCompletedSignupSession(resolvedUserId)
                             _state.update {
                                 it.copy(
                                     isLoading = false,
@@ -2148,6 +2176,8 @@ class MainViewModel @JvmOverloads constructor(
                                     )
                                 )
                             }
+                            refreshDashboardData()
+                            startDashboardAutoRefresh()
                             onSuccess()
                         }
                         is ApiResult.Error -> {
@@ -2176,6 +2206,7 @@ class MainViewModel @JvmOverloads constructor(
                                 sessionVault.saveMpinForUser(resolvedUserId, mpin)
                                 preferencesStore.setMpinConfigured(true)
                                 preferencesStore.setMpinVerifyPending(false)
+                                persistCompletedSignupSession(resolvedUserId)
                                 _state.update {
                                     it.copy(
                                         isLoading = false,
@@ -2425,13 +2456,20 @@ class MainViewModel @JvmOverloads constructor(
                     is ApiError.ValidationError -> originalError.message
                     else -> "Invalid MPIN."
                 }
-                val fullMsg = tr("{0} ({1} attempt(s) remaining)", tr(baseMsg), outcome.remainingAttempts)
+                // The server message already carries the remaining count.
+                val hasCount = baseMsg.contains("attempt", ignoreCase = true) &&
+                    baseMsg.contains("remaining", ignoreCase = true)
+                val fullMsg = if (hasCount) {
+                    tr(baseMsg)
+                } else {
+                    tr("{0} ({1} attempt(s) remaining)", tr(baseMsg), outcome.remainingAttempts)
+                }
                 _state.update {
                     it.copy(
                         isLoading = false,
                         mpinFailedAttempts = used,
-                        activeError = ApiError.Unauthorized(fullMsg),
-                        systemPopup = SystemPopup.ValidationError("Incorrect MPIN", fullMsg, badge = tr("AUTH ERROR"))
+                        activeError = ApiError.ValidationError(fullMsg),
+                        systemPopup = SystemPopup.ValidationError("Incorrect MPIN", fullMsg, badge = tr("SECURITY PIN"))
                     )
                 }
             }

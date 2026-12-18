@@ -134,7 +134,7 @@ test("Forgot MPIN changes the MPIN with OTP and clears the server lock", async (
   assert.equal(newMpin.status, 200);
 });
 
-test("Forgot MPIN rejects an easy new MPIN and a used OTP", async () => {
+test("Forgot MPIN rejects an easy new MPIN but keeps the same OTP for a retry", async () => {
   const { res: request, otp } = await requestOtp(easyPhone);
   assert.equal(request.status, 200);
   assert.ok(otp);
@@ -148,20 +148,31 @@ test("Forgot MPIN rejects an easy new MPIN and a used OTP", async () => {
   assert.equal(easy.status, 400);
   assert.match((await easy.json()).error, /too easy/i);
 
-  const reused = await post("/otp_auth.php", {
+  // The member corrects the MPIN with the same code: no new OTP is needed.
+  const changed = await post("/otp_auth.php", {
     action: "reset_mpin",
     phone: easyPhone,
     otp,
     new_mpin: "4826",
   });
+  assert.equal(changed.status, 200);
+  assert.match((await changed.json()).message, /MPIN changed/);
+
+  // The same code cannot be used again after the MPIN is saved.
+  const reused = await post("/otp_auth.php", {
+    action: "reset_mpin",
+    phone: easyPhone,
+    otp,
+    new_mpin: "5826",
+  });
   assert.equal(reused.status, 401);
   assert.match((await reused.json()).error, /expired|request a new OTP/i);
 
-  const badFormat = await post("/otp_auth.php", {
+  const wrongOtp = await post("/otp_auth.php", {
     action: "reset_mpin",
     phone: easyPhone,
     otp: "123456",
     new_mpin: "12",
   });
-  assert.equal(badFormat.status, 401);
+  assert.equal(wrongOtp.status, 401);
 });

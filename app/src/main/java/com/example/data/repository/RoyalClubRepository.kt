@@ -446,7 +446,10 @@ class BackendRoyalClubRepository(
                     requestId = requestId
                 )
             }
-            if (response.code() == 401 && isProtectedEndpoint) {
+            // A wrong email OTP also returns 401, but the login session is still
+            // valid. Only a real dead token should close the member's session.
+            val isOtpCheckPath = rawRequest.url.encodedPath.endsWith("/me/email/verify")
+            if (response.code() == 401 && isProtectedEndpoint && !isOtpCheckPath) {
                 val msg = (mapped as? ApiError.Unauthorized)?.message
                     ?: "Session expired. Please sign in again."
                 if (rawRequest.url.encodedPath.contains("/admin/")) {

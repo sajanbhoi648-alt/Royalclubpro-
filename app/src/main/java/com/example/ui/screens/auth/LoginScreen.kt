@@ -256,7 +256,26 @@ fun LoginScreen(
                         modifier = Modifier.testTag("login_submit_button")
                     )
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        text = tr("Forgot MPIN ?"),
+                        style = TextStyle(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        ),
+                        color = HomeBrandMid,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("login_forgot_mpin_link")
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onNavigateForgotMpin)
+                            .padding(vertical = 6.dp)
+                    )
+
+                    Spacer(Modifier.height(10.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -524,7 +543,11 @@ private fun InlineMpinVerifyContent(
             text = tr("VERIFY MPIN"),
             isLoading = isLoading,
             enabled = canSubmit,
-            onClick = { onSubmitMpin(mpin) },
+            onClick = {
+                val entered = mpin
+                mpin = ""
+                onSubmitMpin(entered)
+            },
             modifier = Modifier.testTag("login_inline_mpin_submit")
         )
 

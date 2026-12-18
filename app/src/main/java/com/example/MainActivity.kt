@@ -531,11 +531,21 @@ fun RoyalClubProApp(
         }
     }
 
-    // A 401 while signed in (dead token) swaps the app to the session sheet.
+    // A 401 on a member screen (dead token) swaps the app to the session sheet.
+    // Wrong OTP or MPIN on a login/signup screen is only an input error.
     LaunchedEffect(uiState.activeError, uiState.isAuthenticated) {
         val err = uiState.activeError
         if (err is ApiError.Unauthorized && uiState.isAuthenticated) {
-            viewModel.markSessionExpired()
+            val dest = navController.currentBackStackEntry?.destination
+            val onAuthScreen = dest == null ||
+                dest.hasRoute<AppRoute.SplashRoute>() ||
+                dest.hasRoute<AppRoute.LoginRoute>() ||
+                dest.hasRoute<AppRoute.SignupRoute>() ||
+                dest.hasRoute<AppRoute.SetPasswordRoute>() ||
+                dest.hasRoute<AppRoute.ResetMpinRoute>() ||
+                dest.hasRoute<AppRoute.MpinRoute>() ||
+                dest.hasRoute<AppRoute.BiometricRoute>()
+            if (!onAuthScreen) viewModel.markSessionExpired()
         }
     }
 
@@ -1205,6 +1215,7 @@ fun RoyalClubProApp(
                                     isLoading = uiState.isLoading,
                                     otpCooldownSeconds = uiState.mpinResetOtpCooldownSeconds,
                                     otpSentContact = uiState.mpinResetOtpSentContact,
+                                    initialPhone = uiState.memberProfile?.phone.orEmpty(),
                                     activeError = uiState.activeError,
                                     onDismissError = viewModel::clearError,
                                     onBack = {

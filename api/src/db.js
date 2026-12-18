@@ -260,6 +260,19 @@ CREATE TABLE IF NOT EXISTS badge_seen (
   seen_at TEXT NOT NULL
 );
 
+-- OTP challenges live in the database so a server restart or a second worker
+-- does not lose a code that was just sent.
+CREATE TABLE IF NOT EXISTS otp_challenges (
+  scope TEXT PRIMARY KEY,
+  target TEXT,
+  hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  sent_at INTEGER NOT NULL,
+  flow_type TEXT,
+  meta TEXT
+);
+
 -- Indexes for the queries the app runs on every sync and screen open.
 -- Without these, SQLite scans the whole table as the data grows.
 CREATE INDEX IF NOT EXISTS idx_bids_user_created ON bids(user_id, created_at);
@@ -332,6 +345,8 @@ addColumn("users", "login_locked_until", "TEXT");
 addColumn("users", "mpin_hash", "TEXT");
 addColumn("users", "mpin_failed_attempts", "INTEGER DEFAULT 0");
 addColumn("users", "mpin_locked_until", "TEXT");
+// 0 while the fast signup is still on the profile or MPIN step.
+addColumn("users", "signup_complete", "INTEGER DEFAULT 1");
 // FAQ translations for the five app languages (JSON keyed by language code).
 addColumn("faqs", "translations", "TEXT");
 // Banner title translations for the five app languages.
@@ -359,6 +374,23 @@ function ensureUniqueReferralCodes() {
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code)");
 }
 ensureUniqueReferralCodes();
+
+const selectOtpChallenge = db.prepare("SELECT * FROM otp_challenges WHERE scope = ?");
+const upsertOtpChallenge = db.prepare(
+  `INSERT INTO otp_challenges (scope, target, hash, expires_at, attempts, sent_at, flow_type, meta)
+   VALUES (@scope, @target, @hash, @expires_at, @attempts, @sent_at, @flow_type, @meta)
+   ON CONFLICT(scope) DO UPDATE SET target = excluded.target, hash = excluded.hash,
+     expires_at = excluded.expires_at, attempts = excluded.attempts, sent_at = excluded.sent_at,
+     flow_type = excluded.flow_type, meta = excluded.meta`,
+);
+const updateOtpAttempts = db.prepare("UPDATE otp_challenges SET attempts = ? WHERE scope = ?");
+const deleteOtpRow = db.prepare("DELETE FROM otp_challenges WHERE scope = ?");
+
+export const getOtpChallenge = (scope) => selectOtpChallenge.get(scope) || null;
+export const saveOtpChallenge = (row) =>
+  upsertOtpChallenge.run({ target: null, flow_type: null, meta: null, ...row });
+export const setOtpChallengeAttempts = (scope, attempts) => updateOtpAttempts.run(attempts, scope);
+export const deleteOtpChallenge = (scope) => deleteOtpRow.run(scope);
 
 export function getSettings() {
   const row = db.prepare("SELECT json FROM settings WHERE id = 1").get();

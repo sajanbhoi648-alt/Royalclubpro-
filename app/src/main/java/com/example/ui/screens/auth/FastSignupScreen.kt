@@ -230,6 +230,13 @@ fun FastSignupScreen(
     LaunchedEffect(step) {
         scrollState.scrollTo(0)
     }
+    // Clear the filled code boxes after a wrong OTP so the member can type a new code.
+    LaunchedEffect(activeError, step) {
+        if (activeError != null) {
+            if (step == FastSignupStep.OTP) otp = ""
+            if (step == FastSignupStep.PROFILE && emailOtpSent) emailOtp = ""
+        }
+    }
 
     AuthLightStatusBarIcons()
     val darkMode = LocalDarkMode.current

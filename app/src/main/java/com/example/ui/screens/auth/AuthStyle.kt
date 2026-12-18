@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -427,6 +428,10 @@ internal fun AuthCodeBoxes(
     testTag: String = "auth_code_boxes"
 ) {
     val focusRequester = remember { FocusRequester() }
+    // Open the keyboard when the code boxes appear so the member can type at once.
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()

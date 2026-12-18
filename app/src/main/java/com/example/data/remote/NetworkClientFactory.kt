@@ -139,6 +139,8 @@ object NetworkClientFactory {
 
     fun currentRefreshToken(): String? = cachedRefreshToken
 
+    fun currentAccessToken(): String? = cachedToken
+
     fun hasActiveToken(): Boolean = !cachedToken.isNullOrBlank()
 
     fun hasActiveAdminToken(): Boolean = !cachedAdminToken.isNullOrBlank()
