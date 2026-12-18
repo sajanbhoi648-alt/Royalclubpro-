@@ -86,8 +86,14 @@ import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.modesForMarket
 import com.example.ui.screens.play.BidCalculators.needsOpenWindow
 import com.example.ui.components.RoyalPrimaryButton
+import com.example.ui.theme.HomeInk
+import com.example.ui.theme.HomeLiveGreen
+import com.example.ui.theme.HomeNavyLight
+import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.PeachCanvasBrush
+import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.PeachGold
 import com.example.ui.theme.PeachInk
 import com.example.ui.theme.PeachMutedInk
@@ -142,6 +148,7 @@ fun buildMarketPlayPage(
         (liveStatus == null || liveStatus.phase == MarketLivePhase.RUNNING)
     val closeOnlyWindow = !openWindowOpen && closeWindowOpen
     val marketRates = selectedMarket?.rateCard.orEmpty()
+    val darkMode = uiState.preferences.darkModeEnabled
     val allModes = remember(marketRates) { modesForMarket(marketRates) }
     // Close-only window: open-window modes are hidden, the remaining close modes stay.
     val modes = remember(allModes, closeOnlyWindow) {
@@ -152,7 +159,7 @@ fun buildMarketPlayPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .then(if (darkMode) Modifier.cinematicBackground() else Modifier.background(HomePeachWash))
             .testTag("screen_market_play")
     ) {
         PlayHomeHeader(
@@ -217,7 +224,8 @@ fun buildMarketPlayPage(
                         openTime = selectedMarket.openTime,
                         closeTime = selectedMarket.closeTime,
                         playable = marketPlayable,
-                        totalModes = modes.size
+                        totalModes = modes.size,
+                        dark = darkMode
                     )
                 }
                 items(
@@ -227,6 +235,7 @@ fun buildMarketPlayPage(
                 ) { mode ->
                     PeachModeCard(
                         mode = mode,
+                        dark = darkMode,
                         onClick = {
                             if (!marketPlayable) onMarketClosed(selectedMarket)
                             else onOpenModeDetail(selectedMarket.id, mode.index)
@@ -248,28 +257,94 @@ private fun PlayHeroCard(
     openTime: String,
     closeTime: String,
     playable: Boolean,
-    totalModes: Int
+    totalModes: Int,
+    dark: Boolean = false
 ) {
+    // Same white card look as the Home market card.
     androidx.compose.material3.Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xFF2A3554),
-        shadowElevation = 6.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.65f)),
+        shape = RoundedCornerShape(12.dp),
+        color = if (dark) HomeNavyLight else Color.White,
+        shadowElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
         modifier = Modifier.fillMaxWidth().testTag("play_hero_card")
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF3B4A72), Color(0xFF2A3554), Color(0xFF1A2238))))
-                .padding(16.dp)
-        ) {
-            Text(text = tr(marketName), style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Black), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(8.dp))
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                text = tr(marketName).uppercase(),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = RobotoFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 17.sp,
+                    lineHeight = 19.sp,
+                    letterSpacing = 0.2.sp
+                ),
+                color = if (dark) Color.White else Color(0xFF1F1F1F),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.shadow(3.dp, RoundedCornerShape(99.dp), ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(RoundedCornerShape(99.dp)).background(Brush.linearGradient(listOf(Color(0xFFB81C86), Color(0xFF8E1C8C)))).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (playable) Color(0xFF69F0AE) else Color.White))
-                    Text(text = (if (playable) tr("LIVE") else tr("CLOSED")) + " · $totalModes " + tr("GAMES"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.5.sp), color = Color.White)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background((if (playable) HomeLiveGreen else Color(0xFFE53935)).copy(alpha = 0.14f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (playable) HomeLiveGreen else Color(0xFFE53935)))
+                    Text(
+                        text = if (playable) tr("LIVE") else tr("CLOSED"),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RobotoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.3.sp
+                        ),
+                        color = if (playable) HomeLiveGreen else Color(0xFFE53935)
+                    )
                 }
-                Text(text = "${tr("Open")} $openTime · ${tr("Close")} $closeTime", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = Color(0xFFD9DEEC), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = "$totalModes " + tr("GAMES"),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RobotoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    ),
+                    color = if (dark) Color(0xFFC9CFE0) else Color(0xFF3A3A3A),
+                    maxLines = 1
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text(
+                        text = tr("Open Bids :"),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFontFamily, fontWeight = FontWeight.Bold, fontSize = 10.5.sp),
+                        color = if (dark) Color(0xFFC9CFE0) else Color(0xFF3A3A3A),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = openTime,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, fontFeatureSettings = "tnum"),
+                        color = if (playable) HomeLiveGreen else if (dark) Color(0xFFE7EAF3) else Color(0xFF2E2E2E),
+                        maxLines = 1
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = tr("Close Bids :"),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFontFamily, fontWeight = FontWeight.Bold, fontSize = 10.5.sp),
+                        color = if (dark) Color(0xFFC9CFE0) else Color(0xFF3A3A3A),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = closeTime,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, fontFeatureSettings = "tnum"),
+                        color = if (playable) (if (dark) com.example.ui.theme.HomeGoldLight else Color(0xFF8E1C8C)) else if (dark) Color(0xFFE7EAF3) else Color(0xFF2E2E2E),
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -278,38 +353,37 @@ private fun PlayHeroCard(
 @Composable
 private fun PeachModeCard(
     mode: GameModeInfo,
+    dark: Boolean = false,
     blocked: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Same 12dp white surface as the Home market card.
     androidx.compose.material3.Surface(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (blocked) 0.45f else 1f)
             .clickable(onClick = onClick)
             .testTag("game_mode_card_${mode.index}"),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.HomeGold.copy(alpha = 0.55f)),
-        shadowElevation = 4.dp
+        shape = RoundedCornerShape(12.dp),
+        color = if (dark) HomeNavyLight else Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
+        shadowElevation = 2.dp
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.linearGradient(listOf(Color(0xFF8E1C8C), com.example.ui.theme.HomeGold))))
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(58.dp).shadow(elevation = 4.dp, shape = CircleShape, ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(CircleShape).background(com.example.ui.theme.HomeIconGradient),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier.size(62.dp).border(3.dp, Color(0xFFF7E3B4), CircleShape).shadow(elevation = 6.dp, shape = CircleShape, ambientColor = Color(0xFF8E1C8C), spotColor = Color(0xFF8E1C8C)).clip(CircleShape).background(com.example.ui.theme.HomeIconGradient),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(painter = painterResource(id = modeIconRes(mode.index)), contentDescription = tr(mode.name), modifier = Modifier.size(42.dp))
-                }
-                Spacer(Modifier.height(9.dp))
-                Text(text = tr(mode.name), style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 17.sp), color = Color(0xFF1F1A3D), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(4.dp))
-                Text(text = "%02d · ".format(mode.index + 1) + tr("PLAY") + " ›", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp), color = Color(0xFF8E1C8C))
+                Image(painter = painterResource(id = modeIconRes(mode.index)), contentDescription = tr(mode.name), modifier = Modifier.size(40.dp))
             }
+            Spacer(Modifier.height(9.dp))
+            Text(text = tr(mode.name), style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 17.sp), color = if (dark) Color.White else Color(0xFF1F1A3D), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(3.dp))
+            Text(text = "%02d · ".format(mode.index + 1) + tr("PLAY") + " ›", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp), color = if (dark) com.example.ui.theme.HomeGoldLight else Color(0xFF8E1C8C))
         }
     }
 }

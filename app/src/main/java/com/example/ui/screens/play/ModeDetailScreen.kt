@@ -97,6 +97,9 @@ import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.HomeActionGradient
 import com.example.ui.theme.HomeGold
 import com.example.ui.theme.HomeIconGradient
+import com.example.ui.theme.HomeNavyLight
+import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachWash
 import com.example.ui.theme.HomePlayGradient
 import com.example.ui.theme.GoldContainer
 import com.example.ui.theme.InterFontFamily
@@ -249,6 +252,7 @@ fun buildDedicatedModeDetailScreen(
         formatDateInAppLanguage(Date(), "EEE, dd MMM yyyy | hh:mm a")
     }
 
+    val darkMode = uiState.preferences.darkModeEnabled
     val minBidRupees = ((selectedMarket?.minBidPaise ?: 1000L) / 100L).coerceAtLeast(1L)
     val maxBidRupees = ((selectedMarket?.maxBidPaise ?: 100000L) / 100L).coerceAtLeast(minBidRupees)
     val totalBids = draftBids.size
@@ -260,7 +264,7 @@ fun buildDedicatedModeDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .then(if (darkMode) Modifier.cinematicBackground() else Modifier.background(HomePeachWash))
             .imePadding()
             .testTag("screen_mode_detail")
     ) {
@@ -307,7 +311,8 @@ fun buildDedicatedModeDetailScreen(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
-                    contentPadding = 12.dp
+                    contentPadding = 12.dp,
+                    dark = darkMode
                 ) {
                     // Date/Time Pill + Session Selector
                     Row(
@@ -503,6 +508,7 @@ fun buildDedicatedModeDetailScreen(
 
                 // 3. Selected Bids Card
                 PlayPanelCard(
+                    dark = darkMode,
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxWidth(),
@@ -1139,14 +1145,15 @@ private fun SessionChip(
 private fun PlayPanelCard(
     modifier: Modifier = Modifier,
     contentPadding: Dp = 12.dp,
+    dark: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.55f)),
-        shadowElevation = 6.dp
+        shape = RoundedCornerShape(12.dp),
+        color = if (dark) HomeNavyLight else Color.White,
+        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }

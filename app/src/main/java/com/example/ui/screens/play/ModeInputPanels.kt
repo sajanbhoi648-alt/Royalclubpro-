@@ -210,7 +210,7 @@ internal fun ModeBidInputPanel(
                                 CompactField(
                                     value = displayValue,
                                     onValueChange = { next ->
-                                        val clean = next.filter(Char::isDigit).take(5)
+                                        val clean = next.filter(Char::isDigit).trimStart('0').take(5)
                                         val map = draftBids
                                             .filter { it.session == activeSession }
                                             .mapNotNull { bid ->
@@ -361,7 +361,16 @@ internal fun ModeBidInputPanel(
 
             QuickPickField(
                 value = numInput,
-                onValueChange = { numInput = it.filter(Char::isDigit).take(maxLen) },
+                onValueChange = { raw ->
+                    // Reject any keystroke that can never become a valid number.
+                    val digits = raw.filter(Char::isDigit).take(maxLen)
+                    val canBeValid = when (mode.index) {
+                        2 -> true
+                        4 -> digits.toSet().size == digits.length
+                        else -> digits.length < 3 || digits.toSet().size == 2
+                    }
+                    if (canBeValid) numInput = digits
+                },
                 placeholder = if (mode.index == 2) tr("Enter 2-Digit Jodi (00-99)") else tr("Enter 3-Digit Panna"),
                 suggestions = suggestions,
                 onPick = { numInput = it },
@@ -688,7 +697,12 @@ internal fun ModeBidInputPanel(
             }
             QuickPickField(
                 value = poolInput,
-                onValueChange = { poolInput = it.filter(Char::isDigit).take(maxChars) },
+                onValueChange = { raw ->
+                    val digits = raw.filter(Char::isDigit).take(maxChars)
+                    // Motor modes ignore repeated digits, so block them while typing.
+                    val noRepeat = (mode.index != 10 && mode.index != 11) || digits.toSet().size == digits.length
+                    if (noRepeat) poolInput = digits
+                },
                 placeholder = labelText,
                 suggestions = suggestions,
                 onPick = { poolInput = it },
@@ -979,7 +993,7 @@ private fun AmountInputWithPresets(
         )
         CompactField(
             value = amountText,
-            onValueChange = { onAmountChange(it.filter(Char::isDigit).take(6)) },
+            onValueChange = { onAmountChange(it.filter(Char::isDigit).trimStart('0').take(6)) },
             placeholder = "0",
             prefix = "₹",
             fontSize = 18,
@@ -1046,7 +1060,7 @@ private fun CompactField(
             }
             BasicTextField(
                 value = value,
-                onValueChange = onValueChange,
+                onValueChange = { onValueChange(it.filter(Char::isDigit)) },
                 singleLine = true,
                 textStyle = TextStyle(
                     fontFamily = InterFontFamily,
