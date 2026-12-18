@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,6 +130,7 @@ fun MarketResultsScreen(
     onBack: () -> Unit
 ) {
     val dark = RoyalThemeMode.dark
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val dateOptions = remember { buildDateOptions() }
     var selectedDateIndex by rememberSaveable { mutableIntStateOf(0) }
     var dateMenuExpanded by remember { mutableStateOf(false) }
@@ -190,7 +194,7 @@ fun MarketResultsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp + navBottom),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

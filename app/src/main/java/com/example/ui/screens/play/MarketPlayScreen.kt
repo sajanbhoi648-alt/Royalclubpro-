@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -149,6 +152,8 @@ fun buildMarketPlayPage(
     val closeOnlyWindow = !openWindowOpen && closeWindowOpen
     val marketRates = selectedMarket?.rateCard.orEmpty()
     val darkMode = uiState.preferences.darkModeEnabled
+    // Keep the last card row above the phone navigation bar.
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val allModes = remember(marketRates) { modesForMarket(marketRates) }
     // Close-only window: open-window modes are hidden, the remaining close modes stay.
     val modes = remember(allModes, closeOnlyWindow) {
@@ -214,7 +219,7 @@ fun buildMarketPlayPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("market_play_scroll_list"),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 20.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 20.dp + navBottom),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
