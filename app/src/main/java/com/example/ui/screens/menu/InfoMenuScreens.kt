@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -42,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,9 +70,15 @@ import com.example.domain.model.MarketScheduleItem
 import com.example.domain.model.modesForMarket
 import com.example.ui.i18n.AppLocale
 import com.example.ui.i18n.tr
+import com.example.ui.theme.BrightGold
+import com.example.ui.theme.HomeActionGradient
+import com.example.ui.theme.HomeBrandDeep
 import com.example.ui.theme.HomeBrandMid
+import com.example.ui.theme.HomeClosedRed
 import com.example.ui.theme.HomeGold
 import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeIconGradient
+import com.example.ui.theme.HomeLiveGreen
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.MontserratFontFamily
 
@@ -205,12 +216,34 @@ private fun HowToPlayStep(number: String, title: String, body: String, dark: Boo
     }
 }
 
-/** "User's Idea" feedback box with a character counter. */
+/** "User's Idea": a guided idea form with topic chips, a live counter and a tips card. */
 @Composable
-fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
+fun UserIdeaMenuScreen(
+    dark: Boolean,
+    onBack: () -> Unit,
+    isSubmitting: Boolean = false,
+    submitSuccess: Boolean = false,
+    submitError: String? = null,
+    onSubmitIdea: (topic: String, message: String) -> Unit = { _, _ -> },
+    onEditIdea: () -> Unit = {}
+) {
     var idea by rememberSaveable { mutableStateOf("") }
-    var submitted by rememberSaveable { mutableStateOf(false) }
+    var selectedTopic by rememberSaveable { mutableStateOf("Feature") }
     val maxChars = 500
+    val hasFeedback = submitSuccess || !submitError.isNullOrBlank()
+    fun clearFeedback() {
+        if (hasFeedback) onEditIdea()
+    }
+    // The box empties only after the backend confirms the save.
+    LaunchedEffect(submitSuccess) {
+        if (submitSuccess) idea = ""
+    }
+    val topics = listOf("Feature", "Design", "Game", "Other")
+    val counterColor = when {
+        idea.length >= maxChars -> if (dark) Color(0xFFF87171) else HomeClosedRed
+        idea.length >= 450 -> if (dark) BrightGold else Color(0xFFB36A00)
+        else -> menuMuted(dark)
+    }
 
     Column(
         modifier = Modifier
@@ -227,101 +260,371 @@ fun UserIdeaMenuScreen(dark: Boolean, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = tr("Tell us what you want to see next in ROYAL CLUB PRO."),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = InterFontFamily,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                ),
-                color = menuMuted(dark)
-            )
+            // Gradient banner, same style as the Change MPIN security card.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(170.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(menuSurface(dark))
-                    .border(1.dp, menuHairline(dark), RoundedCornerShape(14.dp))
-                    .padding(12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(HomeActionGradient)
+                    .padding(14.dp)
             ) {
-                BasicTextField(
-                    value = idea,
-                    onValueChange = {
-                        idea = it.take(maxChars)
-                        submitted = false
-                    },
-                    textStyle = TextStyle(
-                        fontFamily = InterFontFamily,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = menuInk(dark)
-                    ),
-                    cursorBrush = SolidColor(HomeBrandMid),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(Color.White.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lightbulb,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("Share your idea"),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = MontserratFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.5.sp
+                            ),
+                            color = Color.White
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = tr("Your ideas help us make ROYAL CLUB PRO better."),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp
+                            ),
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
+                }
+            }
+
+            // Idea form card.
+            MenuCard(dark = dark) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(HomeIconGradient),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lightbulb,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("Your Idea"),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = MontserratFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp
+                            ),
+                            color = menuInk(dark)
+                        )
+                        Text(
+                            text = tr("Write in detail so we can understand it better."),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontSize = 11.5.sp
+                            ),
+                            color = menuMuted(dark)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                MenuFieldLabel(text = tr("Topic"), dark = dark)
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("user_idea_input"),
-                    decorationBox = { inner ->
-                        if (idea.isEmpty()) {
-                            Text(
-                                text = tr("Write your idea here..."),
-                                style = TextStyle(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 14.sp,
-                                    color = menuMuted(dark)
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    topics.forEach { topic ->
+                        val selected = topic == selectedTopic
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .then(
+                                    if (selected) Modifier.background(HomeActionGradient)
+                                    else Modifier
+                                        .background(menuSoftFill(dark))
+                                        .border(1.dp, menuHairline(dark), RoundedCornerShape(99.dp))
                                 )
+                                .clickable {
+                                    selectedTopic = topic
+                                    clearFeedback()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("user_idea_topic_$topic")
+                        ) {
+                            Text(
+                                text = tr(topic),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                ),
+                                color = if (selected) Color.White else menuMuted(dark)
                             )
                         }
-                        inner()
                     }
-                )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(menuSoftFill(dark))
+                        .border(1.dp, menuHairline(dark), RoundedCornerShape(14.dp))
+                        .padding(12.dp)
+                ) {
+                    BasicTextField(
+                        value = idea,
+                        onValueChange = {
+                            idea = it.take(maxChars)
+                            clearFeedback()
+                        },
+                        textStyle = TextStyle(
+                            fontFamily = InterFontFamily,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = menuInk(dark)
+                        ),
+                        cursorBrush = SolidColor(HomeBrandMid),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("user_idea_input"),
+                        decorationBox = { inner ->
+                            if (idea.isEmpty()) {
+                                Text(
+                                    text = tr("Write your idea here..."),
+                                    style = TextStyle(
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 14.sp,
+                                        color = menuMuted(dark)
+                                    )
+                                )
+                            }
+                            inner()
+                        }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr("Max {0} characters", maxChars.toString()),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontSize = 11.5.sp
+                        ),
+                        color = menuMuted(dark),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${idea.length}/$maxChars",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = counterColor
+                    )
+                }
             }
-            Text(
-                text = "${idea.length}/$maxChars",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = InterFontFamily,
-                    fontSize = 12.sp,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = menuMuted(dark),
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
+
             MenuPrimaryButton(
                 text = tr("SUBMIT YOUR IDEA"),
-                enabled = idea.isNotBlank(),
-                onClick = {
-                    idea = ""
-                    submitted = true
-                }
+                enabled = idea.isNotBlank() && !isSubmitting,
+                onClick = { onSubmitIdea(selectedTopic, idea) },
+                icon = Icons.AutoMirrored.Rounded.Send,
+                loading = isSubmitting,
+                modifier = Modifier.testTag("user_idea_submit_button")
             )
-            if (submitted) {
-                Text(
-                    text = tr("Thank you. Your idea is saved for the team."),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = InterFontFamily,
-                        fontSize = 13.sp
+
+            if (!submitError.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (dark) Color(0xFF3A1820) else Color(0xFFFFECEF),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        (if (dark) Color(0xFFF87171) else HomeClosedRed).copy(alpha = 0.35f)
                     ),
-                    color = menuAccent(dark),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("user_idea_error_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (dark) Color(0xFFF87171) else HomeClosedRed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("Could not send your idea"),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp
+                                ),
+                                color = if (dark) Color(0xFFF87171) else HomeClosedRed
+                            )
+                            Text(
+                                text = submitError,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
+                                ),
+                                color = menuMuted(dark)
+                            )
+                        }
+                    }
+                }
             }
+
+            if (submitSuccess) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (dark) Color(0xFF12301F) else Color(0xFFEAF9F0),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, HomeLiveGreen.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("user_idea_success_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(HomeLiveGreen),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("Thank you!"),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp
+                                ),
+                                color = if (dark) Color(0xFF4ADE80) else Color(0xFF0F7A3E)
+                            )
+                            Text(
+                                text = tr("Your idea is saved for the team."),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp
+                                ),
+                                color = menuMuted(dark)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Tips card.
+            MenuCard(dark = dark) {
+                MenuCardTitle(title = tr("Tips for a great idea"), dark = dark, icon = Icons.Outlined.Info)
+                listOf(
+                    "Tell us what you want to see in the app.",
+                    "Say where in the app it should be.",
+                    "Explain how it helps you play better."
+                ).forEach { tip ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 5.dp)
+                                .size(6.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (dark) BrightGold else HomeBrandMid)
+                        )
+                        Text(
+                            text = tr(tip),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp
+                            ),
+                            color = menuMuted(dark)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
         }
     }
 }
 
-// Games Rates page colours, taken from the amber rate-sheet design.
-private val RateAmber = Color(0xFFF5A30A)
-private val RateAmberStart = Color(0xFFDD8A0A)
-private val RateAmberEnd = Color(0xFFF9B21B)
-private val RateTableHead = Color(0xFFFFF7EA)
-private val RateCardBorder = Color(0xFFF4DFBF)
+// Games Rates reads the Home theme: purple gradient header, white card, warm outline.
+private val RateTableHead = Color(0xFFFBEEDD)
 
-/** "Games Rates": amber rate-sheet cards, like the reference design. */
+/** "Games Rates": Home-matched rate-sheet card with the nine game rows. */
 @Composable
 fun GamesRatesMenuScreen(
     markets: List<MarketScheduleItem>,
@@ -386,6 +689,9 @@ fun GamesRatesMenuScreen(
                                     id = com.example.ui.screens.play.modeIconRes(modeIndex)
                                 ),
                                 contentDescription = null,
+                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                                    if (dark) BrightGold else HomeBrandMid
+                                ),
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -426,20 +732,18 @@ private fun RateSection(
         color = menuSurface(dark),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (dark) Color.White.copy(alpha = 0.14f) else RateCardBorder
+            if (dark) Color.White.copy(alpha = 0.14f) else com.example.ui.theme.HomeOutline
         ),
-        shadowElevation = 2.dp,
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Amber header with the section name, subtitle and fold arrow.
+            // Purple gradient header, same flow as the Home action buttons.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggle)
-                    .background(
-                        Brush.horizontalGradient(listOf(RateAmberStart, RateAmberEnd))
-                    )
+                    .background(HomeActionGradient)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -482,21 +786,23 @@ private fun RateSection(
                     Text(
                         text = tr("Game Type"),
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.5.sp
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 0.4.sp
                         ),
-                        color = menuInk(dark),
+                        color = if (dark) HomeGoldLight else HomeBrandDeep,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
                         text = priceHeader,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.5.sp
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 0.4.sp
                         ),
-                        color = menuInk(dark)
+                        color = if (dark) HomeGoldLight else HomeBrandDeep
                     )
                 }
                 content()
@@ -538,7 +844,7 @@ private fun RateRow(
                 fontSize = 15.sp,
                 fontFeatureSettings = "tnum"
             ),
-            color = if (dark) com.example.ui.theme.BrightGold else RateAmber
+            color = if (dark) BrightGold else HomeBrandDeep
         )
     }
     Box(
@@ -546,7 +852,9 @@ private fun RateRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .height(1.dp)
-            .background(if (dark) menuHairline(dark) else Color(0xFFF3E8D6))
+            .background(
+                if (dark) menuHairline(dark) else com.example.ui.theme.HomeOutline.copy(alpha = 0.55f)
+            )
     )
 }
 

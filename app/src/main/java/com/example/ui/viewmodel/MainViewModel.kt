@@ -182,6 +182,10 @@ data class RoyalClubUiState(
     val notifications: List<NotificationItem> = emptyList(),
     val notificationFilter: NotificationFilter = NotificationFilter.ALL,
     val supportTickets: List<SupportTicket> = emptyList(),
+    // User's Idea form: one idea is saved on the backend as a support ticket.
+    val ideaSubmitting: Boolean = false,
+    val ideaSubmitted: Boolean = false,
+    val ideaSubmitError: String? = null,
     val supportChatThreads: List<SupportChatThread> = emptyList(),
     val activeSupportChat: SupportChatThread? = null,
     val isSupportChatLoading: Boolean = false,
@@ -3509,6 +3513,66 @@ class MainViewModel @JvmOverloads constructor(
                 is ApiResult.Loading -> Unit
             }
         }
+    }
+
+    /** Saves a User's Idea on the backend so the team can read it in the admin panel. */
+    fun submitUserIdea(topic: String, message: String) {
+        val clean = message.trim()
+        if (clean.isBlank()) {
+            _state.update {
+                it.copy(ideaSubmitted = false, ideaSubmitError = tr("Write your idea first."))
+            }
+            return
+        }
+        if (clean.length < 10) {
+            _state.update {
+                it.copy(
+                    ideaSubmitted = false,
+                    ideaSubmitError = tr("Please write at least 10 characters.")
+                )
+            }
+            return
+        }
+        val subject = "User Idea - " + topic.ifBlank { "Other" }
+        viewModelScope.launch {
+            _state.update {
+                it.copy(ideaSubmitting = true, ideaSubmitted = false, ideaSubmitError = null)
+            }
+            when (
+                val res = repository.submitSupportTicket(
+                    subject = subject,
+                    category = SupportCategory.TECHNICAL,
+                    priority = TicketPriority.NORMAL,
+                    message = clean
+                )
+            ) {
+                is ApiResult.Success -> _state.update {
+                    it.copy(ideaSubmitting = false, ideaSubmitted = true, ideaSubmitError = null)
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(ideaSubmitting = false, ideaSubmitError = userIdeaErrorMessage(res.error))
+                }
+                is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Clears the success or error card when the member edits the idea again. */
+    fun clearUserIdeaState() {
+        _state.update { it.copy(ideaSubmitted = false, ideaSubmitError = null) }
+    }
+
+    private fun userIdeaErrorMessage(error: ApiError): String = when (error) {
+        is ApiError.NetworkOffline ->
+            tr("You appear to be offline. Check your internet and try again.")
+        is ApiError.BackendNotConfigured -> error.message
+        is ApiError.ServerError ->
+            error.message.ifBlank { tr("Could not save your idea. Please try again.") }
+        is ApiError.ValidationError -> error.message
+        is ApiError.Unauthorized ->
+            tr("Your session expired. Sign in again to send your idea.")
+        is ApiError.Forbidden ->
+            error.message.ifBlank { tr("You cannot send an idea right now.") }
     }
 
     fun loadSupportChats() {

@@ -1723,11 +1723,32 @@ fun RoyalClubProApp(
                             composable<AppRoute.ChangeMpinRoute> {
                                 ChangeMpinMenuScreen(
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() },
+                                    onBack = {
+                                        viewModel.clearError()
+                                        viewModel.clearMpinResetOtpState()
+                                        navController.popBackStack()
+                                    },
                                     onSave = { oldMpin, newMpin ->
                                         viewModel.changeMpin(oldMpin, newMpin) {
                                             navController.popBackStack()
                                         }
+                                    },
+                                    phone = uiState.memberProfile?.phone.orEmpty(),
+                                    isLoading = uiState.isLoading,
+                                    otpSentContact = uiState.mpinResetOtpSentContact,
+                                    otpCooldownSeconds = uiState.mpinResetOtpCooldownSeconds,
+                                    activeError = uiState.activeError,
+                                    onDismissError = viewModel::clearError,
+                                    onSendResetCode = { phone -> viewModel.requestMpinResetOtp(phone) },
+                                    onResetMpin = { phone, otp, newMpin, confirmMpin ->
+                                        viewModel.resetMpinWithOtp(phone, otp, newMpin, confirmMpin) {
+                                            viewModel.clearMpinResetOtpState()
+                                            navController.popBackStack()
+                                        }
+                                    },
+                                    onClearResetState = {
+                                        viewModel.clearMpinResetOtpState()
+                                        viewModel.clearError()
                                     }
                                 )
                             }
@@ -1768,7 +1789,17 @@ fun RoyalClubProApp(
                             composable<AppRoute.UserIdeaRoute> {
                                 UserIdeaMenuScreen(
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = {
+                                        viewModel.clearUserIdeaState()
+                                        navController.popBackStack()
+                                    },
+                                    isSubmitting = uiState.ideaSubmitting,
+                                    submitSuccess = uiState.ideaSubmitted,
+                                    submitError = uiState.ideaSubmitError,
+                                    onSubmitIdea = { topic, message ->
+                                        viewModel.submitUserIdea(topic, message)
+                                    },
+                                    onEditIdea = viewModel::clearUserIdeaState
                                 )
                             }
 

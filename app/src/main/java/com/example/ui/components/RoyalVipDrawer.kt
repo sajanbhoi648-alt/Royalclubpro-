@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -182,7 +183,7 @@ fun RoyalVipDrawerContent(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
+                            .height(52.dp),
                         shape = RoundedCornerShape(16.dp),
                         color = Color(0xFF2A3554),
                         shadowElevation = 8.dp,
@@ -203,6 +204,7 @@ fun RoyalVipDrawerContent(
                                     .padding(start = 8.dp, end = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                // Menu title with its own menu icon, same pattern as the page headers.
                                 Box(
                                     modifier = Modifier
                                         .size(28.dp)
@@ -217,23 +219,22 @@ fun RoyalVipDrawerContent(
                                             .background(Color.White),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Image(
-                                            painter = painterResource(id = com.example.R.drawable.img_launcher_crest),
-                                            contentDescription = tr("Royal Club logo"),
-                                            modifier = Modifier
-                                                .size(23.dp)
-                                                .clip(CircleShape)
+                                        Icon(
+                                            imageVector = Icons.Rounded.Menu,
+                                            contentDescription = null,
+                                            tint = HomeBrandMid,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
                                 Spacer(Modifier.widthIn(min = 7.dp))
                                 Text(
-                                    text = "ROYAL CLUB PRO",
+                                    text = tr("Menu"),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = MontserratFontFamily,
                                         fontWeight = FontWeight.Black,
-                                        fontSize = 13.5.sp,
-                                        letterSpacing = 0.7.sp,
+                                        fontSize = 15.sp,
+                                        letterSpacing = 0.5.sp,
                                         brush = goldBrush
                                     ),
                                     color = HomeGoldLight,
@@ -297,7 +298,7 @@ fun RoyalVipDrawerContent(
                             .clickable { onNavigate(AppRoute.ProfileRoute) }
                             .testTag("drawer_profile_header")
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(9.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(11.dp)
@@ -355,46 +356,59 @@ fun RoyalVipDrawerContent(
                                 )
                             }
                             if (walletDisplay.isNotBlank()) {
-                                Spacer(Modifier.height(5.dp))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .then(
-                                            if (dark) Modifier.background(Color(0xFF232C49))
-                                            else Modifier.background(HomePeachWash)
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                Spacer(Modifier.height(9.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (dark) Color(0xFF232C49) else Color(0xFFFDF1E1),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (dark) Color.White.copy(alpha = 0.10f) else HomeOutline.copy(alpha = 0.85f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AccountBalanceWallet,
-                                        contentDescription = tr("Wallet balance"),
-                                        tint = if (dark) HomeGoldLight else HomeBrandMid,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = tr("Wallet Balance"),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = InterFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.5.sp
-                                        ),
-                                        color = muted,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = walletDisplay,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = MontserratFontFamily,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.5.sp,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = if (dark) Color.White else MenuBaseDeep,
-                                        maxLines = 1
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(HomeIconGradient),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.AccountBalanceWallet,
+                                                contentDescription = tr("Wallet balance"),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = tr("Wallet Balance"),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = InterFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = muted,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = walletDisplay,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFamily = MontserratFontFamily,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 13.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = if (dark) Color.White else MenuBaseDeep,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -408,8 +422,8 @@ fun RoyalVipDrawerContent(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 DrawerReveal(visible = isOpen, index = 2) { MenuSectionHeader(tr("ACCOUNT"), dark) }
                 DrawerReveal(visible = isOpen, index = 3) {
@@ -428,7 +442,8 @@ fun RoyalVipDrawerContent(
                             label = tr("Change MPIN"),
                             selected = activeRoute == AppRoute.ChangeMpinRoute,
                             onClick = { onNavigate(AppRoute.ChangeMpinRoute) },
-                            testTag = "drawer_change_mpin"
+                            testTag = "drawer_change_mpin",
+                            showDivider = false
                         )
                     }
                 }
@@ -475,7 +490,8 @@ fun RoyalVipDrawerContent(
                             label = tr("Games Rates"),
                             selected = activeRoute == AppRoute.GamesRatesRoute,
                             onClick = { onNavigate(AppRoute.GamesRatesRoute) },
-                            testTag = "drawer_games_rates"
+                            testTag = "drawer_games_rates",
+                            showDivider = false
                         )
                     }
                 }
@@ -513,7 +529,8 @@ fun RoyalVipDrawerContent(
                             label = tr("Share Application"),
                             selected = false,
                             onClick = onShareApp,
-                            testTag = "drawer_share_application"
+                            testTag = "drawer_share_application",
+                            showDivider = false
                         )
                     }
                 }
@@ -531,7 +548,10 @@ fun RoyalVipDrawerContent(
                                     checked = darkModeEnabled,
                                     onCheckedChange = onToggleDarkMode,
                                     modifier = Modifier
-                                        .size(width = 42.dp, height = 24.dp)
+                                        .graphicsLayer {
+                                            scaleX = 0.8f
+                                            scaleY = 0.8f
+                                        }
                                         .testTag("drawer_dark_mode_switch"),
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color.White,
@@ -557,7 +577,8 @@ fun RoyalVipDrawerContent(
                             selected = false,
                             destructive = true,
                             showChevron = false,
-                                                        onClick = onSignOut,
+                            showDivider = false,
+                            onClick = onSignOut,
                             testTag = "drawer_sign_out"
                         )
                     }
@@ -575,7 +596,7 @@ fun RoyalVipDrawerContent(
                             color = if (dark) Color(0xFFB9C2D8) else MenuRowMuted,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 1.dp, bottom = 1.dp)
+                                .padding(top = 4.dp, bottom = 6.dp)
                                 .testTag("drawer_version_text"),
                             textAlign = TextAlign.Center
                         )
@@ -628,25 +649,25 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 2.dp),
+            .padding(start = 4.dp, top = 7.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(width = 3.dp, height = 12.dp)
+                .size(width = 3.5.dp, height = 13.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(if (dark) HomeGold else HomeBrandMid)
+                .background(HomeActionGradient)
         )
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 10.sp,
-                letterSpacing = 1.1.sp
+                fontSize = 10.5.sp,
+                letterSpacing = 1.2.sp
             ),
-            color = if (dark) Color(0xFFB9C2D8) else HomeMutedInk
+            color = if (dark) HomeGoldLight else HomeBrandDeep
         )
     }
 }
@@ -654,16 +675,16 @@ private fun MenuSectionHeader(title: String, dark: Boolean) {
 @Composable
 private fun MenuGroup(dark: Boolean, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = if (dark) HomeNavyLight else Color.White,
         border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.14f) else HomeOutline),
-        shadowElevation = 2.dp,
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 3.dp),
+                .padding(horizontal = 5.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
             content = content
         )
@@ -681,6 +702,7 @@ private fun MenuRow(
     badgeCount: Int = 0,
     destructive: Boolean = false,
     showChevron: Boolean = true,
+    showDivider: Boolean = true,
     trailing: (@Composable () -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -701,92 +723,105 @@ private fun MenuRow(
         animationSpec = tween(durationMillis = 180),
         label = "menu_row_fill"
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .clip(RoundedCornerShape(12.dp))
-            .background(rowFill)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = 7.dp, vertical = 4.dp)
-            .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        val iconChipModifier = when {
-            destructive -> Modifier.background(if (dark) Color(0xFF57303A) else Color(0xFFFFE1DC))
-            selected -> Modifier.background(HomeActionGradient)
-            else -> Modifier.background(HomeIconGradient)
-        }
-        Box(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .then(iconChipModifier),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .clip(RoundedCornerShape(14.dp))
+                .background(rowFill)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick
+                )
+                .padding(horizontal = 8.dp, vertical = 7.dp)
+                .testTag(testTag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (destructive) {
-                    if (dark) Color(0xFFFF9E96) else MenuLogoutRed
-                } else {
-                    Color.White
-                },
-                modifier = Modifier.size(17.dp)
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = MontserratFontFamily,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                fontSize = 13.5.sp,
-                lineHeight = 17.sp
-            ),
-            color = when {
-                destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
-                selected -> if (dark) Color.White else MenuBaseDeep
-                else -> if (dark) Color.White else MenuRowInk
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        if (badgeCount > 0) {
+            val iconChipModifier = when {
+                destructive -> Modifier.background(if (dark) Color(0xFF57303A) else Color(0xFFFFE1DC))
+                selected -> Modifier.background(HomeActionGradient)
+                else -> Modifier.background(HomeIconGradient)
+            }
             Box(
                 modifier = Modifier
-                    .height(19.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MenuLogoutRed)
-                    .padding(horizontal = 6.dp),
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .then(iconChipModifier),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = if (badgeCount > 9) "9+" else badgeCount.toString(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp
-                    ),
-                    color = Color.White
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (destructive) {
+                        if (dark) Color(0xFFFF9E96) else MenuLogoutRed
+                    } else {
+                        Color.White
+                    },
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp
+                ),
+                color = when {
+                    destructive -> if (dark) Color(0xFFFF9E96) else MenuLogoutRed
+                    selected -> if (dark) Color.White else MenuBaseDeep
+                    else -> if (dark) Color.White else MenuRowInk
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MenuLogoutRed)
+                        .padding(horizontal = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (badgeCount > 9) "9+" else badgeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        ),
+                        color = Color.White
+                    )
+                }
+            }
+            trailing?.invoke()
+            if (trailing == null && showChevron) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = if (dark) Color(0xFFB9C2D8) else HomeMutedInk.copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
-        trailing?.invoke()
-        if (trailing == null && showChevron) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = if (dark) Color(0xFFB9C2D8) else HomeMutedInk.copy(alpha = 0.8f),
-                modifier = Modifier.size(16.dp)
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 51.dp, end = 8.dp)
+                    .height(1.dp)
+                    .background(
+                        if (dark) Color.White.copy(alpha = 0.08f) else HomeOutline.copy(alpha = 0.55f)
+                    )
             )
         }
     }

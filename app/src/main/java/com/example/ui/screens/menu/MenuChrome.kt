@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -348,11 +349,13 @@ fun MenuPinBoxes(
     length: Int,
     dark: Boolean,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    autoFocus: Boolean = false
 ) {
     val focusRequester = androidx.compose.runtime.remember { FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
+    // Only the first box of a form takes focus, so two pin rows never fight for the keypad.
+    androidx.compose.runtime.LaunchedEffect(autoFocus) {
+        if (autoFocus) runCatching { focusRequester.requestFocus() }
     }
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -361,27 +364,43 @@ fun MenuPinBoxes(
         ) {
             repeat(length) { index ->
                 val filled = index < value.length
+                // Empty rows stay calm; only a typing row or the auto-focused row shows the cursor box.
+                val active = index == value.length && (value.isNotEmpty() || autoFocus)
+                val focusColor = if (dark) BrightGold else HomeBrandMid
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(menuSurface(dark))
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            when {
+                                filled -> if (dark) Color(0xFF232C49) else Color(0xFFFFF7EE)
+                                active -> focusColor.copy(alpha = 0.08f)
+                                else -> menuSurface(dark)
+                            }
+                        )
                         .border(
-                            width = 1.4.dp,
-                            color = if (filled) MenuBase else menuHairline(dark),
-                            shape = RoundedCornerShape(12.dp)
+                            width = if (filled || active) 1.9.dp else 1.2.dp,
+                            color = if (filled || active) focusColor else menuHairline(dark),
+                            shape = RoundedCornerShape(14.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (filled) "•" else "",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp
-                        ),
-                        color = menuInk(dark)
-                    )
+                    if (filled) {
+                        Box(
+                            modifier = Modifier
+                                .size(13.dp)
+                                .clip(CircleShape)
+                                .background(focusColor)
+                        )
+                    } else if (active) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 2.dp, height = 22.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(focusColor.copy(alpha = 0.7f))
+                        )
+                    }
                 }
             }
         }
@@ -424,7 +443,9 @@ fun MenuPrimaryButton(
     text: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    loading: Boolean = false
 ) {
     Box(
         modifier = modifier
@@ -441,16 +462,35 @@ fun MenuPrimaryButton(
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = MontserratFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.5.sp,
-                letterSpacing = 0.6.sp
-            ),
-            color = Color.White
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    letterSpacing = 0.6.sp
+                ),
+                color = Color.White
+            )
+        }
     }
 }
 
