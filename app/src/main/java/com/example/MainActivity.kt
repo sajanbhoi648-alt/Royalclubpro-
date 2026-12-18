@@ -965,7 +965,7 @@ fun RoyalClubProApp(
                                 putExtra(Intent.EXTRA_SUBJECT, "ROYAL CLUB PRO")
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    tr("Play on ROYAL CLUB PRO. Get the app here: {0}", "https://royalclubpro.app")
+                                    tr("Play on ROYAL CLUB PRO. Get the app here: {0}", "https://royalclubpro.com")
                                 )
                             }
                             context.startActivity(
@@ -1769,6 +1769,7 @@ fun RoyalClubProApp(
                             }
 
                             composable<AppRoute.NotificationsRoute> {
+                                LaunchedEffect(Unit) { viewModel.openNotifications() }
                                 NotificationsMenuScreen(
                                     notifications = uiState.notifications,
                                     isLoading = uiState.isLoading || uiState.isRefreshing,

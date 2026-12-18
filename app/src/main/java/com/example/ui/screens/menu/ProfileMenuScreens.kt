@@ -93,6 +93,9 @@ fun MyProfileMenuScreen(
         nameParts.getOrNull(1)?.firstOrNull()?.let { append(it.uppercaseChar()) }
     }.ifBlank { "R" }
     val phoneText = member?.phone.orEmpty().ifBlank { tr("Not linked") }
+    val emailText = member?.email.orEmpty().trim().ifBlank { tr("Not linked") }
+    val memberIdText = member?.memberId.orEmpty().trim().ifBlank { "-" }
+    val memberSinceText = member?.memberSince.orEmpty().trim().ifBlank { "-" }
 
     Column(
         modifier = Modifier
@@ -163,16 +166,17 @@ fun MyProfileMenuScreen(
 
             MenuCard(dark = dark) {
                 MenuCardTitle(title = tr("Personal Details"), dark = dark, icon = Icons.Outlined.Person)
-                MenuInfoRow(label = tr("First name"), value = firstName, dark = dark)
-                MenuInfoRow(label = tr("Last name"), value = lastName, dark = dark)
+                MenuInfoRow(label = tr("First name"), value = firstName.ifBlank { "-" }, dark = dark)
+                MenuInfoRow(label = tr("Last name"), value = lastName.ifBlank { "-" }, dark = dark)
                 MenuInfoRow(label = tr("Language"), value = language, dark = dark, divider = false)
             }
 
             MenuCard(dark = dark) {
-                MenuCardTitle(title = tr("Account & Address Details"), dark = dark, icon = Icons.Outlined.LocationOn)
-                MenuInfoRow(label = tr("PIN Code"), value = "", dark = dark)
-                MenuInfoRow(label = tr("State"), value = "", dark = dark)
-                MenuInfoRow(label = tr("City"), value = "", dark = dark, divider = false)
+                MenuCardTitle(title = tr("Contact Details"), dark = dark, icon = Icons.Outlined.Phone)
+                MenuInfoRow(label = tr("Email"), value = emailText, dark = dark)
+                MenuInfoRow(label = tr("Phone"), value = phoneText, dark = dark)
+                MenuInfoRow(label = tr("Member ID"), value = memberIdText, dark = dark)
+                MenuInfoRow(label = tr("Member since"), value = memberSinceText, dark = dark, divider = false)
             }
             Spacer(Modifier.height(4.dp))
         }

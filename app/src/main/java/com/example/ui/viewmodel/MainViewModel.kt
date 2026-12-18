@@ -3397,6 +3397,36 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Opens the Notifications page: pulls the latest list from the server, then
+     * marks every unread item as read on the server so the badge clears for good.
+     */
+    fun openNotifications() {
+        viewModelScope.launch {
+            val serverOnline = RoyalClubApiConfig.isConfigured && NetworkClientFactory.hasActiveToken()
+            if (serverOnline) {
+                when (val res = repository.fetchNotifications()) {
+                    is ApiResult.Success -> _state.update { current ->
+                        current.copy(notifications = res.data)
+                    }
+                    else -> Unit
+                }
+            }
+            val unreadIds = _state.value.notifications.filter { !it.isRead }.map { it.id }
+            if (unreadIds.isEmpty()) return@launch
+            _state.update { current ->
+                current.copy(notifications = current.notifications.map { it.copy(isRead = true) })
+            }
+            val activeFirebaseUid = safeFirebaseUser(getApplication())?.uid
+            if (activeFirebaseUid != null) {
+                unreadIds.forEach { firestoreRepo.markNotificationRead(activeFirebaseUid, it) }
+            }
+            if (serverOnline) {
+                unreadIds.forEach { repository.markNotificationRead(it) }
+            }
+        }
+    }
+
     fun markAllNotificationsRead() {
         val unreadIds = _state.value.notifications.filter { !it.isRead }.map { it.id }
         _state.update { current ->
