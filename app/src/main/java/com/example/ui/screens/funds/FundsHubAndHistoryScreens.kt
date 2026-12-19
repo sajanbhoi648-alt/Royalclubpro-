@@ -358,7 +358,7 @@ private fun PopupAccountOption(
 }
 
 @Composable
-private fun FundsTextButton(
+internal fun FundsTextButton(
     text: String,
     testTag: String,
     enabled: Boolean,

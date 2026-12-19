@@ -4,6 +4,10 @@ import com.example.ui.components.cinematicBackground
 
 import android.content.Intent
 import android.net.Uri
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +58,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -185,6 +192,7 @@ fun AddFundsScreen(
     val activeOrder = uiState.activePaymentOrder
     // True after the payment page was opened, so a return to the app checks on its own.
     var openedPaymentPage by rememberSaveable { mutableStateOf(false) }
+    var showInAppPayment by rememberSaveable { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOrder by rememberUpdatedState(activeOrder)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -205,6 +213,7 @@ fun AddFundsScreen(
     LaunchedEffect(activeOrder?.id) {
         if (activeOrder == null) {
             openedPaymentPage = false
+            showInAppPayment = false
             return@LaunchedEffect
         }
         repeat(30) {
@@ -254,27 +263,48 @@ fun AddFundsScreen(
                 )
 
                 if (activeOrder != null) {
-                    UpiPaymentPanel(
-                        order = activeOrder,
-                        isProcessing = uiState.isPaymentProcessing,
-                        onOpenUpiApp = {
-                            openedPaymentPage = true
-                            val intent = activeOrder.upiIntent
-                            val opened = runCatching {
-                                val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(intent))
-                                viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(viewIntent)
-                            }.isSuccess
-                            if (!opened) {
-                                Toast.makeText(
-                                    context,
-                                    tr("No UPI app found. Open the payment page to pay ₹{0}.", activeOrder.amount.toInt()),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        },
-                        onCancel = onCancelUpiPayment
-                    )
+                    val webUrl = activeOrder.checkoutUrl.ifBlank { activeOrder.upiIntent }
+                    val isWebUrl = webUrl.startsWith("http", ignoreCase = true)
+                    if (showInAppPayment && isWebUrl) {
+                        InAppPaymentWebView(
+                            url = webUrl,
+                            amount = activeOrder.amount,
+                            isProcessing = uiState.isPaymentProcessing,
+                            onClose = {
+                                showInAppPayment = false
+                                onAutoCheckUpiPayment()
+                            },
+                            onCheckStatus = { onAutoCheckUpiPayment() }
+                        )
+                    } else {
+                        UpiPaymentPanel(
+                            order = activeOrder,
+                            isWebPayment = isWebUrl,
+                            isProcessing = uiState.isPaymentProcessing,
+                            onOpenUpiApp = {
+                                openedPaymentPage = true
+                                if (isWebUrl) {
+                                    // Gateway page opens inside the app, never in Chrome.
+                                    showInAppPayment = true
+                                } else {
+                                    val intent = activeOrder.upiIntent
+                                    val opened = runCatching {
+                                        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(intent))
+                                        viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(viewIntent)
+                                    }.isSuccess
+                                    if (!opened) {
+                                        Toast.makeText(
+                                            context,
+                                            tr("No UPI app found. Please pay ₹{0}.", activeOrder.amount.toInt()),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            },
+                            onCancel = onCancelUpiPayment
+                        )
+                    }
                     return@Column
                 }
 
@@ -426,6 +456,7 @@ fun AddFundsScreen(
 @Composable
 private fun UpiPaymentPanel(
     order: PaymentOrder,
+    isWebPayment: Boolean,
     isProcessing: Boolean,
     onOpenUpiApp: () -> Unit,
     onCancel: () -> Unit
@@ -471,7 +502,7 @@ private fun UpiPaymentPanel(
             )
 
             RoyalPrimaryButton(
-                text = tr("OPEN UPI APP"),
+                text = if (isWebPayment) tr("PAY SECURELY IN APP") else tr("OPEN UPI APP"),
                 enabled = !isProcessing,
                 onClick = onOpenUpiApp,
                 modifier = Modifier.testTag("upi_open_app_button")
@@ -508,5 +539,165 @@ private fun UpiPaymentPanel(
                 color = PeachMutedInk
             )
         }
+    }
+}
+
+/**
+ * Gateway page inside the app (WebView). No browser opens, no URL bar is
+ * shown. UPI app links (upi://, intent://) are handed to the UPI app, and
+ * the app returns here automatically - the existing status check then
+ * credits the wallet.
+ */
+@Composable
+private fun InAppPaymentWebView(
+    url: String,
+    amount: Double,
+    isProcessing: Boolean,
+    onClose: () -> Unit,
+    onCheckStatus: () -> Unit
+) {
+    val context = LocalContext.current
+    val currentOnCheckStatus by rememberUpdatedState(onCheckStatus)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("in_app_payment_view"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Lock,
+                contentDescription = null,
+                tint = PeachGold,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("SECURE PAYMENT"),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = MontserratFontFamily,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp,
+                        letterSpacing = 0.6.sp
+                    ),
+                    color = PeachInk
+                )
+                Text(
+                    text = "\u20B9${amount.toInt()}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = PeachMutedInk
+                )
+            }
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = tr("Close"),
+                tint = PeachInk,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onClose)
+                    .padding(6.dp)
+                    .testTag("in_app_payment_close")
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = PeachCardBg,
+            border = BorderStroke(1.dp, PeachHairline),
+            shadowElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val link = request?.url?.toString().orEmpty()
+                                // UPI app deep links go to the UPI app, not Chrome.
+                                if (link.startsWith("upi://", ignoreCase = true) ||
+                                    link.startsWith("intent://", ignoreCase = true) ||
+                                    link.startsWith("paytmmp://", ignoreCase = true) ||
+                                    link.startsWith("phonepe://", ignoreCase = true) ||
+                                    link.startsWith("gpay://", ignoreCase = true)
+                                ) {
+                                    val opened = runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        ctx.startActivity(intent)
+                                    }.isSuccess
+                                    if (!opened) {
+                                        Toast.makeText(
+                                            ctx,
+                                            tr("No UPI app found. Please pay ₹{0}.", amount.toInt()),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                    return true
+                                }
+                                return false
+                            }
+
+                            override fun onPageFinished(view: WebView?, pageUrl: String?) {
+                                super.onPageFinished(view, pageUrl)
+                                val link = pageUrl.orEmpty().lowercase()
+                                // Gateway return / success page or our own callback:
+                                // ask the server to credit the wallet now.
+                                if (link.contains("royalclubpro") ||
+                                    link.contains("success") ||
+                                    link.contains("callback") ||
+                                    link.contains("return")
+                                ) {
+                                    currentOnCheckStatus()
+                                }
+                            }
+                        }
+                        loadUrl(url)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(520.dp)
+            )
+        }
+        if (isProcessing) {
+            Text(
+                text = tr("CHECKING PAYMENT..."),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = PeachMutedInk,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            FundsTextButton(
+                text = tr("I HAVE PAID - CHECK STATUS"),
+                testTag = "in_app_payment_check_button",
+                enabled = true,
+                onClick = onCheckStatus
+            )
+        }
+        Text(
+            text = tr("Pay on the payment page above. Do not press back until you see the success message. The wallet is credited automatically."),
+            style = MaterialTheme.typography.bodySmall,
+            color = PeachMutedInk,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
