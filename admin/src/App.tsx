@@ -301,7 +301,28 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
   const renderPage = (): ReactNode => {
     switch (tab) {
       case "dashboard":
-        return <DashboardPage data={dashboard} onError={failed} />;
+        return (
+          <DashboardPage
+            data={dashboard}
+            onError={failed}
+            onOpenDeposits={
+              permissions.includes("transactions")
+                ? () => {
+                    setTab("deposits");
+                    setMobileMenuOpen(false);
+                  }
+                : undefined
+            }
+            onOpenWithdrawals={
+              permissions.includes("transactions")
+                ? () => {
+                    setTab("withdrawalRequests");
+                    setMobileMenuOpen(false);
+                  }
+                : undefined
+            }
+          />
+        );
       case "users":
         return (
           <UsersPage

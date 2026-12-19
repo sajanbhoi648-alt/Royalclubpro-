@@ -425,6 +425,24 @@ button:hover:not(:disabled) {
   font-weight: 600;
   color: #6b6472;
 }
+.statCardClickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.statCardClickable:hover,
+.statCardClickable:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px #2e204826;
+  outline: none;
+}
+.statCardClickable:focus-visible {
+  outline: 2px solid #5b4bd6;
+  outline-offset: 2px;
+}
+.statCardArrow {
+  font-size: 16px;
+  color: #6b6472;
+}
 .singleAnkSection {
   margin-top: 18px;
 }

@@ -7,14 +7,19 @@ interface DashboardCardItem {
   title: string;
   value?: string;
   subtitle?: string;
+  onClick?: () => void;
 }
 
 export function DashboardPage({
   data,
   onError,
+  onOpenDeposits,
+  onOpenWithdrawals,
 }: {
   data: Dashboard | null;
   onError: (cause: unknown) => void;
+  onOpenDeposits?: () => void;
+  onOpenWithdrawals?: () => void;
 }): ReactNode {
   const cards: readonly DashboardCardItem[] = [
     {
@@ -23,6 +28,7 @@ export function DashboardPage({
       subtitle: data
         ? `Pending amount: ${rupees(data.pendingDepositPaise ?? 0)}`
         : undefined,
+      onClick: onOpenDeposits,
     },
     {
       title: "Pending Withdrawals",
@@ -32,6 +38,7 @@ export function DashboardPage({
       subtitle: data
         ? `Pending amount: ${rupees(data.pendingWithdrawalPaise ?? 0)}`
         : undefined,
+      onClick: onOpenWithdrawals,
     },
     {
       title: "Total Users",
@@ -101,6 +108,7 @@ export function DashboardPage({
             title={card.title}
             value={card.value}
             subtitle={card.subtitle}
+            onClick={card.onClick}
           />
         ))}
       </div>
