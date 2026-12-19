@@ -226,6 +226,42 @@ fun FundsHubScreen(
 }
 
 
+
+@Composable
+private fun StepHeader(step: String, title: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(PeachGold),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = step,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 13.sp
+                ),
+                color = Color.White
+            )
+        }
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Black,
+                fontSize = 13.sp,
+                letterSpacing = 0.7.sp
+            ),
+            color = PeachInk,
+            maxLines = 1
+        )
+    }
+}
+
 @Composable
 private fun RowScope.MethodOptionCard(
     title: String,
@@ -401,87 +437,7 @@ fun WithdrawalScreen(
                     }
                 }
 
-                // Call / WhatsApp support card (admin can hide it).
-                if (uiState.whatsappEnabled) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = PeachCardBg,
-                    border = BorderStroke(1.dp, PeachCardOutline),
-                    shadowElevation = 3.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable {
-                            launchExternalUrl(
-                                context = context,
-                                url = uiState.supportWhatsappUrl,
-                                onFallback = {}
-                            )
-                        }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = tr("Call or WhatsApp for Withdraw Related Queries"),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                lineHeight = 17.sp
-                            ),
-                            color = PeachInk,
-                            textAlign = TextAlign.Center
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(WhatsAppGreen),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                    contentDescription = tr("WhatsApp Support"),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("10:00 AM - 10:00 PM"),
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
-                                    ),
-                                    color = PeachSuccessGreen
-                                )
-                                Text(
-                                    text = tr("WhatsApp Support"),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
-                                    ),
-                                    color = PeachInk
-                                )
-                            }
-                        }
-                    }
-                }
-                }
-
-                FundsSectionTitle(tr("ENTER AMOUNT"))
+                StepHeader(step = "1", title = tr("ENTER AMOUNT"))
                 PeachInputRow(
                     value = amount,
                     onValueChange = { amount = it.filter(Char::isDigit).take(7) },
@@ -490,7 +446,19 @@ fun WithdrawalScreen(
                     keyboardType = KeyboardType.Number,
                     testTag = "withdraw_amount_input"
                 )
-                FundsSectionTitle(tr("WITHDRAW TO"))
+                Text(
+                    text = tr("Minimum ₹{0} • Maximum ₹{1}", rupeeLabel(uiState.minWithdrawalAmount), rupeeLabel(uiState.maxWithdrawalAmount)),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    ),
+                    color = PeachGold,
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp)
+                        .testTag("withdraw_min_amount_hint")
+                )
+                StepHeader(step = "2", title = tr("SELECT BANK ACCOUNT"))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -515,6 +483,7 @@ fun WithdrawalScreen(
                     }
                 }
 
+                StepHeader(step = "3", title = tr("EMAIL VERIFICATION"))
                 if (emailLocked) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -641,6 +610,7 @@ fun WithdrawalScreen(
                     }
                 }
 
+                StepHeader(step = "4", title = tr("SEND REQUEST"))
                 FundsGoldButton(
                     text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
                     testTag = "request_withdrawal_button",
@@ -660,6 +630,86 @@ fun WithdrawalScreen(
                 )
 
                 Spacer(Modifier.height(10.dp))
+                // Call / WhatsApp support card (admin can hide it).
+                if (uiState.whatsappEnabled) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = PeachCardBg,
+                    border = BorderStroke(1.dp, PeachCardOutline),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            launchExternalUrl(
+                                context = context,
+                                url = uiState.supportWhatsappUrl,
+                                onFallback = {}
+                            )
+                        }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = tr("Call or WhatsApp for Withdraw Related Queries"),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp
+                            ),
+                            color = PeachInk,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(WhatsAppGreen),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                    contentDescription = tr("WhatsApp Support"),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("10:00 AM - 10:00 PM"),
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    ),
+                                    color = PeachSuccessGreen
+                                )
+                                Text(
+                                    text = tr("WhatsApp Support"),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = PeachInk
+                                )
+                            }
+                        }
+                    }
+                }
+                }
+
             }
         }
     }
