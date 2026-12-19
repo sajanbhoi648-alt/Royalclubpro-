@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -52,25 +53,51 @@ export function useAdminList<Data>({
   url,
   onData,
   onError,
+  pollMs = 0,
 }: {
   url: string;
   onData: (data: Data) => void;
   onError: (cause: unknown) => void;
+  /** When above zero, the list reloads on its own at this interval. */
+  pollMs?: number;
 }): { loading: boolean; reload: () => Promise<void> } {
   const [loading, setLoading] = useState(false);
+  // One request at a time. A quiet poll never shows the loading state and
+  // never raises an error popup, so a dropped poll keeps the last good list.
+  const inFlight = useRef(0);
   const reload = useCallback(async (): Promise<void> => {
+    inFlight.current += 1;
     setLoading(true);
     try {
       onData(await api<Data>(url));
     } catch (cause) {
       onError(cause);
     } finally {
+      inFlight.current -= 1;
       setLoading(false);
     }
   }, [url, onData, onError]);
+  const poll = useCallback(async (): Promise<void> => {
+    if (inFlight.current > 0) return;
+    inFlight.current += 1;
+    try {
+      onData(await api<Data>(url));
+    } catch {
+      // Quiet poll: keep the last good list.
+    } finally {
+      inFlight.current -= 1;
+    }
+  }, [url, onData]);
   useEffect(() => {
     void reload();
   }, [reload]);
+  useEffect(() => {
+    if (pollMs <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      void poll();
+    }, pollMs);
+    return () => window.clearInterval(timer);
+  }, [pollMs, poll]);
   return { loading, reload };
 }
 

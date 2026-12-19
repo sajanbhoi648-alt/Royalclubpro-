@@ -31,6 +31,8 @@ export function WithdrawalRequestsPage({
     url: "/admin/withdrawals",
     onData: applyRequests,
     onError,
+    // New requests appear on their own every 10 seconds.
+    pollMs: 10_000,
   });
 
   const { busyId, handleAction } =

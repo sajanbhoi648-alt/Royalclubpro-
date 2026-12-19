@@ -15,17 +15,26 @@ export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
   const [busyId, setBusyId] = useState<string | null>(null);
   const busyRef = useRef(false);
 
-  const load = useCallback(async (): Promise<void> => {
+  const load = useCallback(async (quiet = false): Promise<void> => {
     try {
       const res = await api<DepositListResponse>("/admin/deposits?page=1&pageSize=100");
       setRequests(res.rows);
     } catch (cause) {
-      onError(cause);
+      // A quiet poll keeps the last good list and shows no error popup.
+      if (!quiet) onError(cause);
     }
   }, [onError]);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  // New deposit requests appear on their own every 10 seconds.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!busyRef.current) void load(true);
+    }, 10_000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const handleReview = async (

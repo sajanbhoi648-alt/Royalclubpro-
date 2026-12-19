@@ -1,1 +1,0 @@
-import{j as s}from"./react-vendor-ZWtrYPBj.js";import{P as l}from"./index-CvU1KXWa.js";function m({title:r,value:t,subtitle:a}){return s.jsxs(l,{title:r,children:[s.jsx("strong",{className:"statValue",children:t??"—"}),a?s.jsx("small",{className:"statSubValue",children:a}):null]})}export{m as S};
