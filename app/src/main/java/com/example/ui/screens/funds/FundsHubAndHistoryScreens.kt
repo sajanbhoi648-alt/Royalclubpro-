@@ -760,28 +760,57 @@ internal fun PeachWalletCard(
     walletDisplay: String,
     onWalletClick: () -> Unit
 ) {
+    val initial = userName.trim().firstOrNull()?.uppercase() ?: "M"
+    val goldBrush = Brush.horizontalGradient(
+        listOf(Color(0xFFF2C14E), PeachGold, Color(0xFFC98C1C))
+    )
+    val stripBrush = Brush.horizontalGradient(
+        listOf(
+            dk(Color(0xFFFFE9D2), DarkCardAlt),
+            dk(Color(0xFFFFDDB4), DarkCardAlt)
+        )
+    )
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(20.dp),
         color = PeachCardBg,
+        border = BorderStroke(1.dp, PeachCardOutline),
+        shadowElevation = 6.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
+            // Top user strip: avatar + name + phone.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(dk(Color(0xFFFFE9D2), DarkCardAlt))
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
+                    .background(stripBrush)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(goldBrush),
+                    contentAlignment = Alignment.Center
                 ) {
+                    Text(
+                        text = initial,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 19.sp
+                        ),
+                        color = Color.White
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = userName,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = 14.sp
                         ),
                         color = dk(Color(0xFF262626), Color.White),
                         maxLines = 1,
@@ -789,69 +818,93 @@ internal fun PeachWalletCard(
                     )
                     Text(
                         text = userPhone,
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontSize = 12.sp,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = dk(Color(0xFF262626), Color.White),
+                        color = dk(Color(0xFF8A6D3B), Color.White.copy(alpha = 0.7f)),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(PeachCardBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AccountBalanceWallet,
+                        contentDescription = tr("Wallet"),
+                        tint = PeachGold,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
 
+            // Bottom row: balance + card brand dots.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onWalletClick)
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.AccountBalanceWallet,
-                    contentDescription = tr("Wallet"),
-                    tint = PeachAmountTint,
-                    modifier = Modifier.size(44.dp)
-                )
-                Spacer(Modifier.width(14.dp))
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(PeachGold.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AccountBalanceWallet,
+                        contentDescription = null,
+                        tint = PeachGold,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Spacer(Modifier.width(13.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "₹$walletDisplay",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
-                            fontFeatureSettings = "tnum"
+                        text = tr("CURRENT BALANCE"),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp
                         ),
-                        color = PeachAmountTint,
-                        maxLines = 1
+                        color = PeachGold
                     )
                     Text(
-                        text = tr("Current Balance"),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 13.sp
+                        text = "₹$walletDisplay",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 24.sp,
+                            fontFeatureSettings = "tnum"
                         ),
-                        color = PeachInk
+                        color = PeachInk,
+                        maxLines = 1
                     )
                 }
                 // Two overlapping brand dots.
-                Box(modifier = Modifier.width(54.dp).height(34.dp)) {
+                Box(modifier = Modifier.width(52.dp).height(32.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .offset(x = 0.dp)
                             .clip(CircleShape)
                             .background(Color(0xFFEB001B))
                     )
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .offset(x = 20.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFF79E1B))
+                            .background(Color(0xFFF79E1B).copy(alpha = 0.88f))
                     )
                 }
             }
