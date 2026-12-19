@@ -1,10 +1,9 @@
 package com.example.ui.screens.support
 
-import com.example.ui.components.cinematicBackground
-
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
@@ -26,9 +25,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -41,30 +42,29 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import com.example.ui.i18n.tr
-import com.example.ui.i18n.trServer
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,9 +80,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,62 +96,47 @@ import com.example.domain.model.SupportChatDraftAttachment
 import com.example.domain.model.SupportChatMessage
 import com.example.domain.model.SupportChatThread
 import com.example.domain.model.TicketStatus
-import com.example.ui.components.RoyalTextField
+import com.example.ui.i18n.tr
+import com.example.ui.i18n.trServer
 import com.example.ui.screens.dashboard.launchExternalUrl
-import com.example.ui.theme.BrightGold
-import com.example.ui.theme.DarkBorderColor
-import com.example.ui.theme.DarkCanvasColor
-import com.example.ui.theme.DarkCardAlt
-import com.example.ui.theme.DarkCardColor
-import com.example.ui.theme.DarkDivider
-import com.example.ui.theme.DarkInk
-import com.example.ui.theme.DarkMutedInk
 import com.example.ui.theme.LocalDarkMode
-import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.MainText as MainTextLight
 import com.example.ui.theme.MontserratFontFamily
-import com.example.ui.theme.PrimaryPurple as PrimaryPurpleLight
-import com.example.ui.theme.PurpleContainer as PurpleContainerLight
-import com.example.ui.theme.RoyalButtonGradient
-import com.example.ui.theme.RoyalGold
-import com.example.ui.theme.SecondaryText as SecondaryTextLight
-import com.example.ui.theme.SoftBackground as SoftBackgroundLight
-import com.example.ui.theme.WarmDivider as WarmDividerLight
-import com.example.ui.theme.WarmOutline as WarmOutlineLight
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private val MainText: Color
-    @Composable get() = if (LocalDarkMode.current) DarkInk else MainTextLight
-private val SecondaryText: Color
-    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else SecondaryTextLight
-private val SoftBackground: Color
-    @Composable get() = if (LocalDarkMode.current) DarkCanvasColor else SoftBackgroundLight
-private val WarmDivider: Color
-    @Composable get() = if (LocalDarkMode.current) DarkDivider else WarmDividerLight
-private val WarmOutline: Color
-    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else WarmOutlineLight
-private val PrimaryPurple: Color
-    @Composable get() = if (LocalDarkMode.current) Color(0xFF8B7CF6) else PrimaryPurpleLight
-private val PurpleContainer: Color
-    @Composable get() = if (LocalDarkMode.current) Color(0xFF2A2F55) else PurpleContainerLight
-private val ChatCardBg: Color
-    @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
-
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val MAX_VOICE_FILE_BYTES = 6 * 1024 * 1024
 private const val VOICE_BARS = 18
 
+private val SupportOrange = Color(0xFFF5A300)
+private val SupportGold = Color(0xFFE0A526)
+private val OutgoingBubble = Color(0xFFF2B544)
+private val OutgoingInk = Color(0xFF3B2A08)
+private val OnlineGreen = Color(0xFF19A64A)
+private val WallpaperCream = Color(0xFFF8F1E5)
+private val DoodleLine = Color(0xFFECDCC4)
+private val DisabledSaveBg = Color(0xFFF7E8D6)
+private val DisabledSaveInk = Color(0xFF9B7B4C)
+
+private data class RatingOption(val value: Int, val emoji: String, val label: String)
+
+private val ratingOptions = listOf(
+    RatingOption(1, "\uD83D\uDE21", "Very Poor"),
+    RatingOption(2, "\uD83D\uDE20", "Poor"),
+    RatingOption(3, "\uD83D\uDE10", "Average"),
+    RatingOption(4, "\uD83D\uDE0A", "Satisfied"),
+    RatingOption(5, "\uD83E\uDD29", "Happy")
+)
+
 /**
- * Full chat screen. The member can write, send a photo or a video, pick an
- * audio file, or record a voice note inside the app.
+ * Chat thread in the style of the reference screen: white header with an agent avatar,
+ * cream doodle wallpaper, incoming white bubbles and a golden outgoing bubble.
+ * End Chat closes the thread and opens the rating bottom sheet.
  */
 @Composable
 fun SupportChatThreadScreen(
@@ -161,20 +150,43 @@ fun SupportChatThreadScreen(
     onBack: () -> Unit,
     onAttach: (String) -> Unit,
     onSend: () -> Unit,
-    onNewChat: () -> Unit
+    onNewChat: () -> Unit,
+    onEndChat: () -> Unit = {},
+    onSubmitRating: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val dark = LocalDarkMode.current
     val listState = rememberLazyListState()
     var showAttachMenu by remember { mutableStateOf(false) }
     var isRecording by remember { mutableStateOf(false) }
     var recordSeconds by remember { mutableIntStateOf(0) }
     var isPreparingVoice by remember { mutableStateOf(false) }
     var micGranted by remember { mutableStateOf(false) }
+    var showRatingSheet by remember { mutableStateOf(false) }
+    var selectedRating by remember { mutableStateOf<Int?>(null) }
+    var isSavingRating by remember { mutableStateOf(false) }
     val recorder = remember { VoiceNoteRecorder(context) }
     val closed = chat.status == TicketStatus.RESOLVED
     val canType = chatText.isNotBlank() || pendingAttachment != null
     val canSend = !closed && !isSending && canType && !isPreparingVoice
+
+    val headerBg = if (dark) Color(0xFF171B21) else Color.White
+    val ink = if (dark) Color(0xFFF5F1E8) else Color(0xFF171717)
+    val muted = if (dark) Color(0xFF9AA0A6) else Color(0xFF6B6B6B)
+    val bubbleAdmin = if (dark) Color(0xFF1E242C) else Color.White
+    val wallpaperBg = if (dark) Color(0xFF0E1216) else WallpaperCream
+    val inputBorder = if (dark) Color(0xFF333B45) else Color(0xFFE3D6C2)
+    val sheetBg = if (dark) Color(0xFF171B21) else Color.White
+    val optionBg = if (dark) Color(0xFF1E242C) else Color.White
+    val optionBorder = if (dark) Color(0xFF333B45) else Color(0xFFECE5DA)
+
+    val agentName = chat.messages
+        .lastOrNull { it.isFromAdmin && it.senderName.isNotBlank() }
+        ?.senderName
+        ?.trim()
+        ?.ifBlank { null }
+        ?: tr("Support Team")
 
     fun showToast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -249,164 +261,377 @@ fun SupportChatThreadScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(
-                if (LocalDarkMode.current) Modifier.cinematicBackground()
-                else Modifier.background(SoftBackground)
-            )
-            .statusBarsPadding()
-            .imePadding()
+            .background(wallpaperBg)
             .testTag("screen_support_chat")
     ) {
-        ChatHeader(
-            chat = chat,
-            closed = closed,
-            onBack = onBack,
-            onNewChat = onNewChat
-        )
-
-        Box(
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .chatWallpaper(LocalDarkMode.current)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .imePadding()
         ) {
-            if (chat.messages.isEmpty()) {
-                ChatEmptyState()
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    itemsIndexed(chat.messages, key = { _, message -> message.id }) { index, message ->
-                        val previousDay = if (index == 0) "" else chatDayLabel(chat.messages[index - 1].createdAt)
-                        val day = chatDayLabel(message.createdAt)
-                        if (day.isNotEmpty() && day != previousDay) {
-                            DayChip(day)
+            ChatHeader(
+                agentName = agentName,
+                closed = closed,
+                dark = dark,
+                headerBg = headerBg,
+                ink = ink,
+                muted = muted,
+                onBack = onBack,
+                onNewChat = onNewChat,
+                onEndChat = {
+                    showRatingSheet = true
+                    onEndChat()
+                }
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .chatWallpaper(dark, wallpaperBg)
+            ) {
+                if (chat.messages.isEmpty()) {
+                    ChatEmptyState(ink, muted, dark)
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        itemsIndexed(chat.messages, key = { _, message -> message.id }) { index, message ->
+                            val previousDay = if (index == 0) "" else chatDayLabel(chat.messages[index - 1].createdAt)
+                            val day = chatDayLabel(message.createdAt)
+                            if (day.isNotEmpty() && day != previousDay) {
+                                DayChip(day = day, dark = dark, ink = ink)
+                            }
+                            ChatBubble(
+                                message = message,
+                                agentName = agentName,
+                                dark = dark,
+                                ink = ink,
+                                muted = muted,
+                                bubbleAdmin = bubbleAdmin,
+                                onOpenAttachment = { url ->
+                                    launchExternalUrl(context, url) {
+                                        Toast.makeText(context, tr("No app can open this file."), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
                         }
-                        ChatBubble(
-                            message = message,
-                            onOpenAttachment = { url ->
-                                launchExternalUrl(context, url) {
-                                    Toast.makeText(context, tr("No app can open this file."), Toast.LENGTH_SHORT).show()
+                        item { Spacer(Modifier.height(2.dp)) }
+                    }
+                }
+            }
+
+            Surface(
+                color = headerBg,
+                shadowElevation = 10.dp,
+                modifier = Modifier.navigationBarsPadding()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                    pendingAttachment?.let { attachment ->
+                        AttachmentPreviewCard(
+                            attachment = attachment,
+                            dark = dark,
+                            ink = ink,
+                            muted = muted,
+                            onRemove = onClearAttachment
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+
+                    if (closed) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = OnlineGreen,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = tr("This chat is closed. Tap New chat to start again."),
+                                fontSize = 12.5.sp,
+                                color = muted,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onNewChat) {
+                                Text(tr("New chat"), color = SupportGold, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    } else if (isRecording) {
+                        RecordingBar(
+                            seconds = recordSeconds,
+                            dark = dark,
+                            ink = ink,
+                            muted = muted,
+                            onCancel = { cancelVoiceNote() },
+                            onSend = { finishVoiceNote() }
+                        )
+                    } else {
+                        if (showAttachMenu) {
+                            AttachMenu(
+                                dark = dark,
+                                ink = ink,
+                                onPhoto = { showAttachMenu = false; onAttach("IMAGE") },
+                                onVideo = { showAttachMenu = false; onAttach("VIDEO") },
+                                onAudioFile = { showAttachMenu = false; onAttach("AUDIO") },
+                                onVoice = { startVoiceNote() }
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Rounded input pill: emoji icon, text field, paperclip.
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = headerBg,
+                                border = BorderStroke(1.dp, inputBorder),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .padding(start = 14.dp, end = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.EmojiEmotions,
+                                        contentDescription = null,
+                                        tint = muted,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    BasicTextField(
+                                        value = chatText,
+                                        onValueChange = onChatTextChange,
+                                        textStyle = TextStyle(
+                                            color = ink,
+                                            fontSize = 14.5.sp,
+                                            lineHeight = 20.sp
+                                        ),
+                                        maxLines = 4,
+                                        cursorBrush = SolidColor(SupportGold),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 9.dp)
+                                            .testTag("support_chat_input"),
+                                        decorationBox = { innerTextField ->
+                                            Box(contentAlignment = Alignment.CenterStart) {
+                                                if (chatText.isEmpty()) {
+                                                    Text(
+                                                        text = tr("Type message..."),
+                                                        color = muted,
+                                                        fontSize = 14.5.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                innerTextField()
+                                            }
+                                        }
+                                    )
+                                    IconButton(
+                                        onClick = { showAttachMenu = !showAttachMenu },
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .testTag("support_chat_attach")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AttachFile,
+                                            contentDescription = tr("Add photo, video or voice"),
+                                            tint = muted,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
-                        )
+                            Spacer(Modifier.width(8.dp))
+                            if (canType) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (canSend) OnlineGreen else OnlineGreen.copy(alpha = 0.45f))
+                                        .clickable(enabled = canSend, onClick = onSend)
+                                        .testTag("support_chat_send_button"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                                        contentDescription = tr("Send"),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(OnlineGreen)
+                                        .clickable(enabled = !isPreparingVoice, onClick = { startVoiceNote() })
+                                        .testTag("support_chat_mic_button"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Mic,
+                                        contentDescription = tr("Record a voice note"),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
-                    item { Spacer(Modifier.height(4.dp)) }
                 }
             }
         }
 
-        Surface(
-            color = ChatCardBg,
-            shadowElevation = 10.dp,
-            modifier = Modifier.navigationBarsPadding()
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                pendingAttachment?.let { attachment ->
-                    AttachmentPreviewCard(attachment = attachment, onRemove = onClearAttachment)
-                    Spacer(Modifier.height(6.dp))
-                }
-
-                if (closed) {
-                    Row(
+        // End Chat rating bottom sheet.
+        if (showRatingSheet) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(enabled = false) {}
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.93f)
+                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                    .background(sheetBg)
+                    .navigationBarsPadding()
+                    .testTag("support_rating_sheet")
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 10.dp, bottom = 16.dp)
                     ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldSuccess, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .width(64.dp)
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFFBDBDBD))
+                        )
+
+                        Spacer(Modifier.height(20.dp))
+
                         Text(
-                            text = tr("This chat is closed. Tap New to start a new chat."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onNewChat) {
-                            Text(tr("New chat"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                } else if (isRecording) {
-                    RecordingBar(
-                        seconds = recordSeconds,
-                        onCancel = { cancelVoiceNote() },
-                        onSend = { finishVoiceNote() }
-                    )
-                } else {
-                    if (showAttachMenu) {
-                        AttachMenu(
-                            onPhoto = { showAttachMenu = false; onAttach("IMAGE") },
-                            onVideo = { showAttachMenu = false; onAttach("VIDEO") },
-                            onAudioFile = { showAttachMenu = false; onAttach("AUDIO") },
-                            onVoice = { startVoiceNote() }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        IconButton(
-                            onClick = { showAttachMenu = !showAttachMenu },
+                            text = tr("Thanks for chatting with us.\nPlease rate your experience!"),
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 19.5.sp,
+                            lineHeight = 26.sp,
+                            color = ink,
                             modifier = Modifier
-                                .size(44.dp)
-                                .testTag("support_chat_attach")
+                                .fillMaxWidth()
+                                .padding(end = 42.dp)
+                        )
+
+                        Spacer(Modifier.height(16.dp))
+
+                        ratingOptions.forEachIndexed { index, option ->
+                            if (index > 0) Spacer(Modifier.height(10.dp))
+                            val selected = selectedRating == option.value
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) {
+                                    if (dark) Color(0xFF3A2E12) else Color(0xFFFFF8E8)
+                                } else {
+                                    optionBg
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 1.6.dp else 1.dp,
+                                    color = if (selected) SupportGold else optionBorder
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(enabled = !isSavingRating) { selectedRating = option.value }
+                                    .testTag("support_rating_${option.value}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(text = option.emoji, fontSize = 27.sp)
+                                    Spacer(Modifier.width(16.dp))
+                                    Text(
+                                        text = tr(option.label),
+                                        fontSize = 15.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = ink
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.weight(1f))
+
+                        val saveEnabled = selectedRating != null && !isSavingRating
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (saveEnabled) SupportGold else (if (dark) Color(0xFF3A3226) else DisabledSaveBg),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = saveEnabled) {
+                                    val rating = selectedRating ?: return@clickable
+                                    isSavingRating = true
+                                    onSubmitRating(rating)
+                                }
+                                .testTag("support_rating_save_button")
                         ) {
-                            Icon(
-                                if (showAttachMenu) Icons.Rounded.Close else Icons.Rounded.Add,
-                                contentDescription = tr("Add photo, video or voice"),
-                                tint = PrimaryPurple
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = tr("Save"),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (saveEnabled) Color.White else (if (dark) Color(0xFFC8A46A) else DisabledSaveInk)
+                                )
+                            }
                         }
-                        RoyalTextField(
-                            value = chatText,
-                            onValueChange = onChatTextChange,
-                            label = "",
-                            placeholder = tr("Message"),
-                            singleLine = false,
-                            minLines = 1,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("support_chat_input")
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        if (canType) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(if (canSend) RoyalButtonGradient else SolidColor(WarmOutline))
-                                    .clickable(enabled = canSend, onClick = onSend)
-                                    .testTag("support_chat_send_button"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.Send,
-                                    contentDescription = tr("Send"),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(RoyalButtonGradient)
-                                    .clickable(enabled = !isPreparingVoice, onClick = { startVoiceNote() })
-                                    .testTag("support_chat_mic_button"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Mic,
-                                    contentDescription = tr("Record a voice note"),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
+                    }
+
+                    // Gold outlined close button at the top-right corner.
+                    Surface(
+                        shape = CircleShape,
+                        color = if (dark) Color(0xFF171B21) else Color.White,
+                        border = BorderStroke(1.5.dp, SupportGold),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 12.dp, end = 12.dp)
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = !isSavingRating) { showRatingSheet = false }
+                            .testTag("support_rating_close")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = tr("Close"),
+                                tint = SupportGold,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -417,113 +642,122 @@ fun SupportChatThreadScreen(
 
 @Composable
 private fun ChatHeader(
-    chat: SupportChatThread,
+    agentName: String,
     closed: Boolean,
+    dark: Boolean,
+    headerBg: Color,
+    ink: Color,
+    muted: Color,
     onBack: () -> Unit,
-    onNewChat: () -> Unit
+    onNewChat: () -> Unit,
+    onEndChat: () -> Unit
 ) {
-    Surface(color = ChatCardBg, shadowElevation = 3.dp) {
-        Column {
-            Row(
+    Surface(
+        color = headerBg,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onBack,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .size(42.dp)
+                    .testTag("support_chat_back")
             ) {
-                Box(modifier = Modifier.padding(horizontal = 4.dp)) {
-                    com.example.ui.components.RoyalBackButton(onClick = onBack, testTag = "support_chat_back")
-                }
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(RoyalButtonGradient),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.SupportAgent,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = tr("Royal Club Support"),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = MontserratFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MainText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            Icons.Rounded.CheckCircle,
-                            contentDescription = tr("Verified support"),
-                            tint = RoyalGold,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(if (closed) SecondaryText else EmeraldSuccess)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = if (closed) tr("Chat closed") else tr("Online • replies in about 15 min"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SecondaryText,
-                            maxLines = 1
-                        )
-                    }
-                }
-                TextButton(onClick = onNewChat, modifier = Modifier.testTag("support_new_chat_from_thread")) {
-                    Text(tr("New"), color = PrimaryPurple, fontWeight = FontWeight.Bold)
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = tr("Back"),
+                    tint = ink,
+                    modifier = Modifier.size(24.dp)
+                )
             }
-            Row(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SoftBackground)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(SupportOrange),
+                contentAlignment = Alignment.Center
             ) {
-                Surface(shape = RoundedCornerShape(6.dp), color = GoldContainer) {
-                    Text(
-                        text = tr(chat.category.label),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                        color = PrimaryPurple,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (chat.reason.isBlank()) tr("Support chat") else trServer(chat.reason),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MainText,
-                    modifier = Modifier.weight(1f),
+                    text = initialsOf(agentName),
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.5.sp,
+                    color = Color.White
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = agentName,
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.5.sp,
+                    color = ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = chat.id,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = SecondaryText
-                )
+                Spacer(Modifier.height(1.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (closed) Color(0xFF9E9E9E) else OnlineGreen)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = if (closed) tr("Offline") else tr("Online"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (closed) muted else ink
+                    )
+                }
             }
+            Spacer(Modifier.width(6.dp))
+            if (!closed) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.2.dp, SupportGold),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onEndChat)
+                        .testTag("support_chat_end_button")
+                ) {
+                    Text(
+                        text = tr("End Chat"),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SupportGold,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                    )
+                }
+            } else {
+                TextButton(
+                    onClick = onNewChat,
+                    modifier = Modifier.testTag("support_new_chat_from_thread")
+                ) {
+                    Text(
+                        text = tr("New chat"),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SupportGold
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
         }
     }
 }
 
 @Composable
-private fun ChatEmptyState() {
+private fun ChatEmptyState(ink: Color, muted: Color, dark: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -535,47 +769,295 @@ private fun ChatEmptyState() {
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(PurpleContainer),
+                .background(if (dark) Color(0xFF2A2F38) else Color(0xFFFFF2D9)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.SupportAgent, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(30.dp))
+            Icon(
+                Icons.Rounded.SupportAgent,
+                contentDescription = null,
+                tint = SupportGold,
+                modifier = Modifier.size(30.dp)
+            )
         }
         Spacer(Modifier.height(12.dp))
         Text(
             text = tr("Chat is ready"),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            color = MainText
+            fontFamily = MontserratFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            color = ink
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = tr("Write your problem, send a screenshot, or hold the mic to record a voice note."),
-            style = MaterialTheme.typography.bodySmall,
-            color = SecondaryText
+            fontSize = 12.sp,
+            color = muted,
+            textAlign = TextAlign.Center
         )
     }
 }
 
 @Composable
-private fun DayChip(day: String) {
+private fun DayChip(day: String, dark: Boolean, ink: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.Center
     ) {
-        Surface(shape = RoundedCornerShape(8.dp), color = if (LocalDarkMode.current) DarkCardAlt else Color.White.copy(alpha = 0.92f), border = BorderStroke(1.dp, WarmOutline)) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = if (dark) Color(0xFF232A33) else Color.White,
+            shadowElevation = 1.dp
+        ) {
             Text(
                 text = tr(day),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = SecondaryText,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ink,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
             )
         }
     }
 }
 
 @Composable
-private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemove: () -> Unit) {
+private fun ChatBubble(
+    message: SupportChatMessage,
+    agentName: String,
+    dark: Boolean,
+    ink: Color,
+    muted: Color,
+    bubbleAdmin: Color,
+    onOpenAttachment: (String) -> Unit
+) {
+    val fromAdmin = message.isFromAdmin
+    if (fromAdmin) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Start,
+            verticalAlignment = Alignment.Top
+        ) {
+            // Support avatar circle with initials, like the "SE" avatar in the reference.
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (dark) Color(0xFF2A2F38) else Color(0xFFF4EFE6)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = initialsOf(
+                        message.senderName.ifBlank {
+                            if (agentName.isNotBlank()) agentName else "Support Team"
+                        }
+                    ),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color(0xFFEBD9B4) else Color(0xFF4A3B22)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = 4.dp,
+                        topEnd = 12.dp,
+                        bottomStart = 12.dp,
+                        bottomEnd = 12.dp
+                    ),
+                    color = bubbleAdmin,
+                    shadowElevation = 1.dp,
+                    border = if (dark) BorderStroke(1.dp, Color(0xFF2A323C)) else null
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        if (message.body.isNotBlank()) {
+                            Text(
+                                text = trServer(message.body),
+                                fontSize = 14.5.sp,
+                                lineHeight = 21.sp,
+                                color = ink
+                            )
+                        }
+                        message.attachment?.let { attachment ->
+                            if (message.body.isNotBlank()) Spacer(Modifier.height(7.dp))
+                            val url = supportChatFileUrl(attachment.url)
+                            when (attachment.kind) {
+                                "IMAGE" -> AsyncImage(
+                                    model = url,
+                                    contentDescription = tr("Chat photo"),
+                                    modifier = Modifier
+                                        .width(220.dp)
+                                        .height(160.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onOpenAttachment(url) }
+                                )
+                                "VIDEO" -> VideoAttachmentRow(
+                                    url = url,
+                                    fromAdmin = true,
+                                    dark = dark,
+                                    ink = ink,
+                                    muted = muted,
+                                    onOpenAttachment = onOpenAttachment
+                                )
+                                else -> VoiceNoteRow(
+                                    url = url,
+                                    fromAdmin = true,
+                                    onOpenExternal = { onOpenAttachment(url) }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = chatTimeLabel(message.createdAt),
+                    fontSize = 10.5.sp,
+                    color = muted,
+                    modifier = Modifier.padding(start = 2.dp)
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Column(
+                modifier = Modifier.widthIn(max = 292.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = 12.dp,
+                        topEnd = 4.dp,
+                        bottomStart = 12.dp,
+                        bottomEnd = 12.dp
+                    ),
+                    color = OutgoingBubble,
+                    shadowElevation = 1.dp
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        if (message.body.isNotBlank()) {
+                            Text(
+                                text = message.body,
+                                fontSize = 14.5.sp,
+                                lineHeight = 21.sp,
+                                color = OutgoingInk
+                            )
+                        }
+                        message.attachment?.let { attachment ->
+                            if (message.body.isNotBlank()) Spacer(Modifier.height(7.dp))
+                            val url = supportChatFileUrl(attachment.url)
+                            when (attachment.kind) {
+                                "IMAGE" -> AsyncImage(
+                                    model = url,
+                                    contentDescription = tr("Chat photo"),
+                                    modifier = Modifier
+                                        .width(210.dp)
+                                        .height(155.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onOpenAttachment(url) }
+                                )
+                                "VIDEO" -> VideoAttachmentRow(
+                                    url = url,
+                                    fromAdmin = false,
+                                    dark = dark,
+                                    ink = ink,
+                                    muted = muted,
+                                    onOpenAttachment = onOpenAttachment
+                                )
+                                else -> VoiceNoteRow(
+                                    url = url,
+                                    fromAdmin = false,
+                                    onOpenExternal = { onOpenAttachment(url) }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = chatTimeLabel(message.createdAt),
+                        fontSize = 10.5.sp,
+                        color = muted
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "✓✓",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SupportGold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoAttachmentRow(
+    url: String,
+    fromAdmin: Boolean,
+    dark: Boolean,
+    ink: Color,
+    muted: Color,
+    onOpenAttachment: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .width(215.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (fromAdmin) (if (dark) Color(0xFF262D37) else Color(0xFFF6F1E8))
+                else OutgoingInk.copy(alpha = 0.10f)
+            )
+            .clickable { onOpenAttachment(url) }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (fromAdmin) SupportGold else OutgoingInk.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                tint = if (fromAdmin) Color.White else OutgoingInk
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = tr("Video"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (fromAdmin) ink else OutgoingInk
+            )
+            Text(
+                text = tr("Tap to play"),
+                fontSize = 10.sp,
+                color = if (fromAdmin) muted else OutgoingInk.copy(alpha = 0.75f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AttachmentPreviewCard(
+    attachment: SupportChatDraftAttachment,
+    dark: Boolean,
+    ink: Color,
+    muted: Color,
+    onRemove: () -> Unit
+) {
     val label = when (attachment.kind) {
         "IMAGE" -> tr("Photo ready to send")
         "VIDEO" -> tr("Video ready to send")
@@ -583,7 +1065,7 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
     }
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = PurpleContainer,
+        color = if (dark) Color(0xFF2A2F38) else Color(0xFFFFF2D9),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -594,7 +1076,7 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(ChatCardBg),
+                    .background(if (dark) Color(0xFF171B21) else Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -604,7 +1086,7 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
                         else -> Icons.Outlined.Mic
                     },
                     contentDescription = null,
-                    tint = PrimaryPurple,
+                    tint = SupportGold,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -612,21 +1094,22 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MainText
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ink
                 )
                 if (attachment.fileName.isNotBlank()) {
                     Text(
                         text = attachment.fileName,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = SecondaryText,
+                        fontSize = 10.sp,
+                        color = muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = tr("Remove attachment"), tint = SecondaryText)
+                Icon(Icons.Rounded.Close, contentDescription = tr("Remove attachment"), tint = muted)
             }
         }
     }
@@ -634,24 +1117,34 @@ private fun AttachmentPreviewCard(attachment: SupportChatDraftAttachment, onRemo
 
 @Composable
 private fun AttachMenu(
+    dark: Boolean,
+    ink: Color,
     onPhoto: () -> Unit,
     onVideo: () -> Unit,
     onAudioFile: () -> Unit,
     onVoice: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        AttachOption(tr("Photo"), Icons.Outlined.Image, onPhoto)
-        AttachOption(tr("Video"), Icons.Outlined.Videocam, onVideo)
-        AttachOption(tr("Voice"), Icons.Outlined.Mic, onVoice)
-        AttachOption(tr("Audio file"), Icons.Outlined.Mic, onAudioFile)
+        AttachOption(tr("Photo"), Icons.Outlined.Image, dark, ink, onPhoto)
+        AttachOption(tr("Video"), Icons.Outlined.Videocam, dark, ink, onVideo)
+        AttachOption(tr("Voice"), Icons.Outlined.Mic, dark, ink, onVoice)
+        AttachOption(tr("Audio file"), Icons.Outlined.Mic, dark, ink, onAudioFile)
     }
 }
 
 @Composable
-private fun AttachOption(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun AttachOption(
+    label: String,
+    icon: ImageVector,
+    dark: Boolean,
+    ink: Color,
+    onClick: () -> Unit
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -661,20 +1154,27 @@ private fun AttachOption(label: String, icon: androidx.compose.ui.graphics.vecto
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(44.dp)
                 .clip(CircleShape)
-                .background(PurpleContainer),
+                .background(if (dark) Color(0xFF2A2F38) else Color(0xFFFFF2D9)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(21.dp))
+            Icon(icon, contentDescription = null, tint = SupportGold, modifier = Modifier.size(21.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(tr(label), style = MaterialTheme.typography.labelSmall, color = MainText)
+        Text(text = tr(label), fontSize = 10.5.sp, color = ink)
     }
 }
 
 @Composable
-private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit) {
+private fun RecordingBar(
+    seconds: Int,
+    dark: Boolean,
+    ink: Color,
+    muted: Color,
+    onCancel: () -> Unit,
+    onSend: () -> Unit
+) {
     val pulse = rememberInfiniteTransition(label = "recordPulse")
     val alpha by pulse.animateFloat(
         initialValue = 0.35f,
@@ -698,162 +1198,29 @@ private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = tr("Recording {0}", " ${formatClock(seconds)}"),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = MainText
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink
             )
             Text(
                 text = tr("Tap the tick to send"),
-                style = MaterialTheme.typography.labelSmall,
-                color = SecondaryText
+                fontSize = 10.5.sp,
+                color = muted
             )
         }
         IconButton(onClick = onCancel, modifier = Modifier.testTag("support_chat_record_cancel")) {
-            Icon(Icons.Rounded.Delete, contentDescription = tr("Cancel recording"), tint = SecondaryText)
+            Icon(Icons.Rounded.Delete, contentDescription = tr("Cancel recording"), tint = muted)
         }
         Box(
             modifier = Modifier
                 .size(46.dp)
                 .clip(CircleShape)
-                .background(RoyalButtonGradient)
+                .background(OnlineGreen)
                 .clickable(onClick = onSend)
                 .testTag("support_chat_record_send"),
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Rounded.Check, contentDescription = tr("Send voice note"), tint = Color.White, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-@Composable
-private fun ChatBubble(
-    message: SupportChatMessage,
-    onOpenAttachment: (String) -> Unit
-) {
-    val fromAdmin = message.isFromAdmin
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (fromAdmin) Arrangement.Start else Arrangement.End
-    ) {
-        Surface(
-            shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (fromAdmin) 4.dp else 16.dp,
-                bottomEnd = if (fromAdmin) 16.dp else 4.dp
-            ),
-            color = if (fromAdmin) ChatCardBg else PrimaryPurple,
-            border = if (fromAdmin) BorderStroke(1.dp, WarmDivider) else null,
-            shadowElevation = if (fromAdmin) 1.dp else 2.dp,
-            modifier = Modifier.widthIn(max = 310.dp)
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .background(if (fromAdmin) PurpleContainer else Color.White.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Outlined.SupportAgent,
-                            contentDescription = null,
-                            tint = if (fromAdmin) PrimaryPurple else Color.White,
-                            modifier = Modifier.size(12.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (fromAdmin) message.senderName.ifBlank { tr("Support Team") } else tr("You"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (fromAdmin) PrimaryPurple else Color.White.copy(alpha = 0.95f)
-                    )
-                    if (fromAdmin) {
-                        Spacer(Modifier.width(3.dp))
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = RoyalGold, modifier = Modifier.size(11.dp))
-                    }
-                }
-                if (message.body.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (fromAdmin) trServer(message.body) else message.body,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (fromAdmin) MainText else Color.White
-                    )
-                }
-                message.attachment?.let { attachment ->
-                    Spacer(Modifier.height(6.dp))
-                    val url = supportChatFileUrl(attachment.url)
-                    when (attachment.kind) {
-                        "IMAGE" -> AsyncImage(
-                            model = url,
-                            contentDescription = tr("Chat photo"),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(170.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onOpenAttachment(url) }
-                        )
-                        "VIDEO" -> Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (fromAdmin) SoftBackground else Color.White.copy(alpha = 0.16f))
-                                .clickable { onOpenAttachment(url) }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(if (fromAdmin) PurpleContainer else Color.White.copy(alpha = 0.3f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = if (fromAdmin) PrimaryPurple else Color.White)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("Video"),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (fromAdmin) MainText else Color.White
-                                )
-                                Text(
-                                    text = tr("Tap to play"),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = if (fromAdmin) SecondaryText else Color.White.copy(alpha = 0.75f)
-                                )
-                            }
-                        }
-                        else -> VoiceNoteRow(
-                            url = url,
-                            fromAdmin = fromAdmin,
-                            onOpenExternal = { onOpenAttachment(url) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(3.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = chatTimeLabel(message.createdAt),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = if (fromAdmin) SecondaryText else Color.White.copy(alpha = 0.8f)
-                    )
-                    if (!fromAdmin) {
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = tr("✓✓"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = BrightGold
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -868,6 +1235,11 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
     var failed by remember { mutableStateOf(false) }
     val player = remember { MediaPlayer() }
     val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val playBg = if (fromAdmin) SupportGold else OutgoingInk.copy(alpha = 0.22f)
+    val filledColor = if (fromAdmin) SupportGold else OutgoingInk
+    val trackColor = if (fromAdmin) Color(0xFFE4D9C6) else OutgoingInk.copy(alpha = 0.3f)
+    val labelColor = if (fromAdmin) Color(0xFF6B6B6B) else OutgoingInk.copy(alpha = 0.85f)
+    val iconTint = if (fromAdmin) Color.White else OutgoingInk
 
     DisposableEffect(url) {
         onDispose {
@@ -895,9 +1267,9 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
         runCatching {
             player.reset()
             player.setAudioAttributes(
-                android.media.AudioAttributes.Builder()
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .build()
             )
             player.setDataSource(url)
@@ -934,23 +1306,23 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
+                .size(36.dp)
                 .clip(CircleShape)
-                .background(if (fromAdmin) PrimaryPurple else Color.White.copy(alpha = 0.26f))
+                .background(playBg)
                 .clickable { togglePlay() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 contentDescription = if (isPlaying) tr("Pause voice note") else tr("Play voice note"),
-                tint = if (fromAdmin) Color.White else Color.White,
-                modifier = Modifier.size(22.dp)
+                tint = iconTint,
+                modifier = Modifier.size(21.dp)
             )
         }
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.height(26.dp),
+                modifier = Modifier.height(24.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -960,16 +1332,9 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
                     Box(
                         modifier = Modifier
                             .width(3.dp)
-                            .height((8 + factor * 16).dp)
+                            .height((7 + factor * 15).dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(
-                                when {
-                                    fromAdmin && filled -> PrimaryPurple
-                                    fromAdmin -> WarmOutline
-                                    filled -> Color.White
-                                    else -> Color.White.copy(alpha = 0.4f)
-                                }
-                            )
+                            .background(if (filled) filledColor else trackColor)
                     )
                 }
             }
@@ -977,32 +1342,71 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
             Text(
                 text = if (durationMs > 0) formatClock((positionMs / 1000)) + " / " + formatClock(durationMs / 1000)
                 else if (isPreparing) tr("Loading…") else tr("Voice note"),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                color = if (fromAdmin) SecondaryText else Color.White.copy(alpha = 0.8f)
+                fontSize = 9.5.sp,
+                color = labelColor
             )
         }
         TextButton(onClick = onOpenExternal) {
             Text(
                 text = if (failed) tr("Open") else tr("Save"),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (fromAdmin) PrimaryPurple else Color.White
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (fromAdmin) SupportGold else OutgoingInk
             )
         }
     }
 }
 
-private fun Modifier.chatWallpaper(dark: Boolean): Modifier = drawBehind {
-    val step = 26.dp.toPx()
-    val radius = 1.4.dp.toPx()
-    val color = if (dark) Color.White.copy(alpha = 0.05f) else PrimaryPurpleLight.copy(alpha = 0.06f)
-    var y = step / 2
-    while (y < size.height) {
-        var x = step / 2
-        while (x < size.width) {
-            drawCircle(color = color, radius = radius, center = Offset(x, y))
+/** Warm cream doodle wallpaper: small looping shapes scattered on a grid. */
+private fun Modifier.chatWallpaper(dark: Boolean, base: Color): Modifier = drawBehind {
+    drawRect(base)
+    val step = 58.dp.toPx()
+    val line = if (dark) Color.White.copy(alpha = 0.06f) else DoodleLine
+    val stroke = Stroke(width = 1.4.dp.toPx())
+    var row = 0
+    var y = step * 0.35f
+    while (y < size.height + step) {
+        var col = 0
+        var x = step * 0.35f
+        while (x < size.width + step) {
+            val seed = (row * 31 + col * 17 + row * col * 3) % 6
+            val r = 7.dp.toPx()
+            when (seed) {
+                0 -> drawCircle(color = line, radius = r, center = Offset(x, y), style = stroke)
+                1 -> drawCircle(color = line, radius = r * 0.45f, center = Offset(x + r * 0.4f, y - r * 0.4f), style = stroke)
+                2 -> {
+                    drawLine(line, Offset(x - r, y), Offset(x + r, y), strokeWidth = stroke.width)
+                    drawLine(line, Offset(x, y - r), Offset(x, y + r), strokeWidth = stroke.width)
+                }
+                3 -> {
+                    drawLine(line, Offset(x - r, y + r * 0.6f), Offset(x, y - r * 0.7f), strokeWidth = stroke.width)
+                    drawLine(line, Offset(x, y - r * 0.7f), Offset(x + r, y + r * 0.6f), strokeWidth = stroke.width)
+                    drawLine(line, Offset(x - r * 0.6f, y + r * 0.1f), Offset(x + r * 0.6f, y + r * 0.1f), strokeWidth = stroke.width)
+                }
+                4 -> {
+                    drawCircle(color = line, radius = r * 0.8f, center = Offset(x, y), style = Stroke(width = stroke.width))
+                    drawCircle(color = line, radius = r * 0.25f, center = Offset(x, y), style = stroke)
+                }
+                else -> {
+                    drawLine(line, Offset(x - r, y - r), Offset(x + r, y + r), strokeWidth = stroke.width)
+                    drawLine(line, Offset(x + r, y - r), Offset(x - r, y + r), strokeWidth = stroke.width)
+                    drawCircle(color = line, radius = r * 0.3f, center = Offset(x, y), style = stroke)
+                }
+            }
+            col += 1
             x += step
         }
+        row += 1
         y += step
+    }
+}
+
+private fun initialsOf(name: String): String {
+    val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    return when {
+        parts.isEmpty() -> "SU"
+        parts.size == 1 -> parts[0].take(2).uppercase(Locale.US)
+        else -> (parts[0].take(1) + parts[1].take(1)).uppercase(Locale.US)
     }
 }
 
@@ -1013,16 +1417,16 @@ private fun chatTimeLabel(raw: String): String {
 }
 
 private fun chatDayLabel(raw: String): String {
-    val date = raw.substringBefore("•").trim()
-    if (date.isBlank()) return ""
-    val format = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-    val parsed = runCatching { format.parse(date) }.getOrNull() ?: return date
+    if (raw.isBlank()) return ""
+    val datePart = raw.substringBefore("•").trim()
+    val format = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
+    val parsed = runCatching { format.parse(datePart) }.getOrNull() ?: return datePart
     val today = format.format(Date())
     val yesterday = format.format(Date(System.currentTimeMillis() - 24L * 60 * 60 * 1000))
-    return when (format.format(parsed)) {
-        today -> tr("Today")
-        yesterday -> tr("Yesterday")
-        else -> date
+    return when (datePart) {
+        today -> "Today"
+        yesterday -> "Yesterday"
+        else -> datePart
     }
 }
 

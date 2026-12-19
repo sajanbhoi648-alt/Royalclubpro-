@@ -182,6 +182,11 @@ data class SendSupportChatMessageRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class RateSupportChatRequestDto(
+    val rating: Int
+)
+
+@JsonClass(generateAdapter = true)
 data class ApiMessageDto(
     val message: String
 )
@@ -380,6 +385,12 @@ interface RoyalClubApiService {
 
     @POST("support/chat/threads/{id}/close")
     suspend fun closeSupportChat(@Path("id") threadId: String): Response<SupportChatThreadDto>
+
+    @POST("support/chat/threads/{id}/rating")
+    suspend fun rateSupportChat(
+        @Path("id") threadId: String,
+        @Body body: RateSupportChatRequestDto
+    ): Response<ApiMessageDto>
 
     @GET("app-config")
     suspend fun getAppConfig(): Response<AppConfigDto>

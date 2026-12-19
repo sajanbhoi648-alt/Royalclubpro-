@@ -9,56 +9,37 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SupportAgent
-import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Headset
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import com.example.ui.i18n.tr
-import com.example.ui.i18n.trServer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,112 +50,93 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.example.data.remote.RoyalClubApiConfig
 import com.example.domain.model.SupportCategory
 import com.example.domain.model.SupportChatDraftAttachment
-import com.example.domain.model.SupportChatMessage
 import com.example.domain.model.SupportChatThread
-import com.example.domain.model.TicketStatus
 import com.example.ui.components.ApiErrorBanner
-import com.example.ui.components.RoyalCard
-import com.example.ui.components.RoyalPageBadge
-import com.example.ui.components.RoyalPrimaryButton
-import com.example.ui.components.RoyalTextField
-import com.example.ui.components.PeachScreenHeader
-import com.example.ui.components.SectionHeader
 import com.example.ui.components.cinematicBackground
-import com.example.ui.screens.dashboard.launchExternalUrl
-import com.example.ui.theme.BrightGold
-import com.example.ui.theme.DarkPurple
-import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.GoldContainer
-import com.example.ui.theme.MainText as MainTextLight
+import com.example.ui.i18n.tr
 import com.example.ui.theme.DarkBorderColor
-import com.example.ui.theme.DarkCanvasBrush
-import com.example.ui.theme.DarkCardAlt
 import com.example.ui.theme.DarkCardColor
-import com.example.ui.theme.DarkDivider
 import com.example.ui.theme.DarkInk
 import com.example.ui.theme.DarkMutedInk
 import com.example.ui.theme.LocalDarkMode
-import com.example.ui.theme.MagentaGradientEnd
 import com.example.ui.theme.MontserratFontFamily
-import com.example.ui.theme.PeachCanvasBrush as PeachCanvasBrushLight
-import com.example.ui.theme.PeachGold
-import com.example.ui.theme.PeachHairline as PeachHairlineLight
-import com.example.ui.theme.PeachSoftFill as PeachSoftFillLight
-import com.example.ui.theme.OnGoldContainer
-import com.example.ui.theme.PrimaryPurple
-import com.example.ui.theme.PurpleContainer
-import com.example.ui.theme.PurpleInk
-import com.example.ui.theme.RoyalButtonGradient
-import com.example.ui.theme.RoyalGold
-import com.example.ui.theme.SecondaryText as SecondaryTextLight
-import com.example.ui.theme.SoftBackground
-import com.example.ui.theme.WarmDivider as WarmDividerLight
-import com.example.ui.theme.WarmOutline
 import com.example.ui.viewmodel.RoyalClubUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val PeachCanvasBrush: Brush
-    @Composable get() = if (LocalDarkMode.current) DarkCanvasBrush else PeachCanvasBrushLight
-private val MainText: Color
-    @Composable get() = if (LocalDarkMode.current) DarkInk else MainTextLight
-private val SecondaryText: Color
-    @Composable get() = if (LocalDarkMode.current) DarkMutedInk else SecondaryTextLight
-private val PeachHairline: Color
-    @Composable get() = if (LocalDarkMode.current) DarkBorderColor else PeachHairlineLight
-private val PeachSoftFill: Color
-    @Composable get() = if (LocalDarkMode.current) DarkCardAlt else PeachSoftFillLight
-private val WarmDivider: Color
-    @Composable get() = if (LocalDarkMode.current) DarkDivider else WarmDividerLight
-private val PeachCardBg: Color
-    @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
-
-
 private const val MAX_CHAT_ATTACHMENT_BYTES = 6 * 1024 * 1024
 
-private val supportChatReasons: Map<SupportCategory, List<String>> = mapOf(
-    SupportCategory.ACCOUNT_ACCESS to listOf(
-        "Login problem",
-        "Wrong name or number",
-        "Account blocked",
-        "Password reset"
+private val SupportOrange = Color(0xFFF5A300)
+private val SupportPageBg = Color(0xFFFFFDF9)
+private val SupportHeadline = Color(0xFF161616)
+private val SupportMuted = Color(0xFF6E6E6E)
+private val SupportCardBorder = Color(0xFFF1E8DA)
+private val SupportGreetingBg = Color(0xFFFFF6DC)
+private val SupportGreetingBorder = Color(0xFFF1D48C)
+private val SupportGreetingText = Color(0xFFDF9608)
+
+private val DepositAccent = Color(0xFF1B8A4B)
+private val DepositSoft = Color(0xFFE9F6EF)
+private val WithdrawAccent = Color(0xFFD11F1F)
+private val WithdrawSoft = Color(0xFFFDE8E8)
+private val OthersAccent = Color(0xFFD88F0B)
+private val OthersSoft = Color(0xFFFFF2D9)
+
+private data class SupportTopic(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val category: SupportCategory,
+    val reason: String,
+    val icon: ImageVector,
+    val accent: Color,
+    val soft: Color
+)
+
+private val supportTopics = listOf(
+    SupportTopic(
+        key = "deposit",
+        title = "Deposit",
+        subtitle = "Money added but not credited yet",
+        category = SupportCategory.TECHNICAL,
+        reason = "Deposit",
+        icon = Icons.Outlined.AccountBalanceWallet,
+        accent = DepositAccent,
+        soft = DepositSoft
     ),
-    SupportCategory.SECURITY_MPIN to listOf(
-        "MPIN not working",
-        "Biometric not working",
-        "Security concern",
-        "OTP not received"
+    SupportTopic(
+        key = "withdraw",
+        title = "Withdraw",
+        subtitle = "Payout delayed or transfer failed",
+        category = SupportCategory.TECHNICAL,
+        reason = "Withdraw",
+        icon = Icons.Outlined.Payments,
+        accent = WithdrawAccent,
+        soft = WithdrawSoft
     ),
-    SupportCategory.NOTIFICATIONS to listOf(
-        "No result alert",
-        "No push notification",
-        "Too many notifications"
-    ),
-    SupportCategory.MEMBERSHIP to listOf(
-        "Tier not updated",
-        "Referral problem",
-        "Wallet balance issue"
-    ),
-    SupportCategory.TECHNICAL to listOf(
-        "App crash",
-        "Payment failed",
-        "Bid not placed",
-        "App is slow"
+    SupportTopic(
+        key = "others",
+        title = "Others",
+        subtitle = "Account, bidding or anything else",
+        category = SupportCategory.ACCOUNT_ACCESS,
+        reason = "Others",
+        icon = Icons.Outlined.Edit,
+        accent = OthersAccent,
+        soft = OthersSoft
     )
 )
 
@@ -192,21 +154,17 @@ fun CustomerSupportScreen(
     onSendChatMessage: (String, SupportChatDraftAttachment?, () -> Unit) -> Unit,
     onRefreshChat: () -> Unit,
     onLeaveChat: () -> Unit,
+    onCloseChat: (() -> Unit) -> Unit = { it() },
+    onRateChat: (Int, () -> Unit) -> Unit = { _, done -> done() },
     onOpenFaq: () -> Unit,
     onExternalLaunchFallback: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showNewChat by rememberSaveable { mutableStateOf(false) }
-    var selectedCategory by rememberSaveable { mutableStateOf(SupportCategory.ACCOUNT_ACCESS) }
-    var selectedReason by rememberSaveable { mutableStateOf("") }
-    var problemText by rememberSaveable { mutableStateOf("") }
     var chatText by rememberSaveable { mutableStateOf("") }
-    var expandedFaqId by rememberSaveable { mutableStateOf<String?>(uiState.faqs.firstOrNull()?.id) }
     var pendingAttachment by remember { mutableStateOf<SupportChatDraftAttachment?>(null) }
     var pickerKind by remember { mutableStateOf("IMAGE") }
     val activeChat = uiState.activeSupportChat
-    val reasons = supportChatReasons[selectedCategory].orEmpty()
 
     fun showToast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -274,370 +232,400 @@ fun CustomerSupportScreen(
             },
             onNewChat = {
                 onLeaveChat()
-                selectedReason = ""
-                selectedCategory = SupportCategory.ACCOUNT_ACCESS
-                showNewChat = true
+                chatText = ""
+                pendingAttachment = null
+            },
+            onEndChat = { onCloseChat {} },
+            onSubmitRating = { rating ->
+                onRateChat(rating) {
+                    chatText = ""
+                    pendingAttachment = null
+                }
             }
         )
         return
     }
 
-    Column(
+    val dark = LocalDarkMode.current
+    val ink = if (dark) DarkInk else SupportHeadline
+    val muted = if (dark) DarkMutedInk else SupportMuted
+    val cardBg = if (dark) DarkCardColor else Color.White
+    val cardBorder = if (dark) DarkBorderColor else SupportCardBorder
+    val memberName = uiState.memberProfile?.fullName?.trim().orEmpty().ifBlank { tr("Member") }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .then(if (dark) Modifier.cinematicBackground() else Modifier.background(SupportPageBg))
             .testTag("screen_support_center")
     ) {
-        PeachScreenHeader(
-            title = tr("Chat Support"),
-            onBack = onBack,
-            onOpenMenu = null
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .statusBarsPadding()
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .testTag("top_bar_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = tr("Back"),
+                            tint = ink,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+
             Column(
                 modifier = Modifier
-                    .widthIn(max = 700.dp)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
-
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = PeachCardBg,
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier.widthIn(max = 560.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                    SupportChatStartSection(
-                        uiState = uiState,
-                        showNewChat = showNewChat || uiState.supportChatThreads.isEmpty(),
-                        selectedCategory = selectedCategory,
-                        onSelectCategory = {
-                            selectedCategory = it
-                            selectedReason = ""
-                        },
-                        reasons = reasons,
-                        selectedReason = selectedReason,
-                        onSelectReason = { selectedReason = it },
-                        problemText = problemText,
-                        onProblemTextChange = { problemText = it },
-                        onToggleNewChat = { showNewChat = !showNewChat },
-                        onOpenChat = onOpenChat,
-                        onStartChat = {
-                            onStartChat(selectedCategory, selectedReason, problemText) {
-                                problemText = ""
-                                selectedReason = ""
-                                showNewChat = false
-                            }
-                        }
-                    )
+                    if (uiState.activeError != null) {
+                        Spacer(Modifier.height(6.dp))
+                        ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
                     }
-                }
 
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = PeachCardBg,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(
-                        title = tr("How can we help?"),
-                        actionLabel = tr("All FAQs"),
-                        onActionClick = onOpenFaq
+                    Spacer(Modifier.height(6.dp))
+
+                    // Orange headset badge.
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(CircleShape)
+                            .background(SupportOrange),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Headset,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(52.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    Text(
+                        text = tr("CHAT SUPPORT"),
+                        fontFamily = MontserratFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 25.sp,
+                        letterSpacing = 0.4.sp,
+                        color = ink,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(8.dp))
-                    uiState.faqs.take(4).forEachIndexed { idx, faq ->
-                        val expanded = expandedFaqId == faq.id
-                        Column(
+
+                    Spacer(Modifier.height(13.dp))
+
+                    // Greeting pill with the member name.
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (dark) Color(0xFF3A2F14) else SupportGreetingBg,
+                        border = BorderStroke(1.dp, if (dark) Color(0xFF6B5520) else SupportGreetingBorder)
+                    ) {
+                        Text(
+                            text = tr("Hello {0}!", memberName),
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.5.sp,
+                            color = if (dark) Color(0xFFF4C558) else SupportGreetingText,
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 9.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(Modifier.height(15.dp))
+
+                    Text(
+                        text = tr("Pick a topic and our team will take it from there."),
+                        fontSize = 14.5.sp,
+                        lineHeight = 20.sp,
+                        color = muted,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(26.dp))
+
+                    // Three topic cards: Deposit, Withdraw, Others.
+                    supportTopics.forEachIndexed { index, topic ->
+                        if (index > 0) Spacer(Modifier.height(14.dp))
+                        SupportTopicCard(
+                            topic = topic,
+                            dark = dark,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            enabled = !uiState.isSupportChatLoading,
+                            onClick = {
+                                if (!uiState.isSupportChatLoading) {
+                                    onStartChat(topic.category, topic.reason, "") {}
+                                }
+                            }
+                        )
+                    }
+
+                    val pastChats = uiState.supportChatThreads
+                    if (pastChats.isNotEmpty()) {
+                        Spacer(Modifier.height(24.dp))
+                        Text(
+                            text = tr("Your chats"),
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 0.3.sp,
+                            color = muted,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { expandedFaqId = if (expanded) null else faq.id }
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = trServer(faq.question),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MainText,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = PurpleInk
+                                .padding(start = 4.dp, bottom = 8.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pastChats.take(8).forEach { thread ->
+                                SupportChatThreadRow(
+                                    thread = thread,
+                                    dark = dark,
+                                    cardBg = cardBg,
+                                    cardBorder = cardBorder,
+                                    ink = ink,
+                                    muted = muted,
+                                    onClick = {
+                                        if (!uiState.isSupportChatLoading) onOpenChat(thread.id)
+                                    }
                                 )
                             }
-                            if (expanded) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = trServer(faq.answer),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SecondaryText
-                                )
-                            }
-                        }
-                        if (idx != uiState.faqs.take(4).lastIndex) {
-                            HorizontalDivider(color = PeachHairline)
                         }
                     }
+
+                    Spacer(Modifier.height(28.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = muted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = tr("Our team usually replies within a few minutes"),
+                            fontSize = 12.5.sp,
+                            color = muted,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
-
-                Spacer(Modifier.height(14.dp))
             }
         }
     }
 }
 
 @Composable
-private fun SupportChatStartSection(
-    uiState: RoyalClubUiState,
-    showNewChat: Boolean,
-    selectedCategory: SupportCategory,
-    onSelectCategory: (SupportCategory) -> Unit,
-    reasons: List<String>,
-    selectedReason: String,
-    onSelectReason: (String) -> Unit,
-    problemText: String,
-    onProblemTextChange: (String) -> Unit,
-    onToggleNewChat: () -> Unit,
-    onOpenChat: (String) -> Unit,
-    onStartChat: () -> Unit
+private fun SupportTopicCard(
+    topic: SupportTopic,
+    dark: Boolean,
+    cardBg: Color,
+    cardBorder: Color,
+    enabled: Boolean,
+    onClick: () -> Unit
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(PeachGold),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.SupportAgent,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
-            )
+    val accent = if (dark) {
+        when (topic.key) {
+            "deposit" -> Color(0xFF56D48F)
+            "withdraw" -> Color(0xFFF87171)
+            else -> Color(0xFFF5B93B)
         }
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = tr("Chat with Support"),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = MontserratFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MainText
-            )
-            Text(
-                text = tr("Live chat • photo, video and voice note supported"),
-                style = MaterialTheme.typography.labelSmall,
-                color = SecondaryText
-            )
-        }
+    } else {
+        topic.accent
     }
-    Spacer(Modifier.height(12.dp))
-
-    if (uiState.supportChatThreads.isNotEmpty() && !showNewChat) {
-        Text(
-            text = tr("Your chats"),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = MainText
-        )
-        Spacer(Modifier.height(8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            uiState.supportChatThreads.forEach { thread ->
-                SupportChatThreadRow(thread = thread, onClick = { onOpenChat(thread.id) })
-            }
+    val soft = if (dark) {
+        when (topic.key) {
+            "deposit" -> Color(0xFF16301F)
+            "withdraw" -> Color(0xFF3A1B1B)
+            else -> Color(0xFF3A2E12)
         }
-        Spacer(Modifier.height(12.dp))
-        RoyalPrimaryButton(
-            text = tr("Start New Chat"),
-            icon = Icons.AutoMirrored.Outlined.Chat,
-            onClick = onToggleNewChat,
-            modifier = Modifier.testTag("support_new_chat_button")
-        )
-        return
+    } else {
+        topic.soft
     }
-
-    Text(
-        text = tr("Step 1 • What is the problem?"),
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        color = MainText
-    )
-    Spacer(Modifier.height(8.dp))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SupportCategory.entries.forEach { category ->
-            val selected = selectedCategory == category
-            FilterChip(
-                selected = selected,
-                onClick = { onSelectCategory(category) },
-                label = { Text(tr(category.label), style = MaterialTheme.typography.labelSmall) },
-                                                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = PeachGold,
-                    selectedLabelColor = Color.White,
-                    labelColor = if (LocalDarkMode.current) DarkInk else Color.Unspecified,
-                    containerColor = PeachSoftFill
-                )
-            )
-        }
-    }
-
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = tr("Step 2 • Choose the reason"),
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        color = MainText
-    )
-    Spacer(Modifier.height(8.dp))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        reasons.forEach { reason ->
-            FilterChip(
-                selected = selectedReason == reason,
-                onClick = { onSelectReason(reason) },
-                label = { Text(tr(reason), style = MaterialTheme.typography.labelSmall) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = PeachGold,
-                    selectedLabelColor = Color.White,
-                    labelColor = if (LocalDarkMode.current) DarkInk else Color.Unspecified,
-                    containerColor = PeachSoftFill
-                )
-            )
-        }
-    }
-
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = tr("Step 3 • Write the problem"),
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        color = MainText
-    )
-    Spacer(Modifier.height(8.dp))
-    RoyalTextField(
-        value = problemText,
-        onValueChange = onProblemTextChange,
-        label = tr("Message"),
-        placeholder = tr("Describe the problem. You can also share a photo, video or voice note in the chat."),
-        singleLine = false,
-        minLines = 3,
-        modifier = Modifier.testTag("support_chat_start_message")
-    )
-    Spacer(Modifier.height(14.dp))
-    RoyalPrimaryButton(
-        text = tr("Start Chat"),
-        icon = Icons.AutoMirrored.Rounded.Send,
-        isLoading = uiState.isSupportChatLoading,
-        onClick = onStartChat,
-        modifier = Modifier.testTag("support_start_chat_button")
-    )
-    if (uiState.supportChatThreads.isNotEmpty()) {
-        Spacer(Modifier.height(6.dp))
-        TextButton(onClick = onToggleNewChat, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("Back to my chats"), color = PurpleInk)
-        }
-    }
-}
-
-@Composable
-private fun SupportChatThreadRow(thread: SupportChatThread, onClick: () -> Unit) {
-    val closed = thread.status == TicketStatus.RESOLVED
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = PeachCardBg,
-        border = BorderStroke(1.dp, if (thread.unread > 0) PrimaryPurple.copy(alpha = 0.45f) else WarmOutline),
-        shadowElevation = if (thread.unread > 0) 2.dp else 0.dp,
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder),
+        shadowElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag("support_topic_${topic.key}")
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(soft),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = topic.icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr(topic.title),
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.5.sp,
+                    color = accent
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = tr(topic.subtitle),
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    color = if (dark) DarkMutedInk else SupportMuted
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (closed) SolidColor(if (LocalDarkMode.current) DarkCardAlt else SoftBackground) else RoyalButtonGradient),
+                    .background(soft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.SupportAgent,
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                     contentDescription = null,
-                    tint = if (closed) SecondaryText else Color.White,
-                    modifier = Modifier.size(23.dp)
+                    tint = accent,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SupportChatThreadRow(
+    thread: SupportChatThread,
+    dark: Boolean,
+    cardBg: Color,
+    cardBorder: Color,
+    ink: Color,
+    muted: Color,
+    onClick: () -> Unit
+) {
+    val closed = thread.status == com.example.domain.model.TicketStatus.RESOLVED
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag("support_chat_thread_${thread.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(if (dark) Color(0xFF3A2E12) else OthersSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Headset,
+                    contentDescription = null,
+                    tint = if (dark) Color(0xFFF5B93B) else OthersAccent,
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = thread.reason.takeIf { it.isNotBlank() }?.let { tr(it) } ?: tr(thread.category.label),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MainText,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = thread.lastMessageAt.substringBefore("•").trim(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = SecondaryText
-                    )
-                }
-                Spacer(Modifier.height(3.dp))
                 Text(
-                    text = thread.lastMessage.ifBlank { tr("Tap to open the chat") },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SecondaryText,
-                    maxLines = 1
+                    text = thread.reason.ifBlank { tr("Support chat") },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (closed) if (LocalDarkMode.current) DarkCardAlt else SoftBackground else GoldContainer
-                ) {
+                if (thread.lastMessage.isNotBlank()) {
                     Text(
-                        text = if (closed) tr("Closed") else tr("Open"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                        color = if (closed) SecondaryText else OnGoldContainer,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                        text = thread.lastMessage,
+                        fontSize = 11.5.sp,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (closed) (if (dark) Color(0xFF2A2A2A) else Color(0xFFF0F0F0)) else (if (dark) Color(0xFF16301F) else DepositSoft)
+            ) {
+                Text(
+                    text = if (closed) tr("Closed") else tr("Open"),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (closed) muted else (if (dark) Color(0xFF56D48F) else DepositAccent),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
             if (thread.unread > 0) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(20.dp)
                         .clip(CircleShape)
-                        .background(PrimaryPurple),
+                        .background(SupportOrange),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = thread.unread.toString(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }

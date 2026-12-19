@@ -240,6 +240,43 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS support_chat_threads (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  category TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  rating INTEGER,
+  user_unread INTEGER NOT NULL DEFAULT 0,
+  admin_unread INTEGER NOT NULL DEFAULT 0,
+  last_message_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS support_chat_messages (
+  id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL,
+  sender TEXT NOT NULL,
+  sender_name TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  attachment_id TEXT,
+  attachment_kind TEXT,
+  attachment_name TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS support_chat_attachments (
+  id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  file_name TEXT NOT NULL DEFAULT '',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS fcm_tokens (
   id TEXT PRIMARY KEY,
   user_id TEXT,
@@ -295,6 +332,8 @@ CREATE INDEX IF NOT EXISTS idx_withdrawals_user_created ON withdrawals(user_id, 
 CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications(created_at);
 CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_support_chat_threads_user ON support_chat_threads(user_id, last_message_at);
+CREATE INDEX IF NOT EXISTS idx_support_chat_messages_thread ON support_chat_messages(thread_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_fcm_tokens_user ON fcm_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_results_market_date ON results(market_id, date);
 `);

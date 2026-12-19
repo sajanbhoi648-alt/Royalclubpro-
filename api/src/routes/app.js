@@ -1649,8 +1649,233 @@ appRouter.post("/support/tickets", requireUser, (req, res) => {
   res.status(201).json(ticketJson(db.prepare("SELECT * FROM support_tickets WHERE id = ?").get(id)));
 });
 
-appRouter.get("/support/chat/threads", requireUser, (_req, res) => {
-  res.json([]);
+/* ----------------------------------------------- support live chat */
+
+const VALID_SUPPORT_CHAT_CATEGORIES = new Set([
+  "ACCOUNT_ACCESS",
+  "SECURITY_MPIN",
+  "NOTIFICATIONS",
+  "MEMBERSHIP",
+  "TECHNICAL",
+]);
+const SUPPORT_CHAT_KINDS = new Set(["IMAGE", "VIDEO", "AUDIO"]);
+const MAX_SUPPORT_ATTACHMENT_BYTES = 6 * 1024 * 1024;
+const SUPPORT_WELCOME_TEXT =
+  "Welcome to Royal Club Pro \u{1F389}\n\nNamaste \u{1F64F} How can I help you today?";
+
+/** Formats an ISO time as "19/12/2026 • 08:44 PM" in India time, like the app expects. */
+function chatStamp(iso) {
+  const date = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(date);
+  const get = (type) => parts.find((part) => part.type === type)?.value || "";
+  const hour = String(Number(get("hour")) || 12).padStart(2, "0");
+  return `${get("day")}/${get("month")}/${get("year")} \u2022 ${hour}:${get("minute")} ${get("dayPeriod").toUpperCase()}`;
+}
+
+/** Reads one chat attachment. The app sends the file as base64 inside JSON. */
+function parseSupportChatAttachment(raw) {
+  if (!raw || typeof raw !== "object") return { attachment: null, error: null };
+  const kind = String(raw.kind ?? "").trim().toUpperCase();
+  const mime = String(raw.mime ?? "").trim().toLowerCase();
+  const fileName = String(raw.fileName ?? "").trim().slice(0, 180);
+  const rawData = String(raw.dataBase64 ?? "").trim();
+  if (!rawData) return { attachment: null, error: null };
+  if (!SUPPORT_CHAT_KINDS.has(kind)) {
+    return { attachment: null, error: "Attach an image, a video or an audio file." };
+  }
+  if (!/^(image|video|audio)\//.test(mime)) {
+    return { attachment: null, error: "This file type is not supported." };
+  }
+  const data = rawData.replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+    return { attachment: null, error: "The attached file is damaged. Choose it again." };
+  }
+  const size = Math.floor((data.length * 3) / 4);
+  if (size > MAX_SUPPORT_ATTACHMENT_BYTES) {
+    return { attachment: null, error: "The file is larger than 6 MB. Choose a smaller one." };
+  }
+  return { attachment: { kind, mime, fileName, size, data }, error: null };
+}
+
+function chatMessageJson(row) {
+  return {
+    id: row.id,
+    sender: row.sender,
+    senderName: row.sender_name || "",
+    body: row.body || "",
+    attachment: row.attachment_id
+      ? {
+          id: row.attachment_id,
+          kind: row.attachment_kind || "",
+          url: `/support/attachments/${row.attachment_id}`,
+          fileName: row.attachment_name || "",
+        }
+      : null,
+    createdAt: chatStamp(row.created_at),
+  };
+}
+
+function chatThreadJson(row, messages) {
+  return {
+    id: row.id,
+    category: row.category,
+    reason: row.reason || "",
+    status: row.status,
+    unread: Number(row.user_unread || 0),
+    lastMessage: row.last_body || "",
+    lastMessageAt: chatStamp(row.last_message_at || row.created_at),
+    createdAt: chatStamp(row.created_at),
+    messages: (messages || []).map(chatMessageJson),
+  };
+}
+
+function chatMessagesFor(threadId) {
+  return db
+    .prepare("SELECT * FROM support_chat_messages WHERE thread_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 500")
+    .all(threadId);
+}
+
+function supportThreadForUser(threadId, userId) {
+  const row = db
+    .prepare(
+      `SELECT t.*, (SELECT m.body FROM support_chat_messages m
+                     WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_body
+         FROM support_chat_threads t
+        WHERE t.id = ? AND t.user_id = ? LIMIT 1`,
+    )
+    .get(threadId, userId);
+  if (!row) throw new HttpError(404, "Chat not found.");
+  return row;
+}
+
+function insertSupportChatMessage({ threadId, sender, senderName = "", body = "", attachment = null }) {
+  const messageId = newId();
+  let attachmentId = null;
+  if (attachment) {
+    attachmentId = newId();
+    db.prepare(
+      `INSERT INTO support_chat_attachments (id, thread_id, kind, mime, file_name, size_bytes, data, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(attachmentId, threadId, attachment.kind, attachment.mime, attachment.fileName || "", Number(attachment.size || 0), attachment.data, now());
+  }
+  db.prepare(
+    `INSERT INTO support_chat_messages (id, thread_id, sender, sender_name, body, attachment_id, attachment_kind, attachment_name, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(messageId, threadId, sender, senderName, body, attachmentId, attachment ? attachment.kind : null, attachment ? attachment.fileName || "" : null, now());
+  return messageId;
+}
+
+appRouter.get("/support/chat/threads", requireUser, (req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT t.*, (SELECT m.body FROM support_chat_messages m
+                     WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_body
+         FROM support_chat_threads t
+        WHERE t.user_id = ?
+        ORDER BY t.last_message_at DESC
+        LIMIT 50`,
+    )
+    .all(req.user._id);
+  res.json(rows.map((row) => chatThreadJson(row)));
+});
+
+appRouter.post("/support/chat/threads", requireUser, (req, res) => {
+  const category = String(req.body?.category ?? "").trim().toUpperCase();
+  const reason = String(req.body?.reason ?? "").trim().slice(0, 120);
+  const message = String(req.body?.message ?? "").trim().slice(0, 4000);
+  if (!VALID_SUPPORT_CHAT_CATEGORIES.has(category)) throw bad("Choose the problem type first.");
+  if (!reason) throw bad("Choose the reason for your problem.");
+  const id = newId();
+  const ts = now();
+  db.prepare(
+    `INSERT INTO support_chat_threads (id, user_id, category, reason, status, user_unread, admin_unread, last_message_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'OPEN', 0, 1, ?, ?, ?)`,
+  ).run(id, req.user._id, category, reason, ts, ts, ts);
+  // Every new chat opens with a welcome message from the support team.
+  insertSupportChatMessage({
+    threadId: id,
+    sender: "ADMIN",
+    senderName: "Support Team",
+    body: SUPPORT_WELCOME_TEXT,
+  });
+  if (message) {
+    insertSupportChatMessage({ threadId: id, sender: "USER", senderName: req.user.name || "", body: message });
+  }
+  db.prepare("UPDATE support_chat_threads SET last_message_at = ?, admin_unread = ?, updated_at = ? WHERE id = ?").run(
+    now(),
+    message ? 1 : 0,
+    now(),
+    id,
+  );
+  const row = supportThreadForUser(id, req.user._id);
+  res.status(201).json(chatThreadJson(row, chatMessagesFor(id)));
+});
+
+appRouter.get("/support/chat/threads/:id", requireUser, (req, res) => {
+  const row = supportThreadForUser(req.params.id, req.user._id);
+  db.prepare("UPDATE support_chat_threads SET user_unread = 0 WHERE id = ?").run(row.id);
+  row.user_unread = 0;
+  res.json(chatThreadJson(row, chatMessagesFor(row.id)));
+});
+
+appRouter.post("/support/chat/threads/:id/messages", requireUser, (req, res) => {
+  const body = String(req.body?.body ?? "").trim().slice(0, 4000);
+  const parsed = parseSupportChatAttachment(req.body?.attachment);
+  if (parsed.error) throw bad(parsed.error);
+  if (!body && !parsed.attachment) throw bad("Write a message or attach a file.");
+  const row = supportThreadForUser(req.params.id, req.user._id);
+  if (row.status === "RESOLVED") throw bad("This chat is closed. Start a new chat.");
+  insertSupportChatMessage({
+    threadId: row.id,
+    sender: "USER",
+    senderName: req.user.name || "",
+    body,
+    attachment: parsed.attachment,
+  });
+  const ts = now();
+  db.prepare(
+    `UPDATE support_chat_threads
+        SET last_message_at = ?, updated_at = ?, admin_unread = admin_unread + 1, user_unread = 0
+      WHERE id = ?`,
+  ).run(ts, ts, row.id);
+  const updated = supportThreadForUser(row.id, req.user._id);
+  res.status(201).json(chatThreadJson(updated, chatMessagesFor(row.id)));
+});
+
+appRouter.post("/support/chat/threads/:id/close", requireUser, (req, res) => {
+  const row = supportThreadForUser(req.params.id, req.user._id);
+  const ts = now();
+  db.prepare("UPDATE support_chat_threads SET status = 'RESOLVED', user_unread = 0, updated_at = ? WHERE id = ?").run(ts, row.id);
+  const updated = supportThreadForUser(row.id, req.user._id);
+  res.json(chatThreadJson(updated, chatMessagesFor(row.id)));
+});
+
+appRouter.post("/support/chat/threads/:id/rating", requireUser, (req, res) => {
+  const row = supportThreadForUser(req.params.id, req.user._id);
+  const rating = Number(req.body?.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw bad("Choose a rating from 1 to 5.");
+  }
+  db.prepare("UPDATE support_chat_threads SET rating = ?, updated_at = ? WHERE id = ?").run(rating, now(), row.id);
+  res.json({ message: "Thanks for your feedback." });
+});
+
+// Random attachment ids let the app image loader open these links without a token.
+appRouter.get("/support/attachments/:id", (req, res) => {
+  const row = db.prepare("SELECT * FROM support_chat_attachments WHERE id = ? LIMIT 1").get(req.params.id);
+  if (!row) throw new HttpError(404, "Attachment not found.");
+  res.setHeader("Content-Type", row.mime || "application/octet-stream");
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.send(Buffer.from(row.data, "base64"));
 });
 
 appRouter.post("/notifications/fcm-token", requireUser, (req, res) => {

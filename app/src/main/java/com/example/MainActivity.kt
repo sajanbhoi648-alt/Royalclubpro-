@@ -1862,6 +1862,8 @@ fun RoyalClubProApp(
                                     onSendChatMessage = viewModel::sendSupportChatMessage,
                                     onRefreshChat = viewModel::refreshActiveSupportChat,
                                     onLeaveChat = viewModel::leaveSupportChat,
+                                    onCloseChat = viewModel::closeSupportChat,
+                                    onRateChat = viewModel::rateSupportChat,
                                     onOpenFaq = { navController.navigate(AppRoute.FaqRoute) },
                                     onExternalLaunchFallback = { msg ->
                                         coroutineScope.launch { snackbarHostState.showSnackbar(tr(msg)) }

@@ -3649,8 +3649,8 @@ class MainViewModel @JvmOverloads constructor(
         message: String,
         onStarted: () -> Unit
     ) {
-        if (reason.isBlank() || message.trim().length < 5) {
-            val msg = "Choose a reason and write at least 5 characters about the problem."
+        if (reason.isBlank()) {
+            val msg = "Choose a topic to start the chat."
             _state.update {
                 it.copy(
                     activeError = ApiError.ValidationError(msg),
@@ -3757,6 +3757,49 @@ class MainViewModel @JvmOverloads constructor(
 
     fun leaveSupportChat() {
         _state.update { it.copy(activeSupportChat = null) }
+    }
+
+    /** Ends the open chat from the member side; the rating sheet opens next. */
+    fun closeSupportChat(onClosed: () -> Unit = {}) {
+        val threadId = _state.value.activeSupportChat?.id ?: return
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.closeSupportChat(threadId)) {
+                is ApiResult.Success -> _state.update { current ->
+                    if (current.activeSupportChat?.id == threadId) {
+                        current.copy(
+                            activeSupportChat = res.data,
+                            supportChatThreads = current.supportChatThreads.map { t ->
+                                if (t.id == res.data.id) res.data else t
+                            }
+                        )
+                    } else {
+                        current
+                    }
+                }
+                is ApiResult.Error -> _state.update { current ->
+                    val active = current.activeSupportChat
+                    if (active?.id == threadId) {
+                        current.copy(activeSupportChat = active.copy(status = TicketStatus.RESOLVED))
+                    } else {
+                        current
+                    }
+                }
+                is ApiResult.Loading -> Unit
+            }
+            withContext(Dispatchers.Main.immediate) { onClosed() }
+        }
+    }
+
+    /** Saves the chat rating and goes back to the support home. */
+    fun rateSupportChat(rating: Int, onDone: () -> Unit = {}) {
+        val threadId = _state.value.activeSupportChat?.id
+        viewModelScope.launch(safeCoroutineHandler) {
+            if (threadId != null && rating in 1..5) {
+                repository.rateSupportChat(threadId, rating)
+            }
+            _state.update { it.copy(activeSupportChat = null, isSendingSupportChat = false) }
+            withContext(Dispatchers.Main.immediate) { onDone() }
+        }
     }
 
     fun adminUpdateMarketSchedule(marketId: String, resultDisplay: String, isOpen: Boolean) {

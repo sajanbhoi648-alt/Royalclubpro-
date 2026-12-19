@@ -36,6 +36,7 @@ import com.example.data.remote.OtpAuthRequestDto
 import com.example.data.remote.EmailVerifyRequestDto
 import com.example.data.remote.EmailOtpRequestDto
 import com.example.data.remote.PayoutDetailsDto
+import com.example.data.remote.RateSupportChatRequestDto
 import com.example.data.remote.PlaceBidLineDto
 import com.example.data.remote.PlaceBidsRequestDto
 import com.example.data.remote.RenflairResponseParser
@@ -204,6 +205,8 @@ interface RoyalClubRepository {
         body: String,
         attachment: SupportChatDraftAttachment?
     ): ApiResult<SupportChatThread>
+    suspend fun closeSupportChat(threadId: String): ApiResult<SupportChatThread>
+    suspend fun rateSupportChat(threadId: String, rating: Int): ApiResult<Unit>
     suspend fun adminLogin(adminEmail: String, password: String): ApiResult<AdminAuthSession>
     suspend fun adminLogout(): ApiResult<Unit>
     suspend fun adminFetchSummary(): ApiResult<AdminDashboardSummary>
@@ -1552,6 +1555,22 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                     )
                 }
             )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun closeSupportChat(threadId: String): ApiResult<SupportChatThread> {
+        return when (val res = executeBackendCall { it.closeSupportChat(threadId) }) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toSupportChatThread())
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun rateSupportChat(threadId: String, rating: Int): ApiResult<Unit> {
+        return when (val res = executeBackendCall { it.rateSupportChat(threadId, RateSupportChatRequestDto(rating)) }) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
