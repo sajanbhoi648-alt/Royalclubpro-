@@ -6,6 +6,15 @@ import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
 import android.app.DownloadManager
+import android.content.ContentValues
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.webkit.JavascriptInterface
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.Base64
 import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -606,6 +615,101 @@ private fun openExternalPaymentLink(link: String, ctx: android.content.Context):
     }
 }
 
+
+/**
+ * Native bridge for the gateway page. Android WebView has no Web Share API
+ * (Chromium bug 40540400), so the gateway share button fails there. This
+ * bridge receives the QR file from the page and opens the real Android
+ * share sheet, where the user picks Google Pay / PhonePe / Paytm.
+ */
+private class PaymentShareBridge(private val appContext: android.content.Context) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @JavascriptInterface
+    fun shareFile(dataUrl: String, fileName: String, mimeType: String) {
+        try {
+            val bytes = decodeDataUrl(dataUrl) ?: return
+            val safeName = fileName.ifBlank { "royalclub-qr.png" }
+            val dir = File(appContext.cacheDir, "payment").apply { mkdirs() }
+            val file = File(dir, safeName)
+            file.writeBytes(bytes)
+            val uri = FileProvider.getUriForFile(
+                appContext,
+                "${appContext.packageName}.fileprovider",
+                file
+            )
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType.ifBlank { "image/png" }
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            mainHandler.post {
+                val chooser = Intent.createChooser(share, tr("Pay with"))
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                appContext.startActivity(chooser)
+            }
+        } catch (e: Exception) {
+            mainHandler.post {
+                Toast.makeText(appContext, tr("Could not open share. Please try again."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun shareText(text: String, url: String) {
+        val body = (text + " " + url).trim()
+        if (body.isBlank()) return
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, body)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        mainHandler.post {
+            appContext.startActivity(Intent.createChooser(share, tr("Share")))
+        }
+    }
+
+    @JavascriptInterface
+    fun downloadFile(dataUrl: String, fileName: String, mimeType: String) {
+        try {
+            val bytes = decodeDataUrl(dataUrl) ?: return
+            val safeName = fileName.ifBlank { "royalclub-qr.png" }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                    put(MediaStore.Downloads.MIME_TYPE, mimeType.ifBlank { "image/png" })
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val resolver = appContext.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+            } else {
+                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                dir.mkdirs()
+                File(dir, safeName).writeBytes(bytes)
+            }
+            mainHandler.post {
+                Toast.makeText(appContext, tr("QR code saved in Downloads."), Toast.LENGTH_LONG).show()
+            }
+        } catch (e: Exception) {
+            mainHandler.post {
+                Toast.makeText(appContext, tr("QR download failed. Please try again."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun decodeDataUrl(dataUrl: String): ByteArray? {
+        val comma = dataUrl.indexOf(',')
+        if (comma < 0) return null
+        return try {
+            Base64.getMimeDecoder().decode(dataUrl.substring(comma + 1))
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
 /**
  * Gateway page inside the app (WebView). No browser opens, no URL bar is
  * shown. UPI app links (upi://, intent://) are handed to the UPI app, and
@@ -695,6 +799,7 @@ private fun InAppPaymentWebView(
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.setSupportMultipleWindows(true)
+                        addJavascriptInterface(PaymentShareBridge(ctx.applicationContext), "AndroidShare")
                         webChromeClient = object : WebChromeClient() {
                             // Gateway "Sharing not supported" alerts must never show.
                             override fun onJsAlert(
@@ -791,23 +896,39 @@ private fun InAppPaymentWebView(
                                     "setTimeout(fit,2200);setTimeout(fit,3500);" +
                                     "})()"
                                 view?.loadUrl(fitScript)
-                                // Web Share is not supported in WebView. Make the
-                                // gateway share button download the QR file instead.
+                                // Web Share does not exist in WebView. Route it to
+                                // the native bridge so the Android share sheet opens
+                                // (user picks Google Pay / PhonePe / Paytm there).
                                 val shareScript = "javascript:(function(){" +
-                                    "if(navigator.share){" +
-                                    "navigator.share=function(data){" +
+                                    "function install(){" +
+                                    "try{" +
+                                    "navigator.share=function(data){return new Promise(function(resolve){" +
                                     "try{" +
                                     "var f=data&&data.files&&data.files[0];" +
-                                    "if(f){var a=document.createElement('a');" +
-                                    "a.href=URL.createObjectURL(f);a.download='royalclub-qr.png';" +
-                                    "document.body.appendChild(a);a.click();a.remove();" +
-                                    "return Promise.resolve();}" +
-                                    "if(data&&data.url){window.location.href=data.url;return Promise.resolve();}" +
-                                    "}catch(e){}" +
-                                    "return Promise.resolve();" +
-                                    "};" +
+                                    "if(f){var r=new FileReader();" +
+                                    "r.onload=function(){try{window.AndroidShare.shareFile(r.result,f.name||'royalclub-qr.png',f.type||'image/png');}catch(e){}resolve();};" +
+                                    "r.readAsDataURL(f);return;}" +
+                                    "var txt=(data&&data.text)||'';var u=(data&&data.url)||'';" +
+                                    "if(txt||u){try{window.AndroidShare.shareText(txt+' '+u,u);}catch(e){}}" +
+                                    "resolve();" +
+                                    "}catch(e){resolve();}" +
+                                    "});};" +
+                                    "navigator.canShare=function(){return true;};" +
+                                    "document.addEventListener('click',function(e){" +
+                                    "var a=e.target.closest?e.target.closest('a[download]'):null;" +
+                                    "if(a&&a.href.indexOf('blob:')===0){" +
+                                    "e.preventDefault();" +
+                                    "fetch(a.href).then(function(r){return r.blob();}).then(function(b){" +
+                                    "var r=new FileReader();" +
+                                    "r.onload=function(){try{window.AndroidShare.downloadFile(r.result,a.download||'royalclub-qr.png',b.type||'image/png');}catch(e){}};" +
+                                    "r.readAsDataURL(b);" +
+                                    "});" +
                                     "}" +
-                                    "if(navigator.canShare){navigator.canShare=function(){return true;};}" +
+                                    "},true);" +
+                                    "}catch(e){}" +
+                                    "}" +
+                                    "install();" +
+                                    "window.addEventListener('load',install);" +
                                     "})()"
                                 view?.loadUrl(shareScript)
                                 val link = pageUrl.orEmpty().lowercase()
