@@ -27,6 +27,7 @@ async function postForm(path, fields) {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
+      signal: AbortSignal.timeout(8000),
     });
     text = await res.text();
     // A 404 means this base URL is wrong. Try the next one.

@@ -5,9 +5,25 @@ import { DataTable, Pager, Panel, SummaryStrip, paginateRows } from "../componen
 import { TransactionHistoryView } from "../components/organisms";
 import type { ActionProps } from "../navigation";
 
+/** Manual deposits wait for an admin decision before the wallet is credited. */
+const needsApproval = (row: DepositRequestItem): boolean =>
+  row.status === "processing" && row.provider !== "pay0";
+
+/** Online gateway deposits confirm by themselves; this is only an unpaid order. */
+const isGatewayPending = (row: DepositRequestItem): boolean =>
+  row.status === "processing" && row.provider === "pay0";
+
+const statusLabel = (row: DepositRequestItem): string => {
+  if (needsApproval(row)) return "Pending approval";
+  if (isGatewayPending(row)) return "Payment pending";
+  if (row.status === "paid") return "Paid";
+  if (row.status === "failed") return "Failed";
+  return row.status;
+};
+
 /**
- * App deposit requests land here. A request only reaches the wallet after an
- * admin approves it, so this list must show every request, not only credits.
+ * App deposit requests land here. Pending rows always stay on top: manual
+ * requests first, then online payments still waiting for the gateway.
  */
 export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
   const [requests, setRequests] = useState<DepositRequestItem[]>([]);
@@ -72,17 +88,31 @@ export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
     }
   };
 
-  const pending = useMemo(
-    () => requests.filter((row) => row.status === "processing"),
-    [requests]
-  );
-  const paged = paginateRows(requests, page);
+  const pending = useMemo(() => requests.filter(needsApproval), [requests]);
+  const gatewayPending = useMemo(() => requests.filter(isGatewayPending), [requests]);
+  const ordered = useMemo(() => {
+    const rank = (row: DepositRequestItem): number =>
+      needsApproval(row) ? 0 : isGatewayPending(row) ? 1 : 2;
+    return [...requests].sort((a, b) => {
+      const byRank = rank(a) - rank(b);
+      if (byRank !== 0) return byRank;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [requests]);
+  const paged = paginateRows(ordered, page);
   const pendingTotalPaise = pending.reduce((sum, row) => sum + row.amountPaise, 0);
+  const gatewayPendingTotalPaise = gatewayPending.reduce((sum, row) => sum + row.amountPaise, 0);
 
   return (
     <>
       <Panel title="Deposit requests">
-        <SummaryStrip label={`Pending (${pending.length})`} value={rupees(pendingTotalPaise)} />
+        <SummaryStrip label={`Pending approval (${pending.length})`} value={rupees(pendingTotalPaise)} />
+        {gatewayPending.length > 0 ? (
+          <SummaryStrip
+            label={`Payment pending — gateway will confirm or close (${gatewayPending.length})`}
+            value={rupees(gatewayPendingTotalPaise)}
+          />
+        ) : null}
         <DataTable
           headers={["Player", "Amount", "Method", "Status", "Requested At", "Actions"]}
           isEmpty={requests.length === 0}
@@ -108,12 +138,12 @@ export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
                       : "off"
                   }
                 >
-                  {row.status === "processing" ? "Pending approval" : row.status}
+                  {statusLabel(row)}
                 </Badge>
               </td>
               <td>{new Date(row.createdAt).toLocaleString("en-IN")}</td>
               <td className="actions">
-                {row.status === "processing" ? (
+                {needsApproval(row) ? (
                   <>
                     <Button
                       className="btnAccept"
@@ -130,6 +160,8 @@ export function DepositsPage({ onChanged, onError }: ActionProps): ReactNode {
                       Reject
                     </Button>
                   </>
+                ) : isGatewayPending(row) ? (
+                  <small className="cellMeta">Auto gateway — no action needed</small>
                 ) : (
                   <small className="cellMeta">
                     {row.paidAt ? new Date(row.paidAt).toLocaleString("en-IN") : "Processed"}

@@ -60,6 +60,10 @@ db.prepare("INSERT INTO deposits (id, user_id, amount_paise, provider, status, c
 db.prepare("INSERT INTO withdrawals (id, user_id, amount_paise, method, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)").run(
   newId(), db.prepare("SELECT id FROM users LIMIT 1").get().id, 5000, "upi", now(),
 );
+// Online gateway deposits confirm by themselves and must not count as pending approval.
+db.prepare("INSERT INTO deposits (id, user_id, amount_paise, provider, status, created_at) VALUES (?, ?, ?, 'pay0', 'processing', ?)").run(
+  newId(), db.prepare("SELECT id FROM users LIMIT 1").get().id, 9900, now(),
+);
 
 const full = seedAdmin("full@test.local", null);
 const noPerms = seedAdmin("none@test.local", []);
@@ -110,4 +114,14 @@ test("sidebar badges hide counts the admin may not see", async () => {
 
   const money = await (await get(finance.token, "/admin/sidebar-badges")).json();
   assert.deepEqual(money, { users: 0, deposits: 1, withdrawals: 1 });
+});
+
+test("dashboard pending counts skip auto gateway deposits", async () => {
+  const res = await get(full.token, "/admin/dashboard");
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.pendingDeposits, 1);
+  assert.equal(data.pendingDepositPaise, 5000);
+  assert.equal(data.pendingWithdrawals, 1);
+  assert.equal(data.pendingWithdrawalPaise, 5000);
 });

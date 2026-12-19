@@ -853,10 +853,14 @@ const pay0OrderJson = (row) => ({
   paidAt: row.paid_at || "",
 });
 
-/** Marks a Pay0 deposit paid once and credits the wallet. */
+/**
+ * Marks a Pay0 deposit paid once and credits the wallet. A closed (failed)
+ * order also credits when the gateway later confirms the payment, so no paid
+ * order can be lost.
+ */
 function creditPay0Deposit(depositId, utr) {
   const row = db.prepare("SELECT * FROM deposits WHERE id = ?").get(String(depositId || ""));
-  if (!row || row.status !== "processing") return null;
+  if (!row || row.status === "paid") return null;
   let balance = null;
   db.transaction(() => {
     db.prepare("UPDATE deposits SET status = 'paid', paid_at = ?, utr = ? WHERE id = ?").run(
@@ -891,6 +895,43 @@ function creditPay0Deposit(depositId, utr) {
     }
   })();
   return balance;
+}
+
+// Pay0 payment pages are short lived. An order that is still unpaid after this
+// time is closed, so an abandoned payment never stays "pending" for long.
+const PAY0_UNPAID_EXPIRY_MS = 30 * 60 * 1000;
+const PAY0_FAILED_STATES = new Set(["FAILED", "FAILURE", "CANCELLED", "CANCELED", "EXPIRED", "DECLINED"]);
+let pay0ReconciledAt = 0;
+
+/**
+ * Brings online deposits in line with the gateway. Runs in the background from
+ * the admin pages, at most once every 20 seconds:
+ * - a paid order is credited even when the webhook and the app sync both missed it
+ * - a failed or expired unpaid order is closed, so it stops showing as pending
+ */
+export async function reconcilePay0Deposits(limit = 5) {
+  if (!pay0Enabled()) return;
+  const startedAt = Date.now();
+  if (startedAt - pay0ReconciledAt < 20_000) return;
+  pay0ReconciledAt = startedAt;
+  const rows = db
+    .prepare("SELECT * FROM deposits WHERE provider = 'pay0' AND status = 'processing' ORDER BY created_at DESC LIMIT ?")
+    .all(limit);
+  for (const row of rows) {
+    try {
+      const state = await checkPay0Order(row.provider_order_id || row.id);
+      if (state.state === "SUCCESS") {
+        creditPay0Deposit(row.id, state.utr);
+      } else if (
+        PAY0_FAILED_STATES.has(state.state) ||
+        Date.now() - Date.parse(row.created_at) > PAY0_UNPAID_EXPIRY_MS
+      ) {
+        db.prepare("UPDATE deposits SET status = 'failed' WHERE id = ? AND status = 'processing'").run(row.id);
+      }
+    } catch {
+      // Gateway not reachable right now: the order stays as it is and is checked again later.
+    }
+  }
 }
 
 appRouter.get("/payments/gateways", (_req, res) => {
@@ -992,6 +1033,9 @@ appRouter.post("/payments/orders/:id/sync", requireUser, async (req, res, next) 
     if (row.status !== "paid") {
       const state = await checkPay0Order(row.provider_order_id || row.id);
       if (state.state === "SUCCESS") creditPay0Deposit(row.id, state.utr);
+      else if (PAY0_FAILED_STATES.has(state.state)) {
+        db.prepare("UPDATE deposits SET status = 'failed' WHERE id = ? AND status = 'processing'").run(row.id);
+      }
     }
     const fresh = db.prepare("SELECT * FROM deposits WHERE id = ?").get(row.id);
     const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
@@ -1000,7 +1044,11 @@ appRouter.post("/payments/orders/:id/sync", requireUser, async (req, res, next) 
       order: pay0OrderJson(fresh),
       walletBalance: user.balance_paise / 100,
       credited,
-      message: credited ? "Payment received and added to your wallet." : "Payment is still pending.",
+      message: credited
+        ? "Payment received and added to your wallet."
+        : fresh.status === "failed"
+          ? "Payment was not completed. Please start a new payment."
+          : "Payment is still pending.",
     });
   } catch (error) {
     next(error);

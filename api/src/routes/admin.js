@@ -30,7 +30,7 @@ import {
   transactionJson,
   withdrawalRequestJson,
 } from "../serialize.js";
-import { credit, debit } from "./app.js";
+import { credit, debit, reconcilePay0Deposits } from "./app.js";
 import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
 import { parseTranslations, translateAll, translateFaq } from "../translate.js";
@@ -611,6 +611,8 @@ adminRouter.post("/admin/results/cancel", requireAdmin, requirePermission("resul
 /* -------------------------------------------------------------- dashboard */
 
 adminRouter.get("/admin/dashboard", requireAdmin, requirePermission("dashboard"), (_req, res) => {
+  // Online payments confirm themselves; check them with the gateway in the background.
+  void reconcilePay0Deposits();
   const day = today();
   const users = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
   const todayUsers = db.prepare("SELECT COUNT(*) AS n FROM users WHERE created_at >= ?").get(`${day}T00:00`).n;
@@ -639,8 +641,11 @@ adminRouter.get("/admin/dashboard", requireAdmin, requirePermission("dashboard")
     .prepare("SELECT COALESCE(SUM(amount_paise),0) AS n FROM withdrawals WHERE status = 'approved'")
     .get().n;
   // Requests still waiting for an admin decision, for the dashboard cards.
+  // Online gateway deposits never need approval, so only other deposits count.
   const pendingDeposit = db
-    .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_paise),0) AS total FROM deposits WHERE status = 'processing'")
+    .prepare(
+      "SELECT COUNT(*) AS n, COALESCE(SUM(amount_paise),0) AS total FROM deposits WHERE status = 'processing' AND provider != 'pay0'",
+    )
     .get();
   const pendingWithdraw = db
     .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_paise),0) AS total FROM withdrawals WHERE status = 'pending'")
@@ -696,6 +701,7 @@ adminRouter.get("/admin/dashboard/single-ank", requireAdmin, requirePermission("
 });
 
 adminRouter.get("/admin/sidebar-badges", requireAdmin, (req, res) => {
+  void reconcilePay0Deposits();
   const seen = db.prepare("SELECT tab, seen_at FROM badge_seen").all();
   const seenMap = Object.fromEntries(seen.map((row) => [row.tab, row.seen_at]));
   const countSince = (table, tab) => {
@@ -709,7 +715,7 @@ adminRouter.get("/admin/sidebar-badges", requireAdmin, (req, res) => {
   res.json({
     users: can("users") ? countSince("users", "users") : 0,
     deposits: can("transactions")
-      ? db.prepare("SELECT COUNT(*) AS n FROM deposits WHERE status = 'processing'").get().n
+      ? db.prepare("SELECT COUNT(*) AS n FROM deposits WHERE status = 'processing' AND provider != 'pay0'").get().n
       : 0,
     withdrawals: can("transactions")
       ? db.prepare("SELECT COUNT(*) AS n FROM withdrawals WHERE status = 'pending'").get().n
@@ -1011,11 +1017,15 @@ adminRouter.get("/admin/transactions", requireAdmin, requirePermission("transact
 });
 
 adminRouter.get("/admin/deposits", requireAdmin, requirePermission("transactions"), (req, res) => {
+  // Credit paid online orders or close expired ones before the list is read.
+  void reconcilePay0Deposits();
   const page = Math.max(asInt(req.query.page, 1), 1);
   const pageSize = pageSizeOf(req.query.pageSize ?? 25);
   const total = db.prepare("SELECT COUNT(*) AS n FROM deposits").get().n;
   const rows = db
-    .prepare("SELECT * FROM deposits ORDER BY created_at DESC LIMIT ? OFFSET ?")
+    .prepare(
+      "SELECT * FROM deposits ORDER BY CASE WHEN status = 'processing' THEN 0 ELSE 1 END, created_at DESC LIMIT ? OFFSET ?",
+    )
     .all(pageSize, (page - 1) * pageSize);
   res.json({ rows: rows.map(depositJson), total, page, pageSize });
 });
