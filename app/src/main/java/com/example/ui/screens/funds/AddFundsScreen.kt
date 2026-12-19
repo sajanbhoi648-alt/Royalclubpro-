@@ -5,6 +5,7 @@ import com.example.ui.components.cinematicBackground
 import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -559,6 +560,47 @@ private fun UpiPaymentPanel(
     }
 }
 
+
+/**
+ * Opens UPI / Google Pay / other payment app links outside the WebView.
+ * Returns true when the link was handled (WebView must not load it).
+ */
+private fun openExternalPaymentLink(link: String, ctx: android.content.Context): Boolean {
+    if (link.isBlank()) return false
+    val lower = link.lowercase()
+    val isPaymentScheme = lower.startsWith("upi://") ||
+        lower.startsWith("intent://") ||
+        lower.startsWith("paytmmp://") ||
+        lower.startsWith("phonepe://") ||
+        lower.startsWith("gpay://") ||
+        lower.startsWith("tez://") ||
+        lower.startsWith("bhim://") ||
+        lower.startsWith("pay://")
+    if (!isPaymentScheme) return false
+    return try {
+        val intent = if (lower.startsWith("intent://")) {
+            Intent.parseUri(link, Intent.URI_INTENT_SCHEME).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        // Google Pay / UPI apps need a resolver; if none, show a clear message.
+        if (intent.resolveActivity(ctx.packageManager) == null) {
+            Toast.makeText(ctx, tr("Install a UPI app (Google Pay, PhonePe, Paytm) to pay."), Toast.LENGTH_LONG).show()
+        } else {
+            ctx.startActivity(intent)
+        }
+        true
+    } catch (e: Exception) {
+        Toast.makeText(ctx, tr("Could not open the payment app. Try another UPI app."), Toast.LENGTH_LONG).show()
+        true
+    }
+}
+
 /**
  * Gateway page inside the app (WebView). No browser opens, no URL bar is
  * shown. UPI app links (upi://, intent://) are handed to the UPI app, and
@@ -646,34 +688,41 @@ private fun InAppPaymentWebView(
                         settings.allowFileAccess = true
                         settings.allowContentAccess = true
                         settings.mediaPlaybackRequiresUserGesture = false
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        settings.setSupportMultipleWindows(true)
+                        webChromeClient = object : WebChromeClient() {
+                            // Google Pay buttons often open a popup window.
+                            override fun onCreateWindow(
+                                view: WebView?,
+                                isDialog: Boolean,
+                                isUserGesture: Boolean,
+                                resultMsg: android.os.Message?
+                            ): Boolean {
+                                val popup = WebView(ctx).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            v: WebView?,
+                                            request: WebResourceRequest?
+                                        ): Boolean {
+                                            return openExternalPaymentLink(request?.url?.toString().orEmpty(), ctx)
+                                        }
+                                    }
+                                }
+                                (resultMsg?.obj as? WebView.WebViewTransport)?.let { transport ->
+                                    transport.webView = popup
+                                    resultMsg.sendToTarget()
+                                }
+                                return true
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
                                 request: WebResourceRequest?
                             ): Boolean {
-                                val link = request?.url?.toString().orEmpty()
-                                // UPI app deep links go to the UPI app, not Chrome.
-                                if (link.startsWith("upi://", ignoreCase = true) ||
-                                    link.startsWith("intent://", ignoreCase = true) ||
-                                    link.startsWith("paytmmp://", ignoreCase = true) ||
-                                    link.startsWith("phonepe://", ignoreCase = true) ||
-                                    link.startsWith("gpay://", ignoreCase = true)
-                                ) {
-                                    val opened = runCatching {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        ctx.startActivity(intent)
-                                    }.isSuccess
-                                    if (!opened) {
-                                        Toast.makeText(
-                                            ctx,
-                                            tr("No UPI app found. Please pay ₹{0}.", amount.toInt()),
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                    return true
-                                }
-                                return false
+                                return openExternalPaymentLink(request?.url?.toString().orEmpty(), ctx)
                             }
 
                             override fun onPageFinished(view: WebView?, pageUrl: String?) {
