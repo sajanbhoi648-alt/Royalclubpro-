@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Smartphone
@@ -702,7 +703,7 @@ fun WithdrawalScreen(
                             value = otp,
                             onValueChange = { otp = it.filter(Char::isDigit).take(6) },
                             placeholder = tr("Email OTP"),
-                            icon = Icons.Outlined.Payments,
+                            icon = Icons.Outlined.Lock,
                             keyboardType = KeyboardType.Number,
                             testTag = "withdraw_otp_input"
                         )
@@ -754,7 +755,7 @@ fun WithdrawalScreen(
                                 value = emailCode,
                                 onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
                                 placeholder = tr("Email verification OTP"),
-                                icon = Icons.Outlined.Payments,
+                                icon = Icons.Outlined.Lock,
                                 keyboardType = KeyboardType.Number,
                                 testTag = "withdraw_email_verify_otp_input"
                             )
@@ -958,20 +959,6 @@ internal fun PeachWalletCard(
                         color = dk(Color(0xFF8A6D3B), Color.White.copy(alpha = 0.7f)),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(PeachCardBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AccountBalanceWallet,
-                        contentDescription = tr("Wallet"),
-                        tint = PeachGold,
-                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
