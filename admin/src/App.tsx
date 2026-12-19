@@ -222,11 +222,20 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
     }
   }, [email, tab, permissions, markBadgeSeen]);
 
+  // Quiet background poll: the pending counts and dashboard numbers stay
+  // fresh on every page, so new requests and reviews show up within 10 seconds.
   useEffect(() => {
     if (!email) return;
+    const canSeeDashboard = permissions.includes("dashboard");
     const interval = window.setInterval(async () => {
       try {
-        const badgeCounts = await api<SidebarBadges>("/admin/sidebar-badges");
+        const [badgeCounts, stats] = await Promise.all([
+          api<SidebarBadges>("/admin/sidebar-badges"),
+          canSeeDashboard
+            ? api<Dashboard>("/admin/dashboard").catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (stats) setDashboard(stats);
         const active = activeTabRef.current;
         setSidebarBadges({
           users: active === "users" ? 0 : badgeCounts.users,
@@ -236,9 +245,9 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
       } catch {
         // Ignore background poll error
       }
-    }, 30_000);
+    }, 10_000);
     return () => window.clearInterval(interval);
-  }, [email]);
+  }, [email, permissions]);
 
   useEffect(() => {
     const onHashChange = (): void => {

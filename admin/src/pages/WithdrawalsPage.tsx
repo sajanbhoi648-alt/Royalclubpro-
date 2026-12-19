@@ -73,6 +73,8 @@ export function WithdrawalsPage({
     })}`,
     onData: applyHistory,
     onError,
+    // Status and totals stay fresh on their own every 10 seconds.
+    pollMs: 10_000,
   });
 
   const { busyId, handleAction } = useWithdrawalAction<WithdrawHistoryItem>({
