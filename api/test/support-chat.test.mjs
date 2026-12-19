@@ -256,5 +256,18 @@ test("an image attachment is saved and can be opened again", async () => {
   const file = await call("GET", attachment.url, undefined, undefined, true);
   assert.equal(file.status, 200);
   assert.equal(file.headers.get("content-type"), "image/png");
+  assert.equal(file.headers.get("accept-ranges"), "bytes");
   assert.deepEqual(file.buffer, bytes);
+
+  // Phone players stream audio with a Range request and expect a partial reply.
+  const part = await fetch(`${base}${attachment.url}`, { headers: { Range: "bytes=0-3" } });
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get("content-range"), `bytes 0-3/${bytes.length}`);
+  assert.equal(part.headers.get("content-length"), "4");
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()), bytes.subarray(0, 4));
+
+  const openEnded = await fetch(`${base}${attachment.url}`, { headers: { Range: "bytes=4-" } });
+  assert.equal(openEnded.status, 206);
+  assert.equal(openEnded.headers.get("content-range"), `bytes 4-${bytes.length - 1}/${bytes.length}`);
+  assert.deepEqual(Buffer.from(await openEnded.arrayBuffer()), bytes.subarray(4));
 });

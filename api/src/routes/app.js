@@ -1871,12 +1871,56 @@ appRouter.post("/support/chat/threads/:id/rating", requireUser, (req, res) => {
 });
 
 // Random attachment ids let the app image loader open these links without a token.
+// Range support lets phone players stream and seek voice notes and videos.
 appRouter.get("/support/attachments/:id", (req, res) => {
   const row = db.prepare("SELECT * FROM support_chat_attachments WHERE id = ? LIMIT 1").get(req.params.id);
   if (!row) throw new HttpError(404, "Attachment not found.");
+  const buffer = Buffer.from(row.data, "base64");
+  const total = buffer.length;
+  const safeName = String(row.file_name || "attachment").replace(/[^A-Za-z0-9._-]/g, "_") || "attachment";
   res.setHeader("Content-Type", row.mime || "application/octet-stream");
+  res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Cache-Control", "private, max-age=86400");
-  res.send(Buffer.from(row.data, "base64"));
+  res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
+  const rangeHeader = req.headers.range ? String(req.headers.range).trim() : "";
+  const match = rangeHeader ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader) : null;
+  if (rangeHeader && !match) {
+    res.status(416);
+    res.setHeader("Content-Range", `bytes */${total}`);
+    res.end();
+    return;
+  }
+  if (match) {
+    let start;
+    let end;
+    if (match[1] === "") {
+      const suffix = Number(match[2]);
+      if (!Number.isFinite(suffix) || suffix <= 0) {
+        res.status(416);
+        res.setHeader("Content-Range", `bytes */${total}`);
+        res.end();
+        return;
+      }
+      start = Math.max(0, total - suffix);
+      end = total - 1;
+    } else {
+      start = Number(match[1]);
+      end = match[2] === "" ? total - 1 : Math.min(Number(match[2]), total - 1);
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start < 0 || start >= total) {
+      res.status(416);
+      res.setHeader("Content-Range", `bytes */${total}`);
+      res.end();
+      return;
+    }
+    res.status(206);
+    res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+    res.setHeader("Content-Length", String(end - start + 1));
+    res.end(buffer.subarray(start, end + 1));
+    return;
+  }
+  res.setHeader("Content-Length", String(total));
+  res.end(buffer);
 });
 
 appRouter.post("/notifications/fcm-token", requireUser, (req, res) => {
