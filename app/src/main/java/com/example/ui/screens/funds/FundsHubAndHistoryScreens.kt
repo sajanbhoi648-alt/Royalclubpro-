@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1440,7 +1441,9 @@ fun FundDepositHistoryScreen(
         )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -1540,7 +1543,9 @@ fun FundWithdrawHistoryScreen(
         )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -1744,7 +1749,7 @@ private fun FundHistoryCard(
                     ) {
                         FundHistoryInfoRow(label = tr("Date and time"), value = dateText.ifBlank { "-" })
                         HorizontalDivider(thickness = 1.dp, color = infoBorder)
-                        FundHistoryInfoRow(label = tr("Transaction ID"), value = transactionId)
+                        FundHistoryIdRow(label = tr("Transaction ID"), value = transactionId)
                         HorizontalDivider(thickness = 1.dp, color = infoBorder)
                         FundHistoryInfoRow(label = tr("Request Type"), value = tr(requestType))
                         HorizontalDivider(thickness = 1.dp, color = infoBorder)
@@ -1787,6 +1792,43 @@ private fun FundHistoryInfoRow(label: String, value: String) {
             color = PeachInk,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(0.58f)
+        )
+    }
+}
+
+/** Full-width transaction ID row, so long IDs stay on one clean line. */
+@Composable
+private fun FundHistoryIdRow(label: String, value: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label.uppercase(java.util.Locale.US),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 0.6.sp
+            ),
+            color = PeachMutedInk
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.5.sp,
+                letterSpacing = 0.2.sp,
+                fontFeatureSettings = "tnum"
+            ),
+            color = PeachInk,
+            softWrap = true,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

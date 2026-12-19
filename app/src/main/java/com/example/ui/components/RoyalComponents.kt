@@ -2887,6 +2887,9 @@ fun PeachScreenHeader(
     trailing: @Composable (() -> Unit)? = null
 ) {
     val dark = LocalDarkMode.current
+    val titleText = tr(title)
+    // Long titles shrink a little instead of showing "..." next to the wallet badge.
+    var titleSize by remember(titleText) { mutableStateOf(21.sp) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -2904,16 +2907,21 @@ fun PeachScreenHeader(
             )
         }
         Text(
-            text = tr(title),
+            text = titleText,
             style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = MontserratFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
+                fontSize = titleSize,
                 letterSpacing = 0.2.sp
             ),
             color = if (dark) DarkInk else PeachInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { layout ->
+                if (layout.hasVisualOverflow && titleSize.value > 14f) {
+                    titleSize = (titleSize.value - 1f).sp
+                }
+            },
             modifier = Modifier
                 .weight(1f)
                 .padding(start = if (menuAction != null) 2.dp else 14.dp)
