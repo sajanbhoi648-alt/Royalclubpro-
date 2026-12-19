@@ -1104,15 +1104,26 @@ for (const action of ["accept", "reject"]) {
       if (!row) throw new HttpError(404, "Withdrawal not found.");
       if (row.status !== "pending") throw bad("This withdrawal is already reviewed.");
       const note = String(req.body?.note ?? "");
-      if (action === "accept") {
-        debit(row.user_id, row.amount_paise, "withdrawal", "Withdrawal approved", row.id);
+      const heldPaise = Math.max(0, Number(row.held_paise) || 0);
+      db.transaction(() => {
+        if (action === "accept") {
+          // New requests hold the money already. Old pending rows never held it,
+          // so only the missing part is debited here.
+          const toDebit = row.amount_paise - heldPaise;
+          if (toDebit > 0) {
+            debit(row.user_id, toDebit, "withdrawal", "Withdrawal approved", row.id);
+          }
+          db.prepare(
+            "UPDATE users SET total_withdraw_paise = total_withdraw_paise + ? WHERE id = ?",
+          ).run(row.amount_paise, row.user_id);
+        } else if (heldPaise > 0) {
+          // Rejected: give the held money back to the member's wallet.
+          credit(row.user_id, heldPaise, "refund", "Withdrawal rejected - amount returned", row.id);
+        }
         db.prepare(
-          "UPDATE users SET total_withdraw_paise = total_withdraw_paise + ? WHERE id = ?",
-        ).run(row.amount_paise, row.user_id);
-      }
-      db.prepare(
-        "UPDATE withdrawals SET status = ?, admin_note = ?, reviewed_at = ? WHERE id = ?",
-      ).run(action === "accept" ? "approved" : "rejected", note, now(), row.id);
+          "UPDATE withdrawals SET status = ?, admin_note = ?, reviewed_at = ? WHERE id = ?",
+        ).run(action === "accept" ? "approved" : "rejected", note, now(), row.id);
+      })();
       res.json({
         ok: true,
         id: row.id,

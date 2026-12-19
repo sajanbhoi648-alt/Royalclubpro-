@@ -347,6 +347,9 @@ addColumn("users", "mpin_failed_attempts", "INTEGER DEFAULT 0");
 addColumn("users", "mpin_locked_until", "TEXT");
 // 0 while the fast signup is still on the profile or MPIN step.
 addColumn("users", "signup_complete", "INTEGER DEFAULT 1");
+// Money held from the wallet when the withdrawal was requested.
+// Old pending rows keep 0, so approving them still debits the wallet.
+addColumn("withdrawals", "held_paise", "INTEGER NOT NULL DEFAULT 0");
 // FAQ translations for the five app languages (JSON keyed by language code).
 addColumn("faqs", "translations", "TEXT");
 // Banner title translations for the five app languages.

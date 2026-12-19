@@ -6,6 +6,8 @@ import {
   clearUserSessions,
   createUserSession,
   currentUser,
+  requireAdmin,
+  requirePermission,
   requireUser,
   userPublic,
 } from "../auth.js";
@@ -905,7 +907,8 @@ appRouter.get("/payments/gateways", (_req, res) => {
 });
 
 // Shows whether the gateway accepts the saved key. No key is ever returned.
-appRouter.get("/payments/gateway-health", async (_req, res) => {
+// Admin only: each call sends a real test order, so it must never be public.
+appRouter.get("/payments/gateway-health", requireAdmin, requirePermission("settings"), async (_req, res) => {
   const report = {
     configured: pay0Enabled(),
     keyLength: pay0KeyLength(),
@@ -948,6 +951,7 @@ appRouter.post("/payments/orders", requireUser, idempotent("payment-orders", asy
       throw bad(`Minimum deposit is ₹${(settings.minDepositPaise / 100).toFixed(0)}.`);
     }
     if (amountPaise > MAX_DEPOSIT_PAISE) throw bad(`Maximum deposit is ${inr(MAX_DEPOSIT_PAISE)}.`);
+    enforceLimit(`payment-order-user:${req.user._id}`, 10, 10 * 60 * 1000, "Too many payment attempts.");
     if (!pay0Enabled()) {
       throw bad("Online payment is not available right now. Please try again later.");
     }
@@ -984,6 +988,7 @@ appRouter.post("/payments/orders/:id/sync", requireUser, async (req, res, next) 
       .prepare("SELECT * FROM deposits WHERE id = ? AND user_id = ?")
       .get(String(req.params.id), req.user._id);
     if (!row) throw new HttpError(404, "Payment order not found.");
+    enforceLimit(`pay-sync-user:${req.user._id}`, 30, 60 * 1000, "Too many status checks.");
     if (row.status !== "paid") {
       const state = await checkPay0Order(row.provider_order_id || row.id);
       if (state.state === "SUCCESS") creditPay0Deposit(row.id, state.utr);
@@ -1127,10 +1132,26 @@ appRouter.post("/withdrawals", requireUser, idempotent("withdrawals", (req, res)
   }
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
   if (user.balance_paise < amountPaise) throw bad("Wallet balance is too low.");
-  const pending = db
-    .prepare("SELECT COALESCE(SUM(amount_paise),0) AS n FROM withdrawals WHERE user_id = ? AND status = 'pending'")
-    .get(user.id).n;
-  if (pending > 0) throw bad("You already have a pending withdrawal request.");
+
+  // Method and payout details are checked before the OTP so a bad request
+  // never uses up the code.
+  const method = String(req.body?.method ?? "").toLowerCase() === "bank" ? "bank" : "upi";
+  if (method === "upi" && settings.upiWithdrawEnabled === false) {
+    throw bad("UPI withdrawal is currently unavailable. Please choose Bank.");
+  }
+  let details = {};
+  try {
+    details = req.body?.paymentDetails ?? req.body?.details ?? JSON.parse(user.bank_details || "{}");
+  } catch {
+    details = {};
+  }
+  const pendingOf = (userId) =>
+    db
+      .prepare("SELECT COALESCE(SUM(amount_paise),0) AS n FROM withdrawals WHERE user_id = ? AND status = 'pending'")
+      .get(userId).n;
+  if (pendingOf(user.id) > 0) throw bad("You already have a pending withdrawal request.");
+
+  enforceLimit(`withdraw-request-user:${user.id}`, 10, 10 * 60 * 1000, "Too many withdrawal requests.");
 
   // Every withdrawal needs the code sent to the member's email.
   const otp = String(req.body?.otp ?? "").trim();
@@ -1141,16 +1162,20 @@ appRouter.post("/withdrawals", requireUser, idempotent("withdrawals", (req, res)
     throw bad("This OTP was for a different amount. Please request a new OTP.");
   }
 
-  const method = String(req.body?.method ?? "").toLowerCase() === "bank" ? "bank" : "upi";
-  if (method === "upi" && settings.upiWithdrawEnabled === false) {
-    throw bad("UPI withdrawal is currently unavailable. Please choose Bank.");
-  }
-  const details = req.body?.paymentDetails ?? req.body?.details ?? JSON.parse(user.bank_details || "{}");
   const id = newId();
-  db.prepare(
-    `INSERT INTO withdrawals (id, user_id, amount_paise, method, payment_details, status, created_at)
-     VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-  ).run(id, user.id, amountPaise, method, JSON.stringify(details ?? {}), now());
+  const stamp = now();
+  let newBalancePaise = user.balance_paise - amountPaise;
+  // Hold the money at request time: the wallet is debited and the request is
+  // saved in one transaction. A rejected request gets a refund. An approved
+  // one is already paid, so the admin review never debits again.
+  db.transaction(() => {
+    if (pendingOf(user.id) > 0) throw bad("You already have a pending withdrawal request.");
+    newBalancePaise = debit(user.id, amountPaise, "withdrawal", "Withdrawal request", id);
+    db.prepare(
+      `INSERT INTO withdrawals (id, user_id, amount_paise, method, payment_details, status, created_at, held_paise)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`,
+    ).run(id, user.id, amountPaise, method, JSON.stringify(details ?? {}), stamp, amountPaise);
+  })();
   const withdrawal = {
     _id: id,
     id,
@@ -1161,18 +1186,18 @@ appRouter.post("/withdrawals", requireUser, idempotent("withdrawals", (req, res)
     destination: method === "bank" ? "Bank account" : "UPI",
     payoutDetails: JSON.stringify(details ?? {}),
     adminNote: "",
-    timestamp: now(),
+    timestamp: stamp,
   };
   res.status(201).json({
     ...withdrawal,
-    walletBalance: user.balance_paise / 100,
+    walletBalance: newBalancePaise / 100,
     withdrawal,
-    // No money moves until an admin approves, so the entry is a placeholder.
+    // The amount is held from the wallet now. A rejected request is refunded.
     passbookEntry: {
       id,
       title: "Withdrawal request",
       referenceCode: id,
-      dateTimeLabel: withdrawal.timestamp,
+      dateTimeLabel: stamp,
       categoryLabel: "withdrawal",
       transactionType: "withdrawal",
       gameType: "",
@@ -1181,9 +1206,10 @@ appRouter.post("/withdrawals", requireUser, idempotent("withdrawals", (req, res)
       isDebit: true,
       amount: amountPaise / 100,
       balanceBefore: user.balance_paise / 100,
-      balanceAfter: user.balance_paise / 100,
+      balanceAfter: newBalancePaise / 100,
       details: [
         "Withdrawal pending review",
+        "Amount held from wallet",
         method === "bank" ? "Bank transfer" : "UPI",
         method === "bank"
           ? [details?.bankName, details?.accountNumber, details?.ifscCode]
