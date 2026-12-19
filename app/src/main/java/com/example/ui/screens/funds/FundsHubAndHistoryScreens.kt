@@ -340,6 +340,7 @@ fun WithdrawalScreen(
     val member = uiState.memberProfile
     var showTermsModal by rememberSaveable { mutableStateOf(true) }
     var amount by rememberSaveable { mutableStateOf("") }
+    var amountError by rememberSaveable { mutableStateOf<String?>(null) }
     // Email is verified once and locked. Only admin can change it later.
     val emailLocked = member?.isEmailVerified == true
     var emailInput by rememberSaveable { mutableStateOf(member?.email.orEmpty()) }
@@ -420,7 +421,10 @@ fun WithdrawalScreen(
                 FundsSectionTitle(tr("ENTER AMOUNT"))
                 PeachInputRow(
                     value = amount,
-                    onValueChange = { amount = it.filter(Char::isDigit).take(7) },
+                    onValueChange = {
+                        amount = it.filter(Char::isDigit).take(7)
+                        amountError = null
+                    },
                     placeholder = tr("Enter Amount"),
                     icon = Icons.Outlined.Payments,
                     keyboardType = KeyboardType.Number,
@@ -438,12 +442,43 @@ fun WithdrawalScreen(
                         .padding(horizontal = 6.dp)
                         .testTag("withdraw_min_amount_hint")
                 )
+                if (amountError != null) {
+                    Text(
+                        text = amountError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        ),
+                        color = RoseError,
+                        modifier = Modifier
+                            .padding(horizontal = 6.dp)
+                            .testTag("withdraw_amount_error")
+                    )
+                }
 
                 FundsGoldButton(
                     text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
                     testTag = "request_withdrawal_button",
                     enabled = !withdrawPaused,
-                    onClick = { showBankDialog = true }
+                    onClick = {
+                        val parsed = amount.toDoubleOrNull() ?: 0.0
+                        val err = AuthInputValidator.validateWithdrawalAmount(
+                            parsed,
+                            uiState.minWithdrawalAmount,
+                            uiState.maxWithdrawalAmount
+                        ) ?: if (parsed > uiState.walletBalance) {
+                            tr("Insufficient wallet balance. Your balance is \u20B9{0}.", rupeeLabel(uiState.walletBalance))
+                        } else {
+                            null
+                        }
+                        if (err != null) {
+                            amountError = err
+                        } else {
+                            amountError = null
+                            showBankDialog = true
+                        }
+                    }
                 )
 
                 if (uiState.whatsappEnabled) {
