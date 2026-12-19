@@ -269,12 +269,15 @@ fun AddFundsScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                PeachWalletCard(
-                    userName = member?.fullName.orEmpty().ifBlank { tr("Member") },
-                    userPhone = member?.phone.orEmpty(),
-                    walletDisplay = uiState.walletDisplay,
-                    onWalletClick = {}
-                )
+                // No wallet card on the payment page.
+                if (activeOrder == null) {
+                    PeachWalletCard(
+                        userName = member?.fullName.orEmpty().ifBlank { tr("Member") },
+                        userPhone = member?.phone.orEmpty(),
+                        walletDisplay = uiState.walletDisplay,
+                        onWalletClick = {}
+                    )
+                }
 
                 if (activeOrder != null) {
                     val webUrl = activeOrder.checkoutUrl.ifBlank { activeOrder.upiIntent }
