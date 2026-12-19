@@ -429,7 +429,7 @@ fun AddFundsScreen(
 }
 
 @Composable
-private fun AddFundsWalletHero(userName: String, userPhone: String, walletDisplay: String) {
+internal fun AddFundsWalletHero(userName: String, userPhone: String, walletDisplay: String) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFF2A3554),

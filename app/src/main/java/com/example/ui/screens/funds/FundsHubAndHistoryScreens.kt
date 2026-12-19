@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.imePadding
@@ -100,6 +104,13 @@ import com.example.ui.theme.PeachGold
 import com.example.ui.theme.PeachInk as PeachInkLight
 import com.example.ui.theme.PeachMutedInk as PeachMutedInkLight
 import com.example.ui.theme.RoseError
+import com.example.ui.theme.HomeGold
+import com.example.ui.theme.HomeGoldLight
+import com.example.ui.theme.HomeNavyLight
+import com.example.ui.theme.HomeOutline
+import com.example.ui.theme.HomePeachWash
+import com.example.ui.theme.MontserratFontFamily
+import com.example.ui.theme.RobotoFontFamily
 import com.example.ui.theme.SecondaryText as SecondaryTextLight
 import com.example.ui.theme.WarmOutline
 import com.example.ui.theme.WhatsAppGreen
@@ -124,6 +135,18 @@ private val PeachCardBg: Color
     @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
 private val PeachCardOutline: Color
     @Composable get() = if (LocalDarkMode.current) DarkBorderColor else WarmOutline
+
+// Withdrawal Home-style colours, same as Add Funds.
+private val WdCardBg: Color
+    @Composable get() = if (LocalDarkMode.current) HomeNavyLight else Color.White
+private val WdInk: Color
+    @Composable get() = if (LocalDarkMode.current) Color.White else Color(0xFF262626)
+private val WdMuted: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFFC7CDDD) else Color(0xFF6B6B6B)
+private val WdBorder: Color
+    @Composable get() = if (LocalDarkMode.current) Color.White.copy(alpha = 0.14f) else HomeOutline
+private val WdTintBg: Color
+    @Composable get() = if (LocalDarkMode.current) Color.White.copy(alpha = 0.06f) else Color(0xFFFFF6E6)
 
 private const val FUNDS_HISTORY_PAGE_SIZE = 6
 
@@ -221,6 +244,146 @@ fun FundsHubScreen(
 }
 
 @Composable
+private fun WdSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontFamily = MontserratFontFamily,
+            fontWeight = FontWeight.Black,
+            fontSize = 13.sp,
+            letterSpacing = 0.6.sp
+        ),
+        color = HomeGold
+    )
+}
+
+@Composable
+private fun WdField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    testTag: String,
+    prefix: String = "",
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(WdTintBg)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (prefix.isNotEmpty()) {
+            Text(
+                text = prefix,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = RobotoFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 22.sp
+                ),
+                color = HomeGold
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                fontFeatureSettings = "tnum",
+                color = WdInk
+            ),
+            cursorBrush = SolidColor(WdInk),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            modifier = Modifier.weight(1f).testTag(testTag),
+            decorationBox = { innerTextField ->
+                Box {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = tr(placeholder),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            ),
+                            color = WdMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun RowScope.WdMethodCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) HomeGoldLight else WdCardBg,
+        border = BorderStroke(1.dp, if (selected) HomeGold else WdBorder),
+        shadowElevation = if (selected) 2.dp else 0.dp,
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) HomeGold else WdTintBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) Color.White else HomeGold,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                ),
+                color = if (selected) Color(0xFF7A5510) else WdInk,
+                maxLines = 1
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily),
+                    color = if (selected) Color(0xFF7A5510) else WdMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun WithdrawalScreen(
     uiState: RoyalClubUiState,
     onBack: () -> Unit,
@@ -249,16 +412,21 @@ fun WithdrawalScreen(
     }
     val activeMethod = if (selectedMethod == "UPI" && !upiAvailable) "Bank" else selectedMethod
     val withdrawPaused = !uiState.withdrawEnabled
+    val dark = uiState.preferences.darkModeEnabled
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .cinematicBackground()
+            .then(if (dark) Modifier.cinematicBackground() else Modifier.background(HomePeachWash))
             .testTag("screen_withdrawals")
     ) {
         PeachScreenHeader(
             title = tr("Withdraw Fund"),
-            onBack = onBack
+            onBack = onBack,
+            onOpenMenu = null,
+            walletDisplay = uiState.walletDisplay,
+            onWalletClick = onOpenAddFunds
         )
 
         Column(
@@ -266,25 +434,33 @@ fun WithdrawalScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(bottom = 24.dp + navBottom),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 640.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                PeachWalletCard(
+                if (uiState.activeError != null) {
+                    ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                // Navy-gold wallet hero, same as Add Funds / Home.
+                AddFundsWalletHero(
                     userName = member?.fullName.orEmpty().ifBlank { tr("Member") },
                     userPhone = member?.phone.orEmpty(),
-                    walletDisplay = uiState.walletDisplay,
-                    onWalletClick = onOpenAddFunds
+                    walletDisplay = uiState.walletDisplay
                 )
 
                 if (withdrawPaused) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = PeachCardBg,
+                        shape = RoundedCornerShape(12.dp),
+                        color = WdCardBg,
                         border = BorderStroke(1.dp, RoseError),
+                        shadowElevation = 2.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -304,11 +480,13 @@ fun WithdrawalScreen(
                 // Call / WhatsApp support card (admin can hide it).
                 if (uiState.whatsappEnabled) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = PeachCardBg,
+                    shape = RoundedCornerShape(12.dp),
+                    color = WdCardBg,
+                    border = BorderStroke(1.dp, WdBorder),
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             launchExternalUrl(
                                 context = context,
@@ -379,127 +557,83 @@ fun WithdrawalScreen(
                 }
                 }
 
-                Text(
-                    text = tr("Withdraw Fund"),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    ),
-                    color = PeachInk,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                )
-
-                PeachInputRow(
-                    value = amount,
-                    onValueChange = { amount = it.filter(Char::isDigit).take(7) },
-                    placeholder = tr("Enter Amount"),
-                    icon = Icons.Outlined.Payments,
-                    keyboardType = KeyboardType.Number,
-                    testTag = "withdraw_amount_input"
-                )
-
-                // Bank / UPI selection.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                // White Home-style amount card, same as Add Funds.
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = WdCardBg,
+                    border = BorderStroke(1.dp, WdBorder),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { selectedMethod = "Bank" }
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        RadioButton(
-                            selected = activeMethod == "Bank",
-                            onClick = { selectedMethod = "Bank" },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = PeachInk,
-                                unselectedColor = PeachInk
-                            )
+                        WdSectionLabel(tr("ENTER AMOUNT"))
+                        WdField(
+                            value = amount,
+                            onValueChange = { amount = it.filter(Char::isDigit).take(7) },
+                            placeholder = tr("Enter Amount"),
+                            prefix = "₹",
+                            keyboardType = KeyboardType.Number,
+                            testTag = "withdraw_amount_input"
                         )
-                        Column {
-                            Text(
-                                text = tr("Bank"),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 14.sp
-                                ),
-                                color = PeachInk
+                        WdSectionLabel(tr("WITHDRAW TO"))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            WdMethodCard(
+                                title = tr("Bank"),
+                                subtitle = if (saved.bankAccountNumber.isNotBlank()) {
+                                    "${saved.bankName.ifBlank { tr("Bank") }} • ${saved.bankAccountNumber}"
+                                } else "",
+                                icon = Icons.Outlined.AccountBalance,
+                                selected = activeMethod == "Bank",
+                                onClick = { selectedMethod = "Bank" }
                             )
-                            if (saved.bankAccountNumber.isNotBlank()) {
-                                Text(
-                                    text = "${saved.bankName.ifBlank { tr("Bank") }} • ${saved.bankAccountNumber}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PeachMutedInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            if (upiAvailable) {
+                                WdMethodCard(
+                                    title = tr("UPI"),
+                                    subtitle = saved.upiIdOrPhone,
+                                    icon = Icons.Outlined.Payments,
+                                    selected = activeMethod == "UPI",
+                                    onClick = { selectedMethod = "UPI" }
                                 )
                             }
                         }
-                    }
-
-                    if (upiAvailable) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { selectedMethod = "UPI" }
-                    ) {
-                        RadioButton(
-                            selected = activeMethod == "UPI",
-                            onClick = { selectedMethod = "UPI" },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = PeachInk,
-                                unselectedColor = PeachInk
-                            )
-                        )
-                        Column {
-                            Text(
-                                text = tr("UPI"),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 14.sp
-                                ),
-                                color = PeachInk
-                            )
-                            if (saved.upiIdOrPhone.isNotBlank()) {
-                                Text(
-                                    text = saved.upiIdOrPhone,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PeachMutedInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
                     }
                 }
 
                 if (emailLocked) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = PeachCardBg,
+                        color = WdCardBg,
+                        border = BorderStroke(1.dp, WdBorder),
+                        shadowElevation = 2.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Email,
-                                contentDescription = null,
-                                tint = PeachInk,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(HomeGold),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Email,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
+                                WdSectionLabel(tr("EMAIL OTP"))
                                 Text(
                                     text = member?.email.orEmpty(),
                                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -507,24 +641,23 @@ fun WithdrawalScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp
                                     ),
-                                    color = PeachInk,
+                                    color = WdInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = tr("Email is locked. Only admin can change it."),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = PeachMutedInk
+                                    color = WdMuted
                                 )
                             }
                         }
                     }
 
-                    PeachInputRow(
+                    WdField(
                         value = otp,
                         onValueChange = { otp = it.filter(Char::isDigit).take(6) },
                         placeholder = tr("Email OTP"),
-                        icon = Icons.Outlined.Payments,
                         keyboardType = KeyboardType.Number,
                         testTag = "withdraw_otp_input"
                     )
@@ -558,11 +691,10 @@ fun WithdrawalScreen(
                         ),
                         color = PeachMutedInk
                     )
-                    PeachInputRow(
+                    WdField(
                         value = emailInput,
                         onValueChange = { emailInput = it.trim() },
                         placeholder = tr("Your email for OTP"),
-                        icon = Icons.Outlined.Email,
                         keyboardType = KeyboardType.Email,
                         testTag = "withdraw_email_input"
                     )
@@ -586,11 +718,10 @@ fun WithdrawalScreen(
                                 .testTag("withdraw_send_email_otp_button")
                         )
                     } else {
-                        PeachInputRow(
+                        WdField(
                             value = emailCode,
                             onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
                             placeholder = tr("Email verification OTP"),
-                            icon = Icons.Outlined.Payments,
                             keyboardType = KeyboardType.Number,
                             testTag = "withdraw_email_verify_otp_input"
                         )
@@ -660,10 +791,10 @@ fun WithdrawalScreen(
     if (showTermsModal && !withdrawPaused) {
         RoyalPopupDialogFrame(onDismissRequest = { showTermsModal = false }) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = PeachCardBg,
-                border = BorderStroke(1.dp, PeachCardOutline),
-                shadowElevation = 10.dp,
+                shape = RoundedCornerShape(12.dp),
+                color = WdCardBg,
+                border = BorderStroke(1.dp, WdBorder),
+                shadowElevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 380.dp)
@@ -678,18 +809,19 @@ fun WithdrawalScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                                                .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(dk(Color(0xFFFFE9D2), DarkCardAlt))
-                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(WdTintBg)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
                         Text(
                             text = tr("WITHDRAWAL LIMITS & TIMINGS"),
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = MontserratFontFamily,
+                                fontWeight = FontWeight.Black,
                                 letterSpacing = 0.6.sp
                             ),
-                            color = dk(Color(0xFF5A2A00), Color.White)
+                            color = HomeGold
                         )
                     }
 
