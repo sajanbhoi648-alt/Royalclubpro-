@@ -228,42 +228,7 @@ fun FundsHubScreen(
 
 
 @Composable
-private fun StepHeader(step: String, title: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(PeachGold),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = step,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = MontserratFontFamily,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 13.sp
-                ),
-                color = Color.White
-            )
-        }
-        Spacer(Modifier.width(9.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = MontserratFontFamily,
-                fontWeight = FontWeight.Black,
-                fontSize = 13.sp,
-                letterSpacing = 0.7.sp
-            ),
-            color = PeachInk,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun RowScope.MethodOptionCard(
+private fun PopupAccountOption(
     title: String,
     subtitle: String,
     icon: ImageVector,
@@ -272,24 +237,22 @@ private fun RowScope.MethodOptionCard(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) PeachGold.copy(alpha = 0.12f) else PeachCardBg,
-        border = BorderStroke(1.dp, if (selected) PeachGold else PeachCardOutline),
-        shadowElevation = if (selected) 3.dp else 0.dp,
+        color = if (selected) Color(0xFFFFF6E5) else Color.White,
+        border = BorderStroke(1.5.dp, if (selected) PeachGold else Color(0xFFF0E2CC)),
         modifier = Modifier
-            .weight(1f)
+            .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(if (selected) PeachGold else PeachCardBg),
+                    .background(if (selected) PeachGold else Color(0xFFF8F1E2)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -299,26 +262,55 @@ private fun RowScope.MethodOptionCard(
                     modifier = Modifier.size(24.dp)
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                ),
-                color = PeachInk,
-                maxLines = 1
-            )
-            if (subtitle.isNotBlank()) {
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily),
-                    color = PeachMutedInk,
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                    color = Color(0xFF262626),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF888888),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (selected) {
+                Text(
+                    text = "\u2713",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                    color = PeachGold
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun PopupConfirmRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color(0xFF888888)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            color = Color(0xFF262626),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 16.dp)
+        )
     }
 }
 
@@ -383,6 +375,17 @@ fun WithdrawalScreen(
     val activeMethod = if (selectedMethod == "UPI" && !upiAvailable) "Bank" else selectedMethod
     val withdrawPaused = !uiState.withdrawEnabled
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var showBankDialog by rememberSaveable { mutableStateOf(false) }
+    var showEmailDialog by rememberSaveable { mutableStateOf(false) }
+    var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    val destinationText = if (activeMethod == "UPI") saved.upiIdOrPhone else saved.bankAccountNumber
+    val destinationTitle = if (activeMethod == "UPI") {
+        tr("UPI")
+    } else if (saved.bankAccountNumber.isNotBlank()) {
+        "${tr("Bank")} \u2022\u2022 ${saved.bankAccountNumber.takeLast(4)}"
+    } else {
+        tr("Bank")
+    }
 
     Column(
         modifier = Modifier
@@ -437,7 +440,7 @@ fun WithdrawalScreen(
                     }
                 }
 
-                StepHeader(step = "1", title = tr("ENTER AMOUNT"))
+                FundsSectionTitle(tr("ENTER AMOUNT"))
                 PeachInputRow(
                     value = amount,
                     onValueChange = { amount = it.filter(Char::isDigit).take(7) },
@@ -447,7 +450,7 @@ fun WithdrawalScreen(
                     testTag = "withdraw_amount_input"
                 )
                 Text(
-                    text = tr("Minimum ₹{0} • Maximum ₹{1}", rupeeLabel(uiState.minWithdrawalAmount), rupeeLabel(uiState.maxWithdrawalAmount)),
+                    text = tr("Minimum \u20B9{0} \u2022 Maximum \u20B9{1}", rupeeLabel(uiState.minWithdrawalAmount), rupeeLabel(uiState.maxWithdrawalAmount)),
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -458,180 +461,7 @@ fun WithdrawalScreen(
                         .padding(horizontal = 6.dp)
                         .testTag("withdraw_min_amount_hint")
                 )
-                StepHeader(step = "2", title = tr("SELECT BANK ACCOUNT"))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MethodOptionCard(
-                        title = tr("Bank"),
-                        subtitle = if (saved.bankAccountNumber.isNotBlank()) {
-                            "${saved.bankName.ifBlank { tr("Bank") }} • ${saved.bankAccountNumber}"
-                        } else "",
-                        icon = Icons.Outlined.AccountBalance,
-                        selected = activeMethod == "Bank",
-                        onClick = { selectedMethod = "Bank" }
-                    )
-                    if (upiAvailable) {
-                        MethodOptionCard(
-                            title = tr("UPI"),
-                            subtitle = saved.upiIdOrPhone,
-                            icon = Icons.Outlined.Payments,
-                            selected = activeMethod == "UPI",
-                            onClick = { selectedMethod = "UPI" }
-                        )
-                    }
-                }
 
-                StepHeader(step = "3", title = tr("EMAIL VERIFICATION"))
-                if (emailLocked) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = PeachCardBg,
-                        border = BorderStroke(1.dp, PeachCardOutline),
-                        shadowElevation = 3.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(PeachGold),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Email,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = member?.email.orEmpty(),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    ),
-                                    color = PeachInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = tr("Email is locked. Only admin can change it."),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PeachMutedInk
-                                )
-                            }
-                        }
-                    }
-
-                    PeachInputRow(
-                        value = otp,
-                        onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-                        placeholder = tr("Email OTP"),
-                        icon = Icons.Outlined.Payments,
-                        keyboardType = KeyboardType.Number,
-                        testTag = "withdraw_otp_input"
-                    )
-
-                    val sendingWithdrawOtp = uiState.isSendingWithdrawOtp
-                    FundsTextButton(
-                        text = if (sendingWithdrawOtp) tr("SENDING OTP...") else tr("SEND OTP TO MY EMAIL"),
-                        testTag = "withdraw_send_otp_button",
-                        enabled = !sendingWithdrawOtp,
-                        onClick = { onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, member?.email.orEmpty()) }
-                    )
-                } else {
-                    Text(
-                        text = tr("Verify your email once. The withdrawal OTP goes to this email. Only admin can change it later."),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 12.5.sp,
-                            lineHeight = 17.sp
-                        ),
-                        color = PeachMutedInk
-                    )
-                    PeachInputRow(
-                        value = emailInput,
-                        onValueChange = { emailInput = it.trim() },
-                        placeholder = tr("Your email for OTP"),
-                        icon = Icons.Outlined.Email,
-                        keyboardType = KeyboardType.Email,
-                        testTag = "withdraw_email_input"
-                    )
-                    if (!emailOtpSent) {
-                        FundsTextButton(
-                            text = tr("SEND EMAIL OTP"),
-                            testTag = "withdraw_send_email_otp_button",
-                            enabled = !uiState.isLoading,
-                            onClick = { onSendEmailOtp(emailInput) { emailOtpSent = true } }
-                        )
-                    } else {
-                        PeachInputRow(
-                            value = emailCode,
-                            onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
-                            placeholder = tr("Email verification OTP"),
-                            icon = Icons.Outlined.Payments,
-                            keyboardType = KeyboardType.Number,
-                            testTag = "withdraw_email_verify_otp_input"
-                        )
-                        FundsTextButton(
-                            text = tr("VERIFY EMAIL"),
-                            testTag = "withdraw_verify_email_button",
-                            enabled = !uiState.isLoading,
-                            onClick = {
-                                onVerifyEmailOtp(emailInput, emailCode) {
-                                    emailOtpSent = false
-                                    emailCode = ""
-                                }
-                            }
-                        )
-                        Text(
-                            text = tr("Resend OTP"),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = PeachGold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(enabled = !uiState.isLoading) {
-                                    onSendEmailOtp(emailInput) {}
-                                }
-                                .padding(vertical = 6.dp)
-                                .testTag("withdraw_resend_email_otp_button")
-                        )
-                    }
-                }
-
-                StepHeader(step = "4", title = tr("SEND REQUEST"))
-                FundsGoldButton(
-                    text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
-                    testTag = "request_withdrawal_button",
-                    enabled = !withdrawPaused && emailLocked,
-                    onClick = {
-                        val parsed = amount.toDoubleOrNull() ?: 0.0
-                        val destination = if (activeMethod == "UPI") {
-                            saved.upiIdOrPhone
-                        } else {
-                            saved.bankAccountNumber
-                        }
-                        onRequestWithdrawal(parsed, destination, activeMethod, otp) {
-                            amount = ""
-                            otp = ""
-                        }
-                    }
-                )
-
-                Spacer(Modifier.height(10.dp))
-                // Call / WhatsApp support card (admin can hide it).
-                if (uiState.whatsappEnabled) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = PeachCardBg,
@@ -640,76 +470,390 @@ fun WithdrawalScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable {
-                            launchExternalUrl(
-                                context = context,
-                                url = uiState.supportWhatsappUrl,
-                                onFallback = {}
+                        .clickable { showBankDialog = true }
+                        .testTag("withdraw_bank_row")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(PeachGold),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (activeMethod == "UPI") Icons.Outlined.Payments else Icons.Outlined.AccountBalance,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = tr("Call or WhatsApp for Withdraw Related Queries"),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                lineHeight = 17.sp
-                            ),
-                            color = PeachInk,
-                            textAlign = TextAlign.Center
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(WhatsAppGreen),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                    contentDescription = tr("WhatsApp Support"),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("10:00 AM - 10:00 PM"),
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
-                                    ),
-                                    color = PeachSuccessGreen
-                                )
-                                Text(
-                                    text = tr("WhatsApp Support"),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
-                                    ),
-                                    color = PeachInk
-                                )
-                            }
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("WITHDRAW TO"),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.6.sp
+                                ),
+                                color = PeachGold
+                            )
+                            Text(
+                                text = destinationTitle,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                ),
+                                color = PeachInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (activeMethod == "UPI") saved.upiIdOrPhone else saved.bankName.ifBlank { tr("Bank") },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PeachMutedInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
+                        Text(
+                            text = tr("CHANGE \u203A"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black, fontSize = 12.sp),
+                            color = PeachGold
+                        )
                     }
                 }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = PeachCardBg,
+                    border = BorderStroke(1.dp, PeachCardOutline),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showEmailDialog = true }
+                        .testTag("withdraw_email_row")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(PeachGold),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Email,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("EMAIL"),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = MontserratFontFamily,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.6.sp
+                                ),
+                                color = PeachGold
+                            )
+                            Text(
+                                text = member?.email.orEmpty().ifBlank { tr("Not added") },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                ),
+                                color = PeachInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (emailLocked) tr("Verified") else tr("Tap to verify OTP"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (emailLocked) PeachSuccessGreen else PeachMutedInk
+                            )
+                        }
+                        Text(
+                            text = if (emailLocked) tr("VERIFIED") else tr("VERIFY \u203A"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black, fontSize = 12.sp),
+                            color = if (emailLocked) PeachSuccessGreen else PeachGold
+                        )
+                    }
                 }
 
+                FundsGoldButton(
+                    text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
+                    testTag = "request_withdrawal_button",
+                    enabled = !withdrawPaused && emailLocked,
+                    onClick = { showConfirmDialog = true }
+                )
+
+                if (uiState.whatsappEnabled) {
+                    Text(
+                        text = tr("WhatsApp Support 10:00 AM - 10:00 PM"),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        ),
+                        color = PeachSuccessGreen,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                launchExternalUrl(
+                                    context = context,
+                                    url = uiState.supportWhatsappUrl,
+                                    onFallback = {}
+                                )
+                            }
+                            .padding(vertical = 4.dp)
+                    )
+                }
+
+            }
+        }
+    }
+
+
+    if (showBankDialog) {
+        RoyalPopupDialogFrame(onDismissRequest = { showBankDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 380.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = tr("Select Account"),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 16.sp
+                        ),
+                        color = Color(0xFF262626),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    PopupAccountOption(
+                        title = if (saved.bankAccountNumber.isNotBlank()) "${tr("Bank")} \u2022\u2022 ${saved.bankAccountNumber.takeLast(4)}" else tr("Bank"),
+                        subtitle = saved.bankName.ifBlank { tr("Bank") },
+                        icon = Icons.Outlined.AccountBalance,
+                        selected = activeMethod == "Bank",
+                        onClick = {
+                            selectedMethod = "Bank"
+                            showBankDialog = false
+                        }
+                    )
+                    if (upiAvailable) {
+                        PopupAccountOption(
+                            title = tr("UPI"),
+                            subtitle = saved.upiIdOrPhone,
+                            icon = Icons.Outlined.Payments,
+                            selected = activeMethod == "UPI",
+                            onClick = {
+                                selectedMethod = "UPI"
+                                showBankDialog = false
+                            }
+                        )
+                    }
+                    FundsTextButton(
+                        text = tr("CANCEL"),
+                        testTag = "withdraw_bank_cancel_button",
+                        enabled = true,
+                        onClick = { showBankDialog = false }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showEmailDialog) {
+        RoyalPopupDialogFrame(onDismissRequest = { showEmailDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 380.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = tr("Email Verification"),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 16.sp
+                        ),
+                        color = Color(0xFF262626),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (emailLocked) {
+                        Text(
+                            text = member?.email.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF262626),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        PeachInputRow(
+                            value = otp,
+                            onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                            placeholder = tr("Email OTP"),
+                            icon = Icons.Outlined.Payments,
+                            keyboardType = KeyboardType.Number,
+                            testTag = "withdraw_otp_input"
+                        )
+                        val sendingWithdrawOtp = uiState.isSendingWithdrawOtp
+                        FundsTextButton(
+                            text = if (sendingWithdrawOtp) tr("SENDING OTP...") else tr("SEND OTP TO MY EMAIL"),
+                            testTag = "withdraw_send_otp_button",
+                            enabled = !sendingWithdrawOtp,
+                            onClick = { onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, member?.email.orEmpty()) }
+                        )
+                    } else {
+                        Text(
+                            text = tr("Verify your email once. The withdrawal OTP goes to this email. Only admin can change it later."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF888888)
+                        )
+                        PeachInputRow(
+                            value = emailInput,
+                            onValueChange = { emailInput = it.trim() },
+                            placeholder = tr("Your email for OTP"),
+                            icon = Icons.Outlined.Email,
+                            keyboardType = KeyboardType.Email,
+                            testTag = "withdraw_email_input"
+                        )
+                        if (!emailOtpSent) {
+                            FundsTextButton(
+                                text = tr("SEND EMAIL OTP"),
+                                testTag = "withdraw_send_email_otp_button",
+                                enabled = !uiState.isLoading,
+                                onClick = { onSendEmailOtp(emailInput) { emailOtpSent = true } }
+                            )
+                        } else {
+                            PeachInputRow(
+                                value = emailCode,
+                                onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
+                                placeholder = tr("Email verification OTP"),
+                                icon = Icons.Outlined.Payments,
+                                keyboardType = KeyboardType.Number,
+                                testTag = "withdraw_email_verify_otp_input"
+                            )
+                            FundsTextButton(
+                                text = tr("VERIFY EMAIL"),
+                                testTag = "withdraw_verify_email_button",
+                                enabled = !uiState.isLoading,
+                                onClick = {
+                                    onVerifyEmailOtp(emailInput, emailCode) {
+                                        emailOtpSent = false
+                                        emailCode = ""
+                                    }
+                                }
+                            )
+                            Text(
+                                text = tr("Resend OTP"),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = PeachGold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(enabled = !uiState.isLoading) {
+                                        onSendEmailOtp(emailInput) {}
+                                    }
+                                    .padding(vertical = 6.dp)
+                                    .testTag("withdraw_resend_email_otp_button")
+                            )
+                        }
+                    }
+                    FundsTextButton(
+                        text = tr("CANCEL"),
+                        testTag = "withdraw_email_cancel_button",
+                        enabled = true,
+                        onClick = { showEmailDialog = false }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showConfirmDialog) {
+        RoyalPopupDialogFrame(onDismissRequest = { showConfirmDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 380.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = tr("Confirm Request"),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = MontserratFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 16.sp
+                        ),
+                        color = Color(0xFF262626),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    PopupConfirmRow(label = tr("Amount"), value = "\u20B9${amount.ifBlank { "0" }}")
+                    PopupConfirmRow(label = tr("To"), value = destinationTitle)
+                    PopupConfirmRow(label = tr("Email"), value = member?.email.orEmpty())
+                    FundsGoldButton(
+                        text = tr("CONFIRM & SEND"),
+                        testTag = "withdraw_confirm_button",
+                        enabled = true,
+                        onClick = {
+                            val parsed = amount.toDoubleOrNull() ?: 0.0
+                            onRequestWithdrawal(parsed, destinationText, activeMethod, otp) {
+                                amount = ""
+                                otp = ""
+                                showConfirmDialog = false
+                            }
+                        }
+                    )
+                    FundsTextButton(
+                        text = tr("CANCEL"),
+                        testTag = "withdraw_confirm_cancel_button",
+                        enabled = true,
+                        onClick = { showConfirmDialog = false }
+                    )
+                }
             }
         }
     }
