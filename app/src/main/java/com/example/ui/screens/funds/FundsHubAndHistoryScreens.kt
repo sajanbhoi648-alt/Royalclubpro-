@@ -1274,11 +1274,20 @@ fun FundDepositHistoryScreen(
                 ) { dep ->
                     val isRejected = dep.status.contains("REJECT", ignoreCase = true) ||
                         dep.status.contains("FAIL", ignoreCase = true)
+                    val isPending = !isRejected && (
+                        dep.status.contains("PROCESS", ignoreCase = true) ||
+                            dep.status.contains("PENDING", ignoreCase = true) ||
+                            dep.status.equals("created", ignoreCase = true)
+                        )
                     FundHistoryCard(
                         timestamp = dep.timestamp,
-                        statusText = if (isRejected) "Rejected" else "Success",
-                        isSuccess = !isRejected,
-                        isPending = false,
+                        statusText = when {
+                            isRejected -> "Rejected"
+                            isPending -> "Pending"
+                            else -> "Success"
+                        },
+                        isSuccess = !isRejected && !isPending,
+                        isPending = isPending,
                         amountText = "₹${formatMoney(dep.amount)}",
                         transactionId = dep.id,
                         requestType = "Credit",
