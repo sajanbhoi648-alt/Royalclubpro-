@@ -834,6 +834,76 @@ appRouter.post("/deposits", requireUser, idempotent("deposits", (req, res) => {
   });
 }));
 
+/* ----------------------------------------------- IFSC / bank branch lookup */
+
+const ifscCache = new Map();
+
+async function fetchIfscBranch(code) {
+  // Razorpay's free public IFSC directory (RBI / NPCI data). No key needed.
+  try {
+    const res = await fetch(`https://ifsc.razorpay.com/${encodeURIComponent(code)}`, {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (res.status === 404) return null;
+    if (res.ok) {
+      const row = await res.json();
+      if (row && row.BANK) {
+        return {
+          ifsc: code,
+          bankName: String(row.BANK || ""),
+          branch: String(row.BRANCH || ""),
+          address: String(row.ADDRESS || ""),
+          city: String(row.CITY || ""),
+          state: String(row.STATE || ""),
+          micr: String(row.MICR || ""),
+          upi: row.UPI === true,
+        };
+      }
+      return null;
+    }
+  } catch {
+    // Network problem: try the backup directory below.
+  }
+  try {
+    const res = await fetch(`https://api.dharun.dev/v1/ifsc/${encodeURIComponent(code)}`, {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json())?.data;
+    if (!data) return null;
+    return {
+      ifsc: code,
+      bankName: String(data.bank?.name || ""),
+      branch: String(data.branch || ""),
+      address: String(data.address || ""),
+      city: String(data.city || ""),
+      state: String(data.state || ""),
+      micr: String(data.micr || ""),
+      upi: data.upi === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Bank name, branch and address for an IFSC code, used by the withdrawal form.
+appRouter.get("/bank/ifsc/:ifsc", requireUser, async (req, res, next) => {
+  try {
+    enforceLimit(`ifsc-user:${req.user._id}`, 30, 60 * 1000, "Too many IFSC checks. Try again in a minute.");
+    const code = String(req.params.ifsc || "").trim().toUpperCase();
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) throw bad("Enter a valid 11 character IFSC code.");
+    const cached = ifscCache.get(code);
+    if (cached) return res.json(cached);
+    const info = await fetchIfscBranch(code);
+    if (!info) throw new HttpError(404, "IFSC code not found. Check the code and try again.");
+    if (ifscCache.size >= 1000) ifscCache.clear();
+    ifscCache.set(code, info);
+    res.json(info);
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* ----------------------------------------------- pay0 online wallet top-up */
 
 const pay0OrderJson = (row) => ({
