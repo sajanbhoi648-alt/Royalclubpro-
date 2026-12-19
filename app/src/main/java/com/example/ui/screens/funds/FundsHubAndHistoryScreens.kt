@@ -1412,6 +1412,13 @@ fun FundDepositHistoryScreen(
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {}
 ) {
+    var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val entries = remember(uiState.deposits, selectedDate) {
+        val date = selectedDate
+        if (date == null) uiState.deposits
+        else uiState.deposits.filter { fundHistoryDateKey(it.timestamp) == date }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1425,6 +1432,13 @@ fun FundDepositHistoryScreen(
             onWalletClick = onOpenAddFunds
         )
 
+        HistoryDateFilterBar(
+            selectedDate = selectedDate,
+            countLabel = if (selectedDate == null) "" else fundHistoryCountLabel(entries.size),
+            onPickDate = { selectedDate = it },
+            onClear = { selectedDate = null }
+        )
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1433,7 +1447,7 @@ fun FundDepositHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (uiState.deposits.isEmpty()) {
+            if (entries.isEmpty()) {
                 item(key = "empty_deposits", contentType = "empty_state") {
                     Box(
                         modifier = Modifier
@@ -1441,20 +1455,42 @@ fun FundDepositHistoryScreen(
                             .height(360.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = tr("Data Not Found"),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            ),
-                            color = PeachMutedInk
-                        )
+                        Column(
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (selectedDate != null) {
+                                    tr("No Entries On {0}", fundHistoryStamp(selectedDate.orEmpty()))
+                                } else {
+                                    tr("Data Not Found")
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                ),
+                                color = PeachMutedInk,
+                                textAlign = TextAlign.Center
+                            )
+                            if (selectedDate != null) {
+                                Text(
+                                    text = tr("Pick another date or tap All to see every entry."),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 12.5.sp
+                                    ),
+                                    color = PeachMutedInk,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
                 }
             } else {
                 items(
-                    items = uiState.deposits,
+                    items = entries,
                     key = { it.id },
                     contentType = { "fund_history_card" }
                 ) { dep ->
@@ -1493,6 +1529,13 @@ fun FundWithdrawHistoryScreen(
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {}
 ) {
+    var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val entries = remember(uiState.withdrawals, selectedDate) {
+        val date = selectedDate
+        if (date == null) uiState.withdrawals
+        else uiState.withdrawals.filter { fundHistoryDateKey(it.timestamp) == date }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1506,6 +1549,13 @@ fun FundWithdrawHistoryScreen(
             onWalletClick = onOpenAddFunds
         )
 
+        HistoryDateFilterBar(
+            selectedDate = selectedDate,
+            countLabel = if (selectedDate == null) "" else fundHistoryCountLabel(entries.size),
+            onPickDate = { selectedDate = it },
+            onClear = { selectedDate = null }
+        )
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1514,7 +1564,7 @@ fun FundWithdrawHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (uiState.withdrawals.isEmpty()) {
+            if (entries.isEmpty()) {
                 item(key = "empty_withdrawals", contentType = "empty_state") {
                     Box(
                         modifier = Modifier
@@ -1522,20 +1572,42 @@ fun FundWithdrawHistoryScreen(
                             .height(360.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = tr("Data Not Found"),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            ),
-                            color = PeachMutedInk
-                        )
+                        Column(
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (selectedDate != null) {
+                                    tr("No Entries On {0}", fundHistoryStamp(selectedDate.orEmpty()))
+                                } else {
+                                    tr("Data Not Found")
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                ),
+                                color = PeachMutedInk,
+                                textAlign = TextAlign.Center
+                            )
+                            if (selectedDate != null) {
+                                Text(
+                                    text = tr("Pick another date or tap All to see every entry."),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 12.5.sp
+                                    ),
+                                    color = PeachMutedInk,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
                 }
             } else {
                 items(
-                    items = uiState.withdrawals,
+                    items = entries,
                     key = { it.id },
                     contentType = { "fund_history_card" }
                 ) { wdr ->
@@ -1786,6 +1858,39 @@ private fun FundHistoryIdRow(label: String, value: String) {
         )
     }
 }
+
+/** Local calendar day (yyyy-MM-dd) of a stored timestamp, in the phone time zone. */
+private fun fundHistoryDateKey(raw: String): String {
+    val text = raw.trim()
+    if (text.isEmpty()) return ""
+    val millis = text.toLongOrNull()
+    if (millis != null && millis > 1_000_000_000_000L) {
+        return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(millis))
+    }
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ss'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ss.SSS" to false,
+        "yyyy-MM-dd HH:mm:ss" to false,
+        "yyyy-MM-dd'T'HH:mm:ss" to false,
+        "yyyy-MM-dd" to false
+    )
+    for ((pattern, isUtc) in patterns) {
+        try {
+            val parser = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+            if (isUtc) parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val date = parser.parse(text)
+            if (date != null) {
+                return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(date)
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return text.take(10)
+}
+
+private fun fundHistoryCountLabel(count: Int): String =
+    if (count == 1) "1 entry" else "$count entries"
 
 /** Formats a stored UTC timestamp as "19 Dec 2026 • 05:37 PM" in the phone time zone. */
 private fun fundHistoryStamp(raw: String): String {

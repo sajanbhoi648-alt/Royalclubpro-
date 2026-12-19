@@ -260,9 +260,9 @@ private fun prettyHistoryDate(dateKey: String): String {
     }
 }
 
-/** Date bar for Passbook and Bid History: pick a date, or clear it to see all. */
+/** Date bar for history pages: pick a date, or clear it to see all. */
 @Composable
-private fun ColumnScope.HistoryDateFilterBar(
+internal fun ColumnScope.HistoryDateFilterBar(
     selectedDate: String?,
     countLabel: String,
     onPickDate: (String) -> Unit,
