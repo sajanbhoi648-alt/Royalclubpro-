@@ -998,7 +998,7 @@ internal fun PeachWalletCard(
                         color = PeachGold
                     )
                     Text(
-                        text = "₹$walletDisplay",
+                        text = walletDisplay,
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = MontserratFontFamily,
                             fontWeight = FontWeight.Black,
