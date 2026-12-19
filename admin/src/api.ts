@@ -182,6 +182,10 @@ export interface Dashboard {
   totalManualAddedPaise: number;
   totalOnlineDepositPaise: number;
   totalWithdrawalPaise: number;
+  pendingDeposits?: number;
+  pendingDepositPaise?: number;
+  pendingWithdrawals?: number;
+  pendingWithdrawalPaise?: number;
 }
 
 export interface DepositRequestItem {

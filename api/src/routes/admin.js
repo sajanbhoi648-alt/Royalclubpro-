@@ -638,6 +638,13 @@ adminRouter.get("/admin/dashboard", requireAdmin, requirePermission("dashboard")
   const totalWithdraw = db
     .prepare("SELECT COALESCE(SUM(amount_paise),0) AS n FROM withdrawals WHERE status = 'approved'")
     .get().n;
+  // Requests still waiting for an admin decision, for the dashboard cards.
+  const pendingDeposit = db
+    .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_paise),0) AS total FROM deposits WHERE status = 'processing'")
+    .get();
+  const pendingWithdraw = db
+    .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_paise),0) AS total FROM withdrawals WHERE status = 'pending'")
+    .get();
   res.json({
     users,
     todayUsers,
@@ -653,6 +660,10 @@ adminRouter.get("/admin/dashboard", requireAdmin, requirePermission("dashboard")
     totalManualAddedPaise: manualAdded,
     totalOnlineDepositPaise: online,
     totalWithdrawalPaise: totalWithdraw,
+    pendingDeposits: pendingDeposit.n,
+    pendingDepositPaise: pendingDeposit.total,
+    pendingWithdrawals: pendingWithdraw.n,
+    pendingWithdrawalPaise: pendingWithdraw.total,
   });
 });
 

@@ -18,6 +18,22 @@ export function DashboardPage({
 }): ReactNode {
   const cards: readonly DashboardCardItem[] = [
     {
+      title: "Pending Deposits",
+      value: data ? (data.pendingDeposits ?? 0).toLocaleString("en-IN") : undefined,
+      subtitle: data
+        ? `Pending amount: ${rupees(data.pendingDepositPaise ?? 0)}`
+        : undefined,
+    },
+    {
+      title: "Pending Withdrawals",
+      value: data
+        ? (data.pendingWithdrawals ?? 0).toLocaleString("en-IN")
+        : undefined,
+      subtitle: data
+        ? `Pending amount: ${rupees(data.pendingWithdrawalPaise ?? 0)}`
+        : undefined,
+    },
+    {
       title: "Total Users",
       value: data ? data.users.toLocaleString("en-IN") : undefined,
       subtitle: data
