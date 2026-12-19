@@ -135,6 +135,12 @@ private const val FUNDS_HISTORY_PAGE_SIZE = 6
 private fun rupeeLabel(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.US, "%.2f", value)
 
+/** Current time in India as minutes from midnight. */
+private fun currentIstMinuteOfDay(): Int {
+    val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+    return cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+}
+
 private val PeachSuccessGreen: Color
     @Composable get() = if (LocalDarkMode.current) Color(0xFF4ADE80) else Color(0xFF00994D)
 private val PeachAmountTint = Color(0xFFF0A868)
@@ -229,17 +235,21 @@ fun FundsHubScreen(
 
 
 @Composable
-private fun PopupSendRequestButton(onClick: () -> Unit) {
+private fun PopupSendRequestButton(sending: Boolean = false, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(
-                Brush.horizontalGradient(
-                    listOf(Color(0xFFF2C14E), PeachGold, Color(0xFFC98C1C))
-                )
+                if (sending) {
+                    Brush.horizontalGradient(listOf(Color(0xFFD8D8D8), Color(0xFFBBBBBB)))
+                } else {
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFFF2C14E), PeachGold, Color(0xFFC98C1C))
+                    )
+                }
             )
-            .clickable(onClick = onClick)
+            .clickable(enabled = !sending, onClick = onClick)
             .padding(vertical = 15.dp)
             .testTag("withdraw_send_request_button"),
         contentAlignment = Alignment.Center
@@ -261,7 +271,7 @@ private fun PopupSendRequestButton(onClick: () -> Unit) {
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                text = tr("SEND REQUEST"),
+                text = tr(if (sending) "SENDING REQUEST..." else "SEND REQUEST"),
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = MontserratFontFamily,
                     fontWeight = FontWeight.Black,
@@ -410,8 +420,8 @@ fun WithdrawalScreen(
     val emailLocked = member?.isEmailVerified == true
     var emailInput by rememberSaveable { mutableStateOf(member?.email.orEmpty()) }
     var emailOtpSent by rememberSaveable { mutableStateOf(false) }
-    var emailCode by remember { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
+    var emailCode by rememberSaveable { mutableStateOf("") }
+    var otp by rememberSaveable { mutableStateOf("") }
     val upiAvailable = uiState.upiWithdrawEnabled
     var selectedMethod by rememberSaveable {
         mutableStateOf(if (uiState.upiWithdrawEnabled && saved.upiIdOrPhone.isNotBlank()) "UPI" else "Bank")
@@ -528,12 +538,30 @@ fun WithdrawalScreen(
                     enabled = !withdrawPaused,
                     onClick = {
                         val parsed = amount.toDoubleOrNull() ?: 0.0
+                        val hasBankDetails = saved.bankAccountNumber.isNotBlank()
+                        val hasUpiDetails = upiAvailable && saved.upiIdOrPhone.isNotBlank()
+                        val hasPendingWithdrawal = uiState.withdrawals.any { it.status.equals("pending", ignoreCase = true) }
                         val err = AuthInputValidator.validateWithdrawalAmount(
                             parsed,
                             uiState.minWithdrawalAmount,
                             uiState.maxWithdrawalAmount
                         ) ?: if (parsed > uiState.walletBalance) {
                             tr("Insufficient wallet balance. Your balance is \u20B9{0}.", rupeeLabel(uiState.walletBalance))
+                        } else if (!AuthInputValidator.isWithinWithdrawalWindow(
+                                currentIstMinuteOfDay(),
+                                uiState.withdrawalStart,
+                                uiState.withdrawalEnd
+                            )
+                        ) {
+                            tr(
+                                "Withdrawal requests are accepted between {0} and {1}. Please try again during active hours.",
+                                AuthInputValidator.formatTimeLabel(uiState.withdrawalStart),
+                                AuthInputValidator.formatTimeLabel(uiState.withdrawalEnd)
+                            )
+                        } else if (hasPendingWithdrawal) {
+                            tr("You already have a pending withdrawal request.")
+                        } else if (!hasBankDetails && !hasUpiDetails) {
+                            tr("Please add your bank or UPI details in Funds first.")
                         } else {
                             null
                         }
@@ -600,18 +628,20 @@ fun WithdrawalScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    PopupAccountOption(
-                        title = if (saved.bankAccountNumber.isNotBlank()) "${tr("Bank")} \u2022\u2022 ${saved.bankAccountNumber.takeLast(4)}" else tr("Bank"),
-                        subtitle = saved.bankName.ifBlank { tr("Bank") },
-                        icon = Icons.Outlined.AccountBalance,
-                        selected = activeMethod == "Bank",
-                        onClick = {
-                            selectedMethod = "Bank"
-                            showBankDialog = false
-                            showEmailDialog = true
-                        }
-                    )
-                    if (upiAvailable) {
+                    if (saved.bankAccountNumber.isNotBlank()) {
+                        PopupAccountOption(
+                            title = "${tr("Bank")} \u2022\u2022 ${saved.bankAccountNumber.takeLast(4)}",
+                            subtitle = saved.bankName.ifBlank { tr("Bank") },
+                            icon = Icons.Outlined.AccountBalance,
+                            selected = activeMethod == "Bank",
+                            onClick = {
+                                selectedMethod = "Bank"
+                                showBankDialog = false
+                                showEmailDialog = true
+                            }
+                        )
+                    }
+                    if (upiAvailable && saved.upiIdOrPhone.isNotBlank()) {
                         PopupAccountOption(
                             title = tr("UPI"),
                             subtitle = saved.upiIdOrPhone,
@@ -685,12 +715,15 @@ fun WithdrawalScreen(
                         )
                         if (otp.length == 6) {
                             PopupSendRequestButton(
+                                sending = uiState.isSubmittingWithdrawal,
                                 onClick = {
-                                    val parsed = amount.toDoubleOrNull() ?: 0.0
-                                    onRequestWithdrawal(parsed, destinationText, activeMethod, otp) {
-                                        amount = ""
-                                        otp = ""
-                                        showEmailDialog = false
+                                    if (!uiState.isSubmittingWithdrawal) {
+                                        val parsed = amount.toDoubleOrNull() ?: 0.0
+                                        onRequestWithdrawal(parsed, destinationText, activeMethod, otp) {
+                                            amount = ""
+                                            otp = ""
+                                            showEmailDialog = false
+                                        }
                                     }
                                 }
                             )
@@ -728,7 +761,7 @@ fun WithdrawalScreen(
                             FundsTextButton(
                                 text = tr("VERIFY EMAIL"),
                                 testTag = "withdraw_verify_email_button",
-                                enabled = !uiState.isLoading,
+                                enabled = !uiState.isLoading && emailCode.length == 6,
                                 onClick = {
                                     onVerifyEmailOtp(emailInput, emailCode) {
                                         emailOtpSent = false

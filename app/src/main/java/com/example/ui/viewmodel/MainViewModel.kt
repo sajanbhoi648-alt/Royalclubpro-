@@ -231,6 +231,7 @@ data class RoyalClubUiState(
     val mpinResetOtpCooldownSeconds: Int = 0,
     val mpinResetOtpSentContact: String? = null,
     val isSendingWithdrawOtp: Boolean = false,
+    val isSubmittingWithdrawal: Boolean = false,
     val mpinFailedAttempts: Int = 0,
     val mpinMaxAttempts: Int = MpinSecurityHasher.MAX_FAILED_ATTEMPTS,
     val mpinLockedOut: Boolean = false,
@@ -5471,6 +5472,7 @@ class MainViewModel @JvmOverloads constructor(
             return
         }
         withdrawalInFlight = true
+        _state.update { it.copy(isSubmittingWithdrawal = true) }
         viewModelScope.launch {
             try {
                 when (val res = repository.createMemberWithdrawal(amount, normalizedMethod, dest, otp.trim())) {
@@ -5509,6 +5511,7 @@ class MainViewModel @JvmOverloads constructor(
                 }
             } finally {
                 withdrawalInFlight = false
+                _state.update { it.copy(isSubmittingWithdrawal = false) }
             }
         }
     }
