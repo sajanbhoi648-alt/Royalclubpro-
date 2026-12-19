@@ -6,6 +6,14 @@ import { HttpError } from "./http.js";
  * BILAPI is called only from the server; the API key stays in BILAPI_API_KEY.
  * A successful result is stored so the same account or UPI ID is never
  * checked (and paid for) twice.
+ *
+ * Endpoints and shapes from the official BILAPI service docs (bilapi.com/service):
+ * - UPI:  POST /v1/upi-verification-basic
+ *         { vpa } -> { status_code, success, message, data: { vpa, payee_name, is_valid } }
+ * - Bank: POST /v1/bank-verification-penny-drop
+ *         { account_number, ifsc } -> { status_code, success, message,
+ *           data: { account_number, ifsc, account_holder_name, name_match, account_status, bank_name } }
+ * Both use the X-Bilapi-Api-Key header. Errors look like { error: true, message }.
  */
 
 const BILAPI_BASE = "https://api.bilapi.com";
@@ -52,6 +60,16 @@ export function upiBankName(upiId) {
   return UPI_HANDLE_BANKS[text.slice(at + 1).toLowerCase()] || "";
 }
 
+/** True only when BILAPI says the call itself worked. */
+function envelopeOk(json) {
+  if (!json || typeof json !== "object" || json.error === true) return false;
+  if (json.success === true) return true;
+  return json.success === undefined && Number(json.status_code) === 200;
+}
+
+// Messages that mean our side (wallet, key, limits) has a problem, not the member's input.
+const SERVICE_PROBLEM = /wallet|balance|credit|insufficient|unauthori[sz]ed|api[\s_-]?key|rate limit|quota|limit exceeded|disabled|blocked/i;
+
 async function bilapiPost(path, body) {
   let res;
   try {
@@ -70,13 +88,23 @@ async function bilapiPost(path, body) {
   } catch {
     json = {};
   }
+  const message = String(json?.message || "");
   if (res.status === 401 || res.status === 403) {
     throw new HttpError(502, "Verification service did not accept the API key.");
   }
-  if (!res.ok) {
-    throw new HttpError(502, String(json?.message || "Verification service is not responding. Try again."));
+  if (res.status === 402 || res.status === 429 || res.status >= 500) {
+    throw new HttpError(502, message || "Verification service is not responding. Try again.");
   }
-  return json;
+  if (envelopeOk(json)) return { ok: true, data: json.data || {} };
+  // A failed lookup for bad input is a normal "not verified" answer. A wallet,
+  // key or limit problem is an outage of our side, so the app stays silent.
+  if (res.ok && SERVICE_PROBLEM.test(message)) {
+    throw new HttpError(502, message || "Verification service is not available.");
+  }
+  if (!res.ok && res.status !== 400 && res.status !== 404 && res.status !== 422) {
+    throw new HttpError(502, message || "Verification service is not responding. Try again.");
+  }
+  return { ok: false, data: {} };
 }
 
 function saved(userId, kind, value, ifsc) {
@@ -111,11 +139,12 @@ export async function verifyUpiHolder(userId, upiId) {
   if (prior) {
     return { verified: true, valid: true, holderName: prior.holder_name, bank: prior.bank_name || bank };
   }
-  const json = await bilapiPost("/v1/upi-verification-basic", { vpa: value });
-  const data = json?.data || {};
-  const holderName = String(data.payee_name || "").trim();
-  const valid = json?.success !== false && data.is_valid === true && holderName.length > 0;
-  if (!valid) return { verified: false, valid: false, holderName: "", bank };
+  const reply = await bilapiPost("/v1/upi-verification-basic", { vpa: value });
+  if (!reply.ok) return { verified: false, valid: false, holderName: "", bank };
+  const data = reply.data || {};
+  const holderName = String(data.payee_name ?? "").trim();
+  const validFlag = data.is_valid === true || data.is_valid === "true" || data.is_valid === 1;
+  if (!validFlag || !holderName) return { verified: false, valid: false, holderName: "", bank };
   remember(userId, "upi", value, "", holderName, bank);
   return { verified: true, valid: true, holderName, bank };
 }
@@ -133,21 +162,19 @@ export async function verifyBankHolder(userId, accountNumber, ifsc) {
   if (prior) {
     return { verified: true, valid: true, holderName: prior.holder_name, bankName: prior.bank_name || "" };
   }
-  const json = await bilapiPost("/v1/bank-verification-penny-drop", {
+  const reply = await bilapiPost("/v1/bank-verification-penny-drop", {
     account_number: account,
     ifsc: code,
   });
-  const data = json?.data || {};
-  const holderName = String(data.account_holder_name || "").trim();
-  const status = String(data.account_status || "").toUpperCase();
-  const valid =
-    json?.success !== false &&
-    holderName.length > 0 &&
-    (status === "" || status === "VALID" || status === "SUCCESS") &&
-    data.account_exists !== false;
-  if (!valid) return { verified: false, valid: false, holderName: "", bankName: "" };
-  remember(userId, "bank", account, code, holderName, "");
-  return { verified: true, valid: true, holderName, bankName: "" };
+  if (!reply.ok) return { verified: false, valid: false, holderName: "", bankName: "" };
+  const data = reply.data || {};
+  const holderName = String(data.account_holder_name ?? "").trim();
+  const bankName = String(data.bank_name ?? "").trim();
+  const accountStatus = String(data.account_status ?? "").trim().toUpperCase();
+  const validStatus = ["", "VALID", "SUCCESS", "ACTIVE", "VERIFIED"].includes(accountStatus);
+  if (!holderName || !validStatus) return { verified: false, valid: false, holderName: "", bankName };
+  remember(userId, "bank", account, code, holderName, bankName);
+  return { verified: true, valid: true, holderName, bankName };
 }
 
 /** Stored verification for the given account or UPI ID, or null. */

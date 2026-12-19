@@ -51,12 +51,16 @@ async function post(endpoint, body) {
 const realFetch = globalThis.fetch.bind(globalThis);
 let bilapiCalls = 0;
 let bilapiReply = {};
+let bilapiStatus = 200;
 globalThis.fetch = async (url, options) => {
   const target = String(url);
   if (target.startsWith("https://api.bilapi.com/")) {
     bilapiCalls += 1;
     const payload = bilapiReply[target.split("api.bilapi.com")[1]] ?? { success: false };
-    return new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify(payload), {
+      status: bilapiStatus,
+      headers: { "content-type": "application/json" },
+    });
   }
   return realFetch(url, options);
 };
@@ -88,7 +92,14 @@ test("UPI and bank checks return the holder name and are stored once", async () 
     "/v1/bank-verification-penny-drop": {
       status_code: 200,
       success: true,
-      data: { account_holder_name: "RAHUL KUMAR SHARMA", name_match: true, account_status: "VALID" },
+      data: {
+        account_number: "123456789012",
+        ifsc: "HDFC0001234",
+        account_holder_name: "RAHUL KUMAR SHARMA",
+        name_match: true,
+        account_status: "VALID",
+        bank_name: "HDFC Bank",
+      },
     },
   };
   const upi = await post("/bank/verify-upi", { upiId: "rahul@okhdfcbank" });
@@ -107,6 +118,7 @@ test("UPI and bank checks return the holder name and are stored once", async () 
   assert.equal(bank.status, 200);
   assert.equal(bank.body.verified, true);
   assert.equal(bank.body.holderName, "RAHUL KUMAR SHARMA");
+  assert.equal(bank.body.bankName, "HDFC Bank");
   assert.equal(bilapiCalls, 2);
 
   const bankAgain = await post("/bank/verify-account", { accountNumber: "123456789012", ifsc: "HDFC0001234" });
@@ -126,6 +138,39 @@ test("an invalid UPI ID is reported as not verified", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.verified, false);
   assert.equal(res.body.holderName, "");
+});
+
+test("BILAPI error envelope and service problems are parsed correctly", async () => {
+  // { error: true, message } with HTTP 200 is a normal "not verified" answer.
+  bilapiStatus = 200;
+  bilapiReply = {
+    "/v1/upi-verification-basic": { error: true, message: "Invalid VPA" },
+  };
+  const bad = await post("/bank/verify-upi", { upiId: "wrong@okaxis" });
+  assert.equal(bad.status, 200);
+  assert.equal(bad.body.verified, false);
+
+  // Empty wallet is our problem, not bad input: the app gets an error and stays silent.
+  bilapiStatus = 402;
+  bilapiReply = {
+    "/v1/bank-verification-penny-drop": { error: true, message: "Insufficient wallet balance" },
+  };
+  const outage = await post("/bank/verify-account", { accountNumber: "987654321098", ifsc: "HDFC0001234" });
+  assert.equal(outage.status, 502);
+  bilapiStatus = 200;
+});
+
+test("a reply without the success flag but with status_code 200 is accepted", async () => {
+  bilapiReply = {
+    "/v1/upi-verification-basic": {
+      status_code: 200,
+      data: { vpa: "sita@oksbi", payee_name: "SITA DEVI", is_valid: true },
+    },
+  };
+  const res = await post("/bank/verify-upi", { upiId: "sita@oksbi" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.verified, true);
+  assert.equal(res.body.holderName, "SITA DEVI");
 });
 
 test("admin withdrawal request shows the verified name and UPI bank", () => {
