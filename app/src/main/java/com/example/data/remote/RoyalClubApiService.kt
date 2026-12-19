@@ -575,6 +575,12 @@ interface RoyalClubApiService {
     @GET("admin/audit-logs")
     suspend fun adminGetAuditLogs(): Response<List<AdminAuditDto>>
 
+    // Bank branch lookup for the withdrawal bank form.
+    @GET("bank/ifsc/{ifsc}")
+    suspend fun lookupIfsc(
+        @Path("ifsc") ifsc: String
+    ): Response<IfscBranchDto>
+
     // UPI payment gateway
     @GET("payments/gateways")
     suspend fun getPaymentGateways(): Response<List<PaymentGatewayDto>>

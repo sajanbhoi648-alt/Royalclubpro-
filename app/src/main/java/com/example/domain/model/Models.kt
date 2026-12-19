@@ -385,6 +385,18 @@ data class PayoutDetails(
     val bankName: String = ""
 )
 
+/** Bank branch details fetched for an IFSC code. */
+data class IfscBranchInfo(
+    val ifsc: String = "",
+    val bankName: String = "",
+    val branch: String = "",
+    val address: String = "",
+    val city: String = "",
+    val state: String = "",
+    val micr: String = "",
+    val upi: Boolean = false
+)
+
 data class AdminUserRecord(
     val id: String,
     val fullName: String,

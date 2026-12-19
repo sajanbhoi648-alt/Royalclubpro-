@@ -34,6 +34,18 @@ data class PayoutDetailsDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class IfscBranchDto(
+    val ifsc: String = "",
+    val bankName: String = "",
+    val branch: String = "",
+    val address: String = "",
+    val city: String = "",
+    val state: String = "",
+    val micr: String = "",
+    val upi: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
 data class PlaceBidLineDto(
     val gameType: String,
     val number: String,

@@ -1703,6 +1703,9 @@ fun RoyalClubProApp(
                                             ifscCode = ifscCode
                                         )
                                     },
+                                    onLookupIfsc = { ifscCode, onResult ->
+                                        viewModel.lookupIfsc(ifscCode, onResult)
+                                    },
                                     onDismissError = viewModel::clearError
                                 )
                             }

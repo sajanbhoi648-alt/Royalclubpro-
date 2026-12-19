@@ -27,6 +27,7 @@ import com.example.data.repository.BackendRoyalClubRepository
 import com.example.data.repository.RoyalClubRepository
 import com.example.data.repository.RoyalClubPreviewCatalog
 import com.example.domain.model.AccountPreferences
+import com.example.domain.model.IfscBranchInfo
 import com.example.domain.model.AdminAuditEntry
 import com.example.domain.model.AdminPaymentGateway
 import com.example.domain.model.AdminProfile
@@ -4936,6 +4937,16 @@ class MainViewModel @JvmOverloads constructor(
                     it.copy(activeError = res.error, systemPopup = apiErrorToPopup(res.error, "Delete Failed"))
                 }
                 is ApiResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Fetches bank name and branch for an IFSC code typed in the bank form. */
+    fun lookupIfsc(ifscCode: String, onResult: (IfscBranchInfo?) -> Unit) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.lookupIfsc(ifscCode)) {
+                is ApiResult.Success -> onResult(res.data)
+                else -> onResult(null)
             }
         }
     }

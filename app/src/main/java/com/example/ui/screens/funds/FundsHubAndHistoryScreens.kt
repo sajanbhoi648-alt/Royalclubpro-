@@ -56,6 +56,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.example.ui.i18n.tr
 import com.example.ui.i18n.trServer
 import androidx.compose.runtime.getValue
@@ -83,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.domain.model.AuthInputValidator
+import com.example.domain.model.IfscBranchInfo
 import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.RcpLogoBadge
 import com.example.ui.components.RoyalPrimaryButton
@@ -90,6 +92,7 @@ import com.example.ui.screens.dashboard.launchExternalUrl
 import com.example.ui.theme.DarkSlateCard
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.InterFontFamily
+import kotlinx.coroutines.delay
 import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.MainText as MainTextLight
 import com.example.ui.theme.NavyGradientStart
@@ -1037,6 +1040,7 @@ fun AddBankDetailsScreen(
     onBack: () -> Unit,
     onOpenNotifications: () -> Unit = {},
     onSaveBankDetails: (accountNo: String, holderName: String, bankName: String, ifscCode: String) -> Unit,
+    onLookupIfsc: (ifscCode: String, onResult: (IfscBranchInfo?) -> Unit) -> Unit = { _, onResult -> onResult(null) },
     onDismissError: () -> Unit = {}
 ) {
     val saved = uiState.payoutDetails
@@ -1044,6 +1048,33 @@ fun AddBankDetailsScreen(
     var holderName by rememberSaveable(saved.accountHolderName) { mutableStateOf(saved.accountHolderName) }
     var bankName by rememberSaveable(saved.bankName) { mutableStateOf(saved.bankName) }
     var ifscCode by rememberSaveable(saved.ifscCode) { mutableStateOf(saved.ifscCode) }
+    var ifscInfo by remember { mutableStateOf<IfscBranchInfo?>(null) }
+    var ifscChecking by remember { mutableStateOf(false) }
+    var ifscFailed by remember { mutableStateOf(false) }
+
+    // As soon as a full IFSC code is typed, fetch the bank branch and fill in the bank name.
+    LaunchedEffect(ifscCode) {
+        val code = ifscCode.trim().uppercase()
+        ifscFailed = false
+        if (ifscInfo?.ifsc == code) {
+            ifscChecking = false
+            return@LaunchedEffect
+        }
+        ifscInfo = null
+        if (code.length != 11) {
+            ifscChecking = false
+            return@LaunchedEffect
+        }
+        ifscChecking = true
+        delay(350)
+        onLookupIfsc(code) { info ->
+            if (ifscCode.trim().uppercase() != code) return@onLookupIfsc
+            ifscChecking = false
+            ifscInfo = info
+            ifscFailed = info == null
+            if (info != null && info.bankName.isNotBlank()) bankName = info.bankName
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1105,6 +1136,53 @@ fun AddBankDetailsScreen(
                     icon = Icons.Outlined.ConfirmationNumber,
                     testTag = "bank_ifsc_input"
                 )
+                if (ifscChecking) {
+                    Text(
+                        text = tr("Checking IFSC code..."),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = PeachMutedInk,
+                        modifier = Modifier
+                            .padding(start = 18.dp)
+                            .testTag("bank_ifsc_status")
+                    )
+                } else if (ifscInfo != null) {
+                    val place = listOf(ifscInfo?.city.orEmpty(), ifscInfo?.state.orEmpty())
+                        .filter { it.isNotBlank() }
+                        .joinToString(", ")
+                    val address = ifscInfo?.address.orEmpty().takeIf { it.isNotBlank() } ?: place
+                    val detail = listOf(
+                        listOf(ifscInfo?.bankName.orEmpty(), ifscInfo?.branch.orEmpty())
+                            .filter { it.isNotBlank() }
+                            .joinToString(" \u2022 "),
+                        address
+                    ).filter { it.isNotBlank() }.joinToString("\n")
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = PeachMutedInk,
+                        modifier = Modifier
+                            .padding(start = 18.dp)
+                            .testTag("bank_ifsc_details")
+                    )
+                } else if (ifscFailed) {
+                    Text(
+                        text = tr("IFSC code not found. Check the code and try again."),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = RoseError,
+                        modifier = Modifier
+                            .padding(start = 18.dp)
+                            .testTag("bank_ifsc_error")
+                    )
+                }
                 PeachInputRow(
                     value = bankName,
                     onValueChange = { bankName = it },
@@ -1140,6 +1218,7 @@ fun AddUpiDetailsScreen(
     val saved = uiState.payoutDetails
     var holderName by rememberSaveable(saved.accountHolderName) { mutableStateOf(saved.accountHolderName) }
     var upiId by rememberSaveable(saved.upiIdOrPhone) { mutableStateOf(saved.upiIdOrPhone) }
+    val upiBank = remember(upiId) { bankFromUpiHandle(upiId) }
 
     Column(
         modifier = Modifier
@@ -1193,6 +1272,19 @@ fun AddUpiDetailsScreen(
                     icon = Icons.Outlined.Smartphone,
                     testTag = "upi_id_input"
                 )
+                if (upiBank != null) {
+                    Text(
+                        text = "${tr("Bank")}: $upiBank",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = PeachMutedInk,
+                        modifier = Modifier
+                            .padding(start = 18.dp)
+                            .testTag("upi_bank_name")
+                    )
+                }
 
                 Spacer(Modifier.height(10.dp))
 
@@ -1662,6 +1754,34 @@ private fun PeachUnderlineAction(
                 .clip(RoundedCornerShape(2.dp))
                 .background(if (enabled) PeachUnderline else PeachUnderline.copy(alpha = 0.45f))
         )
+    }
+}
+
+/** Names the bank or UPI app behind a UPI handle (the part after @). */
+private fun bankFromUpiHandle(upiId: String): String? {
+    val trimmed = upiId.trim()
+    val at = trimmed.indexOf('@')
+    if (at <= 0 || at >= trimmed.length - 1) return null
+    return when (trimmed.substring(at + 1).lowercase()) {
+        "okhdfcbank", "hdfcbank", "hdfcbanklite" -> "HDFC Bank"
+        "okicici", "icici" -> "ICICI Bank"
+        "oksbi", "sbi", "sbipay" -> "State Bank of India"
+        "okaxis", "axisbank" -> "Axis Bank"
+        "ybl" -> "PhonePe (Yes Bank)"
+        "ibl" -> "PhonePe (IDFC First Bank)"
+        "axl" -> "PhonePe (Axis Bank)"
+        "paytm" -> "Paytm Payments Bank"
+        "apl" -> "Amazon Pay (Axis Bank)"
+        "kmbl", "kotak" -> "Kotak Mahindra Bank"
+        "idfcbank", "idfcfirstbank" -> "IDFC First Bank"
+        "barodampay" -> "Bank of Baroda"
+        "pnb" -> "Punjab National Bank"
+        "cnrb" -> "Canara Bank"
+        "indus" -> "IndusInd Bank"
+        "airtel", "airtelpaymentsbank" -> "Airtel Payments Bank"
+        "fbl", "federal" -> "Federal Bank"
+        "unionbank" -> "Union Bank of India"
+        else -> null
     }
 }
 

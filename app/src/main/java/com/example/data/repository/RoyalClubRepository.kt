@@ -45,6 +45,7 @@ import com.example.data.remote.SupportChatAttachmentRequestDto
 import com.example.data.remote.SupportChatThreadDto
 import com.example.data.remote.SupportTicketRequestDto
 import com.example.domain.model.AccountPreferences
+import com.example.domain.model.IfscBranchInfo
 import com.example.domain.model.AdminAuditEntry
 import com.example.domain.model.AdminAuthSession
 import com.example.domain.model.AdminBidRecord
@@ -151,6 +152,7 @@ interface RoyalClubRepository {
         bids: List<DraftBidItem>
     ): ApiResult<MemberBidPlacementBundle>
     suspend fun fetchUserDeposits(): ApiResult<List<DepositRecord>>
+    suspend fun lookupIfsc(ifscCode: String): ApiResult<IfscBranchInfo>
     suspend fun createMemberDeposit(
         amount: Double,
         method: String,
@@ -1390,6 +1392,25 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
     override suspend fun fetchUserDeposits(): ApiResult<List<DepositRecord>> {
         return when (val res = executeBackendCall { it.getUserDeposits() }) {
             is ApiResult.Success -> ApiResult.Success(res.data.map { it.toDomain() })
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun lookupIfsc(ifscCode: String): ApiResult<IfscBranchInfo> {
+        return when (val res = executeBackendCall { it.lookupIfsc(ifscCode) }) {
+            is ApiResult.Success -> ApiResult.Success(
+                IfscBranchInfo(
+                    ifsc = res.data.ifsc,
+                    bankName = res.data.bankName,
+                    branch = res.data.branch,
+                    address = res.data.address,
+                    city = res.data.city,
+                    state = res.data.state,
+                    micr = res.data.micr,
+                    upi = res.data.upi
+                )
+            )
             is ApiResult.Error -> res
             is ApiResult.Loading -> ApiResult.Loading
         }
