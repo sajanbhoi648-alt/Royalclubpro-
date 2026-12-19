@@ -5,6 +5,11 @@ import com.example.ui.components.cinematicBackground
 import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
+import android.app.DownloadManager
+import android.os.Environment
+import android.webkit.CookieManager
+import android.webkit.DownloadListener
+import android.webkit.JsResult
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -691,6 +696,27 @@ private fun InAppPaymentWebView(
                         settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.setSupportMultipleWindows(true)
                         webChromeClient = object : WebChromeClient() {
+                            // Gateway "Sharing not supported" alerts must never show.
+                            override fun onJsAlert(
+                                view: WebView?,
+                                url: String?,
+                                message: String?,
+                                result: JsResult?
+                            ): Boolean {
+                                result?.confirm()
+                                return true
+                            }
+
+                            override fun onJsConfirm(
+                                view: WebView?,
+                                url: String?,
+                                message: String?,
+                                result: JsResult?
+                            ): Boolean {
+                                result?.confirm()
+                                return true
+                            }
+
                             // Google Pay buttons often open a popup window.
                             override fun onCreateWindow(
                                 view: WebView?,
@@ -717,6 +743,24 @@ private fun InAppPaymentWebView(
                                 return true
                             }
                         }
+                        setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+                            try {
+                                val request = DownloadManager.Request(Uri.parse(url)).apply {
+                                    setMimeType(mimetype)
+                                    addRequestHeader("User-Agent", userAgent)
+                                    addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url))
+                                    setTitle("QR Code")
+                                    setDescription(tr("Payment QR code"))
+                                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "royalclub-qr.png")
+                                }
+                                val manager = ctx.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager
+                                manager.enqueue(request)
+                                Toast.makeText(ctx, tr("QR code downloading..."), Toast.LENGTH_LONG).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(ctx, tr("QR download failed. Please try again."), Toast.LENGTH_LONG).show()
+                            }
+                        })
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
@@ -747,6 +791,25 @@ private fun InAppPaymentWebView(
                                     "setTimeout(fit,2200);setTimeout(fit,3500);" +
                                     "})()"
                                 view?.loadUrl(fitScript)
+                                // Web Share is not supported in WebView. Make the
+                                // gateway share button download the QR file instead.
+                                val shareScript = "javascript:(function(){" +
+                                    "if(navigator.share){" +
+                                    "navigator.share=function(data){" +
+                                    "try{" +
+                                    "var f=data&&data.files&&data.files[0];" +
+                                    "if(f){var a=document.createElement('a');" +
+                                    "a.href=URL.createObjectURL(f);a.download='royalclub-qr.png';" +
+                                    "document.body.appendChild(a);a.click();a.remove();" +
+                                    "return Promise.resolve();}" +
+                                    "if(data&&data.url){window.location.href=data.url;return Promise.resolve();}" +
+                                    "}catch(e){}" +
+                                    "return Promise.resolve();" +
+                                    "};" +
+                                    "}" +
+                                    "if(navigator.canShare){navigator.canShare=function(){return true;};}" +
+                                    "})()"
+                                view?.loadUrl(shareScript)
                                 val link = pageUrl.orEmpty().lowercase()
                                 // Gateway return / success page or our own callback:
                                 // ask the server to credit the wallet now.
