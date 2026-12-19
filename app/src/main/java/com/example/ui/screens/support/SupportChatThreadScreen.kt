@@ -19,6 +19,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -159,6 +161,7 @@ fun SupportChatThreadScreen(
     val dark = LocalDarkMode.current
     val listState = rememberLazyListState()
     var showAttachMenu by remember { mutableStateOf(false) }
+    var showEmojiPicker by remember { mutableStateOf(false) }
     var isRecording by remember { mutableStateOf(false) }
     var recordSeconds by remember { mutableIntStateOf(0) }
     var isPreparingVoice by remember { mutableStateOf(false) }
@@ -204,6 +207,7 @@ fun SupportChatThreadScreen(
             return
         }
         showAttachMenu = false
+        showEmojiPicker = false
         if (recorder.start()) {
             recordSeconds = 0
             isRecording = true
@@ -379,6 +383,10 @@ fun SupportChatThreadScreen(
                             onSend = { finishVoiceNote() }
                         )
                     } else {
+                        if (showEmojiPicker) {
+                            EmojiPickerRow(onPick = { emoji -> onChatTextChange(chatText + emoji) })
+                            Spacer(Modifier.height(6.dp))
+                        }
                         if (showAttachMenu) {
                             AttachMenu(
                                 dark = dark,
@@ -402,16 +410,26 @@ fun SupportChatThreadScreen(
                                 Row(
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
-                                        .padding(start = 14.dp, end = 2.dp),
+                                        .padding(start = 4.dp, end = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.EmojiEmotions,
-                                        contentDescription = null,
-                                        tint = muted,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
+                                    IconButton(
+                                        onClick = {
+                                            showEmojiPicker = !showEmojiPicker
+                                            showAttachMenu = false
+                                        },
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .testTag("support_chat_emoji_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.EmojiEmotions,
+                                            contentDescription = tr("Add emoji"),
+                                            tint = if (showEmojiPicker) SupportGold else muted,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(2.dp))
                                     BasicTextField(
                                         value = chatText,
                                         onValueChange = onChatTextChange,
@@ -442,7 +460,10 @@ fun SupportChatThreadScreen(
                                         }
                                     )
                                     IconButton(
-                                        onClick = { showAttachMenu = !showAttachMenu },
+                                        onClick = {
+                                            showAttachMenu = !showAttachMenu
+                                            showEmojiPicker = false
+                                        },
                                         modifier = Modifier
                                             .size(40.dp)
                                             .testTag("support_chat_attach")
@@ -1110,6 +1131,43 @@ private fun AttachmentPreviewCard(
             }
             IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
                 Icon(Icons.Rounded.Close, contentDescription = tr("Remove attachment"), tint = muted)
+            }
+        }
+    }
+}
+
+private val chatEmojis = listOf(
+    "\uD83D\uDE00", "\uD83D\uDE01", "\uD83D\uDE02", "\uD83E\uDD23", "\uD83D\uDE0A", "\uD83D\uDE0D",
+    "\uD83E\uDD70", "\uD83D\uDE0E", "\uD83E\uDD14", "\uD83D\uDE05", "\uD83D\uDE22", "\uD83D\uDE2D",
+    "\uD83D\uDE21", "\uD83D\uDC4D", "\uD83D\uDC4E", "\uD83D\uDC4F", "\uD83D\uDE4F", "\uD83E\uDD1D",
+    "\u2764\uFE0F", "\uD83D\uDD25", "\uD83C\uDF89", "\uD83D\uDCAF", "\u2705", "\uD83D\uDC4C",
+    "\uD83E\uDD73", "\uD83D\uDE07", "\uD83E\uDD17", "\uD83D\uDE34", "\uD83D\uDCAA", "\uD83C\uDF39",
+    "\u2B50", "\uD83D\uDE18"
+)
+
+/** Horizontal emoji bar above the message field. Tapping one adds it to the text. */
+@Composable
+private fun EmojiPickerRow(onPick: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        chatEmojis.forEach { emoji ->
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .clickable { onPick(emoji) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = emoji,
+                    fontSize = 23.sp,
+                    maxLines = 1
+                )
             }
         }
     }

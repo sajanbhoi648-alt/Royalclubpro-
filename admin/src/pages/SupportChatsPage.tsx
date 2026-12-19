@@ -52,12 +52,24 @@ function SupportAttachment({
       </a>
     );
   }
-  const label = attachment.kind === "VIDEO" ? "video" : "voice note";
+  if (attachment.kind === "VIDEO") {
+    return (
+      <div className="supportMsgMedia">
+        <video className="supportMsgVideo" controls preload="metadata" src={url} />
+        <a href={url} target="_blank" rel="noreferrer">
+          Open video{attachment.fileName ? ` (${attachment.fileName})` : ""}
+        </a>
+      </div>
+    );
+  }
+  // Voice notes play right inside the chat with the browser audio player.
   return (
-    <a href={url} target="_blank" rel="noreferrer">
-      Open {label}
-      {attachment.fileName ? ` (${attachment.fileName})` : ""}
-    </a>
+    <div className="supportMsgMedia">
+      <audio className="supportMsgAudio" controls preload="none" src={url} />
+      <a href={url} target="_blank" rel="noreferrer">
+        Open audio{attachment.fileName ? ` (${attachment.fileName})` : ""}
+      </a>
+    </div>
   );
 }
 
@@ -156,7 +168,7 @@ export function SupportChatsPage({
       void loadThreads(true);
       const current = selectedRef.current;
       if (current) void loadDetail(current, true);
-    }, 7000);
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [loadThreads, loadDetail]);
 

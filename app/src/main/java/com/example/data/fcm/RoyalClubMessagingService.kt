@@ -35,6 +35,14 @@ object FcmSyncBridge {
         _incomingNotifications.tryEmit(item)
     }
 
+    private val _supportReplies = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val supportReplies: SharedFlow<String> = _supportReplies.asSharedFlow()
+
+    /** Tells the open app that an admin replied, so the chat updates at once. */
+    fun emitSupportReply(threadId: String) {
+        _supportReplies.tryEmit(threadId)
+    }
+
     private val _liveAlerts = MutableSharedFlow<LiveAlert>(extraBufferCapacity = 8)
     val liveAlerts: SharedFlow<LiveAlert> = _liveAlerts.asSharedFlow()
 
@@ -92,6 +100,11 @@ class RoyalClubMessagingService : FirebaseMessagingService() {
             ?: message.messageId
             ?: "${type}_${message.data["market"].orEmpty()}_${message.data["session"].orEmpty()}_${message.data["result"].orEmpty()}"
         if (NotificationEventGuard.isDuplicate(eventId)) return
+
+        // A support reply refreshes the open chat (or the chat list) without waiting for the poll.
+        if (type == "support_chat") {
+            FcmSyncBridge.emitSupportReply(message.data["thread_id"]?.trim().orEmpty())
+        }
 
         if (isWin) {
             showWinCelebration(message, eventId)

@@ -463,6 +463,25 @@ class MainViewModel @JvmOverloads constructor(
         }
 
         viewModelScope.launch(safeCoroutineHandler) {
+            FcmSyncBridge.supportReplies.collect { threadId ->
+                try {
+                    if (_state.value.isAuthenticated) {
+                        val active = _state.value.activeSupportChat
+                        if (active != null && active.id == threadId) {
+                            refreshActiveSupportChat()
+                        } else if (threadId.isNotEmpty()) {
+                            loadSupportChats()
+                        }
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(VIEWMODEL_TAG, "Support reply refresh error: ${t.message}")
+                }
+            }
+        }
+
+        viewModelScope.launch(safeCoroutineHandler) {
             FcmSyncBridge.incomingNotifications.collect { incoming ->
                 try {
                     if (_state.value.isAuthenticated) {

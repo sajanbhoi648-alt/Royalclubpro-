@@ -207,7 +207,7 @@ fun CustomerSupportScreen(
     LaunchedEffect(activeChat?.id) {
         if (activeChat != null) {
             while (true) {
-                delay(8000)
+                delay(3000)
                 onRefreshChat()
             }
         }
