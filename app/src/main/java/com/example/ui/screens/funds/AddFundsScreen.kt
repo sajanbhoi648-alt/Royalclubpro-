@@ -576,43 +576,82 @@ private fun UpiPaymentPanel(
 
 
 /**
- * Opens UPI / Google Pay / other payment app links outside the WebView.
+ * Opens UPI / Google Pay / Paytm / PhonePe links outside the WebView.
  * Returns true when the link was handled (WebView must not load it).
+ *
+ * NOTE: never gate on resolveActivity() - Android 11+ hides un-queried
+ * apps, so GPay/Paytm always looked "not installed" and the buttons
+ * looked dead. Start the intent directly and catch failures instead.
+ * Explicit package names (GPay/Paytm/PhonePe) are tried one by one for
+ * generic upi:// links, so the right app opens even for intent:// links.
  */
 private fun openExternalPaymentLink(link: String, ctx: android.content.Context): Boolean {
     if (link.isBlank()) return false
-    val lower = link.lowercase()
-    val isPaymentScheme = lower.startsWith("upi://") ||
-        lower.startsWith("intent://") ||
-        lower.startsWith("paytmmp://") ||
-        lower.startsWith("phonepe://") ||
-        lower.startsWith("gpay://") ||
-        lower.startsWith("tez://") ||
-        lower.startsWith("bhim://") ||
+    val lower = link.lowercase().trim()
+    val isPaymentScheme = lower.startsWith("upi://") || lower.startsWith("upi:") ||
+        lower.startsWith("intent://") || lower.startsWith("intent:") ||
+        lower.startsWith("paytmmp://") || lower.startsWith("paytmmp:") ||
+        lower.startsWith("phonepe://") || lower.startsWith("phonepe:") ||
+        lower.startsWith("gpay://") || lower.startsWith("gpay:") ||
+        lower.startsWith("tez://") || lower.startsWith("tez:") ||
+        lower.startsWith("bhim://") || lower.startsWith("bhim:") ||
         lower.startsWith("pay://")
     if (!isPaymentScheme) return false
-    return try {
-        val intent = if (lower.startsWith("intent://")) {
-            Intent.parseUri(link, Intent.URI_INTENT_SCHEME).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        } else {
-            Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        }
-        // Google Pay / UPI apps need a resolver; if none, show a clear message.
-        if (intent.resolveActivity(ctx.packageManager) == null) {
-            Toast.makeText(ctx, tr("Install a UPI app (Google Pay, PhonePe, Paytm) to pay."), Toast.LENGTH_LONG).show()
-        } else {
-            ctx.startActivity(intent)
-        }
+
+    fun tryStart(intent: Intent): Boolean = try {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
         true
     } catch (e: Exception) {
-        Toast.makeText(ctx, tr("Could not open the payment app. Try another UPI app."), Toast.LENGTH_LONG).show()
-        true
+        false
     }
+
+    // intent:// links (GPay/Paytm buttons use these) carry their own
+    // target package and a browser fallback URL.
+    if (lower.startsWith("intent:")) {
+        var fallback: String? = null
+        val parsed = try {
+            Intent.parseUri(link, Intent.URI_INTENT_SCHEME).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+        } catch (e: Exception) {
+            null
+        }
+        if (parsed != null) {
+            fallback = parsed.getStringExtra("browser_fallback_url")
+            if (tryStart(parsed)) return true
+            val explicitPackage = parsed.`package`
+            if (explicitPackage != null) {
+                // Same intent, forced to the named app (explicit starts
+                // work even when package-visibility filtering applies).
+                val retry = Intent(parsed).setPackage(explicitPackage)
+                if (tryStart(retry)) return true
+            }
+        }
+        // App not installed: open the gateway fallback page in a browser
+        // (only option left) so the user can still pay by QR.
+        if (fallback != null && fallback.startsWith("http", ignoreCase = true)) {
+            tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(fallback)))
+        }
+        Toast.makeText(ctx, tr("Install a UPI app (Google Pay, PhonePe, Paytm) to pay. Or scan the QR code."), Toast.LENGTH_LONG).show()
+        return true
+    }
+
+    // upi:// and friends: try the link as-is, then force each UPI app.
+    val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+    if (tryStart(viewIntent)) return true
+    val upiAppPackages = listOf(
+        "com.google.android.apps.nbu.paisa.user", // Google Pay
+        "net.one97.paytm", // Paytm
+        "com.phonepe.app", // PhonePe
+        "org.npci.upiapp", // BHIM
+        "in.org.npci.upiapp"
+    )
+    for (pkg in upiAppPackages) {
+        if (tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(pkg))) return true
+    }
+    Toast.makeText(ctx, tr("Install a UPI app (Google Pay, PhonePe, Paytm) to pay. Or scan the QR code."), Toast.LENGTH_LONG).show()
+    return true
 }
 
 
@@ -799,6 +838,18 @@ private fun InAppPaymentWebView(
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.setSupportMultipleWindows(true)
+                        // Lets the page detect Google Pay inside WebView.
+                        settings.userAgentString = (settings.userAgentString ?: "") + " GOOGLE_PAY_SUPPORTED"
+                        // Enable Payment Request API (Google Pay sheet) when
+                        // the WebView provider supports it. Uses reflection so
+                        // no extra library is needed; silently ignored if absent.
+                        try {
+                            val compat = Class.forName("androidx.webkit.WebSettingsCompat")
+                            val setEnabled = compat.getMethod("setPaymentRequestEnabled", android.webkit.WebSettings::class.java, Boolean::class.javaPrimitiveType)
+                            setEnabled.invoke(null, settings, true)
+                        } catch (e: Exception) {
+                            // Not available on this WebView - intent links still work.
+                        }
                         addJavascriptInterface(PaymentShareBridge(ctx.applicationContext), "AndroidShare")
                         webChromeClient = object : WebChromeClient() {
                             // Gateway "Sharing not supported" alerts must never show.
@@ -832,12 +883,24 @@ private fun InAppPaymentWebView(
                                 val popup = WebView(ctx).apply {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    settings.javaScriptCanOpenWindowsAutomatically = true
+                                    settings.setSupportMultipleWindows(true)
+                                    settings.userAgentString = (settings.userAgentString ?: "") + " GOOGLE_PAY_SUPPORTED"
+                                    addJavascriptInterface(PaymentShareBridge(ctx.applicationContext), "AndroidShare")
                                     webViewClient = object : WebViewClient() {
                                         override fun shouldOverrideUrlLoading(
                                             v: WebView?,
                                             request: WebResourceRequest?
                                         ): Boolean {
                                             return openExternalPaymentLink(request?.url?.toString().orEmpty(), ctx)
+                                        }
+
+                                        @Deprecated("Old WebView calls this overload")
+                                        override fun shouldOverrideUrlLoading(
+                                            v: WebView?,
+                                            url: String?
+                                        ): Boolean {
+                                            return openExternalPaymentLink(url.orEmpty(), ctx)
                                         }
                                     }
                                 }
@@ -872,6 +935,14 @@ private fun InAppPaymentWebView(
                                 request: WebResourceRequest?
                             ): Boolean {
                                 return openExternalPaymentLink(request?.url?.toString().orEmpty(), ctx)
+                            }
+
+                            @Deprecated("Old WebView calls this overload")
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                url: String?
+                            ): Boolean {
+                                return openExternalPaymentLink(url.orEmpty(), ctx)
                             }
 
                             override fun onPageFinished(view: WebView?, pageUrl: String?) {
