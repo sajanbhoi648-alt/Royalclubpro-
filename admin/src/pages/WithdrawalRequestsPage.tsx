@@ -83,6 +83,11 @@ export function WithdrawalRequestsPage({
               {row.method === "bank"
                 ? row.paymentDetails.accountHolder || "—"
                 : row.paymentDetails.upiName || "—"}
+              {row.paymentDetails.verifiedName ? (
+                <small className="cellMeta">
+                  ✓ {row.method === "bank" ? "Bank verified" : "UPI verified"}: {row.paymentDetails.verifiedName}
+                </small>
+              ) : null}
             </td>
             <td>
               {row.method === "bank" ? (
@@ -93,7 +98,7 @@ export function WithdrawalRequestsPage({
                   </small>
                 </>
               ) : (
-                "—"
+                row.paymentDetails.upiBank || "—"
               )}
             </td>
             <td>

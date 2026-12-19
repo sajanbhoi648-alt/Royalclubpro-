@@ -162,6 +162,17 @@ CREATE TABLE IF NOT EXISTS withdrawals (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS account_verifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  value TEXT NOT NULL,
+  ifsc TEXT NOT NULL DEFAULT '',
+  holder_name TEXT NOT NULL,
+  bank_name TEXT NOT NULL DEFAULT '',
+  verified_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS idempotency_keys (
   key TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,

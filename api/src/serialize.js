@@ -1,4 +1,5 @@
 import { db } from "./db.js";
+import { savedVerification, upiBankName } from "./verify.js";
 
 const dayString = () => new Date().toISOString().slice(0, 10);
 
@@ -336,6 +337,32 @@ function category(kind) {
 
 export function withdrawalRequestJson(row) {
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(row.user_id) || {};
+  let paymentDetails = {};
+  try {
+    paymentDetails = row.payment_details ? JSON.parse(row.payment_details) : {};
+  } catch {
+    paymentDetails = {};
+  }
+  if (!paymentDetails || typeof paymentDetails !== "object" || Array.isArray(paymentDetails)) paymentDetails = {};
+  // Holder name confirmed by the verification service when the member saved
+  // these details. The admin sees it next to the account number or UPI ID.
+  let verifiedName = "";
+  let verifiedAt = "";
+  let upiBank = "";
+  if (row.method === "bank" && paymentDetails.accountNumber) {
+    const check = savedVerification(row.user_id, "bank", paymentDetails.accountNumber, paymentDetails.ifscCode || "");
+    if (check) {
+      verifiedName = check.holder_name || "";
+      verifiedAt = check.verified_at || "";
+    }
+  } else if (row.method === "upi" && paymentDetails.upiId) {
+    const check = savedVerification(row.user_id, "upi", paymentDetails.upiId, "");
+    if (check) {
+      verifiedName = check.holder_name || "";
+      verifiedAt = check.verified_at || "";
+    }
+    upiBank = (check && check.bank_name) || upiBankName(paymentDetails.upiId);
+  }
   return {
     _id: row.id,
     userId: row.user_id,
@@ -345,7 +372,7 @@ export function withdrawalRequestJson(row) {
     userBalancePaise: user.balance_paise ?? 0,
     amountPaise: row.amount_paise,
     method: row.method,
-    paymentDetails: row.payment_details ? JSON.parse(row.payment_details) : {},
+    paymentDetails: { ...paymentDetails, verifiedName, verifiedAt, upiBank },
     status: row.status,
     adminNote: row.admin_note || "",
     reviewedAt: row.reviewed_at,

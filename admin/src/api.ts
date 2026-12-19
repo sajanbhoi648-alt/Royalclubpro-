@@ -528,6 +528,11 @@ interface WithdrawalPaymentDetails {
   ifscCode?: string;
   upiId?: string;
   upiName?: string;
+  /** Holder name returned by the bank or UPI check when the member saved the details. */
+  verifiedName?: string;
+  verifiedAt?: string;
+  /** Bank or UPI app detected from the UPI ID. */
+  upiBank?: string;
 }
 
 export interface WithdrawalRequestItem {

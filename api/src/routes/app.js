@@ -24,6 +24,7 @@ import {
 } from "../withdrawOtp.js";
 import { closeBidsOpen, istClock, marketState, minutesOf } from "../marketTime.js";
 import { bidJson, marketJson, passbookJson, transactionJson } from "../serialize.js";
+import { verifyBankHolder, verifyUpiHolder } from "../verify.js";
 import { canonicalPanna, splitSangam } from "../panna.js";
 import { parseTranslations, translateAll } from "../translate.js";
 import { clientIp, consume, enforceLimit, resetLimit } from "../rateLimit.js";
@@ -899,6 +900,32 @@ appRouter.get("/bank/ifsc/:ifsc", requireUser, async (req, res, next) => {
     if (ifscCache.size >= 1000) ifscCache.clear();
     ifscCache.set(code, info);
     res.json(info);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Confirms the account holder name for the payout details saved by the member.
+// The app calls these on its own; a result of null or an error just means no name is shown.
+appRouter.post("/bank/verify-upi", requireUser, async (req, res, next) => {
+  try {
+    enforceLimit(`account-verify-user:${req.user._id}`, 20, 10 * 60 * 1000, "Too many verification attempts. Try again later.");
+    const upiId = String(req.body?.upiId ?? "").trim();
+    if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$/.test(upiId)) throw bad("Enter a valid UPI ID.");
+    res.json(await verifyUpiHolder(req.user._id, upiId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+appRouter.post("/bank/verify-account", requireUser, async (req, res, next) => {
+  try {
+    enforceLimit(`account-verify-user:${req.user._id}`, 20, 10 * 60 * 1000, "Too many verification attempts. Try again later.");
+    const accountNumber = String(req.body?.accountNumber ?? "").trim();
+    const ifsc = String(req.body?.ifsc ?? "").trim().toUpperCase();
+    if (!/^\d{9,18}$/.test(accountNumber)) throw bad("Enter a valid account number.");
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw bad("Enter a valid 11 character IFSC code.");
+    res.json(await verifyBankHolder(req.user._id, accountNumber, ifsc));
   } catch (error) {
     next(error);
   }
