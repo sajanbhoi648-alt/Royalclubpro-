@@ -236,17 +236,31 @@ fun AddFundsScreen(
             onOpenMenu = null
         )
 
+        val inAppPaymentOpen = showInAppPayment && activeOrder != null &&
+                (activeOrder.checkoutUrl.ifBlank { activeOrder.upiIntent })
+                    .startsWith("http", ignoreCase = true)
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+            modifier = if (inAppPaymentOpen) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .padding(bottom = 24.dp + navBottom),
+                modifier = if (inAppPaymentOpen) {
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(bottom = 12.dp + navBottom)
+                } else {
+                    Modifier
+                        .widthIn(max = 640.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(bottom = 24.dp + navBottom)
+                },
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (uiState.activeError != null) {
@@ -560,7 +574,7 @@ private fun InAppPaymentWebView(
     val currentOnCheckStatus by rememberUpdatedState(onCheckStatus)
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .testTag("in_app_payment_view"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -624,6 +638,11 @@ private fun InAppPaymentWebView(
                         settings.domStorageEnabled = true
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
+                        settings.allowFileAccess = true
+                        settings.allowContentAccess = true
+                        settings.mediaPlaybackRequiresUserGesture = false
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
@@ -673,7 +692,7 @@ private fun InAppPaymentWebView(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(520.dp)
+                    .weight(1f)
             )
         }
         if (isProcessing) {
