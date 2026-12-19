@@ -1543,4 +1543,5 @@ private val translations: Map<String, List<String>> = mapOf(
     "MOTOR" to listOf("मोटर", "ಮೋಟಾರ್", "మోటర్", "मोटर", "મોટર"),
     "SPECIAL" to listOf("स्पेशल", "ವಿಶೇಷ", "ప్రత్యేక", "विशेष", "ખાસ"),
     "SANGAM" to listOf("संगम", "ಸಂಗಮ", "సంగమ్", "संगम", "સંગમ"),
+    "Selected Date" to listOf("चुनी गई तारीख", "ಆಯ್ಕೆ ಮಾಡಿದ ದಿನಾಂಕ", "ఎంచుకున్న తేదీ", "निवडलेली तारीख", "પસંદ કરેલી તારીખ"),
 )

@@ -363,16 +363,74 @@ internal fun ColumnScope.HistoryDateFilterBar(
             }
         }
         Spacer(Modifier.weight(1f))
-        if (countLabel.isNotBlank()) {
-            Text(
-                text = countLabel,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp
-                ),
-                color = PeachMutedInk
-            )
+    }
+
+    // Clear banner that shows the picked date on the screen.
+    if (selectedDate != null) {
+        Surface(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .testTag("history_selected_date_banner"),
+            shape = RoundedCornerShape(12.dp),
+            color = dk(Color(0xFFFFF3E0), DarkCardAlt),
+            border = BorderStroke(1.dp, dk(Color(0xFFE3C9A8), DarkBorderColor))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DateRange,
+                    contentDescription = null,
+                    tint = PeachGold,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("Selected Date"),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.5.sp
+                        ),
+                        color = PeachMutedInk
+                    )
+                    Text(
+                        text = prettyHistoryDate(selectedDate),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp
+                        ),
+                        color = PeachInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (countLabel.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = dk(Color(0xFFFFE7C7), DarkCardColor)
+                    ) {
+                        Text(
+                            text = countLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            ),
+                            color = dk(Color(0xFF8A4B00), PeachGold),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
     }
 }
