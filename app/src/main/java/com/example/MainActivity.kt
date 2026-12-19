@@ -236,6 +236,10 @@ class MainActivity : FragmentActivity() {
             val hasPushData = intent?.hasExtra("type") == true || intent?.hasExtra("click_action") == true
             openedFromAlert || wantsNotifications || hasPushData
         }.getOrDefault(false)
+        // A support reply push opens the Support screen directly.
+        val startAtSupport = runCatching {
+            intent?.getStringExtra("navigate_to") == "support"
+        }.getOrDefault(false)
 
         setContent {
             RoyalClubProTheme {
@@ -256,6 +260,7 @@ class MainActivity : FragmentActivity() {
 
                         RoyalClubProApp(
                             startAtNotifications = startNotifications,
+                            startAtSupport = startAtSupport,
                             firebaseUid = firebaseUser?.uid,
                             viewModel = bootState.viewModel
                         )
@@ -471,6 +476,7 @@ fun RoyalClubStartupFallbackScreen(
 @Composable
 fun RoyalClubProApp(
     startAtNotifications: Boolean = false,
+    startAtSupport: Boolean = false,
     firebaseUid: String? = safeFirebaseUser()?.uid,
     viewModel: MainViewModel = viewModel()
 ) {
@@ -1061,6 +1067,11 @@ fun RoyalClubProApp(
                                     onNavigateDashboard = {
                                         if (uiState.pendingMpinVerify) {
                                             navController.navigate(AppRoute.LoginRoute) {
+                                                popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        } else if (startAtSupport) {
+                                            navController.navigate(AppRoute.SupportRoute) {
                                                 popUpTo<AppRoute.SplashRoute> { inclusive = true }
                                                 launchSingleTop = true
                                             }

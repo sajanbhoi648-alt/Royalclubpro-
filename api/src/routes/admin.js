@@ -1644,10 +1644,11 @@ adminRouter.post("/admin/support/chats/:id/messages", requireAdmin, requirePermi
   if (body.length > 4000) throw bad("Reply is too long. Keep it under 4000 characters.");
   const row = adminChatRow(req.params.id);
   if (row.status === "RESOLVED") throw bad("This chat is closed. Ask the member to start a new chat.");
-  insertSupportChatMessage({
+  const senderName = String(req.admin.name ?? "").trim() || "Support Team";
+  const messageId = insertSupportChatMessage({
     threadId: row.id,
     sender: "ADMIN",
-    senderName: String(req.admin.name ?? "").trim() || "Support Team",
+    senderName,
     body,
   });
   const ts = now();
@@ -1656,6 +1657,24 @@ adminRouter.post("/admin/support/chats/:id/messages", requireAdmin, requirePermi
         SET last_message_at = ?, updated_at = ?, user_unread = user_unread + 1, admin_unread = 0
       WHERE id = ?`,
   ).run(ts, ts, row.id);
+  // Wake the member's phone: tray alert when the app is closed or in the
+  // background, and an in-app banner when the app is open on any screen.
+  if (pushConfigured()) {
+    const preview = body.replace(/\s+/g, " ").trim();
+    const short = preview.length > 160 ? `${preview.slice(0, 157)}...` : preview;
+    sendPush({
+      userId: row.user_id,
+      title: `${senderName} replied to your chat`,
+      body: short,
+      data: {
+        type: "support_chat",
+        category: "ACCOUNT",
+        navigate_to: "support",
+        thread_id: row.id,
+        event_id: `support-${messageId}`,
+      },
+    }).catch((error) => console.error(`support reply push failed: ${error.message}`));
+  }
   res.status(201).json(adminChatDetailJson(adminChatRow(row.id)));
 });
 
