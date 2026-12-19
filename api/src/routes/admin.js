@@ -1657,6 +1657,15 @@ adminRouter.post("/admin/support/chats/:id/messages", requireAdmin, requirePermi
         SET last_message_at = ?, updated_at = ?, user_unread = user_unread + 1, admin_unread = 0
       WHERE id = ?`,
   ).run(ts, ts, row.id);
+  // Keep the reply in the member's in-app notification list too. The thread id
+  // lets the app open this chat when the member taps the notification.
+  const notifTitle = `${senderName} replied to your chat`;
+  db.prepare(
+    `INSERT INTO notifications (id, user_id, title, body, read, thread_id, created_at)
+     VALUES (?, ?, ?, ?, 0, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET user_id = excluded.user_id, title = excluded.title,
+       body = excluded.body, read = 0, thread_id = excluded.thread_id, created_at = excluded.created_at`,
+  ).run(`support-${messageId}`, row.user_id, notifTitle, body.slice(0, 4000), row.id, ts);
   // Wake the member's phone: tray alert when the app is closed or in the
   // background, and an in-app banner when the app is open on any screen.
   if (pushConfigured()) {
@@ -1664,7 +1673,7 @@ adminRouter.post("/admin/support/chats/:id/messages", requireAdmin, requirePermi
     const short = preview.length > 160 ? `${preview.slice(0, 157)}...` : preview;
     sendPush({
       userId: row.user_id,
-      title: `${senderName} replied to your chat`,
+      title: notifTitle,
       body: short,
       data: {
         type: "support_chat",

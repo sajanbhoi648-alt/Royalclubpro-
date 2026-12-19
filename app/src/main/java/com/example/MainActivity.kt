@@ -240,6 +240,14 @@ class MainActivity : FragmentActivity() {
         val startAtSupport = runCatching {
             intent?.getStringExtra("navigate_to") == "support"
         }.getOrDefault(false)
+        // When the push carries a thread id, open that exact chat thread.
+        val startSupportThreadId = runCatching {
+            if (intent?.getStringExtra("navigate_to") == "support") {
+                intent?.getStringExtra("thread_id")?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+        }.getOrNull()
 
         setContent {
             RoyalClubProTheme {
@@ -261,6 +269,7 @@ class MainActivity : FragmentActivity() {
                         RoyalClubProApp(
                             startAtNotifications = startNotifications,
                             startAtSupport = startAtSupport,
+                            startSupportThreadId = startSupportThreadId,
                             firebaseUid = firebaseUser?.uid,
                             viewModel = bootState.viewModel
                         )
@@ -477,6 +486,7 @@ fun RoyalClubStartupFallbackScreen(
 fun RoyalClubProApp(
     startAtNotifications: Boolean = false,
     startAtSupport: Boolean = false,
+    startSupportThreadId: String? = null,
     firebaseUid: String? = safeFirebaseUser()?.uid,
     viewModel: MainViewModel = viewModel()
 ) {
@@ -1067,6 +1077,12 @@ fun RoyalClubProApp(
                                     onNavigateDashboard = {
                                         if (uiState.pendingMpinVerify) {
                                             navController.navigate(AppRoute.LoginRoute) {
+                                                popUpTo<AppRoute.SplashRoute> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        } else if (startSupportThreadId != null) {
+                                            viewModel.openSupportChat(startSupportThreadId)
+                                            navController.navigate(AppRoute.SupportRoute) {
                                                 popUpTo<AppRoute.SplashRoute> { inclusive = true }
                                                 launchSingleTop = true
                                             }
@@ -1821,7 +1837,13 @@ fun RoyalClubProApp(
                                     notifications = uiState.notifications,
                                     isLoading = uiState.isLoading || uiState.isRefreshing,
                                     dark = uiState.preferences.darkModeEnabled,
-                                    onBack = { leaveMenuPageOrPop() }
+                                    onBack = { leaveMenuPageOrPop() },
+                                    onOpenSupportChat = { threadId ->
+                                        viewModel.openSupportChat(threadId)
+                                        navController.navigate(AppRoute.SupportRoute) {
+                                            launchSingleTop = true
+                                        }
+                                    }
                                 )
                             }
 

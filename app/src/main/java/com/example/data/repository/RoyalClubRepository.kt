@@ -1109,7 +1109,8 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
                             timeLabel = dto.timeLabel,
                             isRead = dto.isRead,
                             titleTranslations = dto.titleTranslations.orEmpty(),
-                            descriptionTranslations = dto.descriptionTranslations.orEmpty()
+                            descriptionTranslations = dto.descriptionTranslations.orEmpty(),
+                            threadId = dto.threadId
                         )
                     }
                 }

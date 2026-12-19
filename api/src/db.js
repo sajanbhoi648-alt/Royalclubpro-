@@ -407,6 +407,7 @@ addColumn("banners", "translations", "TEXT");
 // Notification title and body translations for the five app languages.
 addColumn("notifications", "title_translations", "TEXT");
 addColumn("notifications", "body_translations", "TEXT");
+addColumn("notifications", "thread_id", "TEXT");
 
 // Referral codes must be unique. Old databases can hold duplicate or bad codes
 // from the old generator, so give those users a new code before adding the index.

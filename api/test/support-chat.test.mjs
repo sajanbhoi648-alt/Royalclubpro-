@@ -200,6 +200,16 @@ test("admin console lists chats, sends replies and closes the chat", async () =>
   assert.equal(memberView.body.messages.at(-1).senderName, "Rohit");
   assert.equal(memberView.body.unread, 0);
 
+  // The reply is also saved in the member's in-app notification list with the thread id.
+  const notifications = await call("GET", "/notifications", undefined, user.token);
+  assert.equal(notifications.status, 200);
+  const note = notifications.body.find((item) => item.threadId === id);
+  assert.ok(note);
+  assert.equal(note.title, "Rohit replied to your chat");
+  assert.equal(note.description, "We are checking your deposit.");
+  assert.equal(note.isRead, false);
+  assert.equal(note.category, "ACCOUNT");
+
   const empty = await adminCall("POST", `/admin/support/chats/${id}/messages`, { body: "  " }, admin.token);
   assert.equal(empty.status, 400);
 

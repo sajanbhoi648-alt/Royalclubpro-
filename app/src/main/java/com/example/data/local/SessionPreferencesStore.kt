@@ -126,7 +126,8 @@ data class CachedNotificationItem(
     val categoryName: String,
     val dateLabel: String,
     val timeLabel: String,
-    val isRead: Boolean
+    val isRead: Boolean,
+    val threadId: String = ""
 ) {
     fun toDomain(): NotificationItem = NotificationItem(
         id = id,
@@ -136,7 +137,8 @@ data class CachedNotificationItem(
             ?: NotificationCategory.ANNOUNCEMENT,
         dateLabel = dateLabel,
         timeLabel = timeLabel,
-        isRead = isRead
+        isRead = isRead,
+        threadId = threadId
     )
 
     companion object {
@@ -147,7 +149,8 @@ data class CachedNotificationItem(
             categoryName = item.category.name,
             dateLabel = item.dateLabel,
             timeLabel = item.timeLabel,
-            isRead = item.isRead
+            isRead = item.isRead,
+            threadId = item.threadId
         )
     }
 }

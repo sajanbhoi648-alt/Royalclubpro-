@@ -322,7 +322,8 @@ fun NotificationsMenuScreen(
     notifications: List<NotificationItem>,
     isLoading: Boolean,
     dark: Boolean,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenSupportChat: (String) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -363,7 +364,16 @@ fun NotificationsMenuScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 notifications.forEach { item ->
-                    MenuCard(dark = dark) {
+                    MenuCard(
+                        dark = dark,
+                        modifier = if (item.threadId.isNotBlank()) {
+                            Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onOpenSupportChat(item.threadId) }
+                        } else {
+                            Modifier
+                        }
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -412,6 +422,18 @@ fun NotificationsMenuScreen(
                             ),
                             color = menuMuted(dark)
                         )
+                        if (item.threadId.isNotBlank()) {
+                            Spacer(Modifier.height(7.dp))
+                            Text(
+                                text = tr("Tap to open chat"),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                ),
+                                color = if (dark) BrightGold else HomeNavyLight
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(4.dp))

@@ -97,6 +97,7 @@ data class NotificationDto(
     @Json(name = "titleTranslations") val titleTranslations: Map<String, String>? = null,
     @Json(name = "descriptionTranslations") val descriptionTranslations: Map<String, String>? = null,
     val category: String,
+    val threadId: String = "",
     val dateLabel: String,
     val timeLabel: String,
     val isRead: Boolean

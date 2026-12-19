@@ -397,6 +397,14 @@ data class IfscBranchInfo(
     val upi: Boolean = false
 )
 
+/** Holder name confirmed by the bank or UPI verification service. */
+data class AccountVerifyInfo(
+    val verified: Boolean = false,
+    val holderName: String = "",
+    val bank: String = "",
+    val bankName: String = ""
+)
+
 data class AdminUserRecord(
     val id: String,
     val fullName: String,
@@ -441,7 +449,9 @@ data class NotificationItem(
     val timeLabel: String,
     val isRead: Boolean,
     val titleTranslations: Map<String, String> = emptyMap(),
-    val descriptionTranslations: Map<String, String> = emptyMap()
+    val descriptionTranslations: Map<String, String> = emptyMap(),
+    /** Support chat thread to open when this notification is tapped. */
+    val threadId: String = ""
 )
 
 data class SupportTicket(
