@@ -16,6 +16,7 @@ export type Tab =
   | "deposits"
   | "withdrawalRequests"
   | "withdrawals"
+  | "support"
   | "banners"
   | "faqs"
   | "notifications"
@@ -50,6 +51,10 @@ export const navGroups: NavGroup[] = [
   {
     label: "Users",
     items: [{ id: "users", label: "User Management", permission: "users" }],
+  },
+  {
+    label: "Support",
+    items: [{ id: "support", label: "Support Chats", permission: "support" }],
   },
   {
     label: "Market",

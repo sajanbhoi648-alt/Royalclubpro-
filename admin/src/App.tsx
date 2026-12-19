@@ -79,6 +79,9 @@ const StaffPage = lazy(() =>
 const TransactionsPage = lazy(() =>
   import("./pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage }))
 );
+const SupportChatsPage = lazy(() =>
+  import("./pages/SupportChatsPage").then((m) => ({ default: m.SupportChatsPage }))
+);
 const UsersPage = lazy(() =>
   import("./pages/UsersPage").then((m) => ({ default: m.UsersPage }))
 );
@@ -106,6 +109,7 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
     users: 0,
     deposits: 0,
     withdrawals: 0,
+    support: 0,
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const activeTabRef = useRef<Tab>(tab);
@@ -136,7 +140,8 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
     if (
       targetTab !== "users" &&
       targetTab !== "deposits" &&
-      targetTab !== "withdrawals"
+      targetTab !== "withdrawals" &&
+      targetTab !== "support"
     ) {
       return;
     }
@@ -176,6 +181,7 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
           users: 0,
           deposits: 0,
           withdrawals: 0,
+          support: 0,
         })),
       ]);
       setMarkets(marketRows);
@@ -188,6 +194,7 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
         users: currentTab === "users" ? 0 : badgeCounts.users,
         deposits: currentTab === "deposits" ? 0 : badgeCounts.deposits,
         withdrawals: currentTab === "withdrawals" ? 0 : badgeCounts.withdrawals,
+        support: currentTab === "support" ? 0 : badgeCounts.support ?? 0,
       });
       setTab((current) =>
         isTabPermitted(current, session.permissions)
@@ -241,6 +248,7 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
           users: active === "users" ? 0 : badgeCounts.users,
           deposits: active === "deposits" ? 0 : badgeCounts.deposits,
           withdrawals: active === "withdrawals" ? 0 : badgeCounts.withdrawals,
+          support: active === "support" ? 0 : badgeCounts.support ?? 0,
         });
       } catch {
         // Ignore background poll error
@@ -333,6 +341,8 @@ export function App({ createSnackbar }: SnackbarInjectedProps): ReactNode {
             onError={failed}
           />
         );
+      case "support":
+        return <SupportChatsPage onError={failed} />;
       case "markets":
         return (
           <MarketsPage markets={markets} onChanged={changed} onError={failed} />

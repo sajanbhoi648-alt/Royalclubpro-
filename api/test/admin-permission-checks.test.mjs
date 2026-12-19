@@ -104,16 +104,16 @@ test("notification push status needs notifications permission", async () => {
 
 test("sidebar badges hide counts the admin may not see", async () => {
   const all = await (await get(full.token, "/admin/sidebar-badges")).json();
-  assert.deepEqual(all, { users: 1, deposits: 1, withdrawals: 1 });
+  assert.deepEqual(all, { users: 1, deposits: 1, withdrawals: 1, support: 0 });
 
   const none = await (await get(noPerms.token, "/admin/sidebar-badges")).json();
-  assert.deepEqual(none, { users: 0, deposits: 0, withdrawals: 0 });
+  assert.deepEqual(none, { users: 0, deposits: 0, withdrawals: 0, support: 0 });
 
   const users = await (await get(usersOnly.token, "/admin/sidebar-badges")).json();
-  assert.deepEqual(users, { users: 1, deposits: 0, withdrawals: 0 });
+  assert.deepEqual(users, { users: 1, deposits: 0, withdrawals: 0, support: 0 });
 
   const money = await (await get(finance.token, "/admin/sidebar-badges")).json();
-  assert.deepEqual(money, { users: 0, deposits: 1, withdrawals: 1 });
+  assert.deepEqual(money, { users: 0, deposits: 1, withdrawals: 1, support: 0 });
 });
 
 test("dashboard pending counts skip auto gateway deposits", async () => {

@@ -20,6 +20,7 @@ export const adminPermissions = [
   "reports",
   "transactions",
   "withdrawals.approve",
+  "support",
   "banners",
   "notifications",
   "appUpdate",

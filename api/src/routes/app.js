@@ -1664,7 +1664,7 @@ const SUPPORT_WELCOME_TEXT =
   "Welcome to Royal Club Pro \u{1F389}\n\nNamaste \u{1F64F} How can I help you today?";
 
 /** Formats an ISO time as "19/12/2026 • 08:44 PM" in India time, like the app expects. */
-function chatStamp(iso) {
+export function chatStamp(iso) {
   const date = iso ? new Date(iso) : new Date();
   if (Number.isNaN(date.getTime())) return "";
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -1724,7 +1724,7 @@ function chatMessageJson(row) {
   };
 }
 
-function chatThreadJson(row, messages) {
+export function chatThreadJson(row, messages) {
   return {
     id: row.id,
     category: row.category,
@@ -1738,7 +1738,7 @@ function chatThreadJson(row, messages) {
   };
 }
 
-function chatMessagesFor(threadId) {
+export function chatMessagesFor(threadId) {
   return db
     .prepare("SELECT * FROM support_chat_messages WHERE thread_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 500")
     .all(threadId);
@@ -1757,7 +1757,7 @@ function supportThreadForUser(threadId, userId) {
   return row;
 }
 
-function insertSupportChatMessage({ threadId, sender, senderName = "", body = "", attachment = null }) {
+export function insertSupportChatMessage({ threadId, sender, senderName = "", body = "", attachment = null }) {
   const messageId = newId();
   let attachmentId = null;
   if (attachment) {

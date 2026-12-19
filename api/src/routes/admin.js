@@ -30,7 +30,15 @@ import {
   transactionJson,
   withdrawalRequestJson,
 } from "../serialize.js";
-import { credit, debit, reconcilePay0Deposits } from "./app.js";
+import {
+  chatMessagesFor,
+  chatStamp,
+  chatThreadJson,
+  credit,
+  debit,
+  insertSupportChatMessage,
+  reconcilePay0Deposits,
+} from "./app.js";
 import { idempotent } from "../idempotency.js";
 import { isConfigured as pushConfigured, pushStatus, sendPush } from "../fcm.js";
 import { parseTranslations, translateAll, translateFaq } from "../translate.js";
@@ -719,13 +727,23 @@ adminRouter.get("/admin/sidebar-badges", requireAdmin, (req, res) => {
       : 0,
     withdrawals: can("transactions")
       ? db.prepare("SELECT COUNT(*) AS n FROM withdrawals WHERE status = 'pending'").get().n
+
+      : 0,
+    support: can("support")
+      ? (seenMap.support
+          ? db
+              .prepare(
+                "SELECT COUNT(*) AS n FROM support_chat_threads WHERE admin_unread > 0 AND last_message_at > ?",
+              )
+              .get(seenMap.support).n
+          : db.prepare("SELECT COUNT(*) AS n FROM support_chat_threads WHERE admin_unread > 0").get().n)
       : 0,
   });
 });
 
 adminRouter.post("/admin/sidebar-badges/seen", requireAdmin, (req, res) => {
   const tab = String(req.body?.tab ?? "");
-  if (!["users", "deposits", "withdrawals"].includes(tab)) throw bad("Unknown tab.");
+  if (!["users", "deposits", "withdrawals", "support"].includes(tab)) throw bad("Unknown tab.");
   db.prepare(
     "INSERT INTO badge_seen (tab, seen_at) VALUES (?, ?) ON CONFLICT(tab) DO UPDATE SET seen_at = excluded.seen_at",
   ).run(tab, now());
@@ -1536,6 +1554,118 @@ adminRouter.put("/admin/settings", requireAdmin, requirePermission("settings"), 
   } catch (error) {
     next(error);
   }
+});
+
+/* -------------------------------------------------------- support live chat */
+
+const ADMIN_CHAT_SELECT = `
+  SELECT t.*, u.name AS user_name, u.phone AS user_phone, u.email AS user_email,
+         (SELECT m.body FROM support_chat_messages m
+           WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_body,
+         (SELECT m.attachment_kind FROM support_chat_messages m
+           WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_attachment_kind
+    FROM support_chat_threads t
+    LEFT JOIN users u ON u.id = t.user_id`;
+
+function adminChatAttachmentLabel(kind) {
+  if (kind === "IMAGE") return "[Photo]";
+  if (kind === "VIDEO") return "[Video]";
+  if (kind === "AUDIO") return "[Voice note]";
+  return "[Attachment]";
+}
+
+// One row for the chat list. The preview text shows the last message or attachment.
+function adminChatListJson(row) {
+  const body = String(row.last_body ?? "").trim();
+  const preview = body || (row.last_attachment_kind ? adminChatAttachmentLabel(row.last_attachment_kind) : "");
+  return {
+    id: row.id,
+    userId: row.user_id,
+    userName: row.user_name || "Member",
+    userPhone: row.user_phone || "",
+    userEmail: row.user_email || "",
+    category: row.category,
+    reason: row.reason || "",
+    status: row.status,
+    rating: row.rating ?? null,
+    unread: Number(row.admin_unread || 0),
+    lastMessage: preview.slice(0, 180),
+    lastMessageAt: chatStamp(row.last_message_at || row.created_at),
+    createdAt: chatStamp(row.created_at),
+  };
+}
+
+function adminChatRow(threadId) {
+  const row = db.prepare(`${ADMIN_CHAT_SELECT} WHERE t.id = ? LIMIT 1`).get(threadId);
+  if (!row) throw new HttpError(404, "Chat not found.");
+  return row;
+}
+
+// The full chat plus member details, used by the reply console.
+function adminChatDetailJson(row) {
+  return {
+    thread: chatThreadJson(row, chatMessagesFor(row.id)),
+    user: {
+      id: row.user_id,
+      name: row.user_name || "Member",
+      phone: row.user_phone || "",
+      email: row.user_email || "",
+    },
+    rating: row.rating ?? null,
+  };
+}
+
+adminRouter.get("/admin/support/chats", requireAdmin, requirePermission("support"), (req, res) => {
+  const status = String(req.query.status ?? "").trim().toUpperCase();
+  const filter = status === "OPEN" || status === "RESOLVED" ? " WHERE t.status = ?" : "";
+  const rows = db
+    .prepare(
+      `${ADMIN_CHAT_SELECT}${filter}
+        ORDER BY CASE WHEN t.status = 'OPEN' THEN 0 ELSE 1 END, t.last_message_at DESC
+        LIMIT 200`,
+    )
+    .all(...(filter ? [status] : []));
+  res.json(rows.map(adminChatListJson));
+});
+
+adminRouter.get("/admin/support/chats/:id", requireAdmin, requirePermission("support"), (req, res) => {
+  const row = adminChatRow(req.params.id);
+  // Opening the chat marks the member's messages as read for the admin side.
+  if (Number(row.admin_unread || 0) > 0) {
+    db.prepare("UPDATE support_chat_threads SET admin_unread = 0 WHERE id = ?").run(row.id);
+    row.admin_unread = 0;
+  }
+  res.json(adminChatDetailJson(row));
+});
+
+adminRouter.post("/admin/support/chats/:id/messages", requireAdmin, requirePermission("support"), (req, res) => {
+  const body = String(req.body?.body ?? "").trim();
+  if (!body) throw bad("Write a reply first.");
+  if (body.length > 4000) throw bad("Reply is too long. Keep it under 4000 characters.");
+  const row = adminChatRow(req.params.id);
+  if (row.status === "RESOLVED") throw bad("This chat is closed. Ask the member to start a new chat.");
+  insertSupportChatMessage({
+    threadId: row.id,
+    sender: "ADMIN",
+    senderName: String(req.admin.name ?? "").trim() || "Support Team",
+    body,
+  });
+  const ts = now();
+  db.prepare(
+    `UPDATE support_chat_threads
+        SET last_message_at = ?, updated_at = ?, user_unread = user_unread + 1, admin_unread = 0
+      WHERE id = ?`,
+  ).run(ts, ts, row.id);
+  res.status(201).json(adminChatDetailJson(adminChatRow(row.id)));
+});
+
+adminRouter.post("/admin/support/chats/:id/close", requireAdmin, requirePermission("support"), (req, res) => {
+  const row = adminChatRow(req.params.id);
+  db.prepare("UPDATE support_chat_threads SET status = 'RESOLVED', admin_unread = 0, updated_at = ? WHERE id = ?").run(
+    now(),
+    row.id,
+  );
+  res.json(adminChatDetailJson(adminChatRow(row.id)));
 });
 
 /* ----------------------------------------------------------------- staff */

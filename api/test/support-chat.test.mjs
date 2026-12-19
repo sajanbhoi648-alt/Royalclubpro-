@@ -13,11 +13,13 @@ process.env.DATABASE_FILE = path.join(tempDir, "test.db");
 
 const { db, newId, now } = await import("../src/db.js");
 const { appRouter } = await import("../src/routes/app.js");
+const { adminRouter } = await import("../src/routes/admin.js");
 const { HttpError } = await import("../src/http.js");
 
 const app = express();
 app.use(express.json({ limit: "12mb" }));
 app.use("/api", appRouter);
+app.use("/api", adminRouter);
 app.use((error, _req, res, _next) => {
   const status = error instanceof HttpError ? error.status : 500;
   res.status(status).json({ error: error.message });
@@ -36,13 +38,14 @@ function makeUser(name = "Test Member") {
   seq += 1;
   const id = newId();
   const token = `support-chat-token-${seq}`;
+  const phone = `90000002${String(seq).padStart(2, "0")}`;
   db.prepare(
     "INSERT INTO users (id, phone, name, password_hash, balance_paise, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(id, `90000002${String(seq).padStart(2, "0")}`, name, "x", 0, now());
+  ).run(id, phone, name, "x", 0, now());
   db.prepare(
     "INSERT INTO user_sessions (id, user_id, access_token, refresh_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
   ).run(newId(), id, token, `refresh-${seq}`, now(), new Date(Date.now() + 86400000).toISOString());
-  return { id, token };
+  return { id, phone, token };
 }
 
 async function call(method, url, body, token, raw = false) {
@@ -120,6 +123,94 @@ test("messages, close and rating follow the chat rules", async () => {
 
   const badRating = await call("POST", `/support/chat/threads/${id}/rating`, { rating: 9 }, user.token);
   assert.equal(badRating.status, 400);
+});
+
+function makeAdmin(name = "Rohit", permissions = null) {
+  seq += 1;
+  const id = newId();
+  const token = `support-admin-token-${seq}`;
+  db.prepare(
+    "INSERT INTO admins (id, email, name, password_hash, permissions, disabled, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
+  ).run(id, `admin${seq}@test.local`, name, "x", permissions === null ? null : JSON.stringify(permissions), now());
+  db.prepare("INSERT INTO admin_sessions (id, admin_id, created_at, expires_at) VALUES (?, ?, ?, ?)").run(
+    token,
+    id,
+    now(),
+    new Date(Date.now() + 86400000).toISOString(),
+  );
+  return { id, token };
+}
+
+async function adminCall(method, url, body, token) {
+  const res = await fetch(`${base}${url}`, {
+    method,
+    headers: { "content-type": "application/json", cookie: `rc_admin=${token}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+test("admin console lists chats, sends replies and closes the chat", async () => {
+  const user = makeUser("Sitaram Bhagava");
+  const started = await call(
+    "POST",
+    "/support/chat/threads",
+    { category: "TECHNICAL", reason: "Deposit", message: "Deposit not added" },
+    user.token,
+  );
+  const id = started.body.id;
+
+  const noAccess = makeAdmin("No Access", []);
+  assert.equal((await adminCall("GET", "/admin/support/chats", undefined, noAccess.token)).status, 403);
+
+  const admin = makeAdmin("Rohit");
+  const list = await adminCall("GET", "/admin/support/chats", undefined, admin.token);
+  assert.equal(list.status, 200);
+  const row = list.body.find((item) => item.id === id);
+  assert.equal(row.userName, "Sitaram Bhagava");
+  assert.equal(row.reason, "Deposit");
+  assert.equal(row.unread, 1);
+  assert.equal(row.lastMessage, "Deposit not added");
+
+  const badges = await adminCall("GET", "/admin/sidebar-badges", undefined, admin.token);
+  assert.ok(badges.body.support >= 1);
+
+  const opened = await adminCall("GET", `/admin/support/chats/${id}`, undefined, admin.token);
+  assert.equal(opened.status, 200);
+  assert.equal(opened.body.user.phone, user.phone);
+  assert.equal(opened.body.thread.messages.length, 2);
+  assert.equal(db.prepare("SELECT admin_unread FROM support_chat_threads WHERE id = ?").get(id).admin_unread, 0);
+
+  const replied = await adminCall(
+    "POST",
+    `/admin/support/chats/${id}/messages`,
+    { body: "We are checking your deposit." },
+    admin.token,
+  );
+  assert.equal(replied.status, 201);
+  const reply = replied.body.thread.messages.at(-1);
+  assert.equal(reply.sender, "ADMIN");
+  assert.equal(reply.senderName, "Rohit");
+  assert.equal(reply.body, "We are checking your deposit.");
+  assert.equal(replied.body.thread.status, "OPEN");
+
+  // The member app reads the reply through its normal thread poll.
+  const memberView = await call("GET", `/support/chat/threads/${id}`, undefined, user.token);
+  assert.equal(memberView.status, 200);
+  assert.equal(memberView.body.messages.at(-1).senderName, "Rohit");
+  assert.equal(memberView.body.unread, 0);
+
+  const empty = await adminCall("POST", `/admin/support/chats/${id}/messages`, { body: "  " }, admin.token);
+  assert.equal(empty.status, 400);
+
+  const closed = await adminCall("POST", `/admin/support/chats/${id}/close`, {}, admin.token);
+  assert.equal(closed.status, 200);
+  assert.equal(closed.body.thread.status, "RESOLVED");
+
+  const blocked = await adminCall("POST", `/admin/support/chats/${id}/messages`, { body: "Late reply" }, admin.token);
+  assert.equal(blocked.status, 400);
+  const closedList = await adminCall("GET", "/admin/support/chats?status=RESOLVED", undefined, admin.token);
+  assert.equal(closedList.body.some((item) => item.id === id), true);
 });
 
 test("an image attachment is saved and can be opened again", async () => {

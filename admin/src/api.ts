@@ -212,6 +212,55 @@ export interface SidebarBadges {
   users: number;
   deposits: number;
   withdrawals: number;
+  support: number;
+}
+
+export interface SupportChatListRow {
+  id: string;
+  userId: string;
+  userName: string;
+  userPhone: string;
+  userEmail: string;
+  category: string;
+  reason: string;
+  status: "OPEN" | "RESOLVED" | string;
+  rating: number | null;
+  unread: number;
+  lastMessage: string;
+  lastMessageAt: string;
+  createdAt: string;
+}
+
+export interface SupportChatMessageItem {
+  id: string;
+  sender: "USER" | "ADMIN" | string;
+  senderName: string;
+  body: string;
+  attachment: {
+    id: string;
+    kind: string;
+    url: string;
+    fileName: string;
+  } | null;
+  createdAt: string;
+}
+
+export interface SupportChatThread {
+  id: string;
+  category: string;
+  reason: string;
+  status: "OPEN" | "RESOLVED" | string;
+  unread: number;
+  lastMessage: string;
+  lastMessageAt: string;
+  createdAt: string;
+  messages: SupportChatMessageItem[];
+}
+
+export interface SupportChatDetail {
+  thread: SupportChatThread;
+  user: { id: string; name: string; phone: string; email: string };
+  rating: number | null;
 }
 
 export interface SingleAnkEntry {
@@ -254,6 +303,7 @@ const adminPermissions = [
   "reports",
   "transactions",
   "withdrawals.approve",
+  "support",
   "banners",
   "notifications",
   "appUpdate",
@@ -306,6 +356,12 @@ export const permissionGroups: readonly PermissionGroup[] = [
     ],
   },
   {
+    section: "Support",
+    options: [
+      { id: "support", label: "Support Live Chat (View & Reply)" },
+    ],
+  },
+  {
     section: "Content",
     options: [
       { id: "banners", label: "Sliders & Banners" },
@@ -336,6 +392,7 @@ export const permissionLabelById: Record<AdminPermission, string> = {
   reports: "Profit & Reports",
   transactions: "Transactions",
   "withdrawals.approve": "Approve Withdrawals",
+  support: "Support Live Chat",
   banners: "Banners",
   notifications: "Notifications",
   appUpdate: "App Update",

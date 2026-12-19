@@ -1721,3 +1721,268 @@ th {
   }
   
 }
+
+/* Support live chat console */
+.supportConsoleToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.supportFilters {
+  display: flex;
+  gap: 6px;
+}
+.supportFilters button.active {
+  border-color: #c50086;
+  color: #a1006c;
+  font-weight: 700;
+  background: #fff5fb;
+}
+.supportSearch {
+  flex: 1;
+  min-width: 210px;
+  height: 40px;
+  border: 1px solid #d9cec5;
+  border-radius: 9px;
+  padding: 0 12px;
+  color: #24252e;
+  background: #fff;
+}
+.supportSearch:focus {
+  outline: 2px solid #db9cd0;
+  border-color: #b50089;
+}
+.supportConsole {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.supportThreadList {
+  display: grid;
+  gap: 8px;
+  max-height: 72vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.supportThreadItem {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #eee4db;
+  border-radius: 12px;
+}
+.supportThreadItem:hover:not(:disabled) {
+  border-color: #e3b0d3;
+}
+.supportThreadItem.active {
+  border-color: #c50086;
+  background: #fff5fb;
+  box-shadow: 0 0 0 1px #c5008633;
+}
+.supportThreadTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.supportThreadTop strong {
+  font-size: 14px;
+}
+.supportUnread {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #d6008f;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.supportThreadMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #6b6472;
+}
+.supportStatus.open {
+  color: #14804e;
+  font-weight: 700;
+}
+.supportStatus.closed {
+  color: #af3026;
+  font-weight: 700;
+}
+.supportThreadPreview {
+  color: #4b4550;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.supportThreadItem small {
+  color: #8b8490;
+  font-size: 11px;
+}
+.supportConversation {
+  display: flex;
+  flex-direction: column;
+  min-height: 480px;
+  max-height: 76vh;
+  overflow: hidden;
+  background: #fbf8f4;
+  border: 1px solid #eee4db;
+  border-radius: 14px;
+}
+.supportConversationHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fff;
+  border-bottom: 1px solid #eee4db;
+}
+.supportConversationHeader > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+.supportConversationHeader small {
+  color: #6b6472;
+  font-size: 12px;
+}
+.supportConversationActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.supportMessages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  overflow-y: auto;
+  background-color: #fbf8f4;
+  background-image: radial-gradient(#eadfd2 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.supportMsg {
+  display: grid;
+  gap: 5px;
+  align-self: flex-start;
+  max-width: 78%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px #2e204814;
+}
+.supportMsg.admin {
+  background: #fff;
+  border: 1px solid #eee4db;
+  border-top-left-radius: 4px;
+}
+.supportMsg.user {
+  align-self: flex-end;
+  background: #f7cf7f;
+  color: #3b2a08;
+  border-top-right-radius: 4px;
+}
+.supportMsgMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+.supportMsg p {
+  margin: 0;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.supportMsgImage {
+  display: block;
+  max-width: 220px;
+  max-height: 200px;
+  margin-top: 4px;
+  border-radius: 10px;
+}
+.supportMsg a {
+  color: #8a2b6a;
+  font-size: 13px;
+  font-weight: 650;
+}
+.supportMsg.user a {
+  color: #4a2c00;
+}
+.supportReplyBox {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #fff;
+  border-top: 1px solid #eee4db;
+}
+.supportReplyBox textarea {
+  width: 100%;
+  min-height: 78px;
+  padding: 10px 12px;
+  border: 1px solid #d9cec5;
+  border-radius: 10px;
+  color: #24252e;
+  line-height: 1.5;
+  resize: vertical;
+}
+.supportReplyBox textarea:focus {
+  outline: 2px solid #db9cd0;
+  border-color: #b50089;
+}
+.supportReplyFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.supportReplyFoot small {
+  color: #817a85;
+  font-size: 12px;
+}
+.supportClosedNote {
+  padding: 14px 16px;
+  background: #fff3ef;
+  border-top: 1px solid #f4d5ce;
+  color: #8d2b22;
+  font-size: 13px;
+}
+.supportEmpty {
+  padding: 28px;
+  color: #817a85;
+  font-size: 14px;
+  text-align: center;
+}
+@media (max-width: 900px) {
+  .supportConsole {
+    grid-template-columns: 1fr;
+  }
+  .supportThreadList {
+    max-height: 300px;
+  }
+  .supportConversation {
+    max-height: 72vh;
+  }
+  .supportMsg {
+    max-width: 92%;
+  }
+}

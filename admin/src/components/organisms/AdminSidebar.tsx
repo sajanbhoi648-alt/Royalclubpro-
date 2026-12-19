@@ -8,6 +8,7 @@ function badgeCountForTab(tabId: Tab, badges?: SidebarBadges): number {
   if (tabId === "users") return badges.users;
   if (tabId === "deposits") return badges.deposits;
   if (tabId === "withdrawals") return badges.withdrawals;
+  if (tabId === "support") return badges.support;
   return 0;
 }
 
