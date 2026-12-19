@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -28,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -61,6 +67,7 @@ import com.example.ui.components.ApiErrorBanner
 import com.example.ui.components.PeachScreenHeader
 import com.example.ui.components.RoyalPrimaryButton
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.MontserratFontFamily
 import com.example.ui.theme.PeachCanvasBrush as PeachCanvasBrushLight
 import com.example.ui.theme.DarkBorderColor
 import com.example.ui.theme.DarkCanvasBrush
@@ -86,6 +93,33 @@ private val PeachHairline: Color
 private val PeachCardBg: Color
     @Composable get() = if (LocalDarkMode.current) DarkCardColor else Color.White
 
+
+
+@Composable
+internal fun FundsSectionTitle(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(20.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(PeachGold)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = MontserratFontFamily,
+                fontWeight = FontWeight.Black,
+                fontSize = 13.sp,
+                letterSpacing = 0.8.sp
+            ),
+            color = PeachInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -166,7 +200,7 @@ fun AddFundsScreen(
                     ApiErrorBanner(error = uiState.activeError, onDismiss = onDismissError)
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(6.dp))
 
                 PeachWalletCard(
                     userName = member?.fullName.orEmpty().ifBlank { tr("Member") },
@@ -200,56 +234,62 @@ fun AddFundsScreen(
                     return@Column
                 }
 
-                Text(
-                    text = tr("Add Fund"),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    ),
-                    color = PeachInk,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                )
+                FundsSectionTitle(tr("ADD FUND"))
 
-                PeachInputRow(
-                    value = amountInput,
-                    onValueChange = { amountInput = it.filter(Char::isDigit).take(7) },
-                    placeholder = tr("Enter Amount"),
-                    icon = Icons.Outlined.Payments,
-                    keyboardType = KeyboardType.Number,
-                    testTag = "add_funds_amount_input"
-                )
-
-                // White pill quick-amount chips.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = PeachCardBg,
+                    border = BorderStroke(1.dp, PeachHairline),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    presetAmounts.forEach { preset ->
-                        val selected = amountInput == preset
-                        Surface(
-                            shape = CircleShape,
-                            color = PeachCardBg,
-                            shadowElevation = 2.dp,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { amountInput = preset }
-                                .testTag("amount_chip_$preset")
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        FundsSectionTitle(tr("ENTER AMOUNT"))
+                        PeachInputRow(
+                            value = amountInput,
+                            onValueChange = { amountInput = it.filter(Char::isDigit).take(7) },
+                            placeholder = tr("Enter Amount"),
+                            icon = Icons.Outlined.Payments,
+                            keyboardType = KeyboardType.Number,
+                            testTag = "add_funds_amount_input"
+                        )
+                        // Quick-amount chips. Selected chip is a filled gold pill.
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = preset,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = if (selected) PeachGold else PeachInk,
-                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
-                            )
+                            presetAmounts.forEach { preset ->
+                                val selected = amountInput == preset
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) PeachGold else PeachCardBg,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) PeachGold else PeachHairline
+                                    ),
+                                    shadowElevation = if (selected) 2.dp else 0.dp,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { amountInput = preset }
+                                        .testTag("amount_chip_$preset")
+                                ) {
+                                    Text(
+                                        text = preset,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = if (selected) Color.White else PeachInk,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -257,37 +297,55 @@ fun AddFundsScreen(
                 if (uiState.paymentGateways.isNotEmpty()) {
                     val gateway = uiState.paymentGateways.first()
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = PeachCardBg,
                         border = BorderStroke(1.dp, PeachHairline),
+                        shadowElevation = 3.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = tr("PAYING TO"),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = PeachGold
-                            )
-                            Text(
-                                text = gateway.merchantName.ifBlank { gateway.label },
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = PeachInk
-                            )
-                            if (gateway.upiId.isNotBlank()) {
-                                Text(
-                                    text = gateway.upiId,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
-                                    color = PeachMutedInk
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(PeachGold),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Payments,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
                                 )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("PAYING TO"),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = PeachGold
+                                )
+                                Text(
+                                    text = gateway.merchantName.ifBlank { gateway.label },
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = PeachInk
+                                )
+                                if (gateway.upiId.isNotBlank()) {
+                                    Text(
+                                        text = gateway.upiId,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
+                                        color = PeachMutedInk
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(30.dp))
+                Spacer(Modifier.height(16.dp))
 
                 val paymentAvailable = uiState.paymentGateways.isNotEmpty()
                 RoyalPrimaryButton(
@@ -312,15 +370,32 @@ fun AddFundsScreen(
                     )
                 }
 
-                Text(
-                    text = tr("The wallet is credited with the exact amount you pay. Payment is confirmed automatically."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PeachMutedInk,
-                    textAlign = TextAlign.Center,
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = PeachCardBg,
+                    border = BorderStroke(1.dp, PeachGold.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
-                )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.VerifiedUser,
+                            contentDescription = null,
+                            tint = PeachGold,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = tr("The wallet is credited with the exact amount you pay. Payment is confirmed automatically."),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
+                            color = PeachMutedInk
+                        )
+                    }
+                }
 
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
