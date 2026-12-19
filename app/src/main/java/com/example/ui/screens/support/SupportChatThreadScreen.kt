@@ -106,9 +106,13 @@ import com.example.ui.theme.MontserratFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
+import kotlin.coroutines.resume
 import java.util.Date
 import java.util.Locale
 
@@ -1286,12 +1290,15 @@ private fun RecordingBar(
 @Composable
 private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var isPlaying by remember { mutableStateOf(false) }
     var isPreparing by remember { mutableStateOf(false) }
+    var isPrepared by remember { mutableStateOf(false) }
     var positionMs by remember { mutableIntStateOf(0) }
     var durationMs by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
-    val player = remember { MediaPlayer() }
+    var localPath by remember { mutableStateOf<String?>(null) }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
     val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val playBg = if (fromAdmin) SupportGold else OutgoingInk.copy(alpha = 0.22f)
     val filledColor = if (fromAdmin) SupportGold else OutgoingInk
@@ -1299,60 +1306,131 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
     val labelColor = if (fromAdmin) Color(0xFF6B6B6B) else OutgoingInk.copy(alpha = 0.85f)
     val iconTint = if (fromAdmin) Color.White else OutgoingInk
 
+    fun releasePlayer() {
+        val mp = player
+        player = null
+        isPrepared = false
+        isPreparing = false
+        isPlaying = false
+        if (mp != null) {
+            runCatching { mp.stop() }
+            runCatching { mp.reset() }
+            runCatching { mp.release() }
+        }
+    }
+
     DisposableEffect(url) {
         onDispose {
-            runCatching { player.reset() }
-            runCatching { player.release() }
+            val mp = player
+            player = null
+            if (mp != null) {
+                runCatching { mp.stop() }
+                runCatching { mp.reset() }
+                runCatching { mp.release() }
+            }
         }
     }
 
     LaunchedEffect(isPlaying) {
         while (isPlaying) {
-            positionMs = runCatching { player.currentPosition }.getOrDefault(0)
+            positionMs = runCatching { player?.currentPosition ?: 0 }.getOrDefault(0)
             delay(200)
+        }
+    }
+
+    // Starts playback and reports true when audio is really running.
+    suspend fun prepareAndStart(source: String): Boolean {
+        val mp = MediaPlayer()
+        player = mp
+        return suspendCancellableCoroutine { cont ->
+            var done = false
+            fun finish(ok: Boolean) {
+                if (done) return
+                done = true
+                if (cont.isActive) cont.resume(ok)
+            }
+            try {
+                mp.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                mp.setDataSource(source)
+                mp.setOnPreparedListener { ready ->
+                    if (player !== ready) {
+                        finish(false)
+                        return@setOnPreparedListener
+                    }
+                    durationMs = ready.duration.coerceAtLeast(0)
+                    val started = runCatching { ready.start() }.isSuccess
+                    if (started) {
+                        positionMs = 0
+                        isPrepared = true
+                        isPreparing = false
+                        isPlaying = true
+                    }
+                    finish(started)
+                }
+                mp.setOnCompletionListener { finished ->
+                    if (player === finished) {
+                        isPlaying = false
+                        positionMs = 0
+                        runCatching { finished.seekTo(0) }
+                    }
+                }
+                mp.setOnErrorListener { bad, _, _ ->
+                    if (player === bad) finish(false)
+                    true
+                }
+                mp.prepareAsync()
+            } catch (_: Throwable) {
+                finish(false)
+            }
+            cont.invokeOnCancellation {
+                runCatching { mp.reset() }
+                runCatching { mp.release() }
+            }
         }
     }
 
     fun togglePlay() {
         if (isPlaying) {
-            runCatching { player.pause() }
+            runCatching { player?.pause() }
             isPlaying = false
             return
         }
         if (isPreparing) return
+        if (isPrepared && player != null) {
+            runCatching { player?.start() }
+                .onSuccess { isPlaying = true }
+                .onFailure {
+                    releasePlayer()
+                    failed = true
+                    Toast.makeText(context, tr("Could not play this voice note."), Toast.LENGTH_SHORT).show()
+                }
+            return
+        }
         isPreparing = true
         failed = false
-        runCatching {
-            player.reset()
-            player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .build()
-            )
-            player.setDataSource(url)
-            player.setOnPreparedListener { mp ->
-                durationMs = mp.duration.coerceAtLeast(0)
-                isPreparing = false
-                mp.start()
-                isPlaying = true
+        scope.launch {
+            val cached = localPath
+            var ok = if (cached != null) prepareAndStart(cached) else prepareAndStart(url)
+            if (!ok) {
+                // Streaming failed, so save the file and play the local copy instead.
+                releasePlayer()
+                isPreparing = true
+                val downloaded = withContext(Dispatchers.IO) { downloadVoiceNote(context, url) }
+                if (downloaded != null) {
+                    localPath = downloaded.absolutePath
+                    ok = prepareAndStart(downloaded.absolutePath)
+                }
             }
-            player.setOnCompletionListener {
-                isPlaying = false
-                positionMs = 0
-                runCatching { it.seekTo(0) }
-            }
-            player.setOnErrorListener { _, _, _ ->
-                isPreparing = false
-                isPlaying = false
+            if (!ok) {
+                releasePlayer()
                 failed = true
                 Toast.makeText(context, tr("Could not play this voice note."), Toast.LENGTH_SHORT).show()
-                true
             }
-            player.prepareAsync()
-        }.onFailure {
-            isPreparing = false
-            failed = true
         }
     }
 
@@ -1413,6 +1491,35 @@ private fun VoiceNoteRow(url: String, fromAdmin: Boolean, onOpenExternal: () -> 
             )
         }
     }
+}
+
+/** Saves a voice note in the app cache so playback still works when streaming fails. */
+private fun downloadVoiceNote(context: Context, url: String): File? {
+    if (url.isBlank()) return null
+    return runCatching {
+        val dir = File(context.cacheDir, "support_voice").apply { mkdirs() }
+        val target = File(dir, "play_${Integer.toHexString(url.hashCode())}.m4a")
+        if (target.exists() && target.length() > 0L) {
+            target
+        } else {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 25_000
+                instanceFollowRedirects = true
+            }
+            try {
+                connection.inputStream.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            } finally {
+                connection.disconnect()
+            }
+            if (target.length() > 0L) target else {
+                target.delete()
+                null
+            }
+        }
+    }.getOrNull()
 }
 
 /** Warm cream doodle wallpaper: small looping shapes scattered on a grid. */
@@ -1536,6 +1643,7 @@ private class VoiceNoteRecorder(private val context: Context) {
             rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             rec.setAudioEncodingBitRate(64_000)
             rec.setAudioSamplingRate(44_100)
+            rec.setAudioChannels(1)
             rec.setOutputFile(file.absolutePath)
             rec.prepare()
             rec.start()
