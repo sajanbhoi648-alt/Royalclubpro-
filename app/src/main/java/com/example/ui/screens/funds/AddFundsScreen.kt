@@ -679,17 +679,25 @@ private fun InAppPaymentWebView(
                             override fun onPageFinished(view: WebView?, pageUrl: String?) {
                                 super.onPageFinished(view, pageUrl)
                                 // Fit the whole gateway page on screen - no scrolling.
-                                // Runs twice: immediately and after layout settles.
+                                // Transform-scale fit, re-applied while the page renders
+                                // (QR image, timer etc. change the height after load).
                                 val fitScript = "javascript:(function(){" +
-                                    "var vp=document.querySelector('meta[name=viewport]');" +
-                                    "if(!vp){vp=document.createElement('meta');vp.name='viewport';document.head.appendChild(vp);}" +
-                                    "var h=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);" +
-                                    "var s=Math.min(1,window.innerHeight/h);" +
-                                    "vp.content='width=device-width,initial-scale='+s+',user-scalable=yes';" +
-                                    "document.body.style.zoom=s;" +
+                                    "function fit(){" +
+                                    "var de=document.documentElement,b=document.body;" +
+                                    "if(!b)return;" +
+                                    "var h=Math.max(de.scrollHeight,b.scrollHeight);" +
+                                    "var s=Math.min(1,window.innerHeight/Math.max(h,1));" +
+                                    "b.style.transform='scale('+s+')';" +
+                                    "b.style.transformOrigin='0 0';" +
+                                    "b.style.width=(100/s)+'%';" +
+                                    "de.style.overflow='hidden';" +
+                                    "}" +
+                                    "fit();" +
+                                    "window.addEventListener('load',fit);" +
+                                    "setTimeout(fit,500);setTimeout(fit,1200);" +
+                                    "setTimeout(fit,2200);setTimeout(fit,3500);" +
                                     "})()"
                                 view?.loadUrl(fitScript)
-                                view?.postDelayed({ view.loadUrl(fitScript) }, 700)
                                 val link = pageUrl.orEmpty().lowercase()
                                 // Gateway return / success page or our own callback:
                                 // ask the server to credit the wallet now.
