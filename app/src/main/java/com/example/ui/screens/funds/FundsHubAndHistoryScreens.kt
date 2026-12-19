@@ -227,6 +227,71 @@ fun FundsHubScreen(
 
 
 
+
+@Composable
+private fun PopupSendRequestButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFFF2C14E), PeachGold, Color(0xFFC98C1C))
+                )
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 15.dp)
+            .testTag("withdraw_send_request_button"),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = tr("SEND REQUEST"),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp,
+                    letterSpacing = 0.6.sp
+                ),
+                color = Color.White
+            )
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "\u20B9",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = MontserratFontFamily,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 16.sp
+                    ),
+                    color = Color.White
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun PopupAccountOption(
     title: String,
@@ -237,8 +302,8 @@ private fun PopupAccountOption(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) Color(0xFFFFF6E5) else Color.White,
-        border = BorderStroke(1.5.dp, if (selected) PeachGold else Color(0xFFF0E2CC)),
+        color = if (selected) Color(0xFFFFF6E5) else PeachCardBg,
+        border = BorderStroke(1.5.dp, if (selected) PeachGold else PeachCardOutline),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -267,7 +332,7 @@ private fun PopupAccountOption(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                    color = Color(0xFF262626),
+                    color = PeachInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -275,7 +340,7 @@ private fun PopupAccountOption(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF888888),
+                        color = PeachMutedInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -514,7 +579,7 @@ fun WithdrawalScreen(
         RoyalPopupDialogFrame(onDismissRequest = { showBankDialog = false }) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = Color.White,
+                color = PeachCardBg,
                 shadowElevation = 10.dp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -531,7 +596,7 @@ fun WithdrawalScreen(
                             fontWeight = FontWeight.Black,
                             fontSize = 16.sp
                         ),
-                        color = Color(0xFF262626),
+                        color = PeachInk,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -574,7 +639,7 @@ fun WithdrawalScreen(
         RoyalPopupDialogFrame(onDismissRequest = { showEmailDialog = false }) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = Color.White,
+                color = PeachCardBg,
                 shadowElevation = 10.dp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -591,7 +656,7 @@ fun WithdrawalScreen(
                             fontWeight = FontWeight.Black,
                             fontSize = 16.sp
                         ),
-                        color = Color(0xFF262626),
+                        color = PeachInk,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -599,7 +664,7 @@ fun WithdrawalScreen(
                         Text(
                             text = member?.email.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color(0xFF262626),
+                            color = PeachInk,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -618,24 +683,23 @@ fun WithdrawalScreen(
                             enabled = !sendingWithdrawOtp,
                             onClick = { onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, member?.email.orEmpty()) }
                         )
-                        FundsGoldButton(
-                            text = tr("SEND REQUEST"),
-                            testTag = "withdraw_send_request_button",
-                            enabled = otp.length == 6,
-                            onClick = {
-                                val parsed = amount.toDoubleOrNull() ?: 0.0
-                                onRequestWithdrawal(parsed, destinationText, activeMethod, otp) {
-                                    amount = ""
-                                    otp = ""
-                                    showEmailDialog = false
+                        if (otp.length == 6) {
+                            PopupSendRequestButton(
+                                onClick = {
+                                    val parsed = amount.toDoubleOrNull() ?: 0.0
+                                    onRequestWithdrawal(parsed, destinationText, activeMethod, otp) {
+                                        amount = ""
+                                        otp = ""
+                                        showEmailDialog = false
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     } else {
                         Text(
                             text = tr("Verify your email once. The withdrawal OTP goes to this email. Only admin can change it later."),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF888888)
+                            color = PeachMutedInk
                         )
                         PeachInputRow(
                             value = emailInput,
