@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.example.ui.i18n.tr
 import com.example.ui.i18n.trServer
+import com.example.ui.i18n.formatDateInAppLanguage
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1488,7 +1489,8 @@ fun FundDepositHistoryScreen(
                         amountText = "₹${formatMoney(dep.amount)}",
                         transactionId = dep.id,
                         requestType = "Credit",
-                        mode = dep.method
+                        mode = dep.method,
+                        modeLabel = tr("Deposit Mode")
                     )
                 }
 
@@ -1539,7 +1541,7 @@ fun FundWithdrawHistoryScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1585,7 +1587,8 @@ fun FundWithdrawHistoryScreen(
                         amountText = "₹${formatMoney(wdr.amount)}",
                         transactionId = wdr.id,
                         requestType = "Debit",
-                        mode = if (wdr.destination.contains("@")) "Upi" else "Bank"
+                        mode = wdr.method.ifBlank { if (wdr.destination.contains("@")) "upi" else "bank" },
+                        modeLabel = tr("Withdraw Mode")
                     )
                 }
             }
@@ -1612,10 +1615,11 @@ private fun FundHistoryCard(
     amountText: String,
     transactionId: String,
     requestType: String,
-    mode: String
+    mode: String,
+    modeLabel: String
 ) {
     val badgeColor = when {
-        isSuccess -> PeachSuccessGreen
+        isSuccess -> EmeraldSuccess
         isPending -> PeachGold
         else -> RoseError
     }
@@ -1624,154 +1628,210 @@ private fun FundHistoryCard(
         isPending -> Icons.Rounded.Schedule
         else -> Icons.Rounded.Cancel
     }
+    val isDebit = requestType.equals("Debit", ignoreCase = true)
+    val amountColor = if (isDebit) RoseError else EmeraldSuccess
+    val dateText = fundHistoryStamp(timestamp)
+    val modeText = tr(fundHistoryModeLabel(mode))
+    val infoFill = if (LocalDarkMode.current) DarkCardAlt else Color(0xFFFAF6F0)
+    val infoBorder = if (LocalDarkMode.current) DarkBorderColor else Color(0xFFF0E6D8)
 
     Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = PeachCardBg,
         modifier = Modifier
             .widthIn(max = 760.dp)
             .fillMaxWidth()
+            .testTag("fund_history_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = PeachCardBg,
+        border = BorderStroke(1.dp, PeachCardOutline),
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp, top = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .height(4.dp)
+                    .background(badgeColor.copy(alpha = 0.9f))
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Text(
-                    text = timestamp,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    ),
-                    color = PeachAmountTint
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(if (isSuccess) dk(Color(0xFFCDEFDA), EmeraldContainer) else badgeColor.copy(alpha = 0.18f)),
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isSuccess) EmeraldContainer else badgeColor.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = badgeIcon,
-                            contentDescription = tr(statusText),
-                            tint = badgeColor,
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            text = if (isDebit) "\u2212" else "+",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 24.sp
+                            ),
+                            color = amountColor
                         )
                     }
-                    Text(
-                        text = tr(statusText),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        ),
-                        color = badgeColor
-                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = amountText,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 20.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = PeachInk,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = tr(requestType).uppercase(java.util.Locale.US),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.8.sp
+                            ),
+                            color = amountColor
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isSuccess) EmeraldContainer else badgeColor.copy(alpha = 0.14f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = badgeIcon,
+                                contentDescription = null,
+                                tint = badgeColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = tr(statusText),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                ),
+                                color = badgeColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
-            }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = amountText,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = PeachAmountTint,
-                    modifier = Modifier.weight(1f)
-                )
-                Column(modifier = Modifier.weight(1.4f)) {
-                    Text(
-                        text = tr("Transaction ID"),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        ),
-                        color = PeachInk
-                    )
-                    Text(
-                        text = transactionId,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = PeachInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+                Spacer(Modifier.height(11.dp))
 
-            HorizontalDivider(color = if (LocalDarkMode.current) DarkDivider else Color(0xFF2B2B2B), thickness = 1.dp)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = tr("Request Type"),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        ),
-                        color = PeachInk
-                    )
-                    Text(
-                        text = tr(requestType),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp
-                        ),
-                        color = PeachInk
-                    )
-                }
-                Column(modifier = Modifier.weight(1.4f)) {
-                    Text(
-                        text = tr("Deposit Mode"),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        ),
-                        color = PeachInk
-                    )
-                    Text(
-                        text = tr(mode),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp
-                        ),
-                        color = PeachInk
-                    )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = infoFill,
+                    border = BorderStroke(1.dp, infoBorder)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 2.dp)
+                    ) {
+                        FundHistoryInfoRow(label = tr("Date and time"), value = dateText.ifBlank { "-" })
+                        HorizontalDivider(thickness = 1.dp, color = infoBorder)
+                        FundHistoryInfoRow(label = tr("Transaction ID"), value = transactionId)
+                        HorizontalDivider(thickness = 1.dp, color = infoBorder)
+                        FundHistoryInfoRow(label = tr("Request Type"), value = tr(requestType))
+                        HorizontalDivider(thickness = 1.dp, color = infoBorder)
+                        FundHistoryInfoRow(label = modeLabel, value = modeText.ifBlank { "-" })
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FundHistoryInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label.uppercase(java.util.Locale.US),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 0.6.sp
+            ),
+            color = PeachMutedInk,
+            modifier = Modifier.weight(0.42f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.5.sp,
+                fontFeatureSettings = "tnum"
+            ),
+            color = PeachInk,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.58f)
+        )
+    }
+}
+
+/** Formats a stored UTC timestamp as "19 Dec 2026 • 05:37 PM" in the phone time zone. */
+private fun fundHistoryStamp(raw: String): String {
+    val text = raw.trim()
+    if (text.isEmpty()) return ""
+    val millis = text.toLongOrNull()
+    if (millis != null && millis > 1_000_000_000_000L) {
+        return formatDateInAppLanguage(java.util.Date(millis), "dd MMM yyyy • hh:mm a")
+    }
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ss'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ss.SSS" to false,
+        "yyyy-MM-dd HH:mm:ss" to false,
+        "yyyy-MM-dd'T'HH:mm:ss" to false,
+        "yyyy-MM-dd" to false
+    )
+    for ((pattern, isUtc) in patterns) {
+        try {
+            val parser = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+            if (isUtc) parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val date = parser.parse(text)
+            if (date != null) {
+                val outPattern = if (pattern == "yyyy-MM-dd") "dd MMM yyyy" else "dd MMM yyyy • hh:mm a"
+                return formatDateInAppLanguage(date, outPattern)
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return text.replace('T', ' ').removeSuffix("Z").substringBefore('.').substringBefore('+')
+}
+
+/** Friendly payment mode name: pay0 -> UPI (Pay0), bank -> Bank, upi -> UPI. */
+private fun fundHistoryModeLabel(raw: String): String {
+    val clean = raw.trim()
+    if (clean.isEmpty()) return ""
+    return when (clean.lowercase(java.util.Locale.US)) {
+        "pay0", "upi_pay0", "online" -> "UPI (Pay0)"
+        "upi" -> "UPI"
+        "bank" -> "Bank"
+        "manual" -> "Manual"
+        else -> clean.replace('_', ' ').replaceFirstChar { it.uppercase(java.util.Locale.US) }
     }
 }
 
