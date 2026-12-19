@@ -3,6 +3,8 @@ package com.example.data.repository
 import android.util.Log
 import com.example.data.network.NetworkMonitor
 import com.example.data.remote.AdminAnnouncementPatchDto
+import com.example.data.remote.VerifyAccountRequestDto
+import com.example.data.remote.VerifyUpiRequestDto
 import com.example.data.remote.AdminAnnouncementRequestDto
 import com.example.data.remote.AdminBulkSettleRequestDto
 import com.example.data.remote.AdminCreateMarketRequestDto
@@ -45,6 +47,7 @@ import com.example.data.remote.SupportChatAttachmentRequestDto
 import com.example.data.remote.SupportChatThreadDto
 import com.example.data.remote.SupportTicketRequestDto
 import com.example.domain.model.AccountPreferences
+import com.example.domain.model.AccountVerifyInfo
 import com.example.domain.model.IfscBranchInfo
 import com.example.domain.model.AdminAuditEntry
 import com.example.domain.model.AdminAuthSession
@@ -153,6 +156,8 @@ interface RoyalClubRepository {
     ): ApiResult<MemberBidPlacementBundle>
     suspend fun fetchUserDeposits(): ApiResult<List<DepositRecord>>
     suspend fun lookupIfsc(ifscCode: String): ApiResult<IfscBranchInfo>
+    suspend fun verifyUpiHolder(upiId: String): ApiResult<AccountVerifyInfo>
+    suspend fun verifyBankHolder(accountNumber: String, ifscCode: String): ApiResult<AccountVerifyInfo>
     suspend fun createMemberDeposit(
         amount: Double,
         method: String,
@@ -269,6 +274,7 @@ interface RoyalClubRepository {
     suspend fun fetchPaymentGateways(): ApiResult<List<PaymentGatewayOption>>
     suspend fun createPaymentOrder(amount: Double, gatewayId: String = ""): ApiResult<PaymentOrderResult>
     suspend fun syncPaymentOrder(orderId: String): ApiResult<PaymentOrderResult>
+    suspend fun cancelPaymentOrder(orderId: String): ApiResult<PaymentOrderResult>
     suspend fun adminFetchPaymentGateways(): ApiResult<List<AdminPaymentGateway>>
     suspend fun adminCreatePaymentGateway(input: PaymentGatewayInput): ApiResult<AdminPaymentGateway>
     suspend fun adminSetPaymentGatewayActive(gatewayId: String, isActive: Boolean): ApiResult<AdminPaymentGateway>
@@ -1416,6 +1422,43 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
         }
     }
 
+    override suspend fun verifyUpiHolder(upiId: String): ApiResult<AccountVerifyInfo> {
+        return when (val res = executeBackendCall { it.verifyUpi(VerifyUpiRequestDto(upiId)) }) {
+            is ApiResult.Success -> ApiResult.Success(
+                AccountVerifyInfo(
+                    verified = res.data.verified,
+                    holderName = res.data.holderName,
+                    bank = res.data.bank,
+                    bankName = res.data.bankName
+                )
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun verifyBankHolder(
+        accountNumber: String,
+        ifscCode: String
+    ): ApiResult<AccountVerifyInfo> {
+        return when (
+            val res = executeBackendCall {
+                it.verifyBankAccount(VerifyAccountRequestDto(accountNumber, ifscCode))
+            }
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                AccountVerifyInfo(
+                    verified = res.data.verified,
+                    holderName = res.data.holderName,
+                    bank = res.data.bank,
+                    bankName = res.data.bankName
+                )
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
     override suspend fun createMemberDeposit(
         amount: Double,
         method: String,
@@ -1944,6 +1987,21 @@ override suspend fun loginWithEmail(identifier: String, password: String): ApiRe
 
     override suspend fun syncPaymentOrder(orderId: String): ApiResult<PaymentOrderResult> {
         return when (val res = executeBackendCall { it.syncPaymentOrder(orderId) }) {
+            is ApiResult.Success -> ApiResult.Success(
+                PaymentOrderResult(
+                    order = res.data.order.toDomain(),
+                    walletBalance = res.data.walletBalance,
+                    credited = res.data.credited,
+                    message = res.data.message
+                )
+            )
+            is ApiResult.Error -> res
+            is ApiResult.Loading -> ApiResult.Loading
+        }
+    }
+
+    override suspend fun cancelPaymentOrder(orderId: String): ApiResult<PaymentOrderResult> {
+        return when (val res = executeBackendCall { it.cancelPaymentOrder(orderId) }) {
             is ApiResult.Success -> ApiResult.Success(
                 PaymentOrderResult(
                     order = res.data.order.toDomain(),

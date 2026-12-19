@@ -304,8 +304,10 @@ fun AddFundsScreen(
                             amount = activeOrder.amount,
                             isProcessing = uiState.isPaymentProcessing,
                             onClose = {
+                                // Closing the page ends this payment: paid orders are
+                                // credited, unpaid orders are closed as Failed.
                                 showInAppPayment = false
-                                onAutoCheckUpiPayment()
+                                onCancelUpiPayment()
                             },
                             onCheckStatus = { onAutoCheckUpiPayment() }
                         )

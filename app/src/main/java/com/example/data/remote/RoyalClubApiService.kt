@@ -581,6 +581,17 @@ interface RoyalClubApiService {
         @Path("ifsc") ifsc: String
     ): Response<IfscBranchDto>
 
+    // Holder name check for the withdrawal bank and UPI forms.
+    @POST("bank/verify-upi")
+    suspend fun verifyUpi(
+        @Body body: VerifyUpiRequestDto
+    ): Response<AccountVerifyDto>
+
+    @POST("bank/verify-account")
+    suspend fun verifyBankAccount(
+        @Body body: VerifyAccountRequestDto
+    ): Response<AccountVerifyDto>
+
     // UPI payment gateway
     @GET("payments/gateways")
     suspend fun getPaymentGateways(): Response<List<PaymentGatewayDto>>
@@ -593,6 +604,11 @@ interface RoyalClubApiService {
 
     @POST("payments/orders/{id}/sync")
     suspend fun syncPaymentOrder(
+        @Path("id") orderId: String
+    ): Response<PaymentOrderStatusResponseDto>
+
+    @POST("payments/orders/{id}/cancel")
+    suspend fun cancelPaymentOrder(
         @Path("id") orderId: String
     ): Response<PaymentOrderStatusResponseDto>
 

@@ -27,6 +27,7 @@ import com.example.data.repository.BackendRoyalClubRepository
 import com.example.data.repository.RoyalClubRepository
 import com.example.data.repository.RoyalClubPreviewCatalog
 import com.example.domain.model.AccountPreferences
+import com.example.domain.model.AccountVerifyInfo
 import com.example.domain.model.IfscBranchInfo
 import com.example.domain.model.AdminAuditEntry
 import com.example.domain.model.AdminPaymentGateway
@@ -4808,6 +4809,23 @@ class MainViewModel @JvmOverloads constructor(
                             )
                         }
                         refreshDashboardData()
+                    } else if (result.order.isFailed) {
+                        // The payment was closed as not done. Clear it so the member
+                        // can start a new payment; history shows it as Failed.
+                        _state.update {
+                            it.copy(
+                                isPaymentProcessing = false,
+                                activePaymentOrder = null,
+                                systemPopup = if (silent) it.systemPopup else SystemPopup.ValidationError(
+                                    title = tr("Payment Failed"),
+                                    message = result.message.ifBlank {
+                                        tr("Payment was not completed. Please start a new payment.")
+                                    },
+                                    badge = tr("FAILED")
+                                )
+                            )
+                        }
+                        refreshDashboardData()
                     } else {
                         _state.update {
                             it.copy(
@@ -4842,8 +4860,46 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * The member closed the payment page or tapped Cancel. The order is cleared
+     * here and the server asks the gateway one last time: a payment that already
+     * went through is credited, anything else is closed as Failed (never Pending).
+     */
     fun cancelUpiPayment() {
+        val order = _state.value.activePaymentOrder
         _state.update { it.copy(activePaymentOrder = null, isPaymentProcessing = false) }
+        if (order == null || order.isPaid) return
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.cancelPaymentOrder(order.id)) {
+                is ApiResult.Success -> {
+                    val result = res.data
+                    if (result.credited) {
+                        _state.update { current ->
+                            val balance = result.walletBalance ?: current.walletBalance
+                            current.copy(
+                                walletBalance = balance,
+                                memberProfile = current.memberProfile?.copy(
+                                    referenceBadgeValue = formatBalanceRaw(balance)
+                                ),
+                                systemPopup = SystemPopup.Success(
+                                    badge = tr("PAYMENT RECEIVED"),
+                                    title = tr("Wallet Credited"),
+                                    message = tr("₹{0} was added to your wallet.", result.order.amount.toInt()),
+                                    detailLines = listOf(
+                                        "Payment ID" to result.order.id,
+                                        "Merchant" to result.order.gatewayLabel.ifBlank { result.order.provider },
+                                        "Amount" to "₹${result.order.amount.toInt()}",
+                                        "New Balance" to "₹${formatBalanceRaw(balance)}"
+                                    )
+                                )
+                            )
+                        }
+                    }
+                    refreshDashboardData()
+                }
+                else -> Unit
+            }
+        }
     }
 
     fun adminLoadPaymentGateways() {
@@ -4945,6 +5001,26 @@ class MainViewModel @JvmOverloads constructor(
     fun lookupIfsc(ifscCode: String, onResult: (IfscBranchInfo?) -> Unit) {
         viewModelScope.launch(safeCoroutineHandler) {
             when (val res = repository.lookupIfsc(ifscCode)) {
+                is ApiResult.Success -> onResult(res.data)
+                else -> onResult(null)
+            }
+        }
+    }
+
+    /** Asks the bank for the holder name of a UPI ID. Null means the check is not available. */
+    fun verifyUpiHolder(upiId: String, onResult: (AccountVerifyInfo?) -> Unit) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.verifyUpiHolder(upiId)) {
+                is ApiResult.Success -> onResult(res.data)
+                else -> onResult(null)
+            }
+        }
+    }
+
+    /** Asks the bank for the holder name of an account number + IFSC. */
+    fun verifyBankHolder(accountNumber: String, ifscCode: String, onResult: (AccountVerifyInfo?) -> Unit) {
+        viewModelScope.launch(safeCoroutineHandler) {
+            when (val res = repository.verifyBankHolder(accountNumber, ifscCode)) {
                 is ApiResult.Success -> onResult(res.data)
                 else -> onResult(null)
             }

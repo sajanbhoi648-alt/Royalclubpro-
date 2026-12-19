@@ -1479,7 +1479,7 @@ fun FundDepositHistoryScreen(
                     FundHistoryCard(
                         timestamp = dep.timestamp,
                         statusText = when {
-                            isRejected -> "Rejected"
+                            isRejected -> "Failed"
                             isPending -> "Pending"
                             else -> "Success"
                         },
