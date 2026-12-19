@@ -690,7 +690,29 @@ fun RoyalClubProApp(
         currentDestination?.hasRoute<AppRoute.DashboardRoute>() == true &&
         !supportChatOpen
 
+    // A support reply push that arrived while MPIN lock was showing stays
+    // pending here, so the unlock flow lands on that exact chat thread.
+    var pendingSupportThreadId by rememberSaveable(startSupportThreadId) {
+        mutableStateOf(startSupportThreadId)
+    }
+
+    fun clearPendingSupportThread() {
+        pendingSupportThreadId = null
+    }
+
+    fun consumePendingSupportThread(): Boolean {
+        val threadId = pendingSupportThreadId?.takeIf { it.isNotBlank() } ?: return false
+        pendingSupportThreadId = null
+        viewModel.openSupportChat(threadId)
+        navController.navigate(AppRoute.SupportRoute) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+        return true
+    }
+
     fun navigateToDashboardClearingAuth() {
+        if (consumePendingSupportThread()) return
         navController.navigate(AppRoute.DashboardRoute) {
             popUpTo(navController.graph.id) { inclusive = true }
             launchSingleTop = true
@@ -862,6 +884,7 @@ fun RoyalClubProApp(
         } else if (currentDestination?.hasRoute<AppRoute.MpinRoute>() == true && uiState.pendingMpinVerify) {
             // Back from the MPIN verify screen goes to login, never to the dashboard.
             lastBackHandledAt = System.currentTimeMillis()
+            clearPendingSupportThread()
             viewModel.cancelPendingMpinVerification()
             navController.navigate(AppRoute.LoginRoute) {
                 popUpTo(navController.graph.id) { inclusive = true }
@@ -1080,12 +1103,8 @@ fun RoyalClubProApp(
                                                 popUpTo<AppRoute.SplashRoute> { inclusive = true }
                                                 launchSingleTop = true
                                             }
-                                        } else if (startSupportThreadId != null) {
-                                            viewModel.openSupportChat(startSupportThreadId)
-                                            navController.navigate(AppRoute.SupportRoute) {
-                                                popUpTo<AppRoute.SplashRoute> { inclusive = true }
-                                                launchSingleTop = true
-                                            }
+                                        } else if (consumePendingSupportThread()) {
+                                            // Support reply notification opened this app; chat is opening.
                                         } else if (startAtSupport) {
                                             navController.navigate(AppRoute.SupportRoute) {
                                                 popUpTo<AppRoute.SplashRoute> { inclusive = true }
@@ -1181,6 +1200,7 @@ fun RoyalClubProApp(
                                     },
                                     onCancelPendingMpin = {
                                         viewModel.clearError()
+                                        clearPendingSupportThread()
                                         viewModel.cancelPendingMpinVerification()
                                     }
                                 )
@@ -1333,6 +1353,7 @@ fun RoyalClubProApp(
                                     onBack = {
                                         viewModel.clearError()
                                         if (uiState.pendingMpinVerify) {
+                                            clearPendingSupportThread()
                                             viewModel.cancelPendingMpinVerification()
                                             navController.navigate(AppRoute.LoginRoute) {
                                                 popUpTo(navController.graph.id) { inclusive = true }
