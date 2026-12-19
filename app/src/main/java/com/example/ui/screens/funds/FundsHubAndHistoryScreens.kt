@@ -293,28 +293,6 @@ private fun PopupAccountOption(
 }
 
 @Composable
-private fun PopupConfirmRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF888888)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-            color = Color(0xFF262626),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 16.dp)
-        )
-    }
-}
-
-@Composable
 private fun FundsTextButton(
     text: String,
     testTag: String,
@@ -377,7 +355,6 @@ fun WithdrawalScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var showBankDialog by rememberSaveable { mutableStateOf(false) }
     var showEmailDialog by rememberSaveable { mutableStateOf(false) }
-    var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
     val destinationText = if (activeMethod == "UPI") saved.upiIdOrPhone else saved.bankAccountNumber
     val destinationTitle = if (activeMethod == "UPI") {
         tr("UPI")
@@ -462,145 +439,11 @@ fun WithdrawalScreen(
                         .testTag("withdraw_min_amount_hint")
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = PeachCardBg,
-                    border = BorderStroke(1.dp, PeachCardOutline),
-                    shadowElevation = 3.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showBankDialog = true }
-                        .testTag("withdraw_bank_row")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(PeachGold),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (activeMethod == "UPI") Icons.Outlined.Payments else Icons.Outlined.AccountBalance,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("WITHDRAW TO"),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = MontserratFontFamily,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 10.sp,
-                                    letterSpacing = 0.6.sp
-                                ),
-                                color = PeachGold
-                            )
-                            Text(
-                                text = destinationTitle,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                ),
-                                color = PeachInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (activeMethod == "UPI") saved.upiIdOrPhone else saved.bankName.ifBlank { tr("Bank") },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PeachMutedInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Text(
-                            text = tr("CHANGE \u203A"),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black, fontSize = 12.sp),
-                            color = PeachGold
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = PeachCardBg,
-                    border = BorderStroke(1.dp, PeachCardOutline),
-                    shadowElevation = 3.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showEmailDialog = true }
-                        .testTag("withdraw_email_row")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(PeachGold),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Email,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("EMAIL"),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = MontserratFontFamily,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 10.sp,
-                                    letterSpacing = 0.6.sp
-                                ),
-                                color = PeachGold
-                            )
-                            Text(
-                                text = member?.email.orEmpty().ifBlank { tr("Not added") },
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                ),
-                                color = PeachInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (emailLocked) tr("Verified") else tr("Tap to verify OTP"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (emailLocked) PeachSuccessGreen else PeachMutedInk
-                            )
-                        }
-                        Text(
-                            text = if (emailLocked) tr("VERIFIED") else tr("VERIFY \u203A"),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black, fontSize = 12.sp),
-                            color = if (emailLocked) PeachSuccessGreen else PeachGold
-                        )
-                    }
-                }
-
                 FundsGoldButton(
                     text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
                     testTag = "request_withdrawal_button",
-                    enabled = !withdrawPaused && emailLocked,
-                    onClick = { showConfirmDialog = true }
+                    enabled = !withdrawPaused,
+                    onClick = { showBankDialog = true }
                 )
 
                 if (uiState.whatsappEnabled) {
@@ -665,6 +508,7 @@ fun WithdrawalScreen(
                         onClick = {
                             selectedMethod = "Bank"
                             showBankDialog = false
+                            showEmailDialog = true
                         }
                     )
                     if (upiAvailable) {
@@ -676,6 +520,7 @@ fun WithdrawalScreen(
                             onClick = {
                                 selectedMethod = "UPI"
                                 showBankDialog = false
+                                showEmailDialog = true
                             }
                         )
                     }
@@ -737,6 +582,19 @@ fun WithdrawalScreen(
                             testTag = "withdraw_send_otp_button",
                             enabled = !sendingWithdrawOtp,
                             onClick = { onSendWithdrawOtp(amount.toDoubleOrNull() ?: 0.0, member?.email.orEmpty()) }
+                        )
+                        FundsGoldButton(
+                            text = tr("SEND REQUEST"),
+                            testTag = "withdraw_send_request_button",
+                            enabled = otp.length == 6,
+                            onClick = {
+                                val parsed = amount.toDoubleOrNull() ?: 0.0
+                                onRequestWithdrawal(parsed, destinationText, activeMethod, otp) {
+                                    amount = ""
+                                    otp = ""
+                                    showEmailDialog = false
+                                }
+                            }
                         )
                     } else {
                         Text(
@@ -800,58 +658,6 @@ fun WithdrawalScreen(
                         testTag = "withdraw_email_cancel_button",
                         enabled = true,
                         onClick = { showEmailDialog = false }
-                    )
-                }
-            }
-        }
-    }
-
-    if (showConfirmDialog) {
-        RoyalPopupDialogFrame(onDismissRequest = { showConfirmDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color.White,
-                shadowElevation = 10.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 380.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = tr("Confirm Request"),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = MontserratFontFamily,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 16.sp
-                        ),
-                        color = Color(0xFF262626),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    PopupConfirmRow(label = tr("Amount"), value = "\u20B9${amount.ifBlank { "0" }}")
-                    PopupConfirmRow(label = tr("To"), value = destinationTitle)
-                    PopupConfirmRow(label = tr("Email"), value = member?.email.orEmpty())
-                    FundsGoldButton(
-                        text = tr("CONFIRM & SEND"),
-                        testTag = "withdraw_confirm_button",
-                        enabled = true,
-                        onClick = {
-                            val parsed = amount.toDoubleOrNull() ?: 0.0
-                            onRequestWithdrawal(parsed, destinationText, activeMethod, otp) {
-                                amount = ""
-                                otp = ""
-                                showConfirmDialog = false
-                            }
-                        }
-                    )
-                    FundsTextButton(
-                        text = tr("CANCEL"),
-                        testTag = "withdraw_confirm_cancel_button",
-                        enabled = true,
-                        onClick = { showConfirmDialog = false }
                     )
                 }
             }

@@ -60,9 +60,9 @@ h2{width:100%;text-align:center;color:#fff;margin:0 0 4px}.hint{width:100%;text-
 <div class="sec">ENTER AMOUNT</div>
 <div class="field"><div class="gold">₹</div><input id="amt" placeholder="Enter Amount" inputmode="numeric"></div>
 <div class="min">Minimum ₹500 • Maximum ₹50000</div>
-<div class="rowcard" onclick="openPop('bankPop')"><div class="gold">🏦</div><div><div class="small">WITHDRAW TO</div><div class="name" id="accName">Bank •• 9012</div><div class="sub" id="accSub">HDFC Bank</div></div><div class="change">CHANGE ›</div></div>
-<div class="rowcard" onclick="openPop('mailPop')"><div class="gold">✉</div><div><div class="small">EMAIL</div><div class="name">rahul@example.com</div><div class="sub">Tap to verify OTP</div></div><div class="change">VERIFY ›</div></div>
-<button class="btn" onclick="openPop('confirmPop')">SEND REQUEST</button>
+<div class="rowcard" style="display:none" onclick="openPop('bankPop')"><div class="gold">🏦</div><div><div class="small">WITHDRAW TO</div><div class="name" id="accName">Bank •• 9012</div><div class="sub" id="accSub">HDFC Bank</div></div><div class="change">CHANGE ›</div></div>
+<div class="rowcard" style="display:none" onclick="openPop('mailPop')"><div class="gold">✉</div><div><div class="small">EMAIL</div><div class="name">rahul@example.com</div><div class="sub">Tap to verify OTP</div></div><div class="change">VERIFY ›</div></div>
+<button class="btn" onclick="openPop('bankPop')">SEND REQUEST</button>
 <div class="support">WhatsApp Support <b>10:00 AM - 10:00 PM</b></div>
 </div>
 
@@ -77,7 +77,7 @@ h2{width:100%;text-align:center;color:#fff;margin:0 0 4px}.hint{width:100%;text-
 <div class="field"><div class="gold">✉</div><input value="rahul@example.com"></div>
 <button class="ghost">SEND OTP</button>
 <div class="field"><div class="gold">🔢</div><input placeholder="Enter OTP" inputmode="numeric"></div>
-<button class="btn" onclick="closePop('mailPop')">VERIFY</button>
+<button class="btn" onclick="closePop('mailPop')">SEND REQUEST</button>
 <button class="ghost" onclick="closePop('mailPop')">Cancel</button></div></div>
 
 <!-- confirm popup -->
@@ -92,7 +92,7 @@ h2{width:100%;text-align:center;color:#fff;margin:0 0 4px}.hint{width:100%;text-
 <script>
 function openPop(id){document.getElementById(id).classList.add('show')}
 function closePop(id){document.getElementById(id).classList.remove('show')}
-function pickAcc(el,n,s){document.querySelectorAll('#bankPop .opt').forEach(o=>{o.classList.remove('on');o.querySelector('.tick').textContent=''});el.classList.add('on');el.querySelector('.tick').textContent='✓';document.getElementById('accName').textContent=n;document.getElementById('accSub').textContent=s;document.getElementById('cTo').textContent=n;setTimeout(()=>closePop('bankPop'),350)}
+function pickAcc(el,n,s){document.querySelectorAll('#bankPop .opt').forEach(o=>{o.classList.remove('on');o.querySelector('.tick').textContent=''});el.classList.add('on');el.querySelector('.tick').textContent='✓';document.getElementById('accName').textContent=n;document.getElementById('accSub').textContent=s;document.getElementById('cTo').textContent=n;setTimeout(()=>{closePop('bankPop');openPop('mailPop')},350)}
 document.getElementById('amt').addEventListener('input',e=>{document.getElementById('cAmt').textContent='₹'+(e.target.value||'0')});
 document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('show')}));
 </script></body></html>
