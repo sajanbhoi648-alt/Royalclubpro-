@@ -309,11 +309,17 @@ class RealAuthSessionTest {
         assertNotNull(AuthInputValidator.validateBankDetails("123456789012", "Sitaram Dhole", "S", "SBIN0001234"))
         assertNotNull(AuthInputValidator.validateBankDetails("123456789012", "Sitaram Dhole", "SBI", "INVALID123"))
         assertNull(AuthInputValidator.validateBankDetails("123456789012", "Sitaram Dhole", "State Bank", "sbin0001234"))
+        assertNotNull(AuthInputValidator.validateBankDetails("123456789012", "Rahul123", "State Bank", "SBIN0001234"))
+        assertNotNull(AuthInputValidator.validateBankDetails("123456789012", "Sitaram Dhole", "SBI 123", "SBIN0001234"))
+        assertNotNull(AuthInputValidator.validateBankDetails("1234567890123456789", "Sitaram Dhole", "State Bank", "SBIN0001234"))
 
         assertNotNull(AuthInputValidator.validateUpiDetails("A", "name@okaxis"))
         assertNotNull(AuthInputValidator.validateUpiDetails("Sitaram", "badupi"))
         assertNotNull(AuthInputValidator.validateUpiDetails("Sitaram", "na me@okaxis"))
         assertNull(AuthInputValidator.validateUpiDetails("Sitaram", "9172264511@paytm"))
+        assertNotNull(AuthInputValidator.validateUpiDetails("Rahul123", "name@okaxis"))
+        assertNotNull(AuthInputValidator.validateUpiDetails("Sitaram", "name@12345"))
+        assertNotNull(AuthInputValidator.validateUpiDetails("Sitaram", "name@okaxis."))
 
         assertNotNull(AuthInputValidator.validateChangePassword("123", "newpass1", "newpass1"))
         assertNotNull(AuthInputValidator.validateChangePassword("oldpass1", "oldpass1", "oldpass1"))

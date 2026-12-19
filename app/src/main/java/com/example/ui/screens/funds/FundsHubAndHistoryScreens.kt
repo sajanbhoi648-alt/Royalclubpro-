@@ -83,7 +83,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.example.domain.model.AccountVerifyInfo
 import com.example.domain.model.AuthInputValidator
 import com.example.domain.model.IfscBranchInfo
 import com.example.ui.components.ApiErrorBanner
@@ -1042,7 +1041,6 @@ fun AddBankDetailsScreen(
     onOpenNotifications: () -> Unit = {},
     onSaveBankDetails: (accountNo: String, holderName: String, bankName: String, ifscCode: String) -> Unit,
     onLookupIfsc: (ifscCode: String, onResult: (IfscBranchInfo?) -> Unit) -> Unit = { _, onResult -> onResult(null) },
-    onVerifyAccount: (accountNumber: String, ifscCode: String, onResult: (AccountVerifyInfo?) -> Unit) -> Unit = { _, _, onResult -> onResult(null) },
     onDismissError: () -> Unit = {}
 ) {
     val saved = uiState.payoutDetails
@@ -1053,9 +1051,7 @@ fun AddBankDetailsScreen(
     var ifscInfo by remember { mutableStateOf<IfscBranchInfo?>(null) }
     var ifscChecking by remember { mutableStateOf(false) }
     var ifscFailed by remember { mutableStateOf(false) }
-    var verifyInfo by remember { mutableStateOf<AccountVerifyInfo?>(null) }
-    var verifyState by remember { mutableStateOf("") }
-    var verifiedKey by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf("") }
 
     // As soon as a full IFSC code is typed, fetch the bank branch and fill in the bank name.
     LaunchedEffect(ifscCode) {
@@ -1078,54 +1074,39 @@ fun AddBankDetailsScreen(
             ifscInfo = info
             ifscFailed = info == null
             if (info != null && info.bankName.isNotBlank()) bankName = info.bankName
+            formError = ""
         }
     }
 
-    // The paid bank check runs only when the member taps SAVE with complete
-    // details, never while the account number or IFSC is still being typed.
+    // Details are typed by hand. SAVE is blocked until every field is valid and
+    // the IFSC code is a real code from the bank directory. The bank name is
+    // always taken from the IFSC lookup so a wrong bank name cannot be saved.
     val handleSaveBank: () -> Unit = {
         val acc = accountNumber.trim()
         val code = ifscCode.trim().uppercase()
-        val key = "$acc|$code"
-        val detailsReady = acc.length >= 9 && code.length == 11 && ifscInfo != null
-        when {
-            verifyState == "checking" -> Unit
-            verifyState == "done" && verifiedKey == key && verifyInfo?.verified == true -> {
-                onSaveBankDetails(
-                    acc,
-                    verifyInfo?.holderName?.ifBlank { holderName } ?: holderName,
-                    bankName,
-                    code
-                )
-            }
-            detailsReady && verifyState != "failed" -> {
-                verifyState = "checking"
-                verifyInfo = null
-                onVerifyAccount(acc, code) { info ->
-                    if (accountNumber.trim() != acc || ifscCode.trim().uppercase() != code) {
-                        if (verifyState == "checking") verifyState = ""
-                        return@onVerifyAccount
-                    }
-                    verifyInfo = info
-                    when {
-                        info == null -> {
-                            // Verification is not set up or not reachable: save as before.
-                            verifyState = ""
-                            onSaveBankDetails(acc, holderName, bankName, code)
-                        }
-                        info.verified -> {
-                            verifyState = "done"
-                            verifiedKey = key
-                            val confirmed = info.holderName.ifBlank { holderName }
-                            holderName = confirmed
-                            if (bankName.isBlank() && info.bankName.isNotBlank()) bankName = info.bankName
-                            onSaveBankDetails(acc, confirmed, bankName, code)
-                        }
-                        else -> verifyState = "failed"
-                    }
-                }
-            }
-            else -> onSaveBankDetails(accountNumber, holderName, bankName, ifscCode)
+        val lookup = ifscInfo?.takeIf { it.ifsc.equals(code, ignoreCase = true) }
+        val holder = AuthInputValidator.normalizeFullName(holderName)
+        val shapeOk = Regex("^[A-Z]{4}0[A-Z0-9]{6}$").matches(code)
+        val error = when {
+            holder.count { it.isLetter() } < 2 || holder.any { it.isDigit() } ->
+                tr("Enter the account holder name as per bank.")
+            acc.length !in 9..18 ->
+                tr("Enter a valid bank account number (9 to 18 digits).")
+            code.isEmpty() -> tr("Please enter your bank IFSC code.")
+            !shapeOk ->
+                tr("Enter a valid 11-character IFSC code (e.g. SBIN0001234).")
+            ifscChecking -> tr("Checking IFSC code... Please wait.")
+            lookup == null ->
+                tr("IFSC code not found. Check the code and try again.")
+            else -> ""
+        }
+        if (error.isNotEmpty()) {
+            formError = error
+        } else {
+            formError = ""
+            val confirmedBank = lookup?.bankName?.takeIf { it.isNotBlank() } ?: bankName.trim()
+            bankName = confirmedBank
+            onSaveBankDetails(acc, holder, confirmedBank, code)
         }
     }
 
@@ -1169,7 +1150,7 @@ fun AddBankDetailsScreen(
 
                 PeachInputRow(
                     value = holderName,
-                    onValueChange = { holderName = it },
+                    onValueChange = { holderName = it; formError = "" },
                     placeholder = tr("Account Holder Name"),
                     icon = Icons.Outlined.Person,
                     testTag = "bank_holder_name_input"
@@ -1177,10 +1158,8 @@ fun AddBankDetailsScreen(
                 PeachInputRow(
                     value = accountNumber,
                     onValueChange = {
-                        accountNumber = it.filter(Char::isDigit).take(24)
-                        verifyState = ""
-                        verifyInfo = null
-                        verifiedKey = ""
+                        accountNumber = it.filter(Char::isDigit).take(18)
+                        formError = ""
                     },
                     placeholder = tr("Account Number"),
                     icon = Icons.Outlined.AccountBalance,
@@ -1190,10 +1169,8 @@ fun AddBankDetailsScreen(
                 PeachInputRow(
                     value = ifscCode,
                     onValueChange = {
-                        ifscCode = it.uppercase().take(15)
-                        verifyState = ""
-                        verifyInfo = null
-                        verifiedKey = ""
+                        ifscCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(11)
+                        formError = ""
                     },
                     placeholder = tr("IFSC Code"),
                     icon = Icons.Outlined.ConfirmationNumber,
@@ -1246,57 +1223,33 @@ fun AddBankDetailsScreen(
                             .testTag("bank_ifsc_error")
                     )
                 }
-                if (verifyState == "checking") {
+                PeachInputRow(
+                    value = bankName,
+                    onValueChange = { bankName = it; formError = "" },
+                    placeholder = tr("Bank Name"),
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    testTag = "bank_name_input"
+                )
+
+                if (formError.isNotEmpty()) {
                     Text(
-                        text = tr("Checking account holder name..."),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = PeachMutedInk,
-                        modifier = Modifier
-                            .padding(start = 18.dp)
-                            .testTag("bank_verify_status")
-                    )
-                } else if (verifyState == "done" && verifyInfo != null) {
-                    Text(
-                        text = "\u2713 ${tr("Account holder")}: ${verifyInfo?.holderName.orEmpty()}",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = PeachMutedInk,
-                        modifier = Modifier
-                            .padding(start = 18.dp)
-                            .testTag("bank_verify_name")
-                    )
-                } else if (verifyState == "failed") {
-                    Text(
-                        text = tr("Account name could not be verified. Check the account number and IFSC."),
+                        text = formError,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = RoseError,
                         modifier = Modifier
-                            .padding(start = 18.dp)
-                            .testTag("bank_verify_error")
+                            .padding(start = 4.dp)
+                            .testTag("bank_form_error")
                     )
                 }
-                PeachInputRow(
-                    value = bankName,
-                    onValueChange = { bankName = it },
-                    placeholder = tr("Bank Name"),
-                    icon = Icons.Outlined.AccountBalanceWallet,
-                    testTag = "bank_name_input"
-                )
 
                 Spacer(Modifier.height(10.dp))
 
                 RoyalPrimaryButton(
                     text = tr("SAVE"),
                     onClick = handleSaveBank,
-                    enabled = verifyState != "checking",
                     modifier = Modifier
                         .height(52.dp)
                         .testTag("update_bank_button")
@@ -1314,55 +1267,32 @@ fun AddUpiDetailsScreen(
     onBack: () -> Unit,
     onOpenNotifications: () -> Unit = {},
     onSaveUpiDetails: (holderName: String, upiId: String) -> Unit,
-    onVerifyUpi: (upiId: String, onResult: (AccountVerifyInfo?) -> Unit) -> Unit = { _, onResult -> onResult(null) },
-    onDismissError: () -> Unit = {}
+    onDismissError: () -> Unit = {},
 ) {
     val saved = uiState.payoutDetails
     var holderName by rememberSaveable(saved.accountHolderName) { mutableStateOf(saved.accountHolderName) }
     var upiId by rememberSaveable(saved.upiIdOrPhone) { mutableStateOf(saved.upiIdOrPhone) }
-    var verifyInfo by remember { mutableStateOf<AccountVerifyInfo?>(null) }
-    var verifyState by remember { mutableStateOf("") }
-    var verifiedKey by remember { mutableStateOf("") }
-    val upiBank = remember(upiId, verifyInfo) {
-        verifyInfo?.bank?.takeIf { it.isNotBlank() } ?: bankFromUpiHandle(upiId)
-    }
+    var formError by remember { mutableStateOf("") }
+    val upiBank = remember(upiId) { bankFromUpiHandle(upiId) }
+    val upiShapeOk = Regex("^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9]$").matches(upiId.trim())
 
-    // The paid UPI check runs only when the member taps SAVE with a complete
-    // UPI ID, never while it is still being typed.
+    // Details are typed by hand. SAVE is blocked until the holder name and the
+    // UPI ID are in a valid format.
     val handleSaveUpi: () -> Unit = {
         val clean = upiId.trim()
-        val shapeOk = Regex("^[a-zA-Z0-9._-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$").matches(clean)
-        when {
-            verifyState == "checking" -> Unit
-            verifyState == "done" && verifiedKey == clean && verifyInfo?.verified == true -> {
-                onSaveUpiDetails(verifyInfo?.holderName?.ifBlank { holderName } ?: holderName, clean)
-            }
-            shapeOk && verifyState != "failed" -> {
-                verifyState = "checking"
-                verifyInfo = null
-                onVerifyUpi(clean) { info ->
-                    if (upiId.trim() != clean) {
-                        if (verifyState == "checking") verifyState = ""
-                        return@onVerifyUpi
-                    }
-                    verifyInfo = info
-                    when {
-                        info == null -> {
-                            verifyState = ""
-                            onSaveUpiDetails(holderName, clean)
-                        }
-                        info.verified -> {
-                            verifyState = "done"
-                            verifiedKey = clean
-                            val confirmed = info.holderName.ifBlank { holderName }
-                            holderName = confirmed
-                            onSaveUpiDetails(confirmed, clean)
-                        }
-                        else -> verifyState = "failed"
-                    }
-                }
-            }
-            else -> onSaveUpiDetails(holderName, upiId)
+        val holder = AuthInputValidator.normalizeFullName(holderName)
+        val error = when {
+            holder.count { it.isLetter() } < 2 || holder.any { it.isDigit() } ->
+                tr("Enter the holder name as per bank.")
+            clean.isEmpty() -> tr("Please enter your UPI ID.")
+            !upiShapeOk -> tr("Enter a valid UPI ID (e.g. name@okaxis or 9876543210@paytm).")
+            else -> ""
+        }
+        if (error.isNotEmpty()) {
+            formError = error
+        } else {
+            formError = ""
+            onSaveUpiDetails(holder, clean)
         }
     }
 
@@ -1406,7 +1336,7 @@ fun AddUpiDetailsScreen(
 
                 PeachInputRow(
                     value = holderName,
-                    onValueChange = { holderName = it },
+                    onValueChange = { holderName = it; formError = "" },
                     placeholder = tr("Holder Name"),
                     icon = Icons.Outlined.Person,
                     testTag = "upi_holder_name_input"
@@ -1415,9 +1345,7 @@ fun AddUpiDetailsScreen(
                     value = upiId,
                     onValueChange = {
                         upiId = it.trim()
-                        verifyState = ""
-                        verifyInfo = null
-                        verifiedKey = ""
+                        formError = ""
                     },
                     placeholder = tr("Enter UPI ID (e.g. name@upi)"),
                     icon = Icons.Outlined.Smartphone,
@@ -1436,33 +1364,9 @@ fun AddUpiDetailsScreen(
                             .testTag("upi_bank_name")
                     )
                 }
-                if (verifyState == "checking") {
+                if (upiBank == null && upiShapeOk) {
                     Text(
-                        text = tr("Checking UPI holder name..."),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = PeachMutedInk,
-                        modifier = Modifier
-                            .padding(start = 18.dp)
-                            .testTag("upi_verify_status")
-                    )
-                } else if (verifyState == "done" && verifyInfo != null) {
-                    Text(
-                        text = "\u2713 ${tr("Account holder")}: ${verifyInfo?.holderName.orEmpty()}",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = PeachMutedInk,
-                        modifier = Modifier
-                            .padding(start = 18.dp)
-                            .testTag("upi_verify_name")
-                    )
-                } else if (verifyState == "failed") {
-                    Text(
-                        text = tr("UPI ID could not be verified. Check the UPI ID and try again."),
+                        text = tr("Bank not recognised from this UPI handle. Check the spelling."),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold
@@ -1470,7 +1374,20 @@ fun AddUpiDetailsScreen(
                         color = RoseError,
                         modifier = Modifier
                             .padding(start = 18.dp)
-                            .testTag("upi_verify_error")
+                            .testTag("upi_handle_warning")
+                    )
+                }
+                if (formError.isNotEmpty()) {
+                    Text(
+                        text = formError,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = RoseError,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .testTag("upi_form_error")
                     )
                 }
 
@@ -1479,7 +1396,6 @@ fun AddUpiDetailsScreen(
                 RoyalPrimaryButton(
                     text = tr("SAVE"),
                     onClick = handleSaveUpi,
-                    enabled = verifyState != "checking",
                     modifier = Modifier
                         .height(52.dp)
                         .testTag("update_upi_button")
@@ -1970,6 +1886,18 @@ private fun bankFromUpiHandle(upiId: String): String? {
         "airtel", "airtelpaymentsbank" -> "Airtel Payments Bank"
         "fbl", "federal" -> "Federal Bank"
         "unionbank" -> "Union Bank of India"
+        "upi" -> "BHIM UPI"
+        "waaxis" -> "WhatsApp Pay (Axis Bank)"
+        "waicici" -> "WhatsApp Pay (ICICI Bank)"
+        "wahdfcbank" -> "WhatsApp Pay (HDFC Bank)"
+        "wasbi" -> "WhatsApp Pay (State Bank of India)"
+        "sliceaxis" -> "Slice (Axis Bank)"
+        "naviaxis" -> "Navi (Axis Bank)"
+        "jupiteraxis" -> "Jupiter (Axis Bank)"
+        "fam" -> "FamPay"
+        "pockets" -> "ICICI Pockets"
+        "ikwik" -> "MobiKwik"
+        "freecharge" -> "Freecharge"
         else -> null
     }
 }

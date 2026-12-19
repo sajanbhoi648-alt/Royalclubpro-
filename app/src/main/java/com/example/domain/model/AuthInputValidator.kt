@@ -91,7 +91,7 @@ object AuthInputValidator {
     }
 
     private val IFSC_REGEX = Regex("^[A-Z]{4}0[A-Z0-9]{6}$")
-    private val UPI_REGEX = Regex("^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$")
+    private val UPI_REGEX = Regex("^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9]$")
 
     private fun formatRupees(value: Double): String {
         return if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.2f", value)
@@ -176,8 +176,10 @@ object AuthInputValidator {
             cleanAcc.isEmpty() -> tr("Please enter your bank account number.")
             cleanAcc.any { !it.isDigit() } || cleanAcc.length !in 9..18 ->
                 tr("Enter a valid bank account number (9 to 18 digits).")
-            cleanHolder.length < 2 -> tr("Please enter the account holder name.")
+            cleanHolder.count { it.isLetter() } < 2 -> tr("Please enter the account holder name.")
+            cleanHolder.any { it.isDigit() } -> tr("Enter the account holder name as per bank.")
             cleanBank.length < 2 -> tr("Please enter the bank name.")
+            cleanBank.any { it.isDigit() } -> tr("Please enter a valid bank name.")
             cleanIfsc.isEmpty() -> tr("Please enter your bank IFSC code.")
             !IFSC_REGEX.matches(cleanIfsc) ->
                 tr("Enter a valid 11-character IFSC code (e.g. SBIN0001234).")
@@ -189,7 +191,8 @@ object AuthInputValidator {
         val cleanHolder = normalizeFullName(holderName)
         val cleanUpi = upiId.trim()
         return when {
-            cleanHolder.length < 2 -> tr("Please enter the UPI holder name.")
+            cleanHolder.count { it.isLetter() } < 2 -> tr("Please enter the UPI holder name.")
+            cleanHolder.any { it.isDigit() } -> tr("Enter the holder name as per bank.")
             cleanUpi.isEmpty() -> tr("Please enter your UPI ID.")
             cleanUpi.any(Char::isWhitespace) || !UPI_REGEX.matches(cleanUpi) ->
                 tr("Enter a valid UPI ID (e.g. name@okaxis or 9876543210@paytm).")
