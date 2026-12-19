@@ -121,6 +121,50 @@ internal fun FundsSectionTitle(text: String) {
     }
 }
 
+
+@Composable
+internal fun FundsGoldButton(
+    text: String,
+    testTag: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val goldBrush = Brush.horizontalGradient(
+        listOf(Color(0xFFF2C14E), PeachGold, Color(0xFFC98C1C))
+    )
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .shadow(
+                elevation = if (enabled) 6.dp else 0.dp,
+                shape = RoundedCornerShape(16.dp),
+                ambientColor = PeachGold,
+                spotColor = PeachGold
+            )
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (enabled) goldBrush else Brush.horizontalGradient(listOf(Color(0xFFD8D8D8), Color(0xFFBBBBBB))))
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = MontserratFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp,
+                    letterSpacing = 0.6.sp
+                ),
+                color = Color.White,
+                maxLines = 1
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddFundsScreen(
@@ -234,62 +278,47 @@ fun AddFundsScreen(
                     return@Column
                 }
 
-                FundsSectionTitle(tr("ADD FUND"))
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = PeachCardBg,
-                    border = BorderStroke(1.dp, PeachHairline),
-                    shadowElevation = 3.dp,
+                FundsSectionTitle(tr("ENTER AMOUNT"))
+                PeachInputRow(
+                    value = amountInput,
+                    onValueChange = { amountInput = it.filter(Char::isDigit).take(7) },
+                    placeholder = tr("Enter Amount"),
+                    icon = Icons.Outlined.Payments,
+                    keyboardType = KeyboardType.Number,
+                    testTag = "add_funds_amount_input"
+                )
+                // Quick-amount chips. Selected chip is a filled gold pill.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FundsSectionTitle(tr("ENTER AMOUNT"))
-                        PeachInputRow(
-                            value = amountInput,
-                            onValueChange = { amountInput = it.filter(Char::isDigit).take(7) },
-                            placeholder = tr("Enter Amount"),
-                            icon = Icons.Outlined.Payments,
-                            keyboardType = KeyboardType.Number,
-                            testTag = "add_funds_amount_input"
-                        )
-                        // Quick-amount chips. Selected chip is a filled gold pill.
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                    presetAmounts.forEach { preset ->
+                        val selected = amountInput == preset
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) PeachGold else PeachCardBg,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) PeachGold else PeachHairline
+                            ),
+                            shadowElevation = if (selected) 2.dp else 0.dp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { amountInput = preset }
+                                .testTag("amount_chip_$preset")
                         ) {
-                            presetAmounts.forEach { preset ->
-                                val selected = amountInput == preset
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) PeachGold else PeachCardBg,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) PeachGold else PeachHairline
-                                    ),
-                                    shadowElevation = if (selected) 2.dp else 0.dp,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { amountInput = preset }
-                                        .testTag("amount_chip_$preset")
-                                ) {
-                                    Text(
-                                        text = preset,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = InterFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = if (selected) Color.White else PeachInk,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = preset,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (selected) Color.White else PeachInk,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                            )
                         }
                     }
                 }
@@ -348,16 +377,14 @@ fun AddFundsScreen(
                 Spacer(Modifier.height(16.dp))
 
                 val paymentAvailable = uiState.paymentGateways.isNotEmpty()
-                RoyalPrimaryButton(
+                FundsGoldButton(
                     text = tr("PAY WITH UPI"),
+                    testTag = "add_funds_proceed_button",
                     enabled = paymentAvailable && !uiState.isPaymentProcessing,
                     onClick = {
                         val amt = amountInput.toDoubleOrNull() ?: 0.0
                         onStartUpiPayment(amt, uiState.paymentGateways.first().id)
-                    },
-                    modifier = Modifier
-                        .height(52.dp)
-                        .testTag("add_funds_proceed_button")
+                    }
                 )
 
                 if (!paymentAvailable) {
@@ -370,29 +397,24 @@ fun AddFundsScreen(
                     )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = PeachCardBg,
-                    border = BorderStroke(1.dp, PeachGold.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.VerifiedUser,
-                            contentDescription = null,
-                            tint = PeachGold,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = tr("The wallet is credited with the exact amount you pay. Payment is confirmed automatically."),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
-                            color = PeachMutedInk
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.VerifiedUser,
+                        contentDescription = null,
+                        tint = PeachGold,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = tr("The wallet is credited with the exact amount you pay. Payment is confirmed automatically."),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily),
+                        color = PeachMutedInk
+                    )
                 }
 
                 Spacer(Modifier.height(12.dp))

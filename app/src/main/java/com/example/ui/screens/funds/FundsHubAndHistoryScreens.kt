@@ -481,52 +481,37 @@ fun WithdrawalScreen(
                 }
                 }
 
-                FundsSectionTitle(tr("WITHDRAW FUND"))
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = PeachCardBg,
-                    border = BorderStroke(1.dp, PeachCardOutline),
-                    shadowElevation = 3.dp,
-                    modifier = Modifier.fillMaxWidth()
+                FundsSectionTitle(tr("ENTER AMOUNT"))
+                PeachInputRow(
+                    value = amount,
+                    onValueChange = { amount = it.filter(Char::isDigit).take(7) },
+                    placeholder = tr("Enter Amount"),
+                    icon = Icons.Outlined.Payments,
+                    keyboardType = KeyboardType.Number,
+                    testTag = "withdraw_amount_input"
+                )
+                FundsSectionTitle(tr("WITHDRAW TO"))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FundsSectionTitle(tr("ENTER AMOUNT"))
-                        PeachInputRow(
-                            value = amount,
-                            onValueChange = { amount = it.filter(Char::isDigit).take(7) },
-                            placeholder = tr("Enter Amount"),
+                    MethodOptionCard(
+                        title = tr("Bank"),
+                        subtitle = if (saved.bankAccountNumber.isNotBlank()) {
+                            "${saved.bankName.ifBlank { tr("Bank") }} • ${saved.bankAccountNumber}"
+                        } else "",
+                        icon = Icons.Outlined.AccountBalance,
+                        selected = activeMethod == "Bank",
+                        onClick = { selectedMethod = "Bank" }
+                    )
+                    if (upiAvailable) {
+                        MethodOptionCard(
+                            title = tr("UPI"),
+                            subtitle = saved.upiIdOrPhone,
                             icon = Icons.Outlined.Payments,
-                            keyboardType = KeyboardType.Number,
-                            testTag = "withdraw_amount_input"
+                            selected = activeMethod == "UPI",
+                            onClick = { selectedMethod = "UPI" }
                         )
-                        FundsSectionTitle(tr("WITHDRAW TO"))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            MethodOptionCard(
-                                title = tr("Bank"),
-                                subtitle = if (saved.bankAccountNumber.isNotBlank()) {
-                                    "${saved.bankName.ifBlank { tr("Bank") }} \u2022 ${saved.bankAccountNumber}"
-                                } else "",
-                                icon = Icons.Outlined.AccountBalance,
-                                selected = activeMethod == "Bank",
-                                onClick = { selectedMethod = "Bank" }
-                            )
-                            if (upiAvailable) {
-                                MethodOptionCard(
-                                    title = tr("UPI"),
-                                    subtitle = saved.upiIdOrPhone,
-                                    icon = Icons.Outlined.Payments,
-                                    selected = activeMethod == "UPI",
-                                    onClick = { selectedMethod = "UPI" }
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -656,8 +641,9 @@ fun WithdrawalScreen(
                     }
                 }
 
-                RoyalPrimaryButton(
+                FundsGoldButton(
                     text = if (withdrawPaused) tr("WITHDRAWALS PAUSED") else tr("SEND REQUEST"),
+                    testTag = "request_withdrawal_button",
                     enabled = !withdrawPaused && emailLocked,
                     onClick = {
                         val parsed = amount.toDoubleOrNull() ?: 0.0
@@ -670,10 +656,7 @@ fun WithdrawalScreen(
                             amount = ""
                             otp = ""
                         }
-                    },
-                    modifier = Modifier
-                        .height(52.dp)
-                        .testTag("request_withdrawal_button")
+                    }
                 )
 
                 Spacer(Modifier.height(10.dp))
