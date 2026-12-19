@@ -62,7 +62,6 @@ import com.example.ui.i18n.tr
 import com.example.ui.i18n.trServer
 import com.example.ui.i18n.formatDateInAppLanguage
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -136,8 +135,6 @@ private val PeachCardBg: Color
 private val PeachCardOutline: Color
     @Composable get() = if (LocalDarkMode.current) DarkBorderColor else WarmOutline
 
-private const val FUNDS_HISTORY_PAGE_SIZE = 6
-
 private fun rupeeLabel(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.US, "%.2f", value)
 
@@ -150,7 +147,6 @@ private fun currentIstMinuteOfDay(): Int {
 private val PeachSuccessGreen: Color
     @Composable get() = if (LocalDarkMode.current) Color(0xFF4ADE80) else Color(0xFF00994D)
 private val PeachAmountTint = Color(0xFFF0A868)
-private val PeachUnderline = Color(0xFFF6B77E)
 
 @Composable
 fun FundsHubScreen(
@@ -1416,17 +1412,6 @@ fun FundDepositHistoryScreen(
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {}
 ) {
-    var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    val totalPages = remember(uiState.deposits.size) {
-        ((uiState.deposits.size + FUNDS_HISTORY_PAGE_SIZE - 1) / FUNDS_HISTORY_PAGE_SIZE).coerceAtLeast(1)
-    }
-    val safePage = currentPage.coerceIn(1, totalPages)
-    val pageItems = remember(uiState.deposits, safePage) {
-        val from = (safePage - 1) * FUNDS_HISTORY_PAGE_SIZE
-        val to = (from + FUNDS_HISTORY_PAGE_SIZE).coerceAtMost(uiState.deposits.size)
-        if (from < to) uiState.deposits.subList(from, to) else emptyList()
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1448,7 +1433,7 @@ fun FundDepositHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (pageItems.isEmpty()) {
+            if (uiState.deposits.isEmpty()) {
                 item(key = "empty_deposits", contentType = "empty_state") {
                     Box(
                         modifier = Modifier
@@ -1469,7 +1454,7 @@ fun FundDepositHistoryScreen(
                 }
             } else {
                 items(
-                    items = pageItems,
+                    items = uiState.deposits,
                     key = { it.id },
                     contentType = { "fund_history_card" }
                 ) { dep ->
@@ -1496,16 +1481,6 @@ fun FundDepositHistoryScreen(
                         modeLabel = tr("Deposit Mode")
                     )
                 }
-
-                item(key = "deposits_pagination", contentType = "pagination") {
-                    PeachTextPagination(
-                        currentPage = safePage,
-                        totalPages = totalPages,
-                        onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
-                        onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
-                        modifier = Modifier.widthIn(max = 760.dp)
-                    )
-                }
             }
         }
     }
@@ -1518,17 +1493,6 @@ fun FundWithdrawHistoryScreen(
     onOpenAddFunds: () -> Unit = {},
     onOpenNotifications: () -> Unit = {}
 ) {
-    var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    val totalPages = remember(uiState.withdrawals.size) {
-        ((uiState.withdrawals.size + FUNDS_HISTORY_PAGE_SIZE - 1) / FUNDS_HISTORY_PAGE_SIZE).coerceAtLeast(1)
-    }
-    val safePage = currentPage.coerceIn(1, totalPages)
-    val pageItems = remember(uiState.withdrawals, safePage) {
-        val from = (safePage - 1) * FUNDS_HISTORY_PAGE_SIZE
-        val to = (from + FUNDS_HISTORY_PAGE_SIZE).coerceAtMost(uiState.withdrawals.size)
-        if (from < to) uiState.withdrawals.subList(from, to) else emptyList()
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1550,7 +1514,7 @@ fun FundWithdrawHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (pageItems.isEmpty()) {
+            if (uiState.withdrawals.isEmpty()) {
                 item(key = "empty_withdrawals", contentType = "empty_state") {
                     Box(
                         modifier = Modifier
@@ -1571,7 +1535,7 @@ fun FundWithdrawHistoryScreen(
                 }
             } else {
                 items(
-                    items = pageItems,
+                    items = uiState.withdrawals,
                     key = { it.id },
                     contentType = { "fund_history_card" }
                 ) { wdr ->
@@ -1596,16 +1560,6 @@ fun FundWithdrawHistoryScreen(
                         modeLabel = tr("Withdraw Mode")
                     )
                 }
-            }
-
-            item(key = "withdrawals_pagination", contentType = "pagination") {
-                PeachTextPagination(
-                    currentPage = safePage,
-                    totalPages = totalPages,
-                    onPrevious = { if (safePage > 1) currentPage = safePage - 1 },
-                    onNext = { if (safePage < totalPages) currentPage = safePage + 1 },
-                    modifier = Modifier.widthIn(max = 760.dp)
-                )
             }
         }
     }
@@ -1874,93 +1828,6 @@ private fun fundHistoryModeLabel(raw: String): String {
         "bank" -> "Bank"
         "manual" -> "Manual"
         else -> clean.replace('_', ' ').replaceFirstChar { it.uppercase(java.util.Locale.US) }
-    }
-}
-
-@Composable
-private fun PeachTextPagination(
-    currentPage: Int,
-    totalPages: Int,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val safeTotal = totalPages.coerceAtLeast(1)
-    val safeCurrent = currentPage.coerceIn(1, safeTotal)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PeachUnderlineAction(
-            text = tr("PREVIOUS"),
-            enabled = safeCurrent > 1,
-            onClick = onPrevious,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("pagination_previous_button")
-        )
-        Text(
-            text = "($safeCurrent/$safeTotal)",
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp
-            ),
-            color = PeachInk,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier
-                .weight(0.8f)
-                .testTag("pagination_page_indicator")
-        )
-        PeachUnderlineAction(
-            text = tr("NEXT"),
-            enabled = safeCurrent < safeTotal,
-            onClick = onNext,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("pagination_next_button")
-        )
-    }
-}
-
-@Composable
-private fun PeachUnderlineAction(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = tr(text),
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                letterSpacing = 0.6.sp
-            ),
-            color = if (enabled) PeachInk else PeachMutedInk,
-            maxLines = 1
-        )
-        Spacer(Modifier.height(6.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(if (enabled) PeachUnderline else PeachUnderline.copy(alpha = 0.45f))
-        )
     }
 }
 
