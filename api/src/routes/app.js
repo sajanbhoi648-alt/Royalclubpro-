@@ -784,11 +784,15 @@ appRouter.get("/transactions", requireUser, (req, res) => {
   res.json({ rows: rows.map(passbookJson), total: rows.length });
 });
 
-appRouter.get("/deposits", requireUser, (req, res) => {
-  const rows = db
-    .prepare("SELECT * FROM deposits WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
-    .all(req.user._id);
-  res.json(
+appRouter.get("/deposits", requireUser, async (req, res, next) => {
+  try {
+    // Bring this member's online payments in line with the gateway first, so
+    // the history shows the true state (paid, failed or really pending).
+    await refreshUserPay0Deposits(req.user._id);
+    const rows = db
+      .prepare("SELECT * FROM deposits WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
+      .all(req.user._id);
+    res.json(
     rows.map((row) => ({
       _id: row.id,
       id: row.id,
@@ -804,7 +808,10 @@ appRouter.get("/deposits", requireUser, (req, res) => {
       adminNote: "",
       timestamp: row.created_at,
     })),
-  );
+    );
+  } catch (error) {
+    next(error);
+  }
 });
 
 appRouter.post("/deposits", requireUser, idempotent("deposits", (req, res) => {
@@ -995,16 +1002,87 @@ function creditPay0Deposit(depositId, utr) {
 }
 
 // Pay0 payment pages are short lived. An order that is still unpaid after this
-// time is closed, so an abandoned payment never stays "pending" for long.
-const PAY0_UNPAID_EXPIRY_MS = 30 * 60 * 1000;
+// time is closed as failed, so an abandoned payment never stays Pending.
+const PAY0_UNPAID_EXPIRY_MS = 5 * 60 * 1000;
+// A closed order can still be paid from a page left open, so failed orders are
+// checked again for this long; a late SUCCESS is always credited.
+const PAY0_LATE_PAYMENT_MS = 2 * 60 * 60 * 1000;
 const PAY0_FAILED_STATES = new Set(["FAILED", "FAILURE", "CANCELLED", "CANCELED", "EXPIRED", "DECLINED"]);
 let pay0ReconciledAt = 0;
+const pay0RefreshedAt = new Map();
+
+/**
+ * Applies the live gateway state to one Pay0 deposit:
+ * - SUCCESS credits the wallet once (also from a closed order)
+ * - a failed gateway state closes an unpaid order
+ * - PENDING stays processing while the payment page is fresh (payment in
+ *   progress); an unpaid order older than PAY0_UNPAID_EXPIRY_MS is closed
+ * - with closed=true (member left the payment page) any non-SUCCESS state closes it
+ * Returns the fresh row.
+ */
+function applyPay0State(row, state, { closed = false } = {}) {
+  if (state.state === "SUCCESS") {
+    creditPay0Deposit(row.id, state.utr);
+  } else if (
+    closed ||
+    PAY0_FAILED_STATES.has(state.state) ||
+    Date.now() - Date.parse(row.created_at) > PAY0_UNPAID_EXPIRY_MS
+  ) {
+    db.prepare("UPDATE deposits SET status = 'failed' WHERE id = ? AND status = 'processing'").run(row.id);
+  }
+  return db.prepare("SELECT * FROM deposits WHERE id = ?").get(row.id);
+}
+
+/** Closes an old processing order as failed when the gateway cannot be read. */
+function closeOldUnpaid(row) {
+  if (row.status !== "processing") return;
+  if (Date.now() - Date.parse(row.created_at) > PAY0_UNPAID_EXPIRY_MS) {
+    db.prepare("UPDATE deposits SET status = 'failed' WHERE id = ? AND status = 'processing'").run(row.id);
+  }
+}
+
+/**
+ * Brings one member's online deposits in line with the gateway when the
+ * history is opened. At most once every 8 seconds per member. This keeps the
+ * deposit history true:
+ * - money paid but not yet credited -> credited now (shows Success)
+ * - payment not done (failed, closed or unpaid after the payment window) -> Failed
+ * - payment just started / confirmation pending -> Pending
+ */
+async function refreshUserPay0Deposits(userId) {
+  if (!pay0Enabled()) return;
+  const last = pay0RefreshedAt.get(userId) || 0;
+  if (Date.now() - last < 8_000) return;
+  pay0RefreshedAt.set(userId, Date.now());
+  if (pay0RefreshedAt.size > 5000) pay0RefreshedAt.clear();
+  const processing = db
+    .prepare("SELECT * FROM deposits WHERE user_id = ? AND provider = 'pay0' AND status = 'processing' ORDER BY created_at DESC LIMIT 4")
+    .all(userId);
+  const since = new Date(Date.now() - PAY0_LATE_PAYMENT_MS).toISOString();
+  const closed = db
+    .prepare("SELECT * FROM deposits WHERE user_id = ? AND provider = 'pay0' AND status = 'failed' AND created_at >= ? ORDER BY created_at DESC LIMIT 2")
+    .all(userId, since);
+  for (const row of [...processing, ...closed]) {
+    try {
+      const state = await checkPay0Order(row.provider_order_id || row.id);
+      if (row.status === "failed") {
+        if (state.state === "SUCCESS") creditPay0Deposit(row.id, state.utr);
+      } else {
+        applyPay0State(row, state);
+      }
+    } catch {
+      // Gateway not reachable: an old unpaid order is still closed below.
+      closeOldUnpaid(row);
+    }
+  }
+}
 
 /**
  * Brings online deposits in line with the gateway. Runs in the background from
  * the admin pages, at most once every 20 seconds:
  * - a paid order is credited even when the webhook and the app sync both missed it
  * - a failed or expired unpaid order is closed, so it stops showing as pending
+ * - a closed order paid later is credited too
  */
 export async function reconcilePay0Deposits(limit = 5) {
   if (!pay0Enabled()) return;
@@ -1016,17 +1094,22 @@ export async function reconcilePay0Deposits(limit = 5) {
     .all(limit);
   for (const row of rows) {
     try {
-      const state = await checkPay0Order(row.provider_order_id || row.id);
-      if (state.state === "SUCCESS") {
-        creditPay0Deposit(row.id, state.utr);
-      } else if (
-        PAY0_FAILED_STATES.has(state.state) ||
-        Date.now() - Date.parse(row.created_at) > PAY0_UNPAID_EXPIRY_MS
-      ) {
-        db.prepare("UPDATE deposits SET status = 'failed' WHERE id = ? AND status = 'processing'").run(row.id);
-      }
+      applyPay0State(row, await checkPay0Order(row.provider_order_id || row.id));
     } catch {
-      // Gateway not reachable right now: the order stays as it is and is checked again later.
+      // Gateway not reachable right now: an old unpaid order is closed; the rest is checked again later.
+      closeOldUnpaid(row);
+    }
+  }
+  const since = new Date(Date.now() - PAY0_LATE_PAYMENT_MS).toISOString();
+  const closed = db
+    .prepare("SELECT * FROM deposits WHERE provider = 'pay0' AND status = 'failed' AND created_at >= ? ORDER BY created_at DESC LIMIT 2")
+    .all(since);
+  for (const row of closed) {
+    try {
+      const state = await checkPay0Order(row.provider_order_id || row.id);
+      if (state.state === "SUCCESS") creditPay0Deposit(row.id, state.utr);
+    } catch {
+      // checked again later
     }
   }
 }
@@ -1127,14 +1210,55 @@ appRouter.post("/payments/orders/:id/sync", requireUser, async (req, res, next) 
       .get(String(req.params.id), req.user._id);
     if (!row) throw new HttpError(404, "Payment order not found.");
     enforceLimit(`pay-sync-user:${req.user._id}`, 30, 60 * 1000, "Too many status checks.");
+    let fresh = row;
     if (row.status !== "paid") {
       const state = await checkPay0Order(row.provider_order_id || row.id);
-      if (state.state === "SUCCESS") creditPay0Deposit(row.id, state.utr);
-      else if (PAY0_FAILED_STATES.has(state.state)) {
+      fresh = applyPay0State(row, state);
+    }
+    const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
+    const credited = fresh.status === "paid";
+    res.json({
+      order: pay0OrderJson(fresh),
+      walletBalance: user.balance_paise / 100,
+      credited,
+      message: credited
+        ? "Payment received and added to your wallet."
+        : fresh.status === "failed"
+          ? "Payment was not completed. Please start a new payment."
+          : "Payment is still pending.",
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Called when the member closes the payment page or taps Cancel. The gateway is
+// asked one last time: a payment that already went through is credited; any
+// other order is closed as failed, so it never shows as Pending without money.
+appRouter.post("/payments/orders/:id/cancel", requireUser, async (req, res, next) => {
+  try {
+    const row = db
+      .prepare("SELECT * FROM deposits WHERE id = ? AND user_id = ?")
+      .get(String(req.params.id), req.user._id);
+    if (!row) throw new HttpError(404, "Payment order not found.");
+    enforceLimit(`pay-cancel-user:${req.user._id}`, 20, 60 * 1000, "Too many status checks.");
+    let fresh = row;
+    if (row.status === "processing") {
+      let state = null;
+      try {
+        state = await checkPay0Order(row.provider_order_id || row.id);
+      } catch {
+        state = null;
+      }
+      if (state) {
+        fresh = applyPay0State(row, state, { closed: true });
+      } else {
+        // Gateway not reachable. The order is closed here; if the money did go
+        // through, the webhook or a later history check still credits it.
         db.prepare("UPDATE deposits SET status = 'failed' WHERE id = ? AND status = 'processing'").run(row.id);
+        fresh = db.prepare("SELECT * FROM deposits WHERE id = ?").get(row.id);
       }
     }
-    const fresh = db.prepare("SELECT * FROM deposits WHERE id = ?").get(row.id);
     const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user._id);
     const credited = fresh.status === "paid";
     res.json({
